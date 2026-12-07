@@ -512,6 +512,9 @@ try {
   const otherPage = await other.newPage();
   await otherPage.goto(origin + `/#modeling/${process}?mode=edit`);
   await expect(otherPage.locator(".react-flow__minimap")).toHaveCount(1);
+  // A fresh page has its pointer in the top-left corner, over the reveal edge:
+  // Chromium may report it there once the layout settles, which peeks the navigation.
+  await otherPage.mouse.move(640, 360);
   await expect(otherPage.locator("#scalengi-navigation")).toBeHidden();
   await otherPage
     .getByRole("button", { name: "Mode visualisation", exact: true })
