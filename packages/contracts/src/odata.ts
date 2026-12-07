@@ -48,6 +48,8 @@ export type OdataToken = z.infer<typeof odataTokenSchema>;
 export type OdataTokenInput = z.infer<typeof odataTokenInputSchema>;
 /** Root of the feed for every readable catalog, or for one catalog. */
 export function odataFeedUrl(origin: string, catalogId?: string): string {
-  const root = `${origin.replace(/\/+$/, "")}/odata/v1/`;
+  let base = origin;
+  while (base.endsWith("/")) base = base.slice(0, -1);
+  const root = `${base}/odata/v1/`;
   return catalogId ? `${root}catalog/${catalogId}/` : root;
 }

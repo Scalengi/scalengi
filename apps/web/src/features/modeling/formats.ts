@@ -48,9 +48,10 @@ export function detectCodec(
   const head = source.slice(0, 4000);
   const byId = (id: string) => codecs.find((codec) => codec.id === id);
   if (/^\s*[{[]/.test(head)) return byId("json");
-  if (head.includes("http://www.omg.org/spec/BPMN/20100524/MODEL"))
+  // Namespaces identify the format of a file; they are never fetched.
+  if (/http:\/\/www\.omg\.org\/spec\/BPMN\/20100524\/MODEL/.test(head))
     return byId("bpmn");
-  if (head.includes("http://www.opengroup.org/xsd/archimate"))
+  if (/http:\/\/www\.opengroup\.org\/xsd\/archimate/.test(head))
     return byId("archimate");
   // XMI 2.x carrying UML 2.x (OMG namespaces, or the Eclipse UML2 serialisation).
   if (

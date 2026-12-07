@@ -47,7 +47,8 @@ export function generatedPassword(): string {
     const letters = [...bytes]
       .filter((b) => b < alphabet.length * 4)
       .slice(0, 16)
-      .map((b) => alphabet[b % alphabet.length]);
+      // Bytes under 4 × the alphabet length, divided by 4: every letter equally likely.
+      .map((b) => alphabet[Math.floor(b / 4)]);
     if (letters.length < 16) continue;
     const value = [0, 4, 8, 12]
       .map((i) => letters.slice(i, i + 4).join(""))
