@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Two actual Rust processes: shared sessions, account isolation, revocation and bounded local latency."""
 from pathlib import Path
-import concurrent.futures, json, os, statistics, subprocess, time, urllib.error, urllib.request
+import concurrent.futures, json, os, subprocess, time, urllib.error, urllib.request
 root=Path(__file__).resolve().parents[1]
 origin='http://127.0.0.1:8790'
 ports=(8791,8792)
@@ -33,11 +33,11 @@ try:
         env=dict(os.environ,SCALENGI_AUTH_DATABASE_URL=os.environ['SCALENGI_IDENTITY_TEST_APP_DATABASE_URL'],SCALENGI_AUTH_BIND=f'127.0.0.1:{port}',SCALENGI_AUTH_ALLOWED_ORIGINS=origin,SCALENGI_AUTH_COOKIE_SECURE='false',SCALENGI_AUTH_BOOTSTRAP_TOKEN=setup_token,RUST_LOG='error')
         process=subprocess.Popen([str(root/'services/identity-api/target/debug/scalengi-identity-api')],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         processes.append(process)
-        for attempt in range(80):
+        for _ in range(80):
             if process.poll() is not None: raise RuntimeError('Native identity failed to start')
             try:
                 if request(port,'/health')[0]==200: break
-            except (OSError,urllib.error.URLError): pass
+            except (OSError,urllib.error.URLError): pass  # not listening yet: retry
             time.sleep(.1)
         else: raise RuntimeError('Native identity startup timeout')
     assert request(8791,'/api/auth/register','POST',{'email':'anonymous@example.com','displayName':'Anonymous','password':password})[0]==403

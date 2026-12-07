@@ -44,10 +44,13 @@ export function generatedPassword(): string {
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
   for (;;) {
     const bytes = crypto.getRandomValues(new Uint8Array(32));
+    // The low six bits of each byte, kept only under the alphabet length (rejection
+    // sampling): every letter is equally likely.
     const letters = [...bytes]
-      .filter((b) => b < alphabet.length * 4)
+      .map((b) => b & 63)
+      .filter((v) => v < alphabet.length)
       .slice(0, 16)
-      .map((b) => alphabet[b % alphabet.length]);
+      .map((v) => alphabet[v]);
     if (letters.length < 16) continue;
     const value = [0, 4, 8, 12]
       .map((i) => letters.slice(i, i + 4).join(""))
@@ -594,7 +597,7 @@ function MemberPanel({
       {member ? (
         <>
           <p className="muted edit-panel-intro">{member.email}</p>
-          {member && !canChange && (
+          {!canChange && (
             <p className="muted small">{t("settings.members.notManageable")}</p>
           )}
           {self && (

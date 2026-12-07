@@ -580,7 +580,7 @@ const brandingImage = (types: readonly string[], maxBytes: number) =>
     .max(Math.ceil(maxBytes / 3) * 4 + 40)
     .regex(
       new RegExp(
-        `^data:(?:${types.map((type) => type.replace(/[+/]/g, "\\$&")).join("|")});base64,[A-Za-z0-9+/]+={0,2}$`,
+        `^data:(?:${types.map((type) => type.replace(/[.*+?^$(){}|[\]\\/]/g, "\\$&")).join("|")});base64,[A-Za-z0-9+/]+={0,2}$`,
       ),
     );
 export const brandingToolNameSchema = z.string().trim().min(1).max(60);

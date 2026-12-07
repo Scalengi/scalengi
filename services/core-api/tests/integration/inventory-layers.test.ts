@@ -446,13 +446,13 @@ it("lets readers see layers, administrators alone change them, and isolates orga
 
 it("adds the model later into existing layers and keeps layers in the portable format", async () => {
   const later = await create("Modèle ajouté plus tard", "empty");
-  let state = await layers(later);
+  const before = await layers(later);
   const own = randomUUID();
-  state = parsed(
+  parsed(
     await request(
       `/inventory/layers/${own}`,
       "PUT",
-      { label: "architecture MÉTIER", expectedVersion: state.version },
+      { label: "architecture MÉTIER", expectedVersion: before.version },
       later,
     ),
   );
@@ -460,7 +460,7 @@ it("adds the model later into existing layers and keeps layers in the portable f
     (await request("/inventory/metamodel/default", "POST", {}, later))
       .statusCode,
   ).toBe(200);
-  state = await layers(later);
+  const state = await layers(later);
   // The layer of the same name is reused, the others follow it.
   expect(state.layers.map((l) => l.label)).toEqual([
     "architecture MÉTIER",

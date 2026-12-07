@@ -59,7 +59,7 @@ def wait():
                 if response.status == 200:
                     return
         except OSError:
-            pass
+            pass  # not listening yet: retry
         time.sleep(3)
     raise SystemExit('Scalengi did not start within 10 minutes: run `docker compose logs`.')
 
