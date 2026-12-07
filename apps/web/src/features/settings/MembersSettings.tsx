@@ -597,7 +597,7 @@ function MemberPanel({
       {member ? (
         <>
           <p className="muted edit-panel-intro">{member.email}</p>
-          {member && !canChange && (
+          {!canChange && (
             <p className="muted small">{t("settings.members.notManageable")}</p>
           )}
           {self && (

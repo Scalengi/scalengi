@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Real immutable/local images, isolated databases and HTTPS. Never deploys a user stack."""
 from pathlib import Path
-import argparse, contextlib, hashlib, http.cookiejar, json, os, re, secrets, shutil, ssl, subprocess, time, urllib.request, urllib.error
+import argparse, http.cookiejar, json, os, re, secrets, ssl, subprocess, time, urllib.request, urllib.error
 ROOT=Path(__file__).resolve().parents[1]
 WORK=ROOT/'.tools/stack-review'
 REPORT=ROOT/'reports/stack'
@@ -122,7 +122,7 @@ http {
             for _ in range(40):
                 try:
                     if self.request('/health/ready')[0]==200: return self
-                except (OSError,urllib.error.URLError): pass
+                except (OSError,urllib.error.URLError): pass  # not ready yet: retry
                 time.sleep(1)
             raise RuntimeError('HTTPS stack not ready')
         except BaseException:
@@ -151,7 +151,7 @@ http {
         events=[]
         for line in logs.splitlines():
             try:events.append(json.loads(line))
-            except json.JSONDecodeError:pass
+            except json.JSONDecodeError:pass  # plain text log lines are skipped
         assert any(event.get('fields',{}).get('code')=='IDENTITY_UNAVAILABLE' for event in events),'Expected bounded TLS trust failure code'
         password='Fixture!'+secrets.token_hex(16)+'A9';self.secrets.append(password)
         alice=self.client();bob=self.client()

@@ -23,9 +23,7 @@ import os
 import re
 import secrets
 import subprocess
-import sys
 import tempfile
-import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -171,4 +169,4 @@ def main():
 BOTH = []
 
 if __name__ == '__main__':
-    sys.exit(main())
+    main()

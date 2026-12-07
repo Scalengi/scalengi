@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Passive ZAP scans against real images and synthetic accounts, never a remote URL."""
-import argparse,importlib.util,json,os,subprocess
+import argparse,importlib.util,json,subprocess
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 spec=importlib.util.spec_from_file_location('stack_recipe',ROOT/'scripts/test-stack.py')

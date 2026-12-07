@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Operator migration/restore proofs on disposable test databases only."""
 from pathlib import Path
-import hashlib, importlib.util, json, os, sqlite3, subprocess, tempfile, uuid
+import hashlib, importlib.util, os, sqlite3, subprocess, tempfile, uuid
 ROOT=Path(__file__).resolve().parents[1]
 container='scalengi-identity-test-identity-database-1'
 

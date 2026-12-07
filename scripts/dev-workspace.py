@@ -9,7 +9,7 @@ SCALENGI_EDITION=core serves the open core edition (ADR 0030): build it with
 `cargo build --locked --manifest-path services/core-api/Cargo.toml --no-default-features --target-dir .tools/core-edition`.
 """
 from pathlib import Path
-import os, sys
+import os
 values = dict((line.split('=', 1) for line in Path('.tools/postgres.env').read_text().splitlines() if '=' in line))
 env = dict(os.environ)
 core = env.get('SCALENGI_EDITION') == 'core'

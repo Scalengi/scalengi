@@ -10,11 +10,11 @@ with tempfile.TemporaryDirectory(prefix='scalengi-identity-container-') as folde
     os.chmod(path,0o600)
     subprocess.run(['docker','run','--detach','--name',name,'--network','scalengi-identity-test_default','--env-file',str(path),'--read-only','--cap-drop=ALL','--security-opt','no-new-privileges:true','--pids-limit','100','--memory','256m','-p','127.0.0.1:8793:8788','scalengi-identity-api:postgresql'],check=True,stdout=subprocess.DEVNULL)
     try:
-        for attempt in range(80):
+        for _ in range(80):
             try:
                 with urllib.request.urlopen('http://127.0.0.1:8793/health',timeout=2) as response:
                     if response.status==200: break
-            except (OSError,urllib.error.URLError): pass
+            except (OSError,urllib.error.URLError): pass  # not listening yet: retry
             time.sleep(.1)
         else: raise RuntimeError('Identity image health failed')
         info=json.loads(subprocess.check_output(['docker','inspect',name]))[0]
