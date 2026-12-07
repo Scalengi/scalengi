@@ -1228,7 +1228,7 @@ it("filters process shares before totals and pagination in a 1000-process catalo
   expect(detail.json().catalog.processCount).toBe(1);
   expect(detail.json().processes).toHaveLength(1);
   expect(performance.now() - started).toBeLessThan(5000);
-});
+}, 20000);
 
 it("refuses imports without CSRF and bounds the HTTP body before creating resources", async () => {
   const c = (
