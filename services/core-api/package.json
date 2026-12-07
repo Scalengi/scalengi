@@ -19,7 +19,6 @@
     "@scalengi/modeling": "file:../../vendor/scalengi-modeling-1.0.0.tgz",
     "@scalengi/contracts": "workspace:*",
     "pg": "8.23.1",
-    "@types/pg": "8.23.1",
-    "@scalengi/telemetry-contracts": "workspace:*"
+    "@types/pg": "8.23.1"
   }
 }
