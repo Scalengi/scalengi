@@ -264,6 +264,14 @@ try {
     metamodel: "empty",
     locale: "fr",
   });
+  // A first SSO account joins the only organization of an instance as a viewer.
+  // With a second one and no landing chosen, it joins none, whatever else the shared
+  // test database holds: the cross-tenant checks below rely on that.
+  await mutation(admin, owner, "/api/v1/organizations", {
+    name: `${marker} bis`,
+    metamodel: "empty",
+    locale: "fr",
+  });
   const catalog = await mutation(
     admin,
     owner,
