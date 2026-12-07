@@ -1,5 +1,5 @@
 # Scalengi identity service. Build context: repository root.
-FROM rust:1.99.1-bookworm@sha256:e6f2cff35d0f309acf8433b4f05878ed77092602c5065cc81801177da0bb3a9c AS build
+FROM rust:1.100.0-bookworm@sha256:75d26c23c24cc6ea1cdabf0714a6bff8fd7bf3248716043fd7ae86dac7f41b94 AS build
 # cargo-auditable records the crate list in the binary, so image scanners and SBOMs see it.
 RUN cargo install cargo-auditable --version 0.7.8 --locked
 WORKDIR /workspace
