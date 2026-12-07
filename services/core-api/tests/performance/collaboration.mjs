@@ -197,7 +197,8 @@ async function scenario(name, count, documentIndex, moving, workspaces) {
     organizationLockMs: [],
     updateMs: [],
   };
-  let stop = false;
+  // Shared with the readers and writers below; set once the measurement ends.
+  const run = { stopped: false };
   const failure = (status) => {
     sample.errors[status] = (sample.errors[status] ?? 0) + 1;
   };
@@ -241,7 +242,7 @@ async function scenario(name, count, documentIndex, moving, workspaces) {
           let buffer = "";
           const decoder = new TextDecoder();
           try {
-            while (!stop) {
+            while (!run.stopped) {
               const { value, done } = await reader.read();
               if (done) break;
               const text = decoder.decode(value, { stream: true });
@@ -259,7 +260,7 @@ async function scenario(name, count, documentIndex, moving, workspaces) {
               }
             }
           } catch (error) {
-            if (!stop) failure(error.name);
+            if (!run.stopped) failure(error.name);
           } finally {
             await reader.cancel().catch(() => {});
           }
@@ -267,7 +268,7 @@ async function scenario(name, count, documentIndex, moving, workspaces) {
       );
       loops.push(
         (async () => {
-          while (!stop) {
+          while (!run.stopped) {
             const started = performance.now();
             try {
               const response = await fetch(url, {
@@ -292,7 +293,7 @@ async function scenario(name, count, documentIndex, moving, workspaces) {
                 if (!response.ok) failure(response.status);
               }
             } catch (error) {
-              if (!stop && active === sample) failure(error.name);
+              if (!run.stopped && active === sample) failure(error.name);
             }
             await delay(
               Math.max(0, (moving ? 80 : 2000) - (performance.now() - started)),
@@ -308,7 +309,7 @@ async function scenario(name, count, documentIndex, moving, workspaces) {
     seconds = (performance.now() - started) / 1000;
   } finally {
     active = undefined;
-    stop = true;
+    run.stopped = true;
     controllers.forEach((controller) => controller.abort());
     await Promise.allSettled([...readers, ...loops]);
   }
