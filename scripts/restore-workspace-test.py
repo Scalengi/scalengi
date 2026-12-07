@@ -13,7 +13,7 @@ with_telemetry = '--core-only' not in sys.argv
 try:
     sql('scalengi', f"INSERT INTO accounts(id,email,name) VALUES('{uid}','restore-{uid}@scalengi.invalid','Restauration'); INSERT INTO organizations(id,name,creator_id) VALUES('{org}','Restauration','{uid}'); INSERT INTO memberships VALUES('{org}','{uid}','owner'); INSERT INTO catalogs(org_id,id,owner_id,name) VALUES('{org}','{cat}','{uid}','Catalogue sauvegardé'); INSERT INTO categories(org_id,catalog_id,id,name) VALUES('{org}','{cat}','{category}','Catégorie'); INSERT INTO processes(org_id,catalog_id,id,owner_id,name,category_id,status,version) VALUES('{org}','{cat}','{process_id}','{uid}','Processus sauvegardé','{category}','draft',7); INSERT INTO favorites VALUES('{org}','{uid}','{process_id}'); INSERT INTO audit_events(org_id,actor_id,action,resource_id) VALUES('{org}','{uid}','restore.fixture','{cat}');")
     # Module choices survive the same logical restore as the organization.
-    modules=dict(telemetry=False,inventory=True,views=False,feedback=True,cases=False)
+    modules=dict(telemetry=False,inventory=True,views=False,feedback=True)
     sql('scalengi', f"UPDATE organizations SET modules='{json.dumps(modules)}'::jsonb, responsibility_mode='functions' WHERE id='{org}';")
     # The organization's branding (name and images) is restored with it.
     sql('scalengi', f"INSERT INTO organization_branding(org_id,tool_name,logo,logo_type) VALUES('{org}','Atlas',decode('iVBORw0KGgo=','base64'),'image/png');")
@@ -100,13 +100,6 @@ try:
         assert sql('scalengi',f"SET ROLE scalengi_app; BEGIN; SELECT set_config('app.org_id','{org}',true); SELECT set_config('app.ingestion_key_id','{ingestion_key}',true); SELECT set_config('app.ingestion_hash','{key_hash}',true); SELECT ingestion_org_allowed('{org}'); ROLLBACK;").splitlines()[-2]=='t'
         ingestion_tables=['telemetry_ingestion_keys','telemetry_ingestion_scopes','telemetry_ingestion_key_usage','telemetry_ingestion_usage','telemetry_ingestion_receipts']
         ingestion_original={table:sql('scalengi',f"SELECT jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text) FROM {table} t WHERE org_id='{org}';") for table in ingestion_tables}
-    # Case position, immutable route and accepted command receipt must travel together.
-    case_id, case_request_id = str(uuid.uuid4()), str(uuid.uuid4())
-    case_model=dict(revision=1,nodes=[dict(id='node-a',label='Départ',nextIds=['node-b']),dict(id='node-b',label='Fin',nextIds=[])],initialIds=['node-a'])
-    case_response=dict(id=case_id,processId=process_id,reference='CMD-RESTORE',modelRevision=1,elementId='node-a',status='active',version=1,createdAt='2026-10-15T00:00:00Z',enteredAt='2026-10-15T00:00:00Z',updatedAt='2026-10-15T00:00:00Z',closedAt=None)
-    sql('scalengi',f"INSERT INTO case_models(org_id,process_id,revision,model) VALUES('{org}','{process_id}',1,{quote(encode(case_model))}); INSERT INTO business_cases(org_id,process_id,id,reference,model_revision,element_id,status,version,created_at,entered_at,updated_at) VALUES('{org}','{process_id}','{case_id}','CMD-RESTORE',1,'node-a','active',1,'2026-10-15T00:00:00Z','2026-10-15T00:00:00Z','2026-10-15T00:00:00Z'); INSERT INTO case_events(org_id,process_id,case_id,sequence,request_id,actor_id,kind,to_element_id,comment,deviated,occurred_at,fingerprint,response) VALUES('{org}','{process_id}','{case_id}',1,'{case_request_id}','{uid}','start','node-a','Ouverture avant sauvegarde',false,'2026-10-15T00:00:00Z','{'b'*64}',{quote(encode(case_response))});")
-    case_tables=['case_models','business_cases','case_events']
-    case_original={table:sql('scalengi',f"SELECT jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text) FROM {table} t WHERE org_id='{org}';") for table in case_tables}
     if with_telemetry:
         # Preserve actual historical samples, nullable lost metadata and closed associations through pg_dump.
         sql('scalengi', f"INSERT INTO telemetry_history_heads(org_id,last_sequence,observation_count) VALUES('{org}',2,2); INSERT INTO variable_observations(org_id,variable_id,event_id,sequence,value,quality,observed_at,definition_version,origin) VALUES('{org}','{variable_id}','{variable_event_id}',1,0,'uncertain','2026-10-13T12:00:00Z',3,'manual');")
@@ -131,49 +124,41 @@ try:
         assert restored == '1', (table, restored)
     assert sql('scalengi_restore_test', f"SET ROLE scalengi_app; BEGIN; SELECT set_config('app.user_id','{uid}',true); SELECT set_config('app.org_id','{org}',true); SELECT name FROM catalogs WHERE id='{cat}'; ROLLBACK;").splitlines()[-2] == 'Catalogue sauvegardé'
     assert sql('scalengi_restore_test', "SELECT count(*) FROM pg_class WHERE relname IN ('catalogs','categories','processes') AND relrowsecurity;") == '3'
-    assert sql('scalengi_restore_test', "SELECT count(*) FROM schema_migrations WHERE version IN ('001','002');") == '2'
+    # Version 1.0.0 starts from one baseline migration.
+    assert sql('scalengi_restore_test', "SELECT count(*) FROM schema_migrations WHERE version='001';") == '1'
     assert sql('scalengi_restore_test', f"SELECT jsonb_agg(to_jsonb(e) ORDER BY id) FROM modeling_elements e WHERE org_id='{org}';") == original
     assert sql('scalengi_restore_test', f"SELECT jsonb_agg(to_jsonb(c) ORDER BY revision) FROM modeling_commits c WHERE org_id='{org}';") == receipt
     assert sql('scalengi_restore_test', f"SELECT revision FROM modeling_documents WHERE org_id='{org}' AND id='{process_id}';") == '1'
     assert sql('scalengi_restore_test', f"SELECT package_version FROM modeling_documents WHERE org_id='{org}' AND id='{process_id}';") == '0.1.0-alpha.2'
-    assert sql('scalengi_restore_test', "SELECT count(*) FROM schema_migrations WHERE version='003';") == '1'
     assert sql('scalengi_restore_test', "SELECT count(*) FROM pg_class WHERE relname IN ('modeling_documents','modeling_elements','modeling_commits') AND relrowsecurity AND relforcerowsecurity;") == '3'
     assert sql('scalengi_restore_test', f"SET ROLE scalengi_app; BEGIN; SELECT set_config('app.org_id','{uuid.uuid4()}',true); SELECT count(*) FROM modeling_elements WHERE document_id='{process_id}'; ROLLBACK;").splitlines()[-2] == '0'
-    assert sql('scalengi_restore_test', "SELECT count(*) FROM schema_migrations WHERE version='004';") == '1'
-    assert sql('scalengi_restore_test', "SELECT count(*) FROM schema_migrations WHERE version='005';") == '1'
     assert sql('scalengi_restore_test', f"SELECT version FROM processes WHERE org_id='{org}' AND id='{process_id}';") == '7'
     assert sql('scalengi_restore_test', "SELECT count(*) FROM pg_class WHERE relname IN ('modeling_sessions','modeling_locks') AND relrowsecurity AND relforcerowsecurity;") == '2'
-    assert sql('scalengi_restore_test', "SELECT count(*) FROM schema_migrations WHERE version='006';") == '1'
     assert sql('scalengi_restore_test', "SELECT count(*) FROM pg_class WHERE relname IN ('process_permissions','process_imports') AND relrowsecurity AND relforcerowsecurity;") == '2'
     assert sql('scalengi_restore_test', f"SELECT permission FROM process_permissions WHERE org_id='{org}' AND id='{grant_id}';") == 'edit'
     assert sql('scalengi_restore_test', f"SELECT fingerprint FROM process_imports WHERE org_id='{org}' AND request_id='{import_id}';") == 'fixture-fingerprint'
     for table in ['process_permissions', 'process_imports']:
         assert sql('scalengi_restore_test', f"SET ROLE scalengi_app; BEGIN; SELECT set_config('app.org_id','{uuid.uuid4()}',true); SELECT count(*) FROM {table} WHERE process_id='{process_id}'; ROLLBACK;").splitlines()[-2] == '0'
     assert sql('scalengi_restore_test', f"SET ROLE scalengi_app; BEGIN; SELECT set_config('app.org_id','{org}',true); SELECT scalengi_can_read_process('{org}','{process_id}','{uid}'); ROLLBACK;").splitlines()[-2] == 't'
-    assert sql('scalengi_restore_test', "SELECT count(*) FROM schema_migrations WHERE version='007';") == '1'
     assert sql('scalengi_restore_test', f"SELECT jsonb_agg(to_jsonb(v) ORDER BY number) FROM process_versions v WHERE org_id='{org}';") == version_original
     assert sql('scalengi_restore_test', f"SELECT jsonb_agg(to_jsonb(e) ORDER BY sequence) FROM process_version_events e WHERE org_id='{org}';") == events_original
     assert sql('scalengi_restore_test', "SELECT count(*) FROM pg_class WHERE relname IN ('process_versions','process_version_events') AND relrowsecurity AND relforcerowsecurity;") == '2'
     for table in ['process_versions','process_version_events']:
         assert sql('scalengi_restore_test', f"SET ROLE scalengi_app; BEGIN; SELECT set_config('app.org_id','{uuid.uuid4()}',true); SELECT count(*) FROM {table} WHERE process_id='{process_id}'; ROLLBACK;").splitlines()[-2] == '0'
-    assert sql('scalengi_restore_test', "SELECT count(*) FROM schema_migrations WHERE version='008';") == '1'
     assert sql('scalengi_restore_test', f"SELECT jsonb_agg(to_jsonb(r)) FROM modeling_responsibilities r WHERE org_id='{org}';") == assignments_original
     assert sql('scalengi_restore_test', f"SELECT revision FROM modeling_responsibility_heads WHERE org_id='{org}' AND process_id='{process_id}';") == '3'
     assert sql('scalengi_restore_test', "SELECT count(*) FROM pg_class WHERE relname IN ('modeling_responsibilities','modeling_responsibility_heads') AND relrowsecurity AND relforcerowsecurity;") == '2'
     for table in ['modeling_responsibilities','modeling_responsibility_heads']:
         assert sql('scalengi_restore_test', f"SET ROLE scalengi_app; BEGIN; SELECT set_config('app.org_id','{uuid.uuid4()}',true); SELECT count(*) FROM {table} WHERE process_id='{process_id}'; ROLLBACK;").splitlines()[-2] == '0'
-    assert sql('scalengi_restore_test', "SELECT count(*) FROM schema_migrations WHERE version='009';") == '1'
     assert sql('scalengi_restore_test', f"SELECT jsonb_agg(to_jsonb(l)) FROM modeling_process_links l WHERE org_id='{org}';") == links_original
     assert sql('scalengi_restore_test', f"SELECT jsonb_agg(to_jsonb(r)) FROM process_version_restores r WHERE org_id='{org}';") == restores_original
     assert sql('scalengi_restore_test', f"SELECT revision FROM modeling_link_heads WHERE org_id='{org}' AND process_id='{process_id}';") == '4'
     assert sql('scalengi_restore_test', "SELECT count(*) FROM pg_class WHERE relname IN ('modeling_link_heads','modeling_process_links','process_version_restores') AND relrowsecurity AND relforcerowsecurity;") == '3'
     for table in ['modeling_link_heads','modeling_process_links','process_version_restores']:
         assert sql('scalengi_restore_test', f"SET ROLE scalengi_app; BEGIN; SELECT set_config('app.org_id','{uuid.uuid4()}',true); SELECT count(*) FROM {table} WHERE process_id='{process_id}'; ROLLBACK;").splitlines()[-2] == '0'
-    assert sql('scalengi_restore_test', "SELECT count(*) FROM schema_migrations WHERE version='010';") == '1'
     for table in paths_tables:
         assert sql('scalengi_restore_test', f"SELECT jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text) FROM {table} t WHERE org_id='{org}';") == paths_original[table]
-        assert sql('scalengi_restore_test', f"SET ROLE scalengi_app; BEGIN; SELECT set_config('app.org_id','{uuid.uuid4()}',true); SELECT count(*) FROM {table} WHERE process_id='{process_id}'; ROLLBACK;").splitlines()[-2] == '0'
-    assert sql('scalengi_restore_test', "SELECT count(*) FROM schema_migrations WHERE version='011';") == '1'
+        assert sql('scalengi_restore_test', f"SET ROLE scalengi_app; BEGIN; SELECT set_config('app.org_id','{uuid.uuid4()}',true); SELECT count(*) FROM {table} WHERE org_id='{org}'; ROLLBACK;").splitlines()[-2] == '0'
     for table in inventory_tables:
         assert sql('scalengi_restore_test',f"SELECT jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text) FROM {table} t WHERE org_id='{org}';") == inventory_original[table]
         assert sql('scalengi_restore_test',f"SET ROLE scalengi_app; BEGIN; SELECT set_config('app.org_id','{uuid.uuid4()}',true); SELECT set_config('app.user_id','{uid}',true); SELECT count(*) FROM {table}; ROLLBACK;").splitlines()[-2] == '0'
@@ -200,11 +185,6 @@ try:
         for table in ingestion_tables:
             assert sql('scalengi_restore_test',f"SELECT jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text) FROM {table} t WHERE org_id='{org}';")==ingestion_original[table]
             assert sql('scalengi_restore_test',f"SET ROLE scalengi_app; BEGIN; SELECT set_config('app.org_id','{uuid.uuid4()}',true); SELECT set_config('app.user_id','{uid}',true); SELECT count(*) FROM {table}; ROLLBACK;").splitlines()[-2]=='0'
-    assert sql('scalengi_restore_test',"SELECT count(*) FROM schema_migrations WHERE version='015';")=='1'
-    assert sql('scalengi_restore_test',"SELECT count(*) FROM pg_class WHERE relname IN ('case_models','business_cases','case_events') AND relrowsecurity AND relforcerowsecurity;")=='3'
-    for table in case_tables:
-        assert sql('scalengi_restore_test',f"SELECT jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text) FROM {table} t WHERE org_id='{org}';")==case_original[table]
-        assert sql('scalengi_restore_test',f"SET ROLE scalengi_app; BEGIN; SELECT set_config('app.org_id','{uuid.uuid4()}',true); SELECT set_config('app.user_id','{uid}',true); SELECT count(*) FROM {table}; ROLLBACK;").splitlines()[-2]=='0'
     if with_telemetry:
         sql('scalengi_restore_test',Path('services/core-api/tools/invalidate-ingestion-after-restore.sql').read_text())
         assert sql('scalengi_restore_test',f"SELECT count(*) FROM telemetry_ingestion_keys WHERE id='{ingestion_key}' AND revoked_at IS NOT NULL AND version=2 AND token_hash='{key_hash}';")=='1'
@@ -220,7 +200,6 @@ try:
     assert sql('scalengi_restore_test', f"SELECT count(*) FROM modeling_sessions WHERE document_id='{process_id}' AND expires_at>clock_timestamp();") == '0'
     assert sql('scalengi_restore_test', f"SELECT count(*) FROM modeling_locks WHERE document_id='{process_id}' AND expires_at>clock_timestamp();") == '0'
     assert sql('scalengi_restore_test', f"SET ROLE scalengi_app; BEGIN; SELECT set_config('app.org_id','{uuid.uuid4()}',true); SELECT count(*) FROM modeling_sessions WHERE document_id='{process_id}'; ROLLBACK;").splitlines()[-2] == '0'
-    assert sql('scalengi_restore_test',"SELECT count(*) FROM schema_migrations WHERE version='016';")=='1'
     assert sql('scalengi_restore_test',"SELECT count(*) FROM pg_class WHERE relname IN ('feedback_threads','feedback_messages','feedback_votes','feedback_requests') AND relrowsecurity AND relforcerowsecurity;")=='4'
     for table in feedback_tables:
         assert sql('scalengi_restore_test',f"SELECT jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text) FROM {table} t WHERE org_id='{org}';")==feedback_original[table],table
@@ -229,12 +208,12 @@ try:
     # The responsibility mode is an organization setting restored with it.
     assert sql('scalengi_restore_test', f"SELECT responsibility_mode FROM organizations WHERE id='{org}';")=='functions'
     assert sql('scalengi_restore_test', f"SELECT tool_name||':'||logo_type||':'||encode(logo,'base64') FROM organization_branding WHERE org_id='{org}';")=='Atlas:image/png:iVBORw0KGgo='
-    print('Backup/restore verified: Core IDs, documents, versions, permissions, links, inventories, reports, cases, feedback and invalidation of restored sessions/public shares; forced RLS in an isolated database')
+    print('Backup/restore verified: Core IDs, documents, versions, permissions, links, inventories, reports, feedback and invalidation of restored sessions/public shares; forced RLS in an isolated database')
     if with_telemetry:
         print('Telemetry restore verified: observations, bindings, producer receipts and revocation, archive invalidation')
 finally:
     sql('postgres', 'DROP DATABASE IF EXISTS scalengi_restore_test;')
-    for table in ['organization_branding','case_models','telemetry_ingestion_receipts','telemetry_ingestion_scopes','telemetry_ingestion_key_usage','telemetry_ingestion_usage','telemetry_ingestion_keys','variable_current','variable_definitions','saved_reports','inventory_relations','inventory_relation_types','inventory_objects','inventory_definitions','process_public_shares','process_review_decisions','process_reviews','category_validation','catalog_validation','process_version_restores', 'modeling_process_links', 'modeling_link_heads', 'modeling_responsibilities', 'modeling_responsibility_heads', 'process_version_events', 'process_versions', 'audit_events', 'favorites', 'processes', 'catalog_permissions', 'categories', 'catalogs', 'role_members', 'business_roles', 'memberships', 'organizations']:
+    for table in ['organization_branding','telemetry_ingestion_receipts','telemetry_ingestion_scopes','telemetry_ingestion_key_usage','telemetry_ingestion_usage','telemetry_ingestion_keys','variable_current','variable_definitions','saved_reports','inventory_relations','inventory_relation_types','inventory_objects','inventory_definitions','process_public_shares','process_review_decisions','process_reviews','category_validation','catalog_validation','process_version_restores', 'modeling_process_links', 'modeling_link_heads', 'modeling_responsibilities', 'modeling_responsibility_heads', 'process_version_events', 'process_versions', 'audit_events', 'favorites', 'processes', 'catalog_permissions', 'categories', 'catalogs', 'role_members', 'business_roles', 'memberships', 'organizations']:
         if not with_telemetry and (table.startswith('telemetry_') or table.startswith('variable_')):
             continue
         sql('scalengi', f"DELETE FROM {table} WHERE {('id' if table == 'organizations' else 'org_id')}='{org}';")
