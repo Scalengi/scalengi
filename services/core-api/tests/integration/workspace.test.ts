@@ -1251,7 +1251,7 @@ it("paginates literal process searches without leaking foreign catalogs or perso
   } finally {
     revoked.add(member.user.id);
   }
-}, 20_000);
+}, 60_000);
 
 it("rolls back account synchronization when the server projection violates its response contract", async () => {
   const previous = await admin.query(

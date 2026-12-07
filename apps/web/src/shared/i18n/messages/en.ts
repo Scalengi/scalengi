@@ -14,8 +14,8 @@ export const en: Messages = {
     ssoProvisioning: {
       title: "Accounts created by single sign-on",
       hint: "An account created at its first single sign-on joins this organization with this access role. A removed member never comes back by itself.",
-      elsewhere:
-        "New accounts currently join another organization. Saving here makes them join this one.",
+      elsewhere: "New accounts currently join another organization.",
+      choose: "Make them join this organization",
       role: "Default access role",
       save: "Save",
     },

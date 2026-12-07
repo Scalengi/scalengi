@@ -483,7 +483,7 @@ it("sums up the demonstration in one event", async () => {
   const summary = await last("organization.demo.installed", undefined, demo);
   expect(summary["processes"]).toBeGreaterThan(0);
   expect(summary["functions"]).toBeGreaterThan(0);
-});
+}, 30_000);
 
 it("records sensitive refusals apart from the refused change", async () => {
   // The delegate manages members but may not hand out rights they do not hold.

@@ -152,12 +152,16 @@ export function EditableCell({
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const control = useRef<HTMLInputElement & HTMLSelectElement>(null);
+  // After a conflict, the version the person has now seen: validating again saves
+  // over it even before the reloaded list reaches this cell.
+  const seen = useRef<number | null>(null);
   const editable = editableInline(field);
   if (!editable) return <CellValue field={field} item={item} titles={titles} />;
   const start = () => {
     const value = item.values[field.key];
     setDraft(value === null || value === undefined ? "" : String(value));
     setFailure(null);
+    seen.current = null;
     setEditing(true);
   };
   const cancel = () => {
@@ -182,12 +186,13 @@ export function EditableCell({
       return;
     setBusy(true);
     setFailure(null);
+    let stored: InventoryObject | null = null;
     try {
-      const stored = await api.request(
+      stored = await api.request(
         `/api/v1/inventories/${inventoryId}/objects/${item.id}`,
         inventoryObjectSchema,
       );
-      if (stored.version !== item.version)
+      if (stored.version !== (seen.current ?? item.version))
         throw new ApiError("INVENTORY_VERSION_CONFLICT", 409);
       const saved = await api.request(
         `/api/v1/inventories/${inventoryId}/objects/${item.id}`,
@@ -207,6 +212,7 @@ export function EditableCell({
         error instanceof ApiError &&
         error.code === "INVENTORY_VERSION_CONFLICT"
       ) {
+        if (stored) seen.current = stored.version;
         onConflict();
         refused(t("inventory.list.cellConflict"));
       } else refused(errorMessage(error));

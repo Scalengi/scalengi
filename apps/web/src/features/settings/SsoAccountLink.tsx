@@ -5,14 +5,15 @@ import {
 } from "@scalengi/contracts";
 import type { ApiClient } from "../../shared/api.js";
 import { useMutation, useResource } from "../../shared/use-resource.js";
-import { Field } from "../../shared/ui.js";
-import {
-  SettingsCard,
-  SettingsForm,
-} from "../../shared/settings-page/SettingsPage.js";
+import { Button, ErrorNotice, Field } from "../../shared/ui.js";
+import { SettingsCard } from "../../shared/settings-page/SettingsPage.js";
 import { useI18n } from "../../shared/i18n/public.js";
 
-/** Link only the current account, after local reauthentication and a full IdP flow. */
+/**
+ * Link only the current account, after local reauthentication and a full IdP flow.
+ * Linking is an action, not a setting: it has its own button and stays out of the
+ * page's shared save bar.
+ */
 export function SsoAccountLink({ api }: { api: ApiClient }) {
   const { t } = useI18n();
   const [password, setPassword] = useState("");
@@ -31,12 +32,7 @@ export function SsoAccountLink({ api }: { api: ApiClient }) {
       title={t("authentication.linkTitle")}
       description={t("authentication.linkHint")}
     >
-      <SettingsForm
-        busy={mutation.busy}
-        error={mutation.error}
-        dirty={password !== ""}
-        onReset={() => setPassword("")}
-        label={t("authentication.linkAction")}
+      <form
         onSubmit={(event) => {
           event.preventDefault();
           void mutation.run(async () => {
@@ -53,18 +49,30 @@ export function SsoAccountLink({ api }: { api: ApiClient }) {
           });
         }}
       >
-        <Field label={t("authentication.currentPassword")}>
-          <input
-            type="password"
-            name="ssoCurrentPassword"
-            value={password}
-            autoComplete="current-password"
-            required
-            maxLength={128}
-            onChange={(event) => setPassword(event.target.value)}
-          />
-        </Field>
-      </SettingsForm>
+        <fieldset disabled={mutation.busy}>
+          <Field label={t("authentication.currentPassword")}>
+            <input
+              type="password"
+              name="ssoCurrentPassword"
+              value={password}
+              autoComplete="current-password"
+              required
+              maxLength={128}
+              onChange={(event) => setPassword(event.target.value)}
+            />
+          </Field>
+        </fieldset>
+        {mutation.error != null && <ErrorNotice error={mutation.error} />}
+        <div className="save-bar">
+          <Button
+            type="submit"
+            className="primary"
+            disabled={mutation.busy || password === ""}
+          >
+            {t("authentication.linkAction")}
+          </Button>
+        </div>
+      </form>
     </SettingsCard>
   );
 }

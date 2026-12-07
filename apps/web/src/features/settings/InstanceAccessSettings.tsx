@@ -141,34 +141,44 @@ export function SsoProvisioning({ api }: { api: ApiClient }) {
   const saved =
     (settings.current ? settings.accessRoleId : null) ?? viewer?.id ?? "";
   const value = choice ?? saved;
+  const choose = (role: string) =>
+    mutation.run(async () => {
+      await api.request(
+        "/api/v1/instance/sso-provisioning",
+        ssoProvisioningSchema,
+        {
+          method: "PUT",
+          body: { accessRoleId: role === viewer?.id ? null : role },
+        },
+      );
+      setChoice(null);
+    });
+  // Choosing this organization is a deliberate action: the page's shared Save never
+  // moves where new accounts land.
   return (
     <SettingsCard
       id="sso-provisioning"
       title={t("authentication.ssoProvisioning.title")}
       description={t("authentication.ssoProvisioning.hint")}
     >
-      {!settings.current && settings.organizationId !== null && (
-        <p className="muted">{t("authentication.ssoProvisioning.elsewhere")}</p>
+      {!settings.current && (
+        <p className="muted">
+          {settings.organizationId !== null &&
+            `${t("authentication.ssoProvisioning.elsewhere")} `}
+          <Button disabled={mutation.busy} onClick={() => void choose(value)}>
+            {t("authentication.ssoProvisioning.choose")}
+          </Button>
+        </p>
       )}
       <SettingsForm
         busy={mutation.busy}
         error={mutation.error}
-        dirty={value !== saved || !settings.current}
+        dirty={value !== saved}
         onReset={() => setChoice(null)}
         label={t("authentication.ssoProvisioning.save")}
         onSubmit={(event) => {
           event.preventDefault();
-          void mutation.run(async () => {
-            await api.request(
-              "/api/v1/instance/sso-provisioning",
-              ssoProvisioningSchema,
-              {
-                method: "PUT",
-                body: { accessRoleId: value === viewer?.id ? null : value },
-              },
-            );
-            setChoice(null);
-          });
+          void choose(value);
         }}
       >
         <Field label={t("authentication.ssoProvisioning.role")}>

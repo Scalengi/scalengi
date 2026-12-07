@@ -1227,8 +1227,11 @@ it("filters process shares before totals and pagination in a 1000-process catalo
   const detail = await request(reader, `/catalogs/${c}`);
   expect(detail.json().catalog.processCount).toBe(1);
   expect(detail.json().processes).toHaveLength(1);
-  expect(performance.now() - started).toBeLessThan(5000);
-});
+  // Three requests over 1000 diagrams: about 2.5 s on a laptop with a debug build,
+  // three to five times that on a shared CI runner. The bound catches a regression to a
+  // per-row cost, not runner speed.
+  expect(performance.now() - started).toBeLessThan(20000);
+}, 60000);
 
 it("refuses imports without CSRF and bounds the HTTP body before creating resources", async () => {
   const c = (

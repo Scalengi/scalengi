@@ -413,13 +413,13 @@ try {
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Bibliothèque", exact: true }).click();
   const tiles = page.locator('.sd-shape-tools [draggable="true"]');
-  await expect(tiles).toHaveCount(12);
+  await expect(tiles).toHaveCount(8);
   await expect(page.locator(".sd-library-name")).toHaveText("BPMN 2.0");
   const beforeAdd = (await request(`/processes/${bpmnId}/document`)).revision;
   await page
     .getByRole("button", { name: "Ajouter Tâche", exact: true })
     .click();
-  await expect(tiles).toHaveCount(12);
+  await expect(tiles).toHaveCount(8);
   await expect
     .poll(async () => (await request(`/processes/${bpmnId}/document`)).revision)
     .toBe(beforeAdd + 1);

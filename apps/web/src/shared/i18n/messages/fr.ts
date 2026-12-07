@@ -17,7 +17,8 @@ export const fr = {
       title: "Comptes créés par le SSO",
       hint: "Un compte créé à sa première connexion SSO rejoint cette organisation avec ce rôle d’accès. Un membre retiré ne revient jamais seul.",
       elsewhere:
-        "Les nouveaux comptes rejoignent aujourd’hui une autre organisation. Enregistrer ici les fera rejoindre celle-ci.",
+        "Les nouveaux comptes rejoignent aujourd’hui une autre organisation.",
+      choose: "Faire rejoindre cette organisation",
       role: "Rôle d’accès par défaut",
       save: "Enregistrer",
     },

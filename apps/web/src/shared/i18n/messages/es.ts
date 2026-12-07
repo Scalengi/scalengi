@@ -14,8 +14,8 @@ export const es: Messages = {
     ssoProvisioning: {
       title: "Cuentas creadas por SSO",
       hint: "Una cuenta creada en su primer inicio de sesión SSO se une a esta organización con este rol de acceso. Un miembro retirado nunca vuelve por sí solo.",
-      elsewhere:
-        "Las cuentas nuevas se unen hoy a otra organización. Guardar aquí hará que se unan a esta.",
+      elsewhere: "Las cuentas nuevas se unen hoy a otra organización.",
+      choose: "Hacer que se unan a esta organización",
       role: "Rol de acceso por defecto",
       save: "Guardar",
     },

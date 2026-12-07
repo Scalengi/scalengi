@@ -24,7 +24,10 @@ HAS_TELEMETRY = Path('services/extensions/telemetry/Cargo.toml').is_file()
 CORE_BINARY = 'services/core-api/target/debug/scalengi-core-api'
 FULL_BINARY = 'services/extensions/telemetry/target/debug/scalengi-full-api'
 TELEMETRY_BINARY = 'services/extensions/telemetry/target/debug/scalengi-telemetry'
-VITEST = ['pnpm', '--filter', '@scalengi/core-api', 'exec', 'vitest', 'run', '--maxWorkers=2']
+VITEST = ['pnpm', '--filter', '@scalengi/core-api', 'exec', 'vitest', 'run', '--maxWorkers=2',
+          # Integration tests hit a real server and database: shared CI runners are
+          # three to five times slower than a laptop.
+          '--testTimeout=30000']
 
 # Feature checks run alone, with what each proves. They run the base platform (no Telemetry).
 BROWSER = {

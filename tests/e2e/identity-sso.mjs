@@ -264,6 +264,19 @@ try {
     metamodel: "empty",
     locale: "fr",
   });
+  // A first SSO account joins the organization chosen for it, as a viewer. The shared
+  // test database may hold a choice from another check: this one lands accounts in a
+  // second organization, so the cross-tenant checks below see no access to the first.
+  const landing = await mutation(admin, owner, "/api/v1/organizations", {
+    name: `${marker} bis`,
+    metamodel: "empty",
+    locale: "fr",
+  });
+  const landed = await admin.put("/api/v1/instance/sso-provisioning", {
+    data: { accessRoleId: null },
+    headers: headers(owner, landing.id),
+  });
+  assert.equal(landed.status(), 200, "SSO landing organization");
   const catalog = await mutation(
     admin,
     owner,
@@ -479,10 +492,10 @@ try {
     await memberBrowser.request.get(`${origin}/api/v1/workspace`)
   ).json();
   assert.equal(member.user.email, memberEmail);
-  assert.equal(
-    member.organizations.length,
-    0,
-    "SSO must not grant organization access",
+  assert.deepEqual(
+    member.organizations.map((organization) => organization.id),
+    [landing.id],
+    "SSO grants only the chosen organization",
   );
   assert.equal(
     (
@@ -507,13 +520,16 @@ try {
     ).status(),
     403,
   );
-  const ownOrg = await mutation(
-    memberBrowser.request,
-    member,
-    `${origin}/api/v1/organizations`,
-    { name: "Organisation du membre", metamodel: "empty" },
+  // Only instance administrators create organizations.
+  assert.equal(
+    (
+      await memberBrowser.request.post(`${origin}/api/v1/organizations`, {
+        data: { name: "Organisation du membre", metamodel: "empty" },
+        headers: headers(member),
+      })
+    ).status(),
+    403,
   );
-  assert(ownOrg.id);
   assert.equal(
     (
       await memberBrowser.request.get(`${origin}/api/admin/settings/oidc`, {
