@@ -1,0 +1,210 @@
+@scope ([data-scalengi-ui]) to ([data-scalengi-package]) {
+  /* AdminPageLayout, AdminToolbar et AdminSplitView de Scalengi : liste et détail intégrés. */
+  .admin-page {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow: hidden;
+  }
+  .admin-page > .page-heading {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--line);
+    background: color-mix(in srgb, var(--secondary) 30%, var(--bg));
+    margin: 0;
+    min-height: 68px;
+  }
+  /* One bar for title, count, tools and creation (shared by the catalog and
+     metamodel administration). */
+  .admin-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  .admin-bar-title {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    min-width: 0;
+    margin-right: auto;
+  }
+  .admin-bar-title > h1 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: -0.3px;
+  }
+  .admin-bar-title > span {
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .admin-bar > .search-control {
+    flex: 0 1 320px;
+    min-width: 200px;
+  }
+  .admin-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  .search-control {
+    display: flex;
+    align-items: center;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding-left: 12px;
+    color: var(--muted);
+    max-width: 440px;
+    width: 100%;
+    background: var(--bg);
+  }
+  .search-control > input {
+    border: 0 !important;
+    min-width: 0;
+    padding-left: 8px !important;
+    background: transparent !important;
+  }
+  .search-control > button {
+    border: 0;
+    background: transparent;
+    min-height: 30px;
+    padding: 5px;
+  }
+  /* In the catalog's panel the library description goes under the tiles. */
+  .catalog-panel .library-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .catalog-table-wrap {
+    overflow: auto;
+  }
+  .data-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    font-size: 13px;
+  }
+  .data-table th {
+    position: sticky;
+    top: 0;
+    height: 40px;
+    background: var(--secondary);
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.7px;
+    text-transform: uppercase;
+    z-index: 1;
+  }
+  .data-table th,
+  .data-table td {
+    padding: 8px 24px;
+    border-bottom: 1px solid var(--line);
+  }
+  .data-table tbody tr:hover,
+  .data-table .selected {
+    background: color-mix(in srgb, var(--secondary) 50%, var(--bg));
+  }
+  .catalog-row-name {
+    display: inline-flex;
+    justify-content: flex-start;
+    gap: 10px;
+    min-height: 42px;
+    text-align: left;
+    background: transparent !important;
+    border: 0 !important;
+    color: var(--text) !important;
+    padding: 0;
+  }
+  .catalog-row-name svg {
+    width: 18px;
+    height: 18px;
+    color: var(--muted);
+  }
+  .catalog-row-name strong {
+    display: block;
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .catalog-row-name small {
+    display: block;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-top: 4px;
+    color: var(--accent);
+  }
+  .table-description {
+    font-size: 12px;
+    color: var(--muted);
+    max-width: 350px;
+  }
+  .table-actions {
+    text-align: right;
+    width: 90px;
+  }
+  .icon-button {
+    padding: 5px;
+    min-height: 28px;
+    width: 28px;
+  }
+  /* The actions of a settings row stay on its line, as compact icons. */
+  .row-actions {
+    display: flex;
+    flex: none;
+    gap: 2px;
+  }
+  .row-actions .icon-button[aria-pressed="true"] {
+    color: var(--accent);
+    background: var(--tint);
+  }
+  .split-handle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 12px;
+    border-block: 1px solid var(--line);
+    background: var(--secondary);
+    cursor: row-resize;
+    touch-action: none;
+  }
+  .split-handle > span {
+    width: 28px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--muted);
+  }
+  .catalog-settings {
+    padding: 16px 24px 24px;
+  }
+  .catalog-settings > .tabs {
+    margin-bottom: 16px;
+  }
+  .catalog-settings > form,
+  .catalog-settings > .resource-list {
+    max-width: 896px;
+    margin-inline: auto;
+  }
+  .catalog-settings > p {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .inspector-readonly {
+    padding: 24px;
+  }
+  /* The actions of a catalogue list row (+ and the record "⋯"). */
+  .catalog-tree-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
+  .catalog-tree-record {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+}

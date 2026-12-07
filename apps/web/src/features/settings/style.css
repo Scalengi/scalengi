@@ -1,0 +1,893 @@
+@scope ([data-scalengi-ui]) to ([data-scalengi-package]) {
+  /* Tool settings and administration use the whole width of the screen. */
+  .settings-page.tool-settings {
+    max-width: none;
+    padding: 20px 24px;
+    min-height: 100%;
+  }
+  /* The area's one line, then its tabs. */
+  .settings-area-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 12px;
+    margin-bottom: 12px;
+  }
+  .settings-area-heading > h1 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 600;
+  }
+  .settings-area-heading > span {
+    font-size: 12px;
+  }
+  .tool-settings > .tabs {
+    margin-bottom: 12px;
+  }
+  .authentication-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 20px;
+    margin: 16px 0;
+  }
+  .authentication-advanced {
+    margin: 12px 0;
+  }
+  .authentication-advanced > summary {
+    cursor: pointer;
+    font-weight: 600;
+    margin-bottom: 8px;
+  }
+  @media (max-width: 680px) {
+    .authentication-fields {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  .tool-settings > .tabs {
+    display: flex;
+    width: fit-content;
+    max-width: 100%;
+  }
+  .tool-settings .settings-content {
+    min-width: 0;
+    margin-top: 0;
+  }
+  .tool-settings .settings-content > .admin-page {
+    height: max(560px, calc(100dvh - 150px));
+    border: 1px solid var(--line);
+    border-radius: 6px;
+  }
+  .module-settings-list {
+    margin-top: 16px;
+  }
+  .responsibility-mode-options {
+    min-width: 0;
+    border: 0;
+    margin: 0;
+    padding: 0;
+  }
+  .module-settings-status {
+    min-width: 65px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .access-cap {
+    margin: 0 0 12px;
+    font-size: 12px;
+  }
+  /* Access roles: role list, role sheet with levels, compare matrix. */
+  .access-body {
+    padding-top: 12px;
+  }
+  .access-body > * {
+    max-width: none;
+  }
+  .access-rename {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .access-rename > input {
+    flex: 1 1 200px;
+  }
+  .access-layout {
+    display: grid;
+    grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+    margin-top: 8px;
+  }
+  .access-layout > .field {
+    display: none;
+  }
+  .access-role-list {
+    display: grid;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .access-role-list button {
+    display: grid;
+    gap: 2px;
+    width: 100%;
+    min-height: 0;
+    padding: 10px 12px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    justify-content: stretch;
+  }
+  .access-role-list button:hover {
+    background: var(--secondary);
+  }
+  .access-role-list button[aria-current="true"] {
+    border-color: var(--line);
+    background: var(--secondary);
+  }
+  .access-role-list small {
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .access-role-summary {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .access-role-name {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    font-weight: 600;
+  }
+  .access-sheet {
+    min-width: 0;
+    padding: 16px 18px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+  .access-sheet > header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .access-sheet h3 {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    font-size: 17px;
+  }
+  .access-families {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .access-family-item {
+    padding: 12px 0;
+    border-top: 1px solid var(--line);
+  }
+  .access-family-item:first-child {
+    border-top: 0;
+  }
+  .access-family-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+  }
+  .access-family-row > strong {
+    min-width: 120px;
+    margin-right: auto;
+    font-size: 14px;
+  }
+  .access-levels {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+  .access-levels button {
+    min-height: 28px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .access-levels button[aria-checked="true"] {
+    background: var(--accent);
+    color: var(--primary-foreground);
+  }
+  .access-levels button:disabled {
+    opacity: 0.45;
+  }
+  .access-levels button[aria-checked="true"]:disabled {
+    opacity: 0.7;
+  }
+  .access-detail-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px 6px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .access-permissions {
+    display: grid;
+    gap: 6px;
+    margin: 10px 0 0;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--secondary);
+    list-style: none;
+  }
+  .access-permissions label {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    font-size: 13px;
+  }
+  .access-permissions label > span {
+    display: grid;
+  }
+  .access-permissions small {
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .access-compare .settings-table-wrap {
+    overflow-x: auto;
+  }
+  .access-matrix th,
+  .access-matrix td {
+    padding: 8px 10px;
+    font-size: 13px;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .access-matrix th[scope="row"],
+  .access-matrix thead th:first-child {
+    text-align: left;
+  }
+  .access-matrix td[data-level="none"] {
+    color: var(--muted);
+  }
+  .access-matrix td[data-level="manage"] {
+    font-weight: 600;
+  }
+  .access-save {
+    position: sticky;
+    bottom: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 12px;
+    padding: 10px 0;
+    background: var(--surface);
+  }
+  .access-save p {
+    margin: 0 auto 0 0;
+    font-size: 12px;
+  }
+  .settings-list tr.row-inactive .cell-person {
+    opacity: 0.6;
+  }
+  .function-choices {
+    display: grid;
+    gap: 6px;
+    max-height: 280px;
+    margin: 0;
+    padding: 0;
+    overflow: auto;
+    list-style: none;
+  }
+  .function-choices label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+  }
+  /* Business functions in their hierarchy. */
+  .function-tree {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+  }
+  .function-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .function-chips .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding-right: 2px;
+  }
+  .function-chips .icon-button {
+    width: 18px;
+    height: 18px;
+    min-height: 18px;
+    padding: 0;
+  }
+  .function-chips .cell-empty {
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .function-search {
+    width: 100%;
+    min-height: 32px;
+    font-size: 13px;
+  }
+  .function-tree .function-choices {
+    gap: 2px;
+  }
+  .function-row {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+  .function-row label {
+    flex: 1;
+    min-width: 0;
+  }
+  .function-fold {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    min-height: 22px;
+    padding: 0;
+  }
+  /* Business functions as a tree with drag and drop. */
+  .function-list {
+    display: grid;
+    gap: 8px;
+  }
+  .function-cell {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+  }
+  .function-root-zone {
+    padding: 8px 12px;
+    border: 1px dashed var(--line);
+    border-radius: 8px;
+    font-size: 12px;
+  }
+  .function-root-zone[data-drop-over] {
+    border-color: var(--accent);
+    background: var(--tint);
+    color: var(--text);
+  }
+  .function-list .row-actions {
+    display: inline-flex;
+    gap: 2px;
+  }
+  .function-list .row-actions .icon-button {
+    width: 28px;
+    height: 28px;
+    min-height: 28px;
+    padding: 0;
+  }
+  .account-fields {
+    display: grid;
+    gap: 10px;
+    margin: 0 0 14px;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+  .account-fields legend {
+    padding: 0 4px;
+    font-weight: 600;
+  }
+  .account-fields > p {
+    margin: 0;
+    font-size: 12px;
+  }
+  .account-fields .choices {
+    display: grid;
+    gap: 6px;
+    font-size: 13px;
+  }
+  .account-fields .choices label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .password-entry,
+  .temporary-password {
+    display: flex;
+    gap: 8px;
+  }
+  .password-entry input,
+  .temporary-password input {
+    flex: 1;
+    min-width: 0;
+    font-family: ui-monospace, monospace;
+  }
+  .temporary-password-notice {
+    display: grid;
+    gap: 6px;
+  }
+  .temporary-password-notice > p {
+    margin: 0;
+    font-size: 12px;
+  }
+  .danger-text {
+    color: var(--danger);
+  }
+  .checkbox-field {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    margin-bottom: 14px;
+    font-size: 13px;
+  }
+  .checkbox-field small {
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .language-choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    margin: 0 0 16px;
+    padding: 0;
+    border: 0;
+  }
+  .language-choices legend {
+    width: 100%;
+    margin-bottom: 6px;
+    padding: 0;
+    font-size: 12px;
+    font-weight: 500;
+  }
+  .language-choices label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+  }
+  .metamodel-settings {
+    min-width: 0;
+  }
+  /* Metamodel administration: the common bar, the views after the title. */
+  .metamodel-settings .admin-bar-title {
+    margin-right: 0;
+  }
+  .metamodel-settings .admin-bar > .tabs {
+    max-width: 100%;
+    margin: 0 auto 0 0;
+    overflow-x: auto;
+  }
+  .metamodel-settings .admin-bar > .tabs button {
+    white-space: nowrap;
+  }
+  .metamodel-settings .admin-bar > .notice {
+    flex-basis: 100%;
+    margin: 0;
+  }
+  .metamodel-transfer {
+    display: inline-flex;
+    gap: 8px;
+  }
+  .metamodel-transfer .inventory-import {
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+  }
+  .metamodel-proposal {
+    margin: 12px 16px 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    font-size: 12px;
+  }
+  .metamodel-proposal > span {
+    flex: 1;
+    min-width: 160px;
+  }
+  .metamodel-settings .list-with-detail-main {
+    container-type: inline-size;
+  }
+  .settings-metamodel-canvas {
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+  }
+  /* Type panel: one 16px inset for every tab, form and table. */
+  .metamodel-panel .detail-panel-header {
+    min-height: 61px;
+  }
+  .metamodel-panel .detail-panel-body {
+    padding: 16px;
+  }
+  .metamodel-panel .detail-panel-body .notice {
+    margin: 0 0 12px;
+  }
+  .metamodel-panel-subtitle {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 400;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .metamodel-panel-tabs {
+    flex-wrap: nowrap;
+    max-width: 100%;
+    margin: 0 0 16px;
+    overflow-x: auto;
+  }
+  .metamodel-panel-tabs button {
+    white-space: nowrap;
+  }
+  .metamodel-panel-tabs small {
+    margin-left: 4px;
+    color: var(--muted);
+  }
+  .metamodel-facts {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 10px 16px;
+    margin: 0;
+    font-size: 13px;
+  }
+  .metamodel-facts dt {
+    color: var(--muted);
+  }
+  .metamodel-facts dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .metamodel-panel-table {
+    width: 100%;
+  }
+  .metamodel-panel h3 {
+    margin: 20px 0 8px;
+    font-size: 13px;
+  }
+  .metamodel-panel-tabs + h3 {
+    margin-top: 0;
+  }
+  .metamodel-relation-list {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 13px;
+  }
+  .metamodel-relation-list li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .metamodel-relation-list small {
+    margin-left: auto;
+    color: var(--muted);
+  }
+  .metamodel-type-color {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+  }
+  /* Access tab: the switch, the grant form on two columns, then the grants. */
+  .metamodel-panel .inventory-access {
+    display: grid;
+    gap: 12px;
+  }
+  .metamodel-panel .inventory-access > p {
+    margin: 0;
+  }
+  .metamodel-panel .inventory-access .module-settings-row {
+    padding: 0 0 12px;
+  }
+  .metamodel-panel .modeling-access-form fieldset {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 12px;
+  }
+  .metamodel-panel .modeling-access-form .field {
+    margin: 0;
+  }
+  .metamodel-panel .modeling-access-form .form-actions,
+  .metamodel-panel .modeling-access-form .notice {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+  .metamodel-panel .modeling-access-form .form-actions {
+    padding-top: 0;
+    border-top: 0;
+  }
+  .metamodel-panel .modeling-grants {
+    margin: 0;
+    padding: 0;
+    border-top: 1px solid var(--line);
+    list-style: none;
+  }
+  .metamodel-panel .modeling-grants li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line);
+    font-size: 13px;
+  }
+  /* Type form: the panel holds the title, the actions stay in view at the bottom. */
+  .definition-form h3 {
+    margin: 24px 0 4px;
+    font-size: 13px;
+  }
+  .definition-form h3 + p {
+    margin: 0 0 12px;
+  }
+  .definition-form .attribute-grid-head {
+    padding: 0;
+  }
+  .definition-form .field input.definition-color[type="color"] {
+    justify-self: start;
+    width: 64px;
+    height: 32px;
+    padding: 2px;
+    cursor: pointer;
+  }
+  .metamodel-form-panel form .form-actions {
+    position: sticky;
+    bottom: -16px;
+    z-index: 1;
+    margin: 20px -16px -16px;
+    padding: 12px 16px;
+    background: var(--surface);
+  }
+  .metamodel-type-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 500;
+  }
+  /* Layer panel: the types of the layer, one checkbox each. */
+  .metamodel-layer-types {
+    min-width: 0;
+    margin: 4px 0 0;
+    padding: 0;
+    border: 0;
+  }
+  .metamodel-layer-types > legend {
+    margin-bottom: 4px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .metamodel-layer-types > p {
+    margin: 0 0 8px;
+    font-size: 12px;
+  }
+  .metamodel-layer-types ul {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+  }
+  .metamodel-layer-types li + li {
+    border-top: 1px solid var(--line);
+  }
+  .metamodel-layer-types label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 10px;
+    font-size: 13px;
+  }
+  .metamodel-layer-types label > span {
+    flex: 1;
+    min-width: 0;
+  }
+  .metamodel-layer-types small {
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  /* Audit trail: the facts of one event, long values wrapping in the panel. */
+  .audit-facts {
+    display: grid;
+    grid-template-columns: minmax(96px, max-content) minmax(0, 1fr);
+    gap: 8px 16px;
+    margin: 0 16px 16px;
+    font-size: 13px;
+  }
+  .audit-facts dt {
+    color: var(--muted);
+  }
+  .audit-facts dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .audit-facts code {
+    font-size: 12px;
+  }
+  .audit-panel h3 {
+    margin: 16px 16px 8px;
+    font-size: 13px;
+  }
+  .audit-no-origin {
+    margin: 0 16px 16px;
+  }
+  .audit-retention input[type="number"] {
+    max-width: 160px;
+  }
+  @media (max-width: 650px) {
+    .tool-settings > .tabs {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      max-width: 100%;
+    }
+    .tool-settings > .tabs button {
+      white-space: nowrap;
+      padding-inline: 8px;
+    }
+    .access-layout {
+      grid-template-columns: 1fr;
+    }
+    .access-layout > .field {
+      display: grid;
+      margin-bottom: 0;
+    }
+    .access-role-list {
+      display: none;
+    }
+    .access-sheet {
+      padding: 12px;
+    }
+    .access-levels {
+      flex-wrap: nowrap;
+      width: 100%;
+    }
+    .access-levels button {
+      flex: 1;
+      padding: 0 4px;
+      font-size: 12px;
+    }
+  }
+  /* Organization branding. */
+  .branding-image {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 10px 0;
+    border-top: 1px solid hsl(var(--border));
+  }
+  .branding-image > div {
+    display: grid;
+    gap: 2px;
+    flex: 1;
+    min-width: 180px;
+  }
+  .branding-image > img {
+    width: 40px;
+    height: 40px;
+    object-fit: contain;
+    border: 1px solid hsl(var(--border));
+    border-radius: 8px;
+    padding: 4px;
+    background: var(--surface);
+  }
+  .branding-image > img.branding-image-icon {
+    padding: 8px;
+  }
+  .branding-image button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .branding-preview {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 8px;
+    padding: 12px;
+    border: 1px dashed hsl(var(--border));
+    border-radius: 10px;
+  }
+  .branding-preview-label {
+    width: 100%;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .branding-preview-tab,
+  .branding-preview-menu {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 260px;
+    padding: 6px 12px;
+    border: 1px solid hsl(var(--border));
+    background: var(--surface);
+  }
+  .branding-preview-tab {
+    border-radius: 8px 8px 0 0;
+    font-size: 13px;
+  }
+  .branding-preview-tab img {
+    width: 16px;
+    height: 16px;
+    object-fit: contain;
+  }
+  .branding-preview-menu {
+    border-radius: 8px;
+  }
+  .branding-preview-menu img {
+    width: 24px;
+    height: 24px;
+    object-fit: contain;
+  }
+  .branding-preview-tab span,
+  .branding-preview-menu strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+@scope ([data-scalengi-ui]) to ([data-scalengi-package]) {
+  /* Installed version and latest known release. */
+  .update-status {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 6px 16px;
+    margin: 0 0 12px;
+    font-size: 14px;
+  }
+  .update-status dt {
+    color: var(--muted);
+  }
+  .update-status dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+  }
+  .update-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+  }
+  .update-links a {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+}

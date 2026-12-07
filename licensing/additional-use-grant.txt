@@ -1,0 +1,21 @@
+You may make production use of the Licensed Work, including modified versions
+and derivative works, for your internal business purposes and to create and
+deliver diagrams, reports, and other outputs to your clients.
+
+You may provide professional services, including consulting, installation,
+configuration, integration, training, maintenance, and support, to persons whose
+use of the Licensed Work complies with this License.
+
+You may make other production use of the Licensed Work provided that you do not
+use it to make available to third parties a commercial software product or service
+that substitutes for the Licensed Work or offers substantially similar
+functionality, whether hosted, managed, embedded, or otherwise delivered.
+
+Professional services do not include providing customer access to the Licensed
+Work as a competing commercial software offering. Installing and maintaining a
+customer-controlled instance for that customer's permitted internal use is
+permitted.
+
+This Additional Use Grant grants additional permission for production use only.
+It does not restrict the rights to copy, modify, create derivative works,
+redistribute, or make non-production use granted by the Terms of this License.

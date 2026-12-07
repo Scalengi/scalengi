@@ -1,0 +1,7 @@
+{
+  "enabled": true,
+  "zapImage": "ghcr.io/zaproxy/zaproxy@sha256:781a2bdaea47324e7bab583e2263f21d257b0aee61ed51521a5be45f5f5081ef",
+  "recipe": "scripts/test-stack.py",
+  "hook": "tests/security/zap-hook.py",
+  "scan": "passive baseline; anonymous and real authenticated API seeds"
+}

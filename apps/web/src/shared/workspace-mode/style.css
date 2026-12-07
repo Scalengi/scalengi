@@ -1,0 +1,52 @@
+@scope ([data-scalengi-ui]) to ([data-scalengi-package]) {
+  .workspace-mode {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: var(--surface);
+  }
+  .workspace-mode.workspace-mode button {
+    border: 0;
+    box-shadow: none;
+    min-height: 30px;
+    width: 30px;
+    background: transparent;
+    transition:
+      color 160ms ease,
+      background 160ms ease;
+  }
+  .workspace-mode.workspace-mode button[aria-pressed="true"] {
+    background: var(--tint);
+    color: var(--accent);
+  }
+  .workspace-mode-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 6px;
+    font-size: 11px;
+    height: 30px;
+    color: var(--muted);
+  }
+  @media (max-width: 650px) {
+    .workspace-mode.workspace-mode button {
+      width: 26px;
+      min-height: 26px;
+    }
+    .workspace-mode-label {
+      font-size: 0;
+      padding: 0 3px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .workspace-mode.workspace-mode button:not(:where([data-motion="full"] *)) {
+      transition: none;
+    }
+  }
+  .workspace-mode.workspace-mode button:where([data-motion="reduced"] *) {
+    transition: none;
+  }
+}

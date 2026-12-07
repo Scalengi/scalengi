@@ -1,0 +1,1060 @@
+@scope ([data-scalengi-ui]) to ([data-scalengi-package]) {
+  /* KPIStat, DashboardControlBar et Section : disposition du dashboard d’origine. */
+  .dashboard-page {
+    max-width: 1280px;
+    margin: auto;
+    padding: 32px;
+  }
+  .dashboard-page > h1,
+  .dashboard-top > h1 {
+    margin-bottom: 24px;
+  }
+  /* Feedback 2026-12-05: on a catalog, the title shares the row of the catalog buttons
+     (still centred on the page) when it fits beside them; otherwise it stays above. */
+  .dashboard-top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-areas:
+      "title title title"
+      "stats stats stats"
+      "nav nav nav";
+  }
+  .dashboard-top > h1 {
+    grid-area: title;
+  }
+  .dashboard-top > .stats-reveal {
+    grid-area: stats;
+  }
+  .dashboard-top > .catalog-shortcuts {
+    grid-area: nav;
+  }
+  .dashboard-top[data-inline] {
+    grid-template-areas:
+      "title nav ."
+      "stats stats stats";
+    column-gap: 24px;
+    align-items: center;
+    margin-bottom: 24px;
+  }
+  .dashboard-top[data-inline] > h1 {
+    margin-bottom: 0;
+    white-space: nowrap;
+  }
+  .dashboard-top[data-inline] > .catalog-shortcuts {
+    padding: 0;
+    flex-wrap: nowrap;
+  }
+  /* The overview, the catalogs, the tool settings, the field feedbacks
+     and the inventories sit on the --page-bg token, so the white cards, tiles, panels and
+     tables stand out. */
+  main:has(> .dashboard-page, > .settings-page, > .admin-page) {
+    background: var(--page-bg);
+  }
+  .catalog-shortcuts button:not([aria-pressed="true"]) {
+    box-shadow: 0 1px 2px #0000000d;
+  }
+  /* One row whatever the number of tiles: the "to validate" tile only appears
+     when something waits, and must not push the others onto a second line. */
+  .stats {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  /* The indicators fold away when a catalog is open and unfold on the way
+     back. The grid row animates the real height, so the content below slides up
+     instead of jumping; the tiles fade and lift a little at the same time. */
+  .stats-reveal {
+    display: grid;
+    grid-template-rows: 1fr;
+    opacity: 1;
+    transition:
+      grid-template-rows 320ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      opacity 220ms ease 60ms;
+  }
+  .stats-reveal > div {
+    min-height: 0;
+    overflow: hidden;
+    /* Room for the tiles' shadow and hover ring inside the clipped row. */
+    padding: 2px;
+    margin: -2px;
+  }
+  .stats-reveal .stats {
+    transition: transform 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .stats-reveal[data-open="false"] {
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition:
+      grid-template-rows 320ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      opacity 160ms ease;
+  }
+  .stats-reveal[data-open="false"] .stats {
+    transform: translateY(-8px);
+  }
+  /* The diagram creation takes the place of the list, without a popup. */
+  .diagram-creation {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 24px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--surface);
+    box-shadow: 0 1px 3px #00000012;
+    animation: scalengi-creation-in 240ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  .diagram-creation-header {
+    margin-bottom: 16px;
+  }
+  .diagram-creation-header > button {
+    margin: -6px 0 8px -10px;
+  }
+  .diagram-creation-header > h2 {
+    margin: 0 0 4px;
+  }
+  .diagram-creation-header > p {
+    margin: 0;
+  }
+  /* Record of a catalogue entry, in the frame of the diagram creation. */
+  .diagram-creation-header > .process-card-level {
+    display: block;
+    margin-bottom: 2px;
+  }
+  .catalog-entry-children,
+  .catalog-entry-diagram {
+    margin-top: 20px;
+  }
+  .catalog-entry-children > h3,
+  .catalog-entry-diagram > h3 {
+    margin: 0 0 8px;
+    font-size: 15px;
+  }
+  .catalog-entry-children > ul {
+    margin: 0;
+    padding-inline-start: 18px;
+  }
+  .catalog-entry-children li + li {
+    margin-top: 4px;
+  }
+  .catalog-entry-delete {
+    margin-top: 20px;
+    justify-content: flex-start;
+  }
+  .creation-choices {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+  .creation-choices[data-count="3"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .creation-choices > button {
+    justify-content: flex-start;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 14px;
+    min-height: 0;
+    text-align: start;
+    white-space: normal;
+  }
+  .creation-choices > button[aria-pressed="true"] {
+    border-color: var(--accent);
+    background: var(--tint);
+  }
+  .creation-choices > button > span {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .creation-choices small {
+    color: var(--muted);
+    font-weight: 400;
+  }
+  @keyframes scalengi-creation-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+  @media (max-width: 650px) {
+    .creation-choices,
+    .creation-choices[data-count="3"] {
+      grid-template-columns: 1fr;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .stats-reveal:not(:where([data-motion="full"] *)),
+    .stats-reveal:not(:where([data-motion="full"] *)) .stats {
+      transition: none;
+    }
+    .diagram-creation:not(:where([data-motion="full"] *)) {
+      animation: none;
+    }
+  }
+  .stats-reveal:where([data-motion="reduced"] *),
+  .stats-reveal:where([data-motion="reduced"] *) .stats {
+    transition: none;
+  }
+  .diagram-creation:where([data-motion="reduced"] *) {
+    animation: none;
+  }
+  .stat {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 80px;
+    padding: 0 4px;
+    border-radius: 8px;
+    box-shadow: 0 1px 3px #00000012;
+  }
+  .stat:hover {
+    border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
+    background: var(--tint);
+  }
+  .stat strong {
+    color: var(--accent);
+    font-size: 24px;
+    letter-spacing: -0.5px;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+  .stat > span {
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1.3;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    text-align: center;
+  }
+  .stat-arrow {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    color: var(--muted);
+    opacity: 0.4;
+  }
+  .catalog-shortcuts {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 12px;
+    padding: 24px 0;
+    flex-wrap: wrap;
+  }
+  .catalog-shortcuts button {
+    width: 48px;
+    height: 48px;
+    padding: 12px;
+    border-radius: 12px;
+  }
+  .catalog-shortcuts button[aria-pressed="true"] {
+    box-shadow: 0 1px 3px #0001;
+  }
+  .catalog-shortcuts .manage-shortcut {
+    border-style: dashed;
+  }
+  .control-separator {
+    width: 1px;
+    height: 32px;
+    margin: 0 4px;
+    background: var(--line);
+  }
+  .dashboard-panels {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 24px;
+  }
+  .dashboard-panel {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+    box-shadow:
+      0 1px 2px #0000000f,
+      0 4px 12px -6px #0000001a;
+    overflow: hidden;
+  }
+  .dashboard-panel > header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding: 24px 24px 12px;
+  }
+  .dashboard-panel > header p {
+    color: var(--muted);
+    font-size: 12px;
+    margin: 5px 0 0;
+  }
+  .dashboard-panel > header .ghost {
+    font-size: 11px;
+    padding: 4px;
+    flex-shrink: 0;
+  }
+  .dashboard-panel:first-child > header {
+    display: block;
+  }
+  .unavailable-feedback {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    text-align: center;
+    gap: 12px;
+    padding: 30px 24px;
+    color: var(--muted);
+  }
+  .unavailable-feedback p {
+    margin: 0;
+    font-size: 12px;
+  }
+  .unavailable-feedback h3 {
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .dashboard-process-list {
+    list-style: none;
+    margin: 0;
+    padding: 0 16px 12px;
+  }
+  .dashboard-process-list li + li {
+    border-top: 1px solid var(--line);
+  }
+  .dashboard-process {
+    display: flex;
+    gap: 10px;
+    text-align: left;
+    width: 100%;
+    border: 0;
+    padding: 12px 6px;
+    background: transparent;
+  }
+  .dashboard-process strong {
+    display: block;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+  .dashboard-process small {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    margin-top: 5px;
+    font-size: 10px;
+  }
+  .process-miniature {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 40px;
+    border: 1px solid var(--line);
+    background: var(--secondary);
+    border-radius: 6px;
+    flex-shrink: 0;
+    color: var(--muted);
+  }
+  .favorited {
+    color: var(--accent);
+  }
+  .explorer-toolbar {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .explorer-toolbar .search-control {
+    flex: 1;
+    min-width: 200px;
+  }
+  .explorer-toolbar > select {
+    width: auto;
+    max-width: 180px;
+  }
+  .explorer-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 24px 0 16px;
+  }
+  .explorer-heading > span {
+    font-size: 12px;
+  }
+  .process-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+  /* Name, description and "Open" only; the card itself is not clickable. */
+  .process-card {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    overflow: hidden;
+    background: var(--surface);
+    box-shadow: 0 1px 3px #0001;
+  }
+  .process-card-body {
+    flex: 1;
+    padding: 16px 16px 12px;
+  }
+  .process-card-body h3 {
+    margin: 0 0 8px;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+  .process-card-body p {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin: 0;
+    min-height: 54px;
+    font-size: 12px;
+  }
+  .process-card-actions {
+    display: flex;
+    justify-content: flex-end;
+    padding: 0 16px 14px;
+  }
+  .process-card-actions > .button {
+    font-size: 12px;
+    min-height: 32px;
+  }
+  .pagination {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 8px;
+    padding: 16px 0;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  /* Catalog rows by category, sub-diagram bands, cards/list toggle. */
+  .view-toggle {
+    display: inline-flex;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .view-toggle > button {
+    border: 0;
+    border-radius: 0;
+    min-height: 34px;
+    padding: 6px 10px;
+  }
+  .view-toggle > button[aria-pressed="true"] {
+    background: var(--tint);
+    color: var(--accent);
+  }
+  .catalog-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    padding-bottom: 24px;
+  }
+  .catalog-row > header {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .catalog-row > header h3 {
+    margin: 0;
+    font-size: 15px;
+  }
+  .catalog-row > header > .muted {
+    font-size: 12px;
+  }
+  .catalog-row-actions {
+    margin-left: auto;
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .catalog-row-actions > button {
+    min-height: 28px;
+    padding: 4px 8px;
+    font-size: 12px;
+  }
+  .catalog-row-scroller {
+    display: flex;
+    gap: 16px;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    padding: 4px 8px 12px 4px;
+    scrollbar-width: thin;
+  }
+  .catalog-row-scroller > .process-card {
+    flex: 0 0 min(280px, 80vw);
+    scroll-snap-align: start;
+    /* Room for the stack of a card with sub-diagrams: every card keeps the same height. */
+    margin-bottom: 10px;
+  }
+  .catalog-row-empty {
+    font-size: 12px;
+    margin: 0;
+  }
+  /* A card with sub-diagrams sits on a light stack. */
+  .process-card.has-children {
+    box-shadow:
+      0 1px 3px #0001,
+      5px 5px 0 -1px var(--surface),
+      5px 5px 0 0 var(--line),
+      10px 10px 0 -1px var(--surface),
+      10px 10px 0 0 var(--line);
+    margin: 0 10px 10px 0;
+  }
+  .process-card.expanded {
+    border-color: var(--accent);
+  }
+  .process-card-level {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .process-card-actions {
+    gap: 8px;
+    align-items: center;
+  }
+  .process-card-children {
+    margin-right: auto;
+    min-height: 28px;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    background: var(--tint);
+    color: var(--accent);
+    border-color: transparent;
+  }
+  .catalog-band {
+    margin-top: 8px;
+    padding: 12px 12px 4px;
+    border-radius: 12px;
+    background: var(--tint);
+    border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--line));
+  }
+  .catalog-band > h4 {
+    margin: 0 0 8px 4px;
+    font-size: 12px;
+    color: var(--accent);
+  }
+  .catalog-band .catalog-band {
+    background: var(--bg);
+  }
+  .data-grid .ag-row.catalog-tree-category {
+    background: color-mix(in srgb, var(--secondary) 60%, var(--bg));
+  }
+  .catalog-tree-group {
+    border: 0;
+    background: transparent;
+    gap: 6px;
+    padding: 0;
+    min-height: 28px;
+  }
+  .catalog-tree-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  .catalog-tree-name > a {
+    color: inherit;
+    font-weight: 500;
+  }
+  .catalog-tree-toggle {
+    min-height: 24px;
+    padding: 2px;
+  }
+  .catalog-tree-spacer {
+    display: inline-block;
+    width: 22px;
+  }
+  .order-buttons {
+    display: inline-flex;
+    flex-direction: column;
+  }
+  .order-buttons > button {
+    min-height: 20px;
+    padding: 0 4px;
+  }
+
+  /* Hierarchy numbers, band header, numbered tree and level presets. */
+  .process-number {
+    flex: none;
+    margin-right: 2px;
+    color: var(--muted);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .catalog-row > header {
+    align-items: center;
+  }
+  .catalog-row > header > .muted {
+    font-variant-numeric: tabular-nums;
+  }
+  .catalog-row-actions > button:focus-visible,
+  .catalog-band > header > button:focus-visible,
+  .catalog-tree-add:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .catalog-band > header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 28px;
+    margin: 0 0 8px 4px;
+  }
+  .catalog-band > header > h4 {
+    margin: 0;
+    font-size: 12px;
+    color: var(--accent);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .catalog-band > header > button {
+    margin-left: auto;
+    min-height: 26px;
+    padding: 2px 8px;
+    font-size: 12px;
+    gap: 4px;
+    color: var(--accent);
+  }
+  .catalog-tree {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-bottom: 24px;
+  }
+  .catalog-tree-bar {
+    display: flex;
+    justify-content: flex-end;
+    gap: 4px;
+  }
+  .catalog-tree-bar > button {
+    min-height: 28px;
+    padding: 2px 8px;
+    font-size: 12px;
+    gap: 6px;
+  }
+  .catalog-tree-name > a {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-decoration: none;
+  }
+  .catalog-tree-name > a:hover .process-name {
+    text-decoration: underline;
+  }
+  .catalog-tree-name > a:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+  /* Toggle and spacer share one width, so numbers line up level by level. */
+  .catalog-tree-name > .catalog-tree-toggle {
+    flex: none;
+    width: 22px;
+    min-width: 22px;
+    padding: 0;
+    justify-content: center;
+  }
+  .catalog-tree-count {
+    flex: none;
+    min-width: 18px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--secondary);
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 18px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+  .catalog-tree-row.depth-1 .catalog-tree-name > a {
+    font-weight: 600;
+  }
+  .catalog-tree-add {
+    min-height: 26px;
+    width: 28px;
+    padding: 0;
+    justify-content: center;
+  }
+  @media (hover: hover) {
+    .catalog-tree-add {
+      opacity: 0;
+    }
+    .ag-row-hover .catalog-tree-add,
+    .ag-row:focus-within .catalog-tree-add {
+      opacity: 1;
+    }
+  }
+  /* Catalogue validation circuit. */
+  .validation-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 0 0 16px;
+    padding: 0;
+    list-style: none;
+  }
+  .validation-step {
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--surface);
+  }
+  .subject-picker {
+    min-width: 0;
+    margin: 8px 0;
+    padding: 0;
+    border: 0;
+  }
+  .subject-picker > legend {
+    margin-bottom: 6px;
+    padding: 0;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .subject-picker > input {
+    width: 100%;
+  }
+  .subject-picker ul {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 6px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .subject-picker label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+  }
+  .validation-advanced {
+    margin: 16px 0;
+  }
+  .validation-advanced > summary {
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .validation-advanced h4 {
+    margin: 16px 0 4px;
+    font-size: 13px;
+  }
+  .validation-category {
+    margin: 8px 0;
+  }
+  .catalog-validation .notice ul {
+    margin: 6px 0 0;
+    padding-left: 18px;
+  }
+  .validation-summary {
+    margin: 8px 0;
+    padding-left: 18px;
+    font-size: 13px;
+  }
+  .level-presets,
+  .level-names {
+    min-width: 0;
+    margin: 0 0 16px;
+    padding: 0;
+    border: 0;
+  }
+  .level-presets > legend,
+  .level-names > legend {
+    margin-bottom: 8px;
+    padding: 0;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .level-presets {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 8px;
+  }
+  .level-preset {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--surface);
+    cursor: pointer;
+  }
+  .level-preset:has(input:checked) {
+    border-color: var(--accent);
+    background: var(--tint);
+  }
+  .level-preset:has(input:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .level-preset > input,
+  .level-numbering > input {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin: 2px 0 0;
+    accent-color: var(--accent);
+  }
+  .level-preset strong,
+  .level-numbering strong {
+    display: block;
+    font-size: 13px;
+  }
+  .level-preset small,
+  .level-numbering small {
+    display: block;
+    margin-top: 4px;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  .level-names > ol {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .level-names li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .level-names li > input {
+    flex: 1;
+    min-width: 0;
+  }
+  .level-index {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    background: var(--secondary);
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 24px;
+    text-align: center;
+  }
+  /* Each level sits a step below the previous one, as in an outline. */
+  .level-names li:nth-child(2) {
+    padding-left: 14px;
+  }
+  .level-names li:nth-child(3) {
+    padding-left: 28px;
+  }
+  .level-names li:nth-child(4) {
+    padding-left: 42px;
+  }
+  .level-names li:nth-child(5) {
+    padding-left: 56px;
+  }
+  .level-numbering {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin: 0 0 16px;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    cursor: pointer;
+  }
+  .catalog-row > header h3 {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .catalog-row > header > .muted,
+  .catalog-row-actions > button {
+    white-space: nowrap;
+  }
+  @media (max-width: 520px) {
+    /* On a phone the row header stays on one line: "See all" keeps its arrow only. */
+    .catalog-row-see-all {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .catalog-row-actions {
+      gap: 4px;
+    }
+  }
+  /* "Open down to" a level, above the rows and the tree. */
+  .open-level {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 13px;
+  }
+  .open-level {
+    margin: 0 0 12px;
+  }
+  .catalog-tree-bar > .open-level {
+    margin: 0;
+  }
+  .open-level .view-toggle > button {
+    min-height: 28px;
+    padding: 2px 10px;
+    font-size: 12px;
+  }
+  /* Catalog name and count on the left, the level choice on the right. */
+  .explorer-heading {
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .explorer-title {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    min-width: 0;
+  }
+  .explorer-title > h2 {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .explorer-title > span {
+    font-size: 12px;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .explorer-heading > .open-level {
+    margin: 0 0 0 auto;
+  }
+  /* A catalog without categories: its cards wrap instead of scrolling sideways. */
+  .catalog-row-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+    gap: 16px;
+    padding: 4px 0 12px;
+  }
+  .catalog-row-grid > .process-card {
+    min-width: 0;
+  }
+  .catalog-row-grid > .process-card.has-children {
+    margin: 0 10px 10px 0;
+  }
+  /* Hierarchy import from a spreadsheet. */
+  .hierarchy-import section {
+    margin-top: 18px;
+  }
+  .hierarchy-import h3 {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 14px;
+    font-weight: 600;
+    margin: 0 0 8px;
+  }
+  .hierarchy-example {
+    margin: 0 0 16px;
+    font-size: 13px;
+  }
+  .hierarchy-example figcaption {
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .hierarchy-example table,
+  .hierarchy-sheet table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 12px;
+  }
+  .hierarchy-example th,
+  .hierarchy-example td,
+  .hierarchy-sheet th,
+  .hierarchy-sheet td {
+    border: 1px solid var(--line);
+    padding: 4px 6px;
+    text-align: start;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 220px;
+  }
+  .hierarchy-example th,
+  .hierarchy-sheet tr.is-header td {
+    background: var(--tint);
+    font-weight: 600;
+  }
+  .hierarchy-sheet {
+    overflow-x: auto;
+    margin-top: 8px;
+  }
+  .hierarchy-sheet select {
+    width: 100%;
+    min-width: 140px;
+    font-size: 12px;
+  }
+  .hierarchy-header {
+    font-size: 13px;
+  }
+  .hierarchy-preview {
+    list-style: none;
+    margin: 8px 0 0;
+    padding: 8px;
+    max-height: 260px;
+    overflow-y: auto;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    font-size: 13px;
+  }
+  .hierarchy-preview > li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 24px;
+  }
+  .hierarchy-preview > li.hierarchy-category {
+    margin-top: 6px;
+  }
+  .hierarchy-preview > li > span:first-child {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .hierarchy-preview .badge {
+    flex: none;
+    font-size: 11px;
+    max-width: 220px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .hierarchy-issues,
+  .hierarchy-file-notes {
+    margin: 8px 0 0;
+    padding-inline-start: 18px;
+    font-size: 13px;
+  }
+  .hierarchy-issues {
+    color: var(--warning);
+  }
+  .hierarchy-blocked {
+    color: var(--warning);
+    font-size: 13px;
+  }
+}

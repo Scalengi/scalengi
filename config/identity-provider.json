@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "package": "scalengi-identity-api",
+  "license": "BUSL-1.1",
+  "runtimeContract": "GET /api/auth/me + session cookie + CSRF",
+  "implementation": "services/identity-api",
+  "storage": "PostgreSQL"
+}

@@ -1,0 +1,2290 @@
+{
+  "key": "enterprise-v4",
+  "version": 1,
+  "name": "Architecture d’entreprise",
+  "description": "Douze types pour relier la stratégie, les activités métier, les applications, les données et les technologies.",
+  "groups": [
+    {
+      "id": "strategy",
+      "label": "Stratégie et transformation",
+      "typeIds": [
+        "e4627384-bf08-5011-81d0-8d5553ae7897",
+        "e2f3308e-88a6-5c76-87c0-45287f100f93",
+        "c4072f69-c46e-5d76-997f-39f0932748be"
+      ]
+    },
+    {
+      "id": "business",
+      "label": "Architecture métier",
+      "typeIds": [
+        "ccbe185a-af41-510b-9fb6-ff91c3a142cd",
+        "c21e801f-9ef5-5cc1-9f63-abe48dc99290",
+        "14c2555e-da3e-5da5-9151-d39f1c6bf2b5"
+      ]
+    },
+    {
+      "id": "application",
+      "label": "Applications et données",
+      "typeIds": [
+        "ab0e5e56-0858-57b0-abd1-f4e571d94878",
+        "eb8b48f5-219a-5681-b58d-e1ccb869f2df",
+        "7649f5e7-f589-5715-997a-28c99af7995e"
+      ]
+    },
+    {
+      "id": "technology",
+      "label": "Architecture technique",
+      "typeIds": [
+        "038f6e09-4b7e-510f-92a3-08c63c760567",
+        "33c1f8ba-2a57-55cf-881f-8d47ef4bd52e",
+        "f6c5418f-8030-529a-a095-a05a552cb8fd"
+      ]
+    }
+  ],
+  "definitions": [
+    {
+      "id": "e4627384-bf08-5011-81d0-8d5553ae7897",
+      "name": "Objectifs",
+      "description": "Résultats stratégiques recherchés.",
+      "icon": "target",
+      "color": "#9333ea",
+      "attributes": [
+        {
+          "id": "2b9f8d26-1753-5b9f-a85e-12ecc8f5de34",
+          "key": "name",
+          "label": "Nom",
+          "type": "text",
+          "required": true
+        },
+        {
+          "id": "d8e051b9-25fc-5eb0-a104-80075649afb3",
+          "key": "description",
+          "label": "Description",
+          "type": "long_text",
+          "required": false
+        },
+        {
+          "id": "7d0ffa29-5790-57f0-a12b-942687bad95a",
+          "key": "alias",
+          "label": "Alias",
+          "type": "text",
+          "required": false
+        },
+        {
+          "id": "e8f20597-7536-5a7b-a5bf-58f5cc9c14a6",
+          "key": "tags",
+          "label": "Étiquettes",
+          "type": "text",
+          "required": false
+        },
+        {
+          "id": "0309ab20-85b1-5efa-be3f-5b91314af862",
+          "key": "lifecycle",
+          "label": "Phase du cycle de vie",
+          "type": "choice",
+          "required": false,
+          "options": [
+            {
+              "id": "8b2fcaf6-512a-57bc-b380-e59e08c4b071",
+              "label": "Planifié"
+            },
+            {
+              "id": "66d4a0c5-e035-5f92-93e8-b978bb3595e7",
+              "label": "En déploiement"
+            },
+            {
+              "id": "b90f6bee-0bbe-5e2f-9c6f-7cdb38cc8f4a",
+              "label": "Actif"
+            },
+            {
+              "id": "07908036-4afd-58eb-b401-a14883d211e1",
+              "label": "En retrait"
+            },
+            {
+              "id": "173fa78e-da1e-5752-8766-abd797f547f1",
+              "label": "Fin de vie"
+            }
+          ],
+          "choiceCardinality": "single"
+        },
+        {
+          "id": "a7b4b997-f7ba-5ae9-8abe-41849831404f",
+          "key": "planDate",
+          "label": "Début de planification",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "38db844f-d4ad-53d8-8316-094dcc444152",
+          "key": "phaseInDate",
+          "label": "Début d’introduction",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "d6edf054-167c-5fd4-b8b8-6bd18482d236",
+          "key": "activeDate",
+          "label": "Mise en service",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "e4e45fc3-9d30-541c-8f79-282d7c81e358",
+          "key": "phaseOutDate",
+          "label": "Début de retrait",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "7c983a14-3e43-5d95-bc3e-b95b8b748e2b",
+          "key": "endOfLifeDate",
+          "label": "Fin de vie",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "ff15a080-def6-5f36-b65a-ed96db8068af",
+          "key": "targetDate",
+          "label": "Échéance",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "ab7f6896-2438-5cb2-8c3d-ad033f17df78",
+          "key": "priority",
+          "label": "Priorité",
+          "type": "choice",
+          "required": false,
+          "options": [
+            {
+              "id": "4f30ae52-7596-5a14-9cf3-2cd24c2a4bfd",
+              "label": "Faible"
+            },
+            {
+              "id": "00fc945c-bf30-5799-bc35-9830e4c658cb",
+              "label": "Moyenne"
+            },
+            {
+              "id": "a9ce4173-f79f-51dc-a3eb-b19b0f7651dc",
+              "label": "Élevée"
+            },
+            {
+              "id": "7a724fc3-09bd-5694-a963-6cd0e09d6b79",
+              "label": "Critique"
+            }
+          ],
+          "choiceCardinality": "single"
+        },
+        {
+          "id": "96b7fee9-36d4-5ada-93f0-a6b09aa3ec7b",
+          "key": "successCriteria",
+          "label": "Critères de réussite",
+          "type": "long_text",
+          "required": false
+        },
+        {
+          "id": "0c82efea-78a9-5339-a8a3-33ee8a25260b",
+          "key": "organizations",
+          "label": "Entités concernées",
+          "type": "relation",
+          "required": false,
+          "relationInventoryId": "ccbe185a-af41-510b-9fb6-ff91c3a142cd",
+          "relationCardinality": "multiple"
+        },
+        {
+          "id": "d6d969e4-8bdb-5503-b490-d1541a0743d1",
+          "key": "platforms",
+          "label": "Plateformes alignées",
+          "type": "relation",
+          "required": false,
+          "relationInventoryId": "e2f3308e-88a6-5c76-87c0-45287f100f93",
+          "relationCardinality": "multiple"
+        },
+        {
+          "id": "ef741c4c-ad9d-53f1-93ab-a738dfd9e789",
+          "key": "parent",
+          "label": "Parent",
+          "type": "relation",
+          "required": false,
+          "relationInventoryId": "e4627384-bf08-5011-81d0-8d5553ae7897",
+          "relationCardinality": "single"
+        }
+      ]
+    },
+    {
+      "id": "e2f3308e-88a6-5c76-87c0-45287f100f93",
+      "name": "Plateformes",
+      "description": "Ensembles cohérents de capacités, applications et technologies.",
+      "icon": "layers",
+      "color": "#7c3aed",
+      "attributes": [
+        {
+          "id": "62685fc2-af66-5b54-9268-3b3cc3c6d6e7",
+          "key": "name",
+          "label": "Nom",
+          "type": "text",
+          "required": true
+        },
+        {
+          "id": "504b2224-3c19-59ae-911c-943d9b51db6d",
+          "key": "description",
+          "label": "Description",
+          "type": "long_text",
+          "required": false
+        },
+        {
+          "id": "4fa63f19-382c-580c-bc3c-bf5b20d09b01",
+          "key": "alias",
+          "label": "Alias",
+          "type": "text",
+          "required": false
+        },
+        {
+          "id": "fe554eb5-7362-577b-87ac-70439680bcd8",
+          "key": "tags",
+          "label": "Étiquettes",
+          "type": "text",
+          "required": false
+        },
+        {
+          "id": "928779fd-f849-5c5a-8d92-d40d6f85027b",
+          "key": "lifecycle",
+          "label": "Phase du cycle de vie",
+          "type": "choice",
+          "required": false,
+          "options": [
+            {
+              "id": "206762fa-5300-5bd1-bcfc-d461a6f3295b",
+              "label": "Planifié"
+            },
+            {
+              "id": "b48bb108-e09d-5c83-9a87-ed5e8f31095b",
+              "label": "En déploiement"
+            },
+            {
+              "id": "2be3e30a-fb95-5690-8fc7-d4afbfee1184",
+              "label": "Actif"
+            },
+            {
+              "id": "f03eeca3-8bed-535b-818e-47bd5f7586f8",
+              "label": "En retrait"
+            },
+            {
+              "id": "e01216d4-f41e-5694-8f36-7dd937ff16c5",
+              "label": "Fin de vie"
+            }
+          ],
+          "choiceCardinality": "single"
+        },
+        {
+          "id": "46efe84c-c4c7-51d0-acb3-62caa3b23dd6",
+          "key": "planDate",
+          "label": "Début de planification",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "2c49a180-df08-56cf-92b3-3194f0e410f9",
+          "key": "phaseInDate",
+          "label": "Début d’introduction",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "739ab2ea-1431-5133-af47-7013c8da4ffc",
+          "key": "activeDate",
+          "label": "Mise en service",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "0396bd8c-6bae-590c-9643-c80171f92232",
+          "key": "phaseOutDate",
+          "label": "Début de retrait",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "7fc092be-0e24-5405-b230-ee6605d58b0d",
+          "key": "endOfLifeDate",
+          "label": "Fin de vie",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "0200ad39-43c5-596e-a1cc-09c422352861",
+          "key": "platformType",
+          "label": "Nature de plateforme",
+          "type": "choice",
+          "required": false,
+          "options": [
+            {
+              "id": "bcc70945-08ae-5762-ae76-0d551f6d1fbf",
+              "label": "Plateforme métier"
+            },
+            {
+              "id": "f2cf3a13-8cd3-5054-892d-fbe155597010",
+              "label": "Plateforme industrielle"
+            },
+            {
+              "id": "2608ba59-3e4a-5212-b0da-5400efbde5bf",
+              "label": "Plateforme data"
+            },
+            {
+              "id": "dbbb00d8-5008-5298-8a0b-19cffa1687ce",
+              "label": "Plateforme transverse"
+            }
+          ],
+          "choiceCardinality": "single"
+        },
+        {
+          "id": "c73de85a-c635-50e4-9837-bcb861c0367c",
+          "key": "strategicImportance",
+          "label": "Importance stratégique",
+          "type": "choice",
+          "required": false,
+          "options": [
+            {
+              "id": "11421c7b-dfcf-5015-9b5d-f8823dd2e91f",
+              "label": "Support"
+            },
+            {
+              "id": "c3af0394-cddf-5899-acb0-7300480154b4",
+              "label": "Essentielle"
+            },
+            {
+              "id": "1a85af0b-a64a-5112-b293-d9d5828261ca",
+              "label": "Différenciante"
+            }
+          ],
+          "choiceCardinality": "single"
+        },
+        {
+          "id": "8b26e4f5-f463-5bcf-ba8c-cbaecf66af4a",
+          "key": "capabilities",
+          "label": "Regroupe les capacités",
+          "type": "relation",
+          "required": false,
+          "relationInventoryId": "c21e801f-9ef5-5cc1-9f63-abe48dc99290",
+          "relationCardinality": "multiple"
+        },
+        {
+          "id": "5068331e-a87e-58fb-b5d5-fff41c78d7f2",
+          "key": "applications",
+          "label": "Regroupe les applications",
+          "type": "relation",
+          "required": false,
+          "relationInventoryId": "eb8b48f5-219a-5681-b58d-e1ccb869f2df",
+          "relationCardinality": "multiple"
+        },
+        {
+          "id": "3623da86-e14e-5f77-9079-e05956f9422b",
+          "key": "components",
+          "label": "Regroupe les composants IT",
+          "type": "relation",
+          "required": false,
+          "relationInventoryId": "33c1f8ba-2a57-55cf-881f-8d47ef4bd52e",
+          "relationCardinality": "multiple"
+        },
+        {
+          "id": "2b8f52b0-262b-5d5a-923c-807a086c5848",
+          "key": "organizations",
+          "label": "Entités responsables",
+          "type": "relation",
+          "required": false,
+          "relationInventoryId": "ccbe185a-af41-510b-9fb6-ff91c3a142cd",
+          "relationCardinality": "multiple"
+        }
+      ]
+    },
+    {
+      "id": "c4072f69-c46e-5d76-997f-39f0932748be",
+      "name": "Initiatives",
+      "description": "Évolutions et programmes de transformation.",
+      "icon": "milestone",
+      "color": "#16a34a",
+      "attributes": [
+        {
+          "id": "fe6e30c7-c4f3-5ca3-adf9-382f2f57b814",
+          "key": "name",
+          "label": "Nom",
+          "type": "text",
+          "required": true
+        },
+        {
+          "id": "c9f9d87a-fd9a-5e4e-893b-8ed46767bc26",
+          "key": "description",
+          "label": "Description",
+          "type": "long_text",
+          "required": false
+        },
+        {
+          "id": "02d7cf68-b779-5d07-8be1-8a7f8afe4057",
+          "key": "alias",
+          "label": "Alias",
+          "type": "text",
+          "required": false
+        },
+        {
+          "id": "a67ccb16-3830-5380-9c11-9040519a03a8",
+          "key": "tags",
+          "label": "Étiquettes",
+          "type": "text",
+          "required": false
+        },
+        {
+          "id": "f391635d-ede4-5653-9a34-132e2dd44d7c",
+          "key": "lifecycle",
+          "label": "Phase du cycle de vie",
+          "type": "choice",
+          "required": false,
+          "options": [
+            {
+              "id": "62b957ef-ea66-5c8a-af61-34b3807a1ca3",
+              "label": "Planifié"
+            },
+            {
+              "id": "17fdd51e-3ff3-543a-9496-c8d16f668c93",
+              "label": "En déploiement"
+            },
+            {
+              "id": "3626f8e0-40b2-5e6b-9b39-27221ac5eefd",
+              "label": "Actif"
+            },
+            {
+              "id": "76ec390e-c1a9-59df-ba48-0fecac31b94a",
+              "label": "En retrait"
+            },
+            {
+              "id": "f7646d4a-3e3a-579b-a649-c8ebfb811373",
+              "label": "Fin de vie"
+            }
+          ],
+          "choiceCardinality": "single"
+        },
+        {
+          "id": "4c11b2fe-94e2-5926-9601-7f2e2aff773e",
+          "key": "planDate",
+          "label": "Début de planification",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "1a8122e3-81f1-509e-b6d4-ed18f6945e1b",
+          "key": "phaseInDate",
+          "label": "Début d’introduction",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "9cd83d69-66b5-55b5-b0d3-fa4c09159c4b",
+          "key": "activeDate",
+          "label": "Mise en service",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "2309cad4-98bf-5e4a-9eba-045fa2ec6e33",
+          "key": "phaseOutDate",
+          "label": "Début de retrait",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "4a2b2539-b38b-5e51-aa25-3fbeff590a40",
+          "key": "endOfLifeDate",
+          "label": "Fin de vie",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "42aec677-cbeb-5e4c-9ac7-a2950667ab5b",
+          "key": "subtype",
+          "label": "Sous-type (idée, programme, projet, epic)",
+          "type": "text",
+          "required": false
+        },
+        {
+          "id": "a477a1c7-926c-57fe-870e-1a70d89b8e95",
+          "key": "status",
+          "label": "État d’avancement",
+          "type": "choice",
+          "required": false,
+          "options": [
+            {
+              "id": "00fb4d92-7ac7-55c8-97f1-4499bccff1ed",
+              "label": "À l’étude"
+            },
+            {
+              "id": "3ee8746e-a7ca-5035-8f3c-5922f4881bbb",
+              "label": "Planifiée"
+            },
+            {
+              "id": "40786d06-d8e3-5f70-89c9-0ba266190b0c",
+              "label": "En cours"
+            },
+            {
+              "id": "2adfcae2-b684-527a-8f33-9703ac3695d1",
+              "label": "Terminée"
+            }
+          ],
+          "choiceCardinality": "single"
+        },
+        {
+          "id": "6a4279f1-2636-5ea8-98cd-6e3c39a0674d",
+          "key": "startDate",
+          "label": "Date de début",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "10211578-3cf3-58f0-b834-9db7b114d266",
+          "key": "endDate",
+          "label": "Date de fin",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "cfbbcd03-03c2-5a49-9534-945e66ce0c93",
+          "key": "budget",
+          "label": "Budget",
+          "type": "number",
+          "required": false
+        },
+        {
+          "id": "fbce5347-43a9-55a7-ab7a-c23989bc3fbe",
+          "key": "currency",
+          "label": "Devise",
+          "type": "text",
+          "required": false
+        },
+        {
+          "id": "9dbee608-c7b3-5a4f-869b-085e4b6b9d76",
+          "key": "objectives",
+          "label": "Contribue aux objectifs",
+          "type": "relation",
+          "required": false,
+          "relationInventoryId": "e4627384-bf08-5011-81d0-8d5553ae7897",
+          "relationCardinality": "multiple"
+        },
+        {
+          "id": "491ced49-380c-53a5-9082-4fbd6793c38b",
+          "key": "capabilities",
+          "label": "Transforme les capacités",
+          "type": "relation",
+          "required": false,
+          "relationInventoryId": "c21e801f-9ef5-5cc1-9f63-abe48dc99290",
+          "relationCardinality": "multiple"
+        },
+        {
+          "id": "1ae514df-ae7f-53d8-8d16-9834535dad9c",
+          "key": "applications",
+          "label": "Transforme les applications",
+          "type": "relation",
+          "required": false,
+          "relationInventoryId": "eb8b48f5-219a-5681-b58d-e1ccb869f2df",
+          "relationCardinality": "multiple"
+        },
+        {
+          "id": "2af14870-22a2-52a9-b3fd-d3512686ccb4",
+          "key": "components",
+          "label": "Transforme les composants IT",
+          "type": "relation",
+          "required": false,
+          "relationInventoryId": "33c1f8ba-2a57-55cf-881f-8d47ef4bd52e",
+          "relationCardinality": "multiple"
+        },
+        {
+          "id": "7b875692-0561-57b7-aaeb-45aeb6abace6",
+          "key": "platforms",
+          "label": "Fait évoluer les plateformes",
+          "type": "relation",
+          "required": false,
+          "relationInventoryId": "e2f3308e-88a6-5c76-87c0-45287f100f93",
+          "relationCardinality": "multiple"
+        },
+        {
+          "id": "75a45a7d-d546-5e1a-babc-f34dc2738c77",
+          "key": "organizations",
+          "label": "Entités impliquées",
+          "type": "relation",
+          "required": false,
+          "relationInventoryId": "ccbe185a-af41-510b-9fb6-ff91c3a142cd",
+          "relationCardinality": "multiple"
+        },
+        {
+          "id": "4bc14d26-4a48-537b-bf18-cdcad6c11278",
+          "key": "blockedBy",
+          "label": "Bloquée par les initiatives",
+          "type": "relation",
+          "required": false,
+          "relationInventoryId": "c4072f69-c46e-5d76-997f-39f0932748be",
+          "relationCardinality": "multiple"
+        },
+        {
+          "id": "cba4267c-9ca7-595b-b504-fe783ff5f250",
+          "key": "parent",
+          "label": "Parent",
+          "type": "relation",
+          "required": false,
+          "relationInventoryId": "c4072f69-c46e-5d76-997f-39f0932748be",
+          "relationCardinality": "single"
+        },
+        {
+          "id": "f8e5dc9e-5156-50fa-afc2-2a0c481fda38",
+          "key": "requires",
+          "label": "Dépend de",
+          "type": "relation",
+          "required": false,
+          "relationInventoryId": "c4072f69-c46e-5d76-997f-39f0932748be",
+          "relationCardinality": "multiple"
+        }
+      ]
+    },
+    {
+      "id": "ccbe185a-af41-510b-9fb6-ff91c3a142cd",
+      "name": "Organisations",
+      "description": "Entités, équipes et unités de l’entreprise.",
+      "icon": "building-2",
+      "color": "#2563eb",
+      "attributes": [
+        {
+          "id": "ac85be68-ac53-527c-ae5c-531266289d9a",
+          "key": "name",
+          "label": "Nom",
+          "type": "text",
+          "required": true
+        },
+        {
+          "id": "3a85409d-bb98-5117-a064-7144bf8996b3",
+          "key": "description",
+          "label": "Description",
+          "type": "long_text",
+          "required": false
+        },
+        {
+          "id": "8496f8ec-221b-5ddb-a339-5a80c7c2e60e",
+          "key": "alias",
+          "label": "Alias",
+          "type": "text",
+          "required": false
+        },
+        {
+          "id": "ddbcb0e3-a72a-5ea2-b88a-a69cfecf713c",
+          "key": "tags",
+          "label": "Étiquettes",
+          "type": "text",
+          "required": false
+        },
+        {
+          "id": "8d9a4a6b-f875-5d84-b51f-20b9c90ef712",
+          "key": "lifecycle",
+          "label": "Phase du cycle de vie",
+          "type": "choice",
+          "required": false,
+          "options": [
+            {
+              "id": "bd256cdb-7dd3-5640-b40a-c06686a3a21a",
+              "label": "Planifié"
+            },
+            {
+              "id": "8f8fcd18-1d9b-508f-a90c-083df0c3218a",
+              "label": "En déploiement"
+            },
+            {
+              "id": "0e98962b-da8e-56a6-9db5-22d9f4f298ba",
+              "label": "Actif"
+            },
+            {
+              "id": "9582a381-415a-5d6f-8f54-fdfc0566754b",
+              "label": "En retrait"
+            },
+            {
+              "id": "1e96ac5d-3f99-59d9-8de9-db894524ed17",
+              "label": "Fin de vie"
+            }
+          ],
+          "choiceCardinality": "single"
+        },
+        {
+          "id": "2af4352f-d7fb-54b7-ac67-78b9dfdbb11f",
+          "key": "planDate",
+          "label": "Début de planification",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "c314f549-66a3-5f33-a142-284c88adb7cd",
+          "key": "phaseInDate",
+          "label": "Début d’introduction",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "8174362c-193c-5192-9f33-5962dcffe0d0",
+          "key": "activeDate",
+          "label": "Mise en service",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "57c9fb96-5cb4-58f1-a91c-d098ba183532",
+          "key": "phaseOutDate",
+          "label": "Début de retrait",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "f37d9be3-e4f6-5e7f-9eeb-5fc100c04b9f",
+          "key": "endOfLifeDate",
+          "label": "Fin de vie",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "31c5e9ab-419d-5876-917b-1aba41c994dd",
+          "key": "subtype",
+          "label": "Sous-type (unité, client, région, entité juridique, équipe)",
+          "type": "text",
+          "required": false
+        },
+        {
+          "id": "8fe5ff6a-bd77-5b26-8214-fb2f33408521",
+          "key": "location",
+          "label": "Localisation",
+          "type": "text",
+          "required": false
+        },
+        {
+          "id": "db9fa1ea-a46c-5236-84f5-1e7d4c347fc2",
+          "key": "costCenter",
+          "label": "Centre de coûts",
+          "type": "text",
+          "required": false
+        },
+        {
+          "id": "d891e8f5-3428-5895-99e8-9fd340d0c2dd",
+          "key": "parent",
+          "label": "Parent",
+          "type": "relation",
+          "required": false,
+          "relationInventoryId": "ccbe185a-af41-510b-9fb6-ff91c3a142cd",
+          "relationCardinality": "single"
+        }
+      ]
+    },
+    {
+      "id": "c21e801f-9ef5-5cc1-9f63-abe48dc99290",
+      "name": "Capacités métier",
+      "description": "Ce que l’entreprise sait réaliser.",
+      "icon": "network",
+      "color": "#1d4ed8",
+      "attributes": [
+        {
+          "id": "84bb3d61-1f28-56a7-bcdc-8a108326ca09",
+          "key": "name",
+          "label": "Nom",
+          "type": "text",
+          "required": true
+        },
+        {
+          "id": "cadc99da-d5db-5969-9dc8-805474147db8",
+          "key": "description",
+          "label": "Description",
+          "type": "long_text",
+          "required": false
+        },
+        {
+          "id": "41c670df-5c5a-569f-89b7-379a58656149",
+          "key": "alias",
+          "label": "Alias",
+          "type": "text",
+          "required": false
+        },
+        {
+          "id": "4c8e6616-72b0-5ddd-a02f-bb9c77237559",
+          "key": "tags",
+          "label": "Étiquettes",
+          "type": "text",
+          "required": false
+        },
+        {
+          "id": "86beba15-d8fb-57cf-b57e-e0726af12f1d",
+          "key": "lifecycle",
+          "label": "Phase du cycle de vie",
+          "type": "choice",
+          "required": false,
+          "options": [
+            {
+              "id": "9f054587-b3ee-541d-b28e-3bd84a4733cf",
+              "label": "Planifié"
+            },
+            {
+              "id": "b35ad097-0831-5791-8e46-9eaad5ebb906",
+              "label": "En déploiement"
+            },
+            {
+              "id": "7defa500-8251-59bd-a83a-e7698e4ebcf6",
+              "label": "Actif"
+            },
+            {
+              "id": "1c2f9b82-1831-50fa-b948-0557d7aac57c",
+              "label": "En retrait"
+            },
+            {
+              "id": "df6a8fc3-65aa-588d-afdd-ca94e4f88e38",
+              "label": "Fin de vie"
+            }
+          ],
+          "choiceCardinality": "single"
+        },
+        {
+          "id": "081b9489-72fc-54b2-8cdf-a7b8a085064c",
+          "key": "planDate",
+          "label": "Début de planification",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "19a2d5b5-dccf-50d0-87d1-1c86d4c540ed",
+          "key": "phaseInDate",
+          "label": "Début d’introduction",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "93d71709-54dd-51aa-afdd-e24192ce26e4",
+          "key": "activeDate",
+          "label": "Mise en service",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "682c6296-6203-5da3-a77c-2ad4f3728436",
+          "key": "phaseOutDate",
+          "label": "Début de retrait",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "866ebb6b-1af2-5986-bdea-ece853d2c40e",
+          "key": "endOfLifeDate",
+          "label": "Fin de vie",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "c5c787a3-ce9f-58bc-ba93-686dcd94df7a",
+          "key": "maturity",
+          "label": "Maturité",
+          "type": "choice",
+          "required": false,
+          "options": [
+            {
+              "id": "55636715-159b-5439-9b33-5812d8fd8a3d",
+              "label": "1 – Initiale"
+            },
+            {
+              "id": "8e438572-7ab9-58eb-a76c-add2215c4a57",
+              "label": "2 – Reproductible"
+            },
+            {
+              "id": "49a340d1-3589-5858-a736-addd5e6467d6",
+              "label": "3 – Définie"
+            },
+            {
+              "id": "8f0cc69c-968c-58ed-9bf1-21f1b4911a97",
+              "label": "4 – Maîtrisée"
+            },
+            {
+              "id": "f99f55d7-95d6-5f67-9b23-59cf8befa215",
+              "label": "5 – Optimisée"
+            }
+          ],
+          "choiceCardinality": "single"
+        },
+        {
+          "id": "51562312-1921-5be8-8c81-c740dc64c458",
+          "key": "strategicImportance",
+          "label": "Importance stratégique",
+          "type": "choice",
+          "required": false,
+          "options": [
+            {
+              "id": "4bf68649-bb60-5fe7-b749-367e81f8dd8c",
+              "label": "Support"
+            },
+            {
+              "id": "98938eb2-c662-5dde-908a-1c52bb1a9bd1",
+              "label": "Essentielle"
+            },
+            {
+              "id": "ee94a0d6-4722-5230-8568-d134eac77ef2",
+              "label": "Différenciante"
+            }
+          ],
+          "choiceCardinality": "single"
+        },
+        {
+          "id": "9b886749-0fff-55c1-abe6-1899d46fbdbd",
+          "key": "objectives",
+          "label": "Contribue aux objectifs",
+          "type": "relation",
+          "required": false,
+          "relationInventoryId": "e4627384-bf08-5011-81d0-8d5553ae7897",
+          "relationCardinality": "multiple"
+        },
+        {
+          "id": "80151129-79dc-5928-a9db-aaaf0a314dc7",
+          "key": "contexts",
+          "label": "Mobilisée dans les contextes",
+          "type": "relation",
+          "required": false,
+          "relationInventoryId": "14c2555e-da3e-5da5-9151-d39f1c6bf2b5",
+          "relationCardinality": "multiple"
+        },
+        {
+          "id": "e7da5120-be0a-5e44-9325-a3348dd89b38",
+          "key": "parent",
+          "label": "Parent",
+          "type": "relation",
+          "required": false,
+          "relationInventoryId": "c21e801f-9ef5-5cc1-9f63-abe48dc99290",
+          "relationCardinality": "single"
+        }
+      ]
+    },
+    {
+      "id": "14c2555e-da3e-5da5-9151-d39f1c6bf2b5",
+      "name": "Contextes métier",
+      "description": "Processus, produits métier, parcours clients et chaînes de valeur.",
+      "icon": "route",
+      "color": "#db2777",
+      "attributes": [
+        {
+          "id": "63665332-ee1a-520c-99d7-9591be657db2",
+          "key": "name",
+          "label": "Nom",
+          "type": "text",
+          "required": true
+        },
+        {
+          "id": "fe080fd9-6bb0-509c-a563-3728330c3956",
+          "key": "description",
+          "label": "Description",
+          "type": "long_text",
+          "required": false
+        },
+        {
+          "id": "e0f9fe93-48df-545d-b6f0-3a925a266d24",
+          "key": "alias",
+          "label": "Alias",
+          "type": "text",
+          "required": false
+        },
+        {
+          "id": "a3a0fe1c-c1f3-5785-b561-856ec94a8fb6",
+          "key": "tags",
+          "label": "Étiquettes",
+          "type": "text",
+          "required": false
+        },
+        {
+          "id": "5274daea-7197-5097-9c1c-b54c706a3be1",
+          "key": "lifecycle",
+          "label": "Phase du cycle de vie",
+          "type": "choice",
+          "required": false,
+          "options": [
+            {
+              "id": "83165850-2c5f-5871-bb60-f6ead62f9dc7",
+              "label": "Planifié"
+            },
+            {
+              "id": "d4a848ea-beb2-55a5-8d1d-34631edf2d92",
+              "label": "En déploiement"
+            },
+            {
+              "id": "f8c80d7b-0e0d-527c-8b6f-d09a02c329fc",
+              "label": "Actif"
+            },
+            {
+              "id": "6fb3cb7d-5667-59c7-87b8-feb419cce6af",
+              "label": "En retrait"
+            },
+            {
+              "id": "6a5b095a-fc24-530c-8482-637052c6fba4",
+              "label": "Fin de vie"
+            }
+          ],
+          "choiceCardinality": "single"
+        },
+        {
+          "id": "066b8f24-3775-5c6c-9acd-4343c401f1ef",
+          "key": "planDate",
+          "label": "Début de planification",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "08943154-7764-5b0a-b621-38f96ad3489f",
+          "key": "phaseInDate",
+          "label": "Début d’introduction",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "4c60bd28-b1f3-52b5-90b9-3c2eac98723c",
+          "key": "activeDate",
+          "label": "Mise en service",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "5b7df3b1-a83a-5ff9-84b0-1d338359fed5",
+          "key": "phaseOutDate",
+          "label": "Début de retrait",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "40432c95-8d71-5a02-8e0e-daaaf2b6ec98",
+          "key": "endOfLifeDate",
+          "label": "Fin de vie",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "4dfb4f90-ff8e-5204-9e9e-9e946e317aa2",
+          "key": "subtype",
+          "label": "Sous-type (parcours client, processus, produit métier, chaîne de valeur)",
+          "type": "text",
+          "required": false
+        },
+        {
+          "id": "1b2eb576-0e4e-5417-bfdf-cd59afae6217",
+          "key": "businessCriticality",
+          "label": "Criticité métier",
+          "type": "choice",
+          "required": false,
+          "options": [
+            {
+              "id": "355ff798-9a53-5a3d-b19c-ded68ba9cbd6",
+              "label": "Faible"
+            },
+            {
+              "id": "a2b085d0-191f-5a1c-b750-8fbe3eaf790c",
+              "label": "Moyenne"
+            },
+            {
+              "id": "19c1d887-bc08-56c2-87b9-ca5b1089e006",
+              "label": "Élevée"
+            },
+            {
+              "id": "ade6b8d9-40cb-5e62-bf05-70bb2addc9e3",
+              "label": "Critique"
+            }
+          ],
+          "choiceCardinality": "single"
+        },
+        {
+          "id": "eb1de937-9fc8-56ba-976a-905eed22652d",
+          "key": "parent",
+          "label": "Parent",
+          "type": "relation",
+          "required": false,
+          "relationInventoryId": "14c2555e-da3e-5da5-9151-d39f1c6bf2b5",
+          "relationCardinality": "single"
+        }
+      ]
+    },
+    {
+      "id": "ab0e5e56-0858-57b0-abd1-f4e571d94878",
+      "name": "Objets de données",
+      "description": "Informations métier manipulées et échangées.",
+      "icon": "database",
+      "color": "#9333ea",
+      "attributes": [
+        {
+          "id": "9f2b621b-4e88-5cf5-9624-7cdf262bdab8",
+          "key": "name",
+          "label": "Nom",
+          "type": "text",
+          "required": true
+        },
+        {
+          "id": "763e4341-a413-5619-a434-4ddcb830c511",
+          "key": "description",
+          "label": "Description",
+          "type": "long_text",
+          "required": false
+        },
+        {
+          "id": "07ddd35d-1d04-5aff-abf8-9b275e8f9e09",
+          "key": "alias",
+          "label": "Alias",
+          "type": "text",
+          "required": false
+        },
+        {
+          "id": "6b80b075-5984-5078-aa44-746809800bc2",
+          "key": "tags",
+          "label": "Étiquettes",
+          "type": "text",
+          "required": false
+        },
+        {
+          "id": "aea6e3fa-1920-555b-a494-dee55c3a8ee8",
+          "key": "lifecycle",
+          "label": "Phase du cycle de vie",
+          "type": "choice",
+          "required": false,
+          "options": [
+            {
+              "id": "1b632160-2ae5-5390-9228-3d7816253937",
+              "label": "Planifié"
+            },
+            {
+              "id": "659983ef-9997-5959-a20e-df26a2fb34a3",
+              "label": "En déploiement"
+            },
+            {
+              "id": "fe99ddb7-9e5d-5ab2-bd8f-7135ec323558",
+              "label": "Actif"
+            },
+            {
+              "id": "d3d92377-7e88-56ef-9987-6c0b5f2561dc",
+              "label": "En retrait"
+            },
+            {
+              "id": "0a4a5c00-f411-5cca-8dd7-6d212ea7836f",
+              "label": "Fin de vie"
+            }
+          ],
+          "choiceCardinality": "single"
+        },
+        {
+          "id": "6d00a2f8-50b2-573d-a2ad-629d438113b4",
+          "key": "planDate",
+          "label": "Début de planification",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "a618102b-9987-533a-a3e1-f61bb45c5c94",
+          "key": "phaseInDate",
+          "label": "Début d’introduction",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "02edd1d1-2b25-5858-9cb6-f1841f9faf2d",
+          "key": "activeDate",
+          "label": "Mise en service",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "c6f5edac-aed3-5bdd-b720-b1043c5c9d6a",
+          "key": "phaseOutDate",
+          "label": "Début de retrait",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "b5500330-ec67-5fb1-b913-ad8103cd3d1c",
+          "key": "endOfLifeDate",
+          "label": "Fin de vie",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "74d0e0ff-d3f1-56cd-8eeb-a5e714e11636",
+          "key": "classification",
+          "label": "Classification",
+          "type": "choice",
+          "required": false,
+          "options": [
+            {
+              "id": "798cbe3e-8561-5344-a780-caca32c624c8",
+              "label": "Public"
+            },
+            {
+              "id": "ee326e8b-6c48-59d3-8b57-7bcd9641109d",
+              "label": "Interne"
+            },
+            {
+              "id": "669e4d80-b079-513a-8f04-14843d471640",
+              "label": "Confidentiel"
+            },
+            {
+              "id": "cc9e4655-43a7-5872-845c-78ab98fc6544",
+              "label": "Restreint"
+            }
+          ],
+          "choiceCardinality": "single"
+        },
+        {
+          "id": "248e1cf6-e6e7-5aaf-a4b2-e32a8864e999",
+          "key": "sensitivity",
+          "label": "Sensibilité",
+          "type": "choice",
+          "required": false,
+          "options": [
+            {
+              "id": "c1995e39-83bb-585a-95ed-cb77d2afd129",
+              "label": "Faible"
+            },
+            {
+              "id": "beea6c4e-a8cd-57bf-bfbe-d47de998095c",
+              "label": "Moyenne"
+            },
+            {
+              "id": "a3b459a3-d54b-5d28-ae68-0f3e81dcc56b",
+              "label": "Élevée"
+            },
+            {
+              "id": "b23692d8-4173-527a-8d82-09a7d51a0915",
+              "label": "Critique"
+            }
+          ],
+          "choiceCardinality": "single"
+        },
+        {
+          "id": "932844d2-c928-5af8-bcd8-9de45ec4225a",
+          "key": "personalData",
+          "label": "Contient des données personnelles",
+          "type": "boolean",
+          "required": false
+        },
+        {
+          "id": "ee7ef0a2-6306-5d32-967a-b96379c9d8fb",
+          "key": "dataDomain",
+          "label": "Domaine de données",
+          "type": "text",
+          "required": false
+        },
+        {
+          "id": "b64c8cb7-b74b-56f8-9a6a-494455ad00c9",
+          "key": "parent",
+          "label": "Parent",
+          "type": "relation",
+          "required": false,
+          "relationInventoryId": "ab0e5e56-0858-57b0-abd1-f4e571d94878",
+          "relationCardinality": "single"
+        },
+        {
+          "id": "397bc9b0-bce4-5d97-8686-e668b925c6c5",
+          "key": "requires",
+          "label": "Dépend de",
+          "type": "relation",
+          "required": false,
+          "relationInventoryId": "ab0e5e56-0858-57b0-abd1-f4e571d94878",
+          "relationCardinality": "multiple"
+        }
+      ]
+    },
+    {
+      "id": "eb8b48f5-219a-5681-b58d-e1ccb869f2df",
+      "name": "Applications",
+      "description": "Solutions logicielles utilisées par l’entreprise.",
+      "icon": "app-window",
+      "color": "#0891b2",
+      "attributes": [
+        {
+          "id": "ab8afd77-73ae-549a-9504-323409d6b18f",
+          "key": "name",
+          "label": "Nom",
+          "type": "text",
+          "required": true
+        },
+        {
+          "id": "77567d89-a48b-5f3f-961b-55f96402d783",
+          "key": "description",
+          "label": "Description",
+          "type": "long_text",
+          "required": false
+        },
+        {
+          "id": "08e41ea9-ab57-5e99-a053-be3e2247b2c6",
+          "key": "alias",
+          "label": "Alias",
+          "type": "text",
+          "required": false
+        },
+        {
+          "id": "c8364d74-5b53-5c25-9d7b-6fc4a28592d0",
+          "key": "tags",
+          "label": "Étiquettes",
+          "type": "text",
+          "required": false
+        },
+        {
+          "id": "956114da-5581-5ea3-8466-44de8d0bc5a9",
+          "key": "lifecycle",
+          "label": "Phase du cycle de vie",
+          "type": "choice",
+          "required": false,
+          "options": [
+            {
+              "id": "b931ef98-29f3-5ac8-bfc1-7f84a7558dec",
+              "label": "Planifié"
+            },
+            {
+              "id": "02a7c51d-e740-5110-aaec-7d3882e4d1b9",
+              "label": "En déploiement"
+            },
+            {
+              "id": "58cf1e9e-039d-57aa-b2f1-3592be9803d6",
+              "label": "Actif"
+            },
+            {
+              "id": "3068835c-e145-5818-abc3-2de0e44a982f",
+              "label": "En retrait"
+            },
+            {
+              "id": "8d363062-e3f7-583b-9562-5680696ec53b",
+              "label": "Fin de vie"
+            }
+          ],
+          "choiceCardinality": "single"
+        },
+        {
+          "id": "66afacd0-e6fa-50dc-b812-a5ea6ec212cc",
+          "key": "planDate",
+          "label": "Début de planification",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "2c5f2ab7-1ee8-5757-bf9b-81be7d8b1f92",
+          "key": "phaseInDate",
+          "label": "Début d’introduction",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "e936c65d-b75b-507d-849d-3f31d24a4e85",
+          "key": "activeDate",
+          "label": "Mise en service",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "792bc6ab-de65-5bc9-973f-1783870a051b",
+          "key": "phaseOutDate",
+          "label": "Début de retrait",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "7f42b23f-287f-5b2c-b24f-e217f77831e3",
+          "key": "endOfLifeDate",
+          "label": "Fin de vie",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "675d18a8-54e9-56ec-8d97-4ca5c8c5b346",
+          "key": "subtype",
+          "label": "Sous-type (application métier, agent IA, microservice)",
+          "type": "text",
+          "required": false
+        },
+        {
+          "id": "e58ad1f9-f7e0-5ea6-a630-78f9fd86d4d3",
+          "key": "businessCriticality",
+          "label": "Criticité métier",
+          "type": "choice",
+          "required": false,
+          "options": [
+            {
+              "id": "a14ae0af-1752-535d-8732-f0c4376f4cd8",
+              "label": "Faible"
+            },
+            {
+              "id": "5c62248e-3acd-5436-943d-54ed8b14251a",
+              "label": "Moyenne"
+            },
+            {
+              "id": "4a738c55-0d8d-539d-b2d4-9cca9b4a111a",
+              "label": "Élevée"
+            },
+            {
+              "id": "9b373a8b-866f-53eb-b89c-50b6894c6037",
+              "label": "Critique"
+            }
+          ],
+          "choiceCardinality": "single"
+        },
+        {
+          "id": "518ef0ae-5233-5d1a-a3ed-e87029ccbf9f",
+          "key": "functionalFit",
+          "label": "Adéquation fonctionnelle",
+          "type": "choice",
+          "required": false,
+          "options": [
+            {
+              "id": "081ab52a-411c-5eb3-bf74-06a4c3585152",
+              "label": "Inappropriée"
+            },
+            {
+              "id": "8ce348bf-1c05-53e4-9a71-8e493bebcaf3",
+              "label": "Insuffisante"
+            },
+            {
+              "id": "8652d7c9-0d59-5d05-9588-ea8cd0081add",
+              "label": "Adéquate"
+            },
+            {
+              "id": "b4abe16d-5fb1-5043-9d29-10288699f2d8",
+              "label": "Excellente"
+            }
+          ],
+          "choiceCardinality": "single"
+        },
+        {
+          "id": "ee776482-da2a-56cf-8230-9372c81a159a",
+          "key": "functionalFitDescription",
+          "label": "Justification de l’adéquation fonctionnelle",
+          "type": "long_text",
+          "required": false
+        },
+        {
+          "id": "1c280cb4-6d8b-5034-8301-f165a1fd60a9",
+          "key": "technicalFit",
+          "label": "Adéquation technique",
+          "type": "choice",
+          "required": false,
+          "options": [
+            {
+              "id": "e502480d-8c46-5877-9b5c-d30b2b76c318",
+              "label": "Inappropriée"
+            },
+            {
+              "id": "2dc463f5-bdb4-5ef7-8b59-4752e041fdd3",
+              "label": "Insuffisante"
+            },
+            {
+              "id": "70d76bf1-bef8-52e1-80de-709e0141940f",
+              "label": "Adéquate"
+            },
+            {
+              "id": "65f09f8f-f517-562e-981a-9850906dbd12",
+              "label": "Excellente"
+            }
+          ],
+          "choiceCardinality": "single"
+        },
+        {
+          "id": "e20a125c-c6dd-51cd-bf77-eb7231f95617",
+          "key": "technicalFitDescription",
+          "label": "Justification de l’adéquation technique",
+          "type": "long_text",
+          "required": false
+        },
+        {
+          "id": "4273ec74-1f83-5ce4-8675-0fe3f8b5c303",
+          "key": "hostingType",
+          "label": "Mode d’hébergement",
+          "type": "choice",
+          "required": false,
+          "options": [
+            {
+              "id": "0b521764-82f2-5455-b35e-7898276f2a59",
+              "label": "Sur site"
+            },
+            {
+              "id": "8ed29c60-322e-502e-85ba-94b97af4ea67",
+              "label": "Cloud privé"
+            },
+            {
+              "id": "eb9562e8-4ff9-5144-ba78-9d8ca0a81528",
+              "label": "SaaS"
+            },
+            {
+              "id": "03082bd3-cf00-5906-b697-5fb970739dd1",
+              "label": "En atelier (edge)"
+            }
+          ],
+          "choiceCardinality": "single"
+        },
+        {
+          "id": "18f8a8f1-7309-5c3f-9b35-183172759b0f",
+          "key": "annualCost",
+          "label": "Coût annuel",
+          "type": "number",
+          "required": false
+        },
+        {
+          "id": "0c9827c6-67b2-5528-9610-778a9c67e7a0",
+          "key": "currency",
+          "label": "Devise",
+          "type": "text",
+          "required": false
+        },
+        {
+          "id": "43ce2dcf-3379-5d0d-966c-c100a6706730",
+          "key": "capabilities",
+          "label": "Soutient les capacités",
+          "type": "relation",
+          "required": false,
+          "relationInventoryId": "c21e801f-9ef5-5cc1-9f63-abe48dc99290",
+          "relationCardinality": "multiple"
+        },
+        {
+          "id": "c1ce3135-957e-545b-9f23-173a2eba0148",
+          "key": "organizations",
+          "label": "Utilisée par les organisations",
+          "type": "relation",
+          "required": false,
+          "relationInventoryId": "ccbe185a-af41-510b-9fb6-ff91c3a142cd",
+          "relationCardinality": "multiple"
+        },
+        {
+          "id": "f82c9db8-3440-5639-b6ff-3a2cee86e8c0",
+          "key": "contexts",
+          "label": "Utilisée dans les contextes",
+          "type": "relation",
+          "required": false,
+          "relationInventoryId": "14c2555e-da3e-5da5-9151-d39f1c6bf2b5",
+          "relationCardinality": "multiple"
+        },
+        {
+          "id": "470501df-7629-595e-b9b4-3dc6ee505891",
+          "key": "dataObjects",
+          "label": "Manipule les données",
+          "type": "relation",
+          "required": false,
+          "relationInventoryId": "ab0e5e56-0858-57b0-abd1-f4e571d94878",
+          "relationCardinality": "multiple"
+        },
+        {
+          "id": "ebf5a8e5-0e4e-5a99-b1ea-26377e6a47c0",
+          "key": "components",
+          "label": "S’appuie sur les composants IT",
+          "type": "relation",
+          "required": false,
+          "relationInventoryId": "33c1f8ba-2a57-55cf-881f-8d47ef4bd52e",
+          "relationCardinality": "multiple"
+        },
+        {
+          "id": "5c2f345f-08e8-5e71-b25e-020072343541",
+          "key": "parent",
+          "label": "Parent",
+          "type": "relation",
+          "required": false,
+          "relationInventoryId": "eb8b48f5-219a-5681-b58d-e1ccb869f2df",
+          "relationCardinality": "single"
+        },
+        {
+          "id": "295d3e10-e998-5bbf-8de8-ceaa40c82c03",
+          "key": "requires",
+          "label": "Dépend de",
+          "type": "relation",
+          "required": false,
+          "relationInventoryId": "eb8b48f5-219a-5681-b58d-e1ccb869f2df",
+          "relationCardinality": "multiple"
+        }
+      ]
+    },
+    {
+      "id": "7649f5e7-f589-5715-997a-28c99af7995e",
+      "name": "Interfaces",
+      "description": "Échanges et contrats entre applications.",
+      "icon": "cable",
+      "color": "#0d9488",
+      "attributes": [
+        {
+          "id": "3d87300e-5f7a-5300-91d7-89eab0a46874",
+          "key": "name",
+          "label": "Nom",
+          "type": "text",
+          "required": true
+        },
+        {
+          "id": "95dfbc5f-e012-5fa5-9690-01ab63149c3f",
+          "key": "description",
+          "label": "Description",
+          "type": "long_text",
+          "required": false
+        },
+        {
+          "id": "ad127f23-aa68-5858-affb-008671daa9db",
+          "key": "alias",
+          "label": "Alias",
+          "type": "text",
+          "required": false
+        },
+        {
+          "id": "1aa0a7fe-36fa-5027-a06b-f632518e9ab3",
+          "key": "tags",
+          "label": "Étiquettes",
+          "type": "text",
+          "required": false
+        },
+        {
+          "id": "caaaf9be-fd16-5209-b768-8993411cc268",
+          "key": "lifecycle",
+          "label": "Phase du cycle de vie",
+          "type": "choice",
+          "required": false,
+          "options": [
+            {
+              "id": "d25a3468-1b00-5d0c-8188-88f2ab35e358",
+              "label": "Planifié"
+            },
+            {
+              "id": "29cab9fb-dfe9-59f8-9b56-d7e591824b48",
+              "label": "En déploiement"
+            },
+            {
+              "id": "0b1d65d3-5d01-5318-8f6d-902e52e418db",
+              "label": "Actif"
+            },
+            {
+              "id": "7f4dacb0-7e9a-594d-a7c6-00e6b5397151",
+              "label": "En retrait"
+            },
+            {
+              "id": "7f0f3ea8-77fa-5e57-8b35-2633a6ed5b4e",
+              "label": "Fin de vie"
+            }
+          ],
+          "choiceCardinality": "single"
+        },
+        {
+          "id": "cedabdd3-15cf-5e2b-b49e-65ec2e4c1bf3",
+          "key": "planDate",
+          "label": "Début de planification",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "f57da642-828e-5169-8b92-503589cce17e",
+          "key": "phaseInDate",
+          "label": "Début d’introduction",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "99535287-3720-5f81-b2ab-6d301d6fe7d1",
+          "key": "activeDate",
+          "label": "Mise en service",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "8a0479f0-3ee7-5fed-9963-624ff382ae0b",
+          "key": "phaseOutDate",
+          "label": "Début de retrait",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "8e032cee-47b2-59fd-98db-bd3962bc9f89",
+          "key": "endOfLifeDate",
+          "label": "Fin de vie",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "19ac18f3-eb6a-5f3c-bec8-f12fb21f1175",
+          "key": "subtype",
+          "label": "Sous-type (API, interface logique, serveur MCP)",
+          "type": "text",
+          "required": false
+        },
+        {
+          "id": "41d0fb5d-00c8-5cdd-bc49-921efe3e8cc8",
+          "key": "protocol",
+          "label": "Protocole",
+          "type": "text",
+          "required": false
+        },
+        {
+          "id": "d8695e5c-77dc-5c45-b429-2d8a038a98d2",
+          "key": "frequency",
+          "label": "Fréquence des échanges",
+          "type": "choice",
+          "required": false,
+          "options": [
+            {
+              "id": "63ba81a7-aed9-595c-b5c3-b8828f958847",
+              "label": "Temps réel"
+            },
+            {
+              "id": "9b08cc9c-c22c-5194-ba1c-033e6c80183f",
+              "label": "Sur événement"
+            },
+            {
+              "id": "f7e4a9ae-93a3-5f45-b83e-487921da6211",
+              "label": "Toutes les heures"
+            },
+            {
+              "id": "8371e8be-9038-5a59-b361-0b55799db681",
+              "label": "Quotidienne"
+            },
+            {
+              "id": "c101c50a-dfa0-5309-aae7-e0b457e197d9",
+              "label": "Hebdomadaire"
+            },
+            {
+              "id": "0818e643-2b66-5191-b9a5-f68d31f1f5ff",
+              "label": "Mensuelle"
+            }
+          ],
+          "choiceCardinality": "single"
+        },
+        {
+          "id": "45e620a0-d3d0-53bf-91a8-d9b999af563f",
+          "key": "dataFlowDirection",
+          "label": "Sens des échanges",
+          "type": "choice",
+          "required": false,
+          "options": [
+            {
+              "id": "344cf3d0-fc1f-5c66-a042-a87a10ed3928",
+              "label": "Unidirectionnel"
+            },
+            {
+              "id": "829ad344-2cc8-525e-98f1-977c2928f693",
+              "label": "Bidirectionnel"
+            }
+          ],
+          "choiceCardinality": "single"
+        },
+        {
+          "id": "1d41a660-1817-5f5b-be51-eeb0d1f91e57",
+          "key": "technology",
+          "label": "Technologie d’échange",
+          "type": "text",
+          "required": false
+        },
+        {
+          "id": "c46da2d9-e379-57ca-b7b7-e47ca0ad9d65",
+          "key": "providerApplication",
+          "label": "Application émettrice",
+          "type": "relation",
+          "required": false,
+          "relationInventoryId": "eb8b48f5-219a-5681-b58d-e1ccb869f2df",
+          "relationCardinality": "single"
+        },
+        {
+          "id": "128c3878-2d75-5d82-b90d-b61df97131ab",
+          "key": "consumerApplications",
+          "label": "Applications destinataires",
+          "type": "relation",
+          "required": false,
+          "relationInventoryId": "eb8b48f5-219a-5681-b58d-e1ccb869f2df",
+          "relationCardinality": "multiple"
+        },
+        {
+          "id": "e599c73c-0c24-5e0f-951b-fe8bf6975f76",
+          "key": "dataObjects",
+          "label": "Transporte les données",
+          "type": "relation",
+          "required": false,
+          "relationInventoryId": "ab0e5e56-0858-57b0-abd1-f4e571d94878",
+          "relationCardinality": "multiple"
+        },
+        {
+          "id": "7e9fbbb0-88ba-5aaf-a5c3-7b89c894bfac",
+          "key": "components",
+          "label": "Utilise les composants IT",
+          "type": "relation",
+          "required": false,
+          "relationInventoryId": "33c1f8ba-2a57-55cf-881f-8d47ef4bd52e",
+          "relationCardinality": "multiple"
+        },
+        {
+          "id": "5144c849-c645-5be9-8db6-da6d717c01be",
+          "key": "requires",
+          "label": "Dépend de",
+          "type": "relation",
+          "required": false,
+          "relationInventoryId": "7649f5e7-f589-5715-997a-28c99af7995e",
+          "relationCardinality": "multiple"
+        }
+      ]
+    },
+    {
+      "id": "038f6e09-4b7e-510f-92a3-08c63c760567",
+      "name": "Fournisseurs",
+      "description": "Partenaires et éditeurs des technologies utilisées.",
+      "icon": "handshake",
+      "color": "#ea580c",
+      "attributes": [
+        {
+          "id": "4617c986-35ed-50a2-915d-63248de11f2c",
+          "key": "name",
+          "label": "Nom",
+          "type": "text",
+          "required": true
+        },
+        {
+          "id": "b39ec328-8ce3-57d5-847c-23d0d84491ba",
+          "key": "description",
+          "label": "Description",
+          "type": "long_text",
+          "required": false
+        },
+        {
+          "id": "2d430021-6ff9-500a-888b-35c930458611",
+          "key": "alias",
+          "label": "Alias",
+          "type": "text",
+          "required": false
+        },
+        {
+          "id": "4bdd131e-439e-526f-8d42-3342dde441b4",
+          "key": "tags",
+          "label": "Étiquettes",
+          "type": "text",
+          "required": false
+        },
+        {
+          "id": "2e0b82ff-90ff-5348-813a-297e04d429d4",
+          "key": "lifecycle",
+          "label": "Phase du cycle de vie",
+          "type": "choice",
+          "required": false,
+          "options": [
+            {
+              "id": "ed23f70f-0e4f-53c1-8eb4-84eda7a94221",
+              "label": "Planifié"
+            },
+            {
+              "id": "4778a376-4257-5218-9f97-06c2933acafc",
+              "label": "En déploiement"
+            },
+            {
+              "id": "71bf092f-f6be-565d-a716-c9d251f69f22",
+              "label": "Actif"
+            },
+            {
+              "id": "ac7b3d3e-d3d5-5291-9238-3cf4d94c83b4",
+              "label": "En retrait"
+            },
+            {
+              "id": "d4fb34d9-c1f1-5e6c-910d-ac8fdfb4ffc6",
+              "label": "Fin de vie"
+            }
+          ],
+          "choiceCardinality": "single"
+        },
+        {
+          "id": "9bb59bc5-adeb-5bf7-925d-fc89afad1cf1",
+          "key": "planDate",
+          "label": "Début de planification",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "772f52ae-13ef-5971-b4f1-1411eaaeb854",
+          "key": "phaseInDate",
+          "label": "Début d’introduction",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "70f86e07-77df-5326-8d5c-3daeeb4eb47c",
+          "key": "activeDate",
+          "label": "Mise en service",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "593e657d-3e34-5ab9-9653-8d92d5cb14bc",
+          "key": "phaseOutDate",
+          "label": "Début de retrait",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "663b7b4d-b956-5738-a7dd-e9efab315b0d",
+          "key": "endOfLifeDate",
+          "label": "Fin de vie",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "9c704000-0c10-5338-a577-5e1c4da3b7f9",
+          "key": "website",
+          "label": "Site web",
+          "type": "url",
+          "required": false
+        },
+        {
+          "id": "36a44b1b-0f81-532a-af66-d67b04030e9d",
+          "key": "contractExpiry",
+          "label": "Échéance contractuelle",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "37844699-2d1f-5c8f-b461-e534017cf38f",
+          "key": "quality",
+          "label": "Qualité du fournisseur",
+          "type": "choice",
+          "required": false,
+          "options": [
+            {
+              "id": "6f248f67-eb99-56d8-9f9f-e1d5c591da94",
+              "label": "À surveiller"
+            },
+            {
+              "id": "ed2d2ad2-b88e-5a26-a84c-7bddeef0f5f4",
+              "label": "Satisfaisante"
+            },
+            {
+              "id": "480248d0-15cf-5e3f-91be-5816e29d7d3d",
+              "label": "Excellente"
+            }
+          ],
+          "choiceCardinality": "single"
+        }
+      ]
+    },
+    {
+      "id": "33c1f8ba-2a57-55cf-881f-8d47ef4bd52e",
+      "name": "Composants IT",
+      "description": "Logiciels, matériels et services techniques.",
+      "icon": "server",
+      "color": "#b45309",
+      "attributes": [
+        {
+          "id": "9d7dcacf-3e5c-53fc-814d-a9224f2294b0",
+          "key": "name",
+          "label": "Nom",
+          "type": "text",
+          "required": true
+        },
+        {
+          "id": "2c203795-60bf-5d4a-8eac-84ccb9d1fdf3",
+          "key": "description",
+          "label": "Description",
+          "type": "long_text",
+          "required": false
+        },
+        {
+          "id": "e8dfd079-bc58-585a-9ab7-d74a6d34ae36",
+          "key": "alias",
+          "label": "Alias",
+          "type": "text",
+          "required": false
+        },
+        {
+          "id": "25e4ee94-d18c-5cda-a376-9e7f6f3db413",
+          "key": "tags",
+          "label": "Étiquettes",
+          "type": "text",
+          "required": false
+        },
+        {
+          "id": "6146b7c0-f09a-5372-9338-2aca24d3640a",
+          "key": "lifecycle",
+          "label": "Phase du cycle de vie",
+          "type": "choice",
+          "required": false,
+          "options": [
+            {
+              "id": "cf6f98c2-2f61-5282-90c6-2b356738561b",
+              "label": "Planifié"
+            },
+            {
+              "id": "bd81abe8-348d-5b3e-bafd-00d85af1fb74",
+              "label": "En déploiement"
+            },
+            {
+              "id": "ca8d5601-584a-5173-81a6-61a13024acc5",
+              "label": "Actif"
+            },
+            {
+              "id": "fb897f4e-e385-574c-9b8d-18af6cb7b67f",
+              "label": "En retrait"
+            },
+            {
+              "id": "a76a370f-7654-5530-b4dc-bc5c7a8fc28d",
+              "label": "Fin de vie"
+            }
+          ],
+          "choiceCardinality": "single"
+        },
+        {
+          "id": "dd51fede-ecca-56d2-b124-ba05030cb841",
+          "key": "planDate",
+          "label": "Début de planification",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "f1bbb7b4-4a4a-503b-a67f-ec8615508056",
+          "key": "phaseInDate",
+          "label": "Début d’introduction",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "144b8b65-7a02-5c38-a1a2-f463435bd02a",
+          "key": "activeDate",
+          "label": "Mise en service",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "b8e3638c-e4f2-5162-aaf7-2142680a89c5",
+          "key": "phaseOutDate",
+          "label": "Début de retrait",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "fd551295-6c26-536f-9c40-95423b5e2b05",
+          "key": "endOfLifeDate",
+          "label": "Fin de vie",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "b4ab58a7-d5d5-51d4-9d04-87299c7a368b",
+          "key": "subtype",
+          "label": "Sous-type (SaaS, IaaS, PaaS, logiciel, matériel, service, modèle IA)",
+          "type": "text",
+          "required": false
+        },
+        {
+          "id": "5f52e850-8a28-50d6-827d-c6cccfec33d9",
+          "key": "release",
+          "label": "Version du composant",
+          "type": "text",
+          "required": false
+        },
+        {
+          "id": "1ca21a0f-e2a3-586b-9d57-58c7d6ee9476",
+          "key": "technicalFit",
+          "label": "Adéquation technique",
+          "type": "choice",
+          "required": false,
+          "options": [
+            {
+              "id": "7d3c8e78-db89-5015-8942-7ac75d01b9c0",
+              "label": "Inappropriée"
+            },
+            {
+              "id": "dd097cc9-6e37-5cd4-aff0-128c664c98d6",
+              "label": "Insuffisante"
+            },
+            {
+              "id": "70defd29-4afc-56b3-bdab-5d963e40db78",
+              "label": "Adéquate"
+            },
+            {
+              "id": "eff19a50-c959-5053-9941-8ed7fe978bb7",
+              "label": "Excellente"
+            }
+          ],
+          "choiceCardinality": "single"
+        },
+        {
+          "id": "3204947c-a139-58ec-9509-3d6fc2b4e2fb",
+          "key": "technicalFitDescription",
+          "label": "Justification technique",
+          "type": "long_text",
+          "required": false
+        },
+        {
+          "id": "b08d99b6-3925-5dda-93e9-7bb552c45800",
+          "key": "standardization",
+          "label": "Statut de standardisation",
+          "type": "choice",
+          "required": false,
+          "options": [
+            {
+              "id": "c4d7b993-fa8c-5d5b-86cb-2e33daf63c90",
+              "label": "Standard"
+            },
+            {
+              "id": "0233ddd5-93f9-5030-8f65-d66b08ebf697",
+              "label": "Toléré"
+            },
+            {
+              "id": "27833334-36ff-5e7e-95dc-d566d7cc612b",
+              "label": "À proscrire"
+            }
+          ],
+          "choiceCardinality": "single"
+        },
+        {
+          "id": "6c3b10a8-ce84-5e93-bc5e-1545730a917f",
+          "key": "providers",
+          "label": "Fourni par",
+          "type": "relation",
+          "required": false,
+          "relationInventoryId": "038f6e09-4b7e-510f-92a3-08c63c760567",
+          "relationCardinality": "multiple"
+        },
+        {
+          "id": "b70e416e-b9d6-5287-9fc7-840f8752bf2a",
+          "key": "categories",
+          "label": "Classé dans les catégories",
+          "type": "relation",
+          "required": false,
+          "relationInventoryId": "f6c5418f-8030-529a-a095-a05a552cb8fd",
+          "relationCardinality": "multiple"
+        },
+        {
+          "id": "14f12908-2088-5166-87bb-e2d9d1648d99",
+          "key": "organizations",
+          "label": "Utilisé par les organisations",
+          "type": "relation",
+          "required": false,
+          "relationInventoryId": "ccbe185a-af41-510b-9fb6-ff91c3a142cd",
+          "relationCardinality": "multiple"
+        },
+        {
+          "id": "e8eb7e63-e51d-5fd9-bcf7-b4884e1865ea",
+          "key": "requires",
+          "label": "Dépend de",
+          "type": "relation",
+          "required": false,
+          "relationInventoryId": "33c1f8ba-2a57-55cf-881f-8d47ef4bd52e",
+          "relationCardinality": "multiple"
+        }
+      ]
+    },
+    {
+      "id": "f6c5418f-8030-529a-a095-a05a552cb8fd",
+      "name": "Catégories technologiques",
+      "description": "Classification et standards des technologies.",
+      "icon": "blocks",
+      "color": "#be123c",
+      "attributes": [
+        {
+          "id": "7d16c3d2-d070-54e6-8840-2ccb92f55097",
+          "key": "name",
+          "label": "Nom",
+          "type": "text",
+          "required": true
+        },
+        {
+          "id": "e510c294-fc67-52ef-9ca2-a4b34a72e9a6",
+          "key": "description",
+          "label": "Description",
+          "type": "long_text",
+          "required": false
+        },
+        {
+          "id": "b74d6d9a-ae91-5003-bb43-a4bdd1b44823",
+          "key": "alias",
+          "label": "Alias",
+          "type": "text",
+          "required": false
+        },
+        {
+          "id": "69dd9f1f-fbdd-5564-9951-c299564ae0e0",
+          "key": "tags",
+          "label": "Étiquettes",
+          "type": "text",
+          "required": false
+        },
+        {
+          "id": "9562e759-d1d5-589d-940d-1b9d666a42af",
+          "key": "lifecycle",
+          "label": "Phase du cycle de vie",
+          "type": "choice",
+          "required": false,
+          "options": [
+            {
+              "id": "8d81b746-d647-52f4-ac7a-febe0662c976",
+              "label": "Planifié"
+            },
+            {
+              "id": "11a78a57-5c1e-5a2e-bd1f-5294caf3723d",
+              "label": "En déploiement"
+            },
+            {
+              "id": "c50d8ad1-6451-568b-8129-22f696b15a58",
+              "label": "Actif"
+            },
+            {
+              "id": "69990b83-80a2-5c68-9223-187e5595c15d",
+              "label": "En retrait"
+            },
+            {
+              "id": "8fbc93ec-39f9-5b13-a0c6-fea57e2df99e",
+              "label": "Fin de vie"
+            }
+          ],
+          "choiceCardinality": "single"
+        },
+        {
+          "id": "9eb4ede5-835f-5b5e-8eb9-fa90f2a5acd2",
+          "key": "planDate",
+          "label": "Début de planification",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "93661acb-1395-53c4-b7b9-62a29200c641",
+          "key": "phaseInDate",
+          "label": "Début d’introduction",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "3bb8e92f-5f8d-595d-9aa8-b8a8fd2cff3e",
+          "key": "activeDate",
+          "label": "Mise en service",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "87f474ca-af3d-5df3-a6a4-28eeef8dda35",
+          "key": "phaseOutDate",
+          "label": "Début de retrait",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "eaf031d0-747c-5249-a203-4c7e650674ef",
+          "key": "endOfLifeDate",
+          "label": "Fin de vie",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "7495e9f4-a895-589c-b02b-94b88e3113f8",
+          "key": "standardization",
+          "label": "Statut de standardisation",
+          "type": "choice",
+          "required": false,
+          "options": [
+            {
+              "id": "823b20f9-6d87-595b-978c-046985b96aa7",
+              "label": "Standard"
+            },
+            {
+              "id": "ed68e4e0-b3cd-5270-ba51-4ea037a17890",
+              "label": "Toléré"
+            },
+            {
+              "id": "b47cdd39-41b9-51fe-8658-731b13da5477",
+              "label": "À proscrire"
+            }
+          ],
+          "choiceCardinality": "single"
+        },
+        {
+          "id": "38a8dff2-f848-5c19-9245-010357e36efb",
+          "key": "parent",
+          "label": "Parent",
+          "type": "relation",
+          "required": false,
+          "relationInventoryId": "f6c5418f-8030-529a-a095-a05a552cb8fd",
+          "relationCardinality": "single"
+        }
+      ]
+    }
+  ]
+}

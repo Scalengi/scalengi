@@ -1,0 +1,115 @@
+name: Security watch
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: python3 scripts/control.py
+      - run: |
+          bash scripts/install-trivy.sh
+          echo "$GITHUB_WORKSPACE/.tools" >> "$GITHUB_PATH"
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          version: v0.75.0
+          skip-setup-trivy: 'true'
+          scan-type: fs
+          scanners: vuln,misconfig,secret
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+  dependencies:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
+        with:
+          version: 10.32.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            services/core-api/target
+            services/identity-api/target
+            .tools/rust-audit
+          key: rust-${{ runner.os }}-${{ runner.arch }}-1.99.1-audit-0.22.2-${{ hashFiles('services/**/Cargo.lock') }}-${{ github.job }}
+          restore-keys: rust-${{ runner.os }}-${{ runner.arch }}-1.99.1-audit-0.22.2-${{ hashFiles('services/**/Cargo.lock') }}
+      - run: |
+          rustup toolchain install 1.99.1 --profile minimal
+          rustup default 1.99.1
+          cargo install cargo-audit --version 0.22.2 --locked --root .tools/rust-audit
+          echo "$GITHUB_WORKSPACE/.tools/rust-audit/bin" >> "$GITHUB_PATH"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm audit --audit-level=moderate
+      - run: cargo audit --file services/core-api/Cargo.lock
+      - run: cargo audit --file services/identity-api/Cargo.lock
+  images:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Find the image manifests of the latest releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          mkdir -p reports
+          gh api "repos/$REPO/releases" > reports/releases.json
+          python3 - <<'CHECK'
+          import json,os,subprocess
+          releases=[r for r in json.load(open('reports/releases.json')) if not r['draft']]
+          if releases:
+              selected=[]
+              for prerelease in (False, True):
+                  match=next((r for r in releases if r['prerelease']==prerelease),None)
+                  if match:
+                      folder='reports/'+str(prerelease)
+                      os.makedirs(folder,exist_ok=True)
+                      subprocess.run(['gh','release','download',match['tag_name'],'--repo',os.environ['REPO'],'--pattern','release-images.json','--dir',folder],check=True)
+                      selected.extend(json.load(open(folder+'/release-images.json')))
+              json.dump(selected,open('reports/release-images.json','w'))
+          else:
+              open('reports/release-images.json','w').write('[]')
+              print('No release published yet: no image to scan.')
+          CHECK
+      - run: |
+          bash scripts/install-trivy.sh
+          echo "$GITHUB_WORKSPACE/.tools" >> "$GITHUB_PATH"
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          version: v0.75.0
+          skip-setup-trivy: 'true'
+          scan-type: fs
+          scan-ref: config
+          scanners: misconfig
+      - name: Scan every published digest (no hidden failure)
+        env:
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ github.token }}
+        run: python3 scripts/scan-images.py reports/release-images.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: security-watch
+          path: reports/
+          retention-days: 14

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="commande" targetNamespace="https://scalengi.invalid/recette">
+  <process id="traiter-commande" isExecutable="false">
+    <startEvent id="recue" name="Commande reçue" />
+    <task id="verifier" name="Vérifier la commande" />
+    <endEvent id="confirmee" name="Commande confirmée" />
+    <sequenceFlow id="f1" sourceRef="recue" targetRef="verifier" />
+    <sequenceFlow id="f2" sourceRef="verifier" targetRef="confirmee" />
+  </process>
+  <bpmndi:BPMNDiagram id="vue">
+    <bpmndi:BPMNPlane id="plan" bpmnElement="traiter-commande">
+      <bpmndi:BPMNShape id="recue_di" bpmnElement="recue"><dc:Bounds x="100" y="122" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="verifier_di" bpmnElement="verifier"><dc:Bounds x="200" y="100" width="120" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="confirmee_di" bpmnElement="confirmee"><dc:Bounds x="384" y="122" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="f1_di" bpmnElement="f1"><di:waypoint x="136" y="140" /><di:waypoint x="200" y="140" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f2_di" bpmnElement="f2"><di:waypoint x="320" y="140" /><di:waypoint x="384" y="140" /></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</definitions>

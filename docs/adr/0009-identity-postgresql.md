@@ -1,0 +1,13 @@
+# ADR 0009 — Rust identity on PostgreSQL
+
+10 October 2026 — requested by the owner: structural priority 2.
+
+The first Rust identity provider, from an internal prototype, stored accounts and sessions in SQLite. Its authentication implementation is taken over in `services/identity-api` and adapted to PostgreSQL. It is part of Scalengi and follows the repository's license (update of 4 December 2026: the prototype's former license is removed). This decision replaces the separate maintenance planned in ADR 0004, without creating a new intermediary or reimplementing hashing or the session protocol.
+
+The business API keeps its HTTP adapter and its closed list of identity routes. Administration and provisioning routes do not become public in the core. The identity administrator grants no role in an organization. Global accounts and sessions live in a separate PostgreSQL database that the business role cannot reach; memberships stay in the business database and reference the same UUIDs.
+
+An operator role owns the schema and runs the versioned migrations with a lock and checksum. The runtime uses a DML role without CREATE, ownership, superuser, BYPASSRLS, replication or membership of the owner role. No automatic migration in the server. tower-sessions sessions use the PostgreSQL store of the same pinned version; cookies, CSRF, rotation and revocation through `session_version` are kept.
+
+Threats: memberships lost by replacing UUIDs; exposure of hashes or tokens; privileged access from the runtime; concurrency on the failure counter, the bootstrap or the last administrator; partial import, and a restore reactivating sessions. Operator import from a backed-up source into an empty target, in one global transaction, validated before commit. The account keeps its UUID, hash and `session_version`; compatible sessions can be transferred with their bytes and expiry. After a restore, all restored sessions are invalidated before reopening. Backing up and restoring identity and business data requires stopping writes, for a consistent point across both databases.
+
+Exit criteria: parity of the provider's scenarios on real PostgreSQL; case-insensitive uniqueness; SQL isolation; real SQLite migration with no secret in the logs; sign-in of the two existing accounts and access to their diagrams; logout, expiry, revocation across instances; logical restore; reproducible non-root artefact and the component's seven checks. Supabase migration, invitations and recovery, full authenticated DAST and production endurance remain separate work. Redis and the UI packages are not part of this increment.

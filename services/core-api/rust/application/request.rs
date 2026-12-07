@@ -1,0 +1,400 @@
+//! Typed use-case selection, separate from HTTP methods and paths.
+use crate::error::{Error, Result};
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq, Hash)]
+pub(crate) enum Operation {
+    Workspace,
+    AuthenticationConfig,
+    IdentityAdministration,
+    OidcSettings,
+    SaveOidcSettings,
+    OidcStart,
+    OidcCallback,
+    LinkOidc,
+    CreateOrganization,
+    Preferences,
+    RenameOrganization,
+    ModelingGuidance,
+    SaveModelingGuidance,
+    ResponsibilityMode,
+    SaveResponsibilityMode,
+    Branding,
+    SaveBranding,
+    PublicBranding,
+    PublicBrandingIcon,
+    PublicBrandingLogo,
+    Notifications,
+    MarkNotificationRead,
+    MarkNotificationsRead,
+    UpdateStatus,
+    AuditEvents,
+    AuditRetention,
+    SaveAuditRetention,
+    ExportAuditEvents,
+    SaveLanguageSettings,
+    AccessRoles,
+    CreateAccessRole,
+    UpdateAccessRole,
+    DeleteAccessRole,
+    SetOrganizationModule,
+    Members,
+    AddMember,
+    ChangeMember,
+    SetMemberActive,
+    MemberAuthentications,
+    SetMemberAuthentication,
+    InstanceAdmins,
+    SetInstanceAdmin,
+    SsoProvisioning,
+    SaveSsoProvisioning,
+    DeleteMember,
+    Roles,
+    CreateRole,
+    UpdateRole,
+    DeleteRole,
+    Overview,
+    SearchProcesses,
+    SearchCatalogs,
+    SearchMembers,
+    SearchRoles,
+    Catalogs,
+    CreateCatalog,
+    CatalogDetail,
+    UpdateCatalog,
+    DeleteCatalog,
+    CatalogSubjects,
+    CreateCategory,
+    UpdateCategory,
+    DeleteCategory,
+    OrderCategories,
+    PlaceProcess,
+    MoveProcess,
+    GrantPermission,
+    DeletePermission,
+    GrantCategoryPermission,
+    DeleteCategoryPermission,
+    CreateProcess,
+    UpdateProcess,
+    DeleteProcess,
+    Favorite,
+    Responsibilities,
+    ResponsibilityMatrix,
+    CanvasProjection,
+    ValidationConfig,
+    CatalogValidation,
+    SaveCatalogValidation,
+    ReviewProgress,
+    PublicShares,
+    CreatePublicShare,
+    RevokePublicShare,
+    PublicProcess,
+    SaveResponsibilities,
+    ResponsibilitySubjects,
+    VersionElementLinks,
+    ElementLinks,
+    SaveElementLinks,
+    LinkTargets,
+    LinkScopes,
+    LinkSources,
+    RestoreProcessVersionPreview,
+    RestoreProcessVersion,
+    ProcessVersions,
+    CaptureProcessVersion,
+    ProcessVersion,
+    TransitionProcessVersion,
+    ProcessContext,
+    ProcessSubjects,
+    ProcessPermissions,
+    GrantProcessPermission,
+    DeleteProcessPermission,
+    ImportProcess,
+    ImportHierarchy,
+    CreateDiagram,
+    ImportDiagram,
+    Snapshot,
+    Commit,
+    Journal,
+    Resume,
+    SearchElements,
+    Neighborhood,
+    Join,
+    UpdatePresence,
+    Leave,
+    LiveFrame,
+    HealthLive,
+    HealthReady,
+    Platform,
+    Capabilities,
+    OpenApi,
+    Extensions,
+    Login,
+    Logout,
+    Profile,
+    Password,
+    Feedbacks,
+    CreateFeedback,
+    FeedbackDetail,
+    FeedbackSummary,
+    ReplyFeedback,
+    VoteFeedback,
+    TreatFeedback,
+    DeleteFeedbackMessage,
+    FeedbackReportPreview,
+    FeedbackReports,
+    FeedbackReport,
+    SaveFeedbackReport,
+    DeleteFeedbackReport,
+    MetamodelPreset,
+    InstallMetamodel,
+    InventoryLayers,
+    OrderInventoryLayers,
+    SaveInventoryLayer,
+    DeleteInventoryLayer,
+    AssignInventoryLayer,
+    Inventories,
+    SaveInventory,
+    /// The objects a type change could not convert, before saving.
+    CheckInventoryConversion,
+    DeleteInventory,
+    InventoryAccess,
+    SaveInventoryAccess,
+    GrantInventoryPermission,
+    DeleteInventoryPermission,
+    InventorySource,
+    SaveInventorySource,
+    DeleteInventorySource,
+    DiscoverInventorySource,
+    PreviewInventorySource,
+    SyncInventorySource,
+    InventoryObjects,
+    InventoryObject,
+    InventoryObjectOccurrences,
+    SaveInventoryObject,
+    DeleteInventoryObject,
+    QueryInventoryObjects,
+    BulkInventoryObjects,
+    InventoryListViews,
+    SaveInventoryListView,
+    DeleteInventoryListView,
+    ExportInventory,
+    ImportInventory,
+    OdataTokens,
+    CreateOdataToken,
+    RevokeOdataToken,
+    DeleteOdataToken,
+    OrganizationOdataTokens,
+    RevokeMemberOdataToken,
+    /// Contributed by a compiled extension; never parsed from the Core manifest.
+    #[serde(skip)]
+    Extension(&'static crate::extension::ExtensionRoute),
+}
+impl Operation {
+    /// Stable name used to select the response schema.
+    pub fn name(self) -> Result<String> {
+        if let Self::Extension(route) = self {
+            return Ok(route.operation.clone());
+        }
+        match serde_json::to_value(self)? {
+            serde_json::Value::String(name) => Ok(name),
+            _ => Err(Error::internal()),
+        }
+    }
+    pub fn required_modules(self) -> Vec<&'static str> {
+        if let Self::Extension(route) = self {
+            return route.modules.iter().map(String::as_str).collect();
+        }
+        self.core_modules().to_vec()
+    }
+    fn core_modules(self) -> &'static [&'static str] {
+        match self {
+            Self::MetamodelPreset
+            | Self::InstallMetamodel
+            | Self::InventoryLayers
+            | Self::OrderInventoryLayers
+            | Self::SaveInventoryLayer
+            | Self::DeleteInventoryLayer
+            | Self::AssignInventoryLayer
+            | Self::Inventories
+            | Self::SaveInventory
+            | Self::CheckInventoryConversion
+            | Self::DeleteInventory
+            | Self::InventoryAccess
+            | Self::SaveInventoryAccess
+            | Self::GrantInventoryPermission
+            | Self::DeleteInventoryPermission
+            | Self::InventoryObjects
+            | Self::InventoryObject
+            | Self::InventoryObjectOccurrences
+            | Self::SaveInventoryObject
+            | Self::DeleteInventoryObject
+            | Self::QueryInventoryObjects
+            | Self::BulkInventoryObjects
+            | Self::InventoryListViews
+            | Self::SaveInventoryListView
+            | Self::DeleteInventoryListView
+            | Self::ExportInventory
+            | Self::ImportInventory
+            | Self::InventorySource
+            | Self::SaveInventorySource
+            | Self::DeleteInventorySource
+            | Self::DiscoverInventorySource
+            | Self::PreviewInventorySource
+            | Self::SyncInventorySource => &["inventory"],
+            Self::FeedbackReportPreview
+            | Self::FeedbackReports
+            | Self::FeedbackReport
+            | Self::SaveFeedbackReport
+            | Self::DeleteFeedbackReport
+            | Self::Feedbacks
+            | Self::CreateFeedback
+            | Self::FeedbackDetail
+            | Self::FeedbackSummary
+            | Self::ReplyFeedback
+            | Self::VoteFeedback
+            | Self::TreatFeedback
+            | Self::DeleteFeedbackMessage => &["feedback"],
+            _ => &[],
+        }
+    }
+    /// Governance and quota changes serialize with all scoped requests.
+    pub fn exclusive_organization(self) -> bool {
+        if let Self::Extension(route) = self {
+            return route.writes && route.exclusive;
+        }
+        self.writes()
+            && !matches!(
+                self,
+                Self::CreateFeedback
+                    | Self::ReplyFeedback
+                    | Self::VoteFeedback
+                    | Self::TreatFeedback
+                    | Self::DeleteFeedbackMessage
+                    | Self::Join
+                    | Self::UpdatePresence
+                    | Self::Leave
+                    | Self::UpdateProcess
+                    | Self::Favorite
+                    | Self::Commit
+                    | Self::CreateOdataToken
+                    | Self::RevokeOdataToken
+                    | Self::DeleteOdataToken
+                    | Self::RevokeMemberOdataToken
+                    | Self::MarkNotificationRead
+                    | Self::MarkNotificationsRead
+            )
+    }
+    pub fn writes(self) -> bool {
+        if let Self::Extension(route) = self {
+            return route.writes;
+        }
+        !matches!(
+            self,
+            Self::Workspace
+                | Self::AuthenticationConfig
+                | Self::IdentityAdministration
+                | Self::OidcSettings
+                | Self::OidcStart
+                | Self::OidcCallback
+                | Self::ModelingGuidance
+                | Self::ResponsibilityMode
+                | Self::Branding
+                | Self::PublicBranding
+                | Self::PublicBrandingIcon
+                | Self::PublicBrandingLogo
+                | Self::Notifications
+                | Self::UpdateStatus
+                | Self::AuditEvents
+                | Self::AuditRetention
+                | Self::AccessRoles
+                | Self::Members
+                | Self::MemberAuthentications
+                | Self::InstanceAdmins
+                | Self::SsoProvisioning
+                | Self::Roles
+                | Self::Overview
+                | Self::SearchProcesses
+                | Self::SearchCatalogs
+                | Self::SearchMembers
+                | Self::SearchRoles
+                | Self::Catalogs
+                | Self::CatalogDetail
+                | Self::CatalogSubjects
+                | Self::Responsibilities
+                | Self::ResponsibilityMatrix
+                | Self::CanvasProjection
+                | Self::ValidationConfig
+                | Self::CatalogValidation
+                | Self::ReviewProgress
+                | Self::PublicShares
+                | Self::PublicProcess
+                | Self::ResponsibilitySubjects
+                | Self::VersionElementLinks
+                | Self::ElementLinks
+                | Self::LinkTargets
+                | Self::LinkScopes
+                | Self::InventoryAccess
+                | Self::InventorySource
+                | Self::DiscoverInventorySource
+                | Self::PreviewInventorySource
+                | Self::LinkSources
+                | Self::RestoreProcessVersionPreview
+                | Self::ProcessVersions
+                | Self::ProcessVersion
+                | Self::ProcessContext
+                | Self::ProcessSubjects
+                | Self::ProcessPermissions
+                | Self::Snapshot
+                | Self::Journal
+                | Self::SearchElements
+                | Self::Neighborhood
+                | Self::LiveFrame
+                | Self::Feedbacks
+                | Self::FeedbackDetail
+                | Self::FeedbackSummary
+                | Self::FeedbackReportPreview
+                | Self::FeedbackReports
+                | Self::FeedbackReport
+                | Self::MetamodelPreset
+                | Self::InventoryLayers
+                | Self::Inventories
+                | Self::CheckInventoryConversion
+                | Self::InventoryObjects
+                | Self::InventoryObject
+                | Self::InventoryObjectOccurrences
+                | Self::QueryInventoryObjects
+                | Self::InventoryListViews
+                | Self::ExportInventory
+                | Self::OdataTokens
+                | Self::OrganizationOdataTokens
+        )
+    }
+}
+#[derive(Default)]
+pub struct Target {
+    pub id: Option<Uuid>,
+    pub child: Option<Uuid>,
+    pub element: Option<String>,
+    /// Facts the HTTP layer read from the identity service for this request.
+    /// Never parsed from the request itself.
+    pub identity: Option<serde_json::Value>,
+}
+impl Target {
+    pub fn id(&self) -> Result<Uuid> {
+        self.id.ok_or_else(Error::invalid)
+    }
+    pub fn child(&self) -> Result<Uuid> {
+        self.child.ok_or_else(Error::invalid)
+    }
+    pub fn element(&self) -> Result<&str> {
+        self.element.as_deref().ok_or_else(Error::invalid)
+    }
+}
+
+/// Validated transport selection; business validation and authorization remain in the application.
+pub(crate) struct Command {
+    pub operation: Operation,
+    pub target: Target,
+    pub input: serde_json::Value,
+    pub query: serde_json::Value,
+}

@@ -1,0 +1,35 @@
+name: Pull request authors
+
+# Contributions start as an issue (CONTRIBUTING.md). A pull
+# request from an author outside the list below is closed with a short note.
+# pull_request_target runs in the base repository so it may close fork pull
+# requests; it never checks out or runs their code.
+
+on:
+  pull_request_target:
+    types: [opened, reopened]
+
+permissions: {}
+
+jobs:
+  check-author:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Close when the author is not a maintainer or a trusted bot
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          for allowed in CorentinPetitdemange 'dependabot[bot]' 'claude[bot]'; do
+            if [ "$AUTHOR" = "$allowed" ]; then
+              echo "$AUTHOR may open pull requests."
+              exit 0
+            fi
+          done
+          gh pr close "$PR_NUMBER" --comment "Thank you for your interest in Scalengi. Changes start as an issue, so we can agree on the approach before anyone writes code: https://github.com/$GH_REPO/issues/new/choose. Pull requests opened without one are closed automatically. See CONTRIBUTING.md."

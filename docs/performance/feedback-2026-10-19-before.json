@@ -1,0 +1,60 @@
+{
+  "date": "2026-10-19",
+  "hardware": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpu": "Apple M4",
+    "logicalCpus": 10
+  },
+  "scope": "Disposable PostgreSQL, native Rust HTTP, runtime role/RLS, one client, synthetic payloads; empirical small sample, not a production capacity claim",
+  "samples": [
+    {
+      "roots": 1000,
+      "kind": "page20",
+      "requests": 10,
+      "p50ms": 202.59,
+      "p95ms": 211.17,
+      "responseBytes": 9630
+    },
+    {
+      "roots": 1000,
+      "kind": "thread50",
+      "requests": 10,
+      "p50ms": 5.55,
+      "p95ms": 11.04,
+      "responseBytes": 865
+    },
+    {
+      "roots": 1000,
+      "kind": "summary",
+      "requests": 10,
+      "p50ms": 38.97,
+      "p95ms": 46.18,
+      "responseBytes": 44
+    },
+    {
+      "roots": 10000,
+      "kind": "page20",
+      "requests": 10,
+      "p50ms": 1266.65,
+      "p95ms": 1416.41,
+      "responseBytes": 9628
+    },
+    {
+      "roots": 10000,
+      "kind": "thread50",
+      "requests": 10,
+      "p50ms": 3.95,
+      "p95ms": 7.05,
+      "responseBytes": 865
+    },
+    {
+      "roots": 10000,
+      "kind": "summary",
+      "requests": 10,
+      "p50ms": 314.24,
+      "p95ms": 322.36,
+      "responseBytes": 45
+    }
+  ]
+}

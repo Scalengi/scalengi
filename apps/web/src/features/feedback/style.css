@@ -1,0 +1,492 @@
+@scope ([data-scalengi-ui]) to ([data-scalengi-package]) {
+  .feedback-page {
+    min-width: 0;
+    padding: 0;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+  .feedback-toolbar,
+  .feedback-treatment,
+  .feedback-pagination,
+  .feedback-compose-actions,
+  .feedback-tags {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .feedback-toolbar input:not([type="checkbox"]) {
+    width: 170px;
+  }
+  .feedback-toolbar select {
+    max-width: 190px;
+  }
+  .feedback-toolbar label {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    font-size: 12px;
+  }
+  .feedback-layout {
+    display: flex;
+    gap: 12px;
+    padding: 12px 20px;
+    min-height: 0;
+    flex: 1;
+  }
+  .feedback-list {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  /* One line per feedback: shared row height, text cut with an ellipsis. */
+  /* Zero intrinsic width: the text never widens its column, it fills it. */
+  /* A zero width made the grid cell measure 0 px, so the
+     columns looked empty. The cell gives the width; the content shrinks inside it. */
+  .feedback-row-open,
+  .feedback-row-schema {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .feedback-row-open {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 6px;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .feedback-row-open span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .feedback-row-featured {
+    flex: none;
+    color: var(--accent);
+  }
+  .feedback-row-schema {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .feedback-row-schema a {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .feedback-row-schema small {
+    flex: 0 100 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .feedback-row-replies {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--muted);
+  }
+  .feedback-pagination {
+    padding: 12px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .feedback-pagination span {
+    margin-right: auto;
+  }
+  .feedback-thread {
+    flex: 0 0 420px;
+    width: 420px;
+    max-width: 100%;
+    min-width: 300px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    overflow: auto;
+    resize: horizontal;
+  }
+  .feedback-thread > .panel-heading,
+  .feedback-process-panel > .panel-heading {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--line);
+    margin: 0;
+  }
+  .feedback-thread h2,
+  .feedback-process-panel h2 {
+    font-size: 15px;
+    margin: 4px 0;
+  }
+  .feedback-thread small {
+    color: var(--muted);
+    font-size: 11px;
+  }
+  .feedback-thread-body,
+  .feedback-process-body {
+    padding: 16px;
+    display: grid;
+    gap: 14px;
+  }
+  .feedback-tags {
+    font-size: 11px;
+  }
+  .feedback-tags a {
+    display: inline-flex;
+    gap: 4px;
+    align-items: center;
+  }
+  .feedback-treatment select {
+    max-width: 130px;
+  }
+  .feedback-thread-embedded {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    border: 0;
+    resize: none;
+  }
+  .feedback-message {
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 12px;
+    margin-bottom: 10px;
+  }
+  .feedback-message p,
+  .feedback-card p {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: 13px;
+    line-height: 1.6;
+    margin: 0 0 8px;
+  }
+  .feedback-message footer {
+    display: flex;
+    gap: 5px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .feedback-message footer small {
+    flex: 1;
+  }
+  .feedback-message footer button {
+    padding: 5px;
+  }
+  .feedback-composer textarea {
+    width: 100%;
+    min-height: 90px;
+    resize: vertical;
+    font: inherit;
+    font-size: 13px;
+  }
+  .feedback-compose-actions {
+    justify-content: space-between;
+    margin-top: 8px;
+  }
+  .feedback-compose-actions > div {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+  }
+  .feedback-compose-actions button {
+    padding: 6px 9px;
+  }
+  .feedback-compose-actions small {
+    font-size: 10px;
+    color: var(--muted);
+  }
+  .feedback-reply-to {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .feedback-card {
+    display: block;
+    width: 100%;
+    text-align: left;
+    margin: 8px 0;
+    padding: 12px;
+    border-radius: 12px;
+  }
+  .feedback-card small {
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .feedback-process-panel {
+    max-height: 100%;
+    overflow-y: auto;
+  }
+  .feedback-process-body > a {
+    display: flex;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .recent-feedbacks {
+    padding: 0 12px 16px;
+  }
+  .recent-feedbacks ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .recent-feedbacks li + li {
+    border-top: 1px solid var(--line);
+  }
+  .recent-feedbacks li > a {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
+    padding: 8px 12px;
+    border-radius: 6px;
+    color: inherit;
+    text-decoration: none;
+  }
+  .recent-feedbacks li > a:hover,
+  .recent-feedbacks li > a:focus-visible {
+    background: var(--secondary);
+  }
+  .recent-feedback-text {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    font-size: 13px;
+  }
+  .recent-feedback-text > span {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .recent-feedback-text time,
+  .recent-feedback-meta {
+    flex-shrink: 0;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .recent-feedback-schema {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    font-size: 12px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .recent-feedback-schema svg {
+    flex-shrink: 0;
+    color: var(--accent);
+  }
+  .recent-feedback-schema strong {
+    color: var(--text);
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .recent-feedback-schema > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .recent-feedback-meta {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+  }
+  .recent-feedbacks-all {
+    display: inline-block;
+    margin: 8px 12px 0;
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .recent-feedbacks-all:hover {
+    text-decoration: underline;
+  }
+  .feedback-report {
+    height: 100%;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .feedback-report-surface {
+    min-height: 0;
+    flex: 1;
+    position: relative;
+    display: flex;
+  }
+  /* The package boundary is outside the host scope: a host box gives the view its size. */
+  .feedback-report-view {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+  }
+  /* The scope panel sits beside the view, like the report builder's. */
+  .feedback-report-controls {
+    flex: none;
+    order: -1;
+    width: 340px;
+    max-width: 100%;
+    overflow: auto;
+    display: grid;
+    align-content: start;
+    gap: 10px;
+    padding: 16px;
+    border-right: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .feedback-report-detail {
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    z-index: 40;
+    display: flex;
+  }
+  @media (max-width: 750px) {
+    .feedback-report-surface {
+      flex-direction: column;
+    }
+    .feedback-report-controls {
+      width: 100%;
+      max-height: 45vh;
+      border-right: 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .feedback-page {
+      padding: 12px;
+    }
+    .feedback-layout {
+      position: relative;
+    }
+    .feedback-layout > .feedback-thread {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      width: 100%;
+      min-width: 0;
+      resize: none;
+    }
+    .feedback-toolbar {
+      gap: 6px;
+    }
+    .feedback-report-detail {
+      width: 100%;
+    }
+    .feedback-thread {
+      width: 100%;
+    }
+    /* The row keeps one line: the feedback column narrows and stays pinned
+       while the other columns scroll sideways, like the shared lists. */
+    .feedback-list .data-table th:nth-child(1),
+    .feedback-list .data-table td:nth-child(1) {
+      width: 62vw !important;
+      max-width: 62vw;
+      border-right: 1px solid var(--line);
+    }
+  }
+}
+
+/* Quick comment bubble on the canvas. */
+@scope ([data-scalengi-ui]) to ([data-scalengi-package]) {
+  /* Comment tool: a host layer over the canvas carries the comment bubble
+     cursor, since the diagram package keeps its own cursors inside its canvas
+     (style isolation, ADR 0012). The hotspot is the tip of the bubble tail. */
+  .comment-pick-surface {
+    position: absolute;
+    inset: 0;
+    z-index: 64;
+    background: transparent;
+    cursor:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 24 24'%3E%3Cpath d='M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719z' fill='%232563eb' stroke='white' stroke-width='1.6' stroke-linejoin='round'/%3E%3Cpath d='M8 10.5h8M8 13.5h5' stroke='white' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E")
+        3 25,
+      crosshair;
+  }
+  .comment-popover {
+    position: absolute;
+    z-index: 90;
+    width: min(300px, calc(100% - 16px));
+    padding: 10px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--surface);
+    box-shadow: 0 10px 30px #0003;
+    animation: scalengi-comment-popover-in 140ms ease-out;
+  }
+  @keyframes scalengi-comment-popover-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px) scale(0.98);
+    }
+  }
+  .comment-popover header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 8px;
+    color: hsl(var(--primary));
+  }
+  .comment-popover header strong {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--text);
+    font-size: 13px;
+  }
+  .comment-popover header button {
+    padding: 4px;
+  }
+  .feedback-composer.is-compact textarea {
+    min-height: 64px;
+  }
+  .feedback-composer.is-compact .feedback-compose-actions {
+    margin-top: 6px;
+  }
+  .comment-popover-link {
+    display: block;
+    margin-top: 6px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--muted);
+    font-size: 11px;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .comment-popover-link:hover {
+    color: hsl(var(--primary));
+  }
+  .comment-popover-done p {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 10px;
+    font-size: 13px;
+  }
+  .comment-popover-done > div {
+    display: flex;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .comment-popover:not(:where([data-motion="full"] *)) {
+      animation: none;
+    }
+  }
+}

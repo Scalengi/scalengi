@@ -1,0 +1,35 @@
+#!/usr/bin/env python3
+"""Passive ZAP scans against real images and synthetic accounts, never a remote URL."""
+import argparse,importlib.util,json,os,subprocess
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1]
+spec=importlib.util.spec_from_file_location('stack_recipe',ROOT/'scripts/test-stack.py')
+module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+config=json.loads((ROOT/'config/dast.json').read_text())
+if config.get('enabled') is not True: raise SystemExit('DAST disabled: release validation cannot succeed')
+output=ROOT/'reports/dast';output.mkdir(parents=True,exist_ok=True)
+parser=argparse.ArgumentParser();parser.add_argument('--core-image');parser.add_argument('--identity-image');args=parser.parse_args()
+if bool(args.core_image)!=bool(args.identity_image):raise SystemExit('Supply both candidate images')
+with module.Stack(args.core_image,args.identity_image,build=not args.core_image) as stack:
+    session=stack.smoke()
+    for mode in ('anonymous','authenticated'):
+        folder=module.WORK/('zap-'+mode);folder.mkdir(exist_ok=True);folder.chmod(0o777)
+        for stale in ('authentication-proof.json','report.json'):(folder/stale).unlink(missing_ok=True)
+        (folder/'fixture.json').write_text(json.dumps(session if mode=='authenticated' else {}))
+        args=['docker','run','--rm','--network',module.PROJECT+'_default','-v',str(folder)+':/zap/wrk:rw','-v',str(ROOT/'tests/security/zap-hook.py')+':/zap/hooks.py:ro',config['zapImage'],'zap-baseline.py','-t','https://proxy:8443/','--autooff','--hook','/zap/hooks.py','-m','1','-T','5','-J','report.json','-s']
+        with (folder/'scan.log').open('wb') as log:
+            result=subprocess.run(args,cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,timeout=600)
+        proof=json.loads((folder/'authentication-proof.json').read_text())
+        assert proof['seeded'] and proof['authenticated']==(mode=='authenticated')
+        report=folder/'report.json'
+        if not report.is_file():raise SystemExit('ZAP produced no report')
+        value=report.read_text()
+        for secret in stack.secrets:value=value.replace(secret,'[REDACTED]')
+        (output/(mode+'.json')).write_text(value)
+        (output/(mode+'-proof.json')).write_text(json.dumps(proof)+'\n')
+        (folder/'fixture.json').unlink(missing_ok=True)
+        if result.returncode:
+            alerts=[{'id':a.get('pluginid'),'name':a.get('name'),'risk':a.get('riskdesc')} for site in json.loads(value).get('site',[]) for a in site.get('alerts',[])]
+            print(json.dumps(alerts,ensure_ascii=False))
+            raise SystemExit('ZAP refused '+mode+' scan; see redacted reports/dast')
+print('Anonymous and authenticated ZAP baselines passed')

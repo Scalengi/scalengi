@@ -1,0 +1,192 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  foundation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - run: bash scripts/install-actionlint.sh
+      - run: .tools/actionlint -shellcheck=
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
+        with:
+          version: 10.32.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            services/core-api/target
+            services/identity-api/target
+            .tools/rust-audit
+          key: rust-${{ runner.os }}-${{ runner.arch }}-1.99.1-audit-0.22.2-${{ hashFiles('services/**/Cargo.lock') }}-${{ github.job }}
+          restore-keys: rust-${{ runner.os }}-${{ runner.arch }}-1.99.1-audit-0.22.2-${{ hashFiles('services/**/Cargo.lock') }}
+      - name: Rust toolchain and audit
+        run: |
+          rustup toolchain install 1.99.1 --profile minimal --component clippy --component rustfmt
+          rustup default 1.99.1
+          cargo install cargo-audit --version 0.22.2 --locked --root .tools/rust-audit
+          echo "$GITHUB_WORKSPACE/.tools/rust-audit/bin" >> "$GITHUB_PATH"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm lint
+      - run: pnpm check:contracts
+      - run: pnpm check:architecture
+      # Open core edition (ADR 0030): no optional module code, contract or dependency.
+      - run: pnpm --filter @scalengi/web build:core
+      - run: cargo clippy --locked --manifest-path services/core-api/Cargo.toml --no-default-features --all-targets -- -D warnings
+      - run: cargo test --locked --manifest-path services/core-api/Cargo.toml --no-default-features
+      - run: test "$(cargo tree --locked --manifest-path services/core-api/Cargo.toml --no-default-features -e normal | grep -c scalengi-telemetry)" = 0
+      - run: make check
+      - run: python3 scripts/check-components.py
+  secrets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: bash scripts/install-gitleaks.sh
+      - run: .tools/gitleaks git --redact --config .gitleaks.toml
+      - run: python3 scripts/check-ingestion-secrets.py
+  security:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: |
+          bash scripts/install-trivy.sh
+          echo "$GITHUB_WORKSPACE/.tools" >> "$GITHUB_PATH"
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          version: v0.75.0
+          skip-setup-trivy: 'true'
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,misconfig,secret
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+          format: table
+  container:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: python3 scripts/dast.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: stack-evidence
+          path: |
+            reports/stack/
+            reports/dast/
+          retention-days: 14
+  identity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            services/core-api/target
+            services/identity-api/target
+            .tools/rust-audit
+          key: rust-${{ runner.os }}-${{ runner.arch }}-1.99.1-audit-0.22.2-${{ hashFiles('services/**/Cargo.lock') }}-${{ github.job }}
+          restore-keys: rust-${{ runner.os }}-${{ runner.arch }}-1.99.1-audit-0.22.2-${{ hashFiles('services/**/Cargo.lock') }}
+      - name: Rust toolchain
+        run: |
+          rustup toolchain install 1.99.1 --profile minimal --component clippy --component rustfmt
+          rustup default 1.99.1
+      - run: python3 scripts/test-identity.py --container
+  workspace:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
+        with:
+          version: 10.32.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            services/core-api/target
+            services/identity-api/target
+            .tools/rust-audit
+          key: rust-${{ runner.os }}-${{ runner.arch }}-1.99.1-audit-0.22.2-${{ hashFiles('services/**/Cargo.lock') }}-${{ github.job }}
+          restore-keys: rust-${{ runner.os }}-${{ runner.arch }}-1.99.1-audit-0.22.2-${{ hashFiles('services/**/Cargo.lock') }}
+      - name: Rust toolchain and audit
+        run: |
+          rustup toolchain install 1.99.1 --profile minimal --component clippy --component rustfmt
+          rustup default 1.99.1
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: python3 scripts/prepare-database.py
+      - run: docker compose --env-file .tools/postgres.env -p scalengi-workspace-test -f deploy/compose.database.yml up -d --wait --wait-timeout 90
+      - run: python3 scripts/test-workspace.py
+      - run: python3 scripts/test-workspace.py --base
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: python3 scripts/test-workspace.py --base-browser
+      - run: python3 scripts/test-workspace.py --recipes
+      - run: python3 scripts/test-sso.py
+      - run: python3 scripts/test-workspace.py --browser
+      - run: cargo build --locked --manifest-path services/core-api/Cargo.toml --no-default-features --target-dir .tools/core-edition
+      - run: pnpm --filter @scalengi/web build:core
+      - run: SCALENGI_CORE_API_BINARY="$GITHUB_WORKSPACE/.tools/core-edition/debug/scalengi-core-api" python3 scripts/test-workspace.py --core-edition
+      - run: SCALENGI_CORE_API_BINARY="$GITHUB_WORKSPACE/.tools/core-edition/debug/scalengi-core-api" python3 scripts/test-workspace.py --core-browser
+      - run: python3 scripts/restore-workspace-test.py --core-only
+      - if: always()
+        run: |
+          docker compose --env-file .tools/postgres.env -p scalengi-workspace-test -f deploy/compose.database.yml down -v
+  gate:
+    if: always()
+    needs: [foundation, secrets, security, container, workspace, identity]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Every required check passed
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          python3 - <<'CHECK'
+          import json,os
+          assert all(v['result']=='success' for v in json.loads(os.environ['RESULTS']).values())
+          CHECK

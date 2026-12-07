@@ -1,0 +1,14 @@
+node_modules/
+target/
+.next/
+dist/
+dist-core/
+dist-full/
+.env
+.env.*
+!.env.example
+.DS_Store
+.tools/
+/reports/
+__pycache__/
+*.pyc

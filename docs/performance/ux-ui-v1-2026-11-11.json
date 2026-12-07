@@ -1,0 +1,33 @@
+{
+  "date": "2026-11-11",
+  "runtime": "Node 24.21.0 / pnpm 10.32.1",
+  "baseline_commit": "f06d765",
+  "candidate": "UX/UI v1 candidate",
+  "method": "Somme des fichiers JS et CSS du build Web standard, gzip indépendant par fichier (pas une mesure de chargement initial ni de latence).",
+  "before": {
+    "javascript_files": 25,
+    "javascript_bytes": 1615791,
+    "javascript_gzip_bytes": 505299,
+    "css_bytes": 215583,
+    "css_gzip_bytes": 41471
+  },
+  "after": {
+    "javascript_files": 25,
+    "javascript_bytes": 1619134,
+    "javascript_gzip_bytes": 506256,
+    "css_bytes": 216073,
+    "css_gzip_bytes": 41614
+  },
+  "delta": {
+    "javascript_files": 0,
+    "javascript_bytes": 3343,
+    "javascript_gzip_bytes": 957,
+    "css_bytes": 490,
+    "css_gzip_bytes": 143
+  },
+  "new_runtime_dependencies": 0,
+  "hover_api_requests": "aucune requête déclenchée ; flux de collaboration existants conservés",
+  "hover_canvas_resize": false,
+  "hover_camera_change": false,
+  "preference_save_canvas_remount": false
+}

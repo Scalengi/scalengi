@@ -1,0 +1,17 @@
+# Added to compose.yml by setup-demo.sh in a GitHub Codespace or a dev container:
+# the browser reaches Scalengi through the forwarded HTTPS address, and the
+# installation starts with a demo administrator whose password setup-demo.sh
+# generates. Values come from .devcontainer/.env, written by setup-demo.sh.
+services:
+  core:
+    environment:
+      PUBLIC_ORIGIN: ${SCALENGI_PUBLIC_ORIGIN:?run .devcontainer/setup-demo.sh}
+  identity:
+    environment:
+      SCALENGI_AUTH_ALLOWED_ORIGINS: ${SCALENGI_PUBLIC_ORIGIN:?run .devcontainer/setup-demo.sh}
+      SCALENGI_AUTH_COOKIE_SECURE: ${SCALENGI_COOKIE_SECURE:-true}
+      SCALENGI_INSTALLATION_PROFILE: demo
+      SCALENGI_DEMO_ADMIN_EMAIL: ${SCALENGI_DEMO_EMAIL:-admin@scalengi.localhost}
+      SCALENGI_DEMO_ADMIN_PASSWORD: ${SCALENGI_DEMO_PASSWORD:?run .devcontainer/setup-demo.sh}
+      SCALENGI_DEMO_ADMIN_DISPLAY_NAME: Demo administrator
+      SCALENGI_INITIAL_ADMIN_EMAIL: !reset null

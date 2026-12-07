@@ -1,0 +1,69 @@
+[
+  {
+    "path": "packages/contracts",
+    "pure": true,
+    "allowedWorkspaces": [],
+    "allowedExternal": [
+      "zod"
+    ],
+    "allowNode": false
+  },
+  {
+    "path": "services/core-api",
+    "pure": false,
+    "allowedWorkspaces": [
+      "@scalengi/contracts",
+      "@scalengi/contracts/extensions",
+      "@scalengi/contracts/protocol"
+    ],
+    "allowedExternal": [
+      "pg",
+      "@scalengi/modeling"
+    ],
+    "allowNode": true,
+    "folders": [
+      "tests",
+      "tools"
+    ]
+  },
+  {
+    "path": "apps/web",
+    "pure": false,
+    "allowedWorkspaces": [
+      "@scalengi/contracts",
+      "@scalengi/contracts/extensions"
+    ],
+    "allowedExternal": [
+      "react",
+      "react-dom",
+      "lucide-react",
+      "@scalengi/modeling",
+      "@xyflow/react",
+      "ag-grid-community",
+      "ag-grid-react",
+      "@ag-grid-community/locale",
+      "react-aria-components",
+      "react-aria",
+      "@internationalized/date",
+      "yaml"
+    ],
+    "allowNode": false,
+    "editions": {
+      "extensionFeatures": [
+        "feedback"
+      ],
+      "extensionPackages": [],
+      "extensionContracts": [
+        "@scalengi/contracts/extensions"
+      ],
+      "composition": [
+        "src/extensions/installed.ts",
+        "src/extensions/installed-modeling.ts"
+      ],
+      "entries": [
+        "extension",
+        "modeling"
+      ]
+    }
+  }
+]

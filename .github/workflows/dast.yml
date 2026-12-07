@@ -1,0 +1,23 @@
+name: DAST isolated
+on:
+  schedule:
+    - cron: '23 5 * * 2'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  zap:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: python3 scripts/dast.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: dast-reports
+          path: reports/dast/
+          if-no-files-found: ignore
+          retention-days: 14

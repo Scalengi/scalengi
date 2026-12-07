@@ -1,0 +1,1056 @@
+{
+  "tags": [
+    {
+      "name": "System",
+      "description": "Health, platform metadata and capabilities. No authentication."
+    },
+    {
+      "name": "Workspace",
+      "description": "The signed-in member's workspace, organizations and preferences."
+    },
+    {
+      "name": "Organization",
+      "description": "Organization settings: name, languages, modules, modeling guidance, responsibility mode."
+    },
+    {
+      "name": "Members",
+      "description": "Members of the organization and their business functions."
+    },
+    {
+      "name": "Roles",
+      "description": "Business functions (roles) used for responsibilities and permissions."
+    },
+    {
+      "name": "Access roles",
+      "description": "Access roles: named sets of permissions assigned to members."
+    },
+    {
+      "name": "Catalogs",
+      "description": "Catalogs, their categories and their permissions."
+    },
+    {
+      "name": "Processes",
+      "description": "Diagrams (processes) inside catalogs: create, update, import, search, favourites, permissions."
+    },
+    {
+      "name": "Documents",
+      "description": "The modeling document of a diagram: snapshot, commits, elements, live collaboration."
+    },
+    {
+      "name": "Responsibilities",
+      "description": "RACI responsibilities on diagram elements."
+    },
+    {
+      "name": "Links",
+      "description": "Links between diagram elements, other diagrams and inventory objects."
+    },
+    {
+      "name": "Versions",
+      "description": "Captured versions, review workflow and restore."
+    },
+    {
+      "name": "Validation",
+      "description": "Review rules for a diagram."
+    },
+    {
+      "name": "Public shares",
+      "description": "Read-only public links to a diagram."
+    },
+    {
+      "name": "Inventories",
+      "description": "Inventories (metamodel types), their objects, list views, access, import and export. Requires the `inventory` module."
+    },
+    {
+      "name": "Feedback",
+      "description": "Field feedback on diagrams and saved feedback reports. Requires the `feedback` module."
+    },
+    {
+      "name": "Notifications",
+      "description": "In-app notifications and new release checks."
+    },
+    {
+      "name": "Audit",
+      "description": "Audit log of the organization and its retention. Reading needs `audit.read`; changing the retention stays with administrators."
+    },
+    {
+      "name": "OData",
+      "description": "Read-only OData v4 feed of the process catalogue and its access tokens."
+    },
+    {
+      "name": "Authentication",
+      "description": "Sign-in, profile, password and single sign-on."
+    }
+  ],
+  "operations": {
+    "HealthLive": {
+      "operationId": "getHealthLive",
+      "tag": "System",
+      "summary": "Liveness probe",
+      "description": "Answers while the process runs. For orchestrators."
+    },
+    "HealthReady": {
+      "operationId": "getHealthReady",
+      "tag": "System",
+      "summary": "Readiness probe",
+      "description": "Answers 200 when the instance can serve requests."
+    },
+    "Platform": {
+      "operationId": "getPlatform",
+      "tag": "System",
+      "summary": "Platform version and edition"
+    },
+    "Extensions": {
+      "operationId": "listExtensions",
+      "tag": "System",
+      "summary": "Extensions compiled into this instance"
+    },
+    "Capabilities": {
+      "operationId": "getCapabilities",
+      "tag": "System",
+      "summary": "Modeling libraries, shapes and schemas served by this instance"
+    },
+    "OpenApi": {
+      "operationId": "getOpenApi",
+      "tag": "System",
+      "summary": "This OpenAPI description",
+      "description": "The description of every route of the Core, generated from the route manifest. A route of an optional module that is disabled for the organization answers 403 `MODULE_DISABLED`."
+    },
+    "Snapshot": {
+      "operationId": "getDocument",
+      "tag": "Documents",
+      "summary": "Read the current modeling document",
+      "description": "Returns the document, its revision and whether the caller may edit it. Use the revision as `transaction.baseRevision` when committing. A caller who only reads the diagram gets its published version, frozen (`context.reading` is `published`)."
+    },
+    "LiveFrame": {
+      "operationId": "streamLiveSession",
+      "tag": "Documents",
+      "summary": "Stream live collaboration frames (SSE)"
+    },
+    "UpdatePresence": {
+      "operationId": "updatePresence",
+      "tag": "Documents",
+      "summary": "Update the caller's presence and leases"
+    },
+    "Leave": {
+      "operationId": "leaveLiveSession",
+      "tag": "Documents",
+      "summary": "Leave the live collaboration session"
+    },
+    "Journal": {
+      "operationId": "listDocumentCommits",
+      "tag": "Documents",
+      "summary": "List document commits after a revision"
+    },
+    "SearchElements": {
+      "operationId": "searchDocumentElements",
+      "tag": "Documents",
+      "summary": "Search elements of the document (paginated)",
+      "description": "Searches the work in progress. A caller who only reads the diagram reads its published version through the document route and gets 403 `PUBLISHED_VERSION_ONLY` here."
+    },
+    "Neighborhood": {
+      "operationId": "getElementNeighborhood",
+      "tag": "Documents",
+      "summary": "Read an element and the elements connected to it",
+      "description": "Reads the work in progress. A caller who only reads the diagram gets 403 `PUBLISHED_VERSION_ONLY`; the published document holds the same graph."
+    },
+    "Workspace": {
+      "operationId": "getWorkspace",
+      "tag": "Workspace",
+      "summary": "Current member, organizations and permissions",
+      "description": "Call first: returns the organizations the member belongs to. Use one of their ids as `X-Organization-Id` on the other routes."
+    },
+    "Overview": {
+      "operationId": "getOverview",
+      "tag": "Workspace",
+      "summary": "Home page summary of the organization",
+      "description": "Counts and short lists for the home page, including `pending`: the entries with a version waiting for the caller's decision."
+    },
+    "Catalogs": {
+      "operationId": "listCatalogs",
+      "tag": "Catalogs",
+      "summary": "List catalogs with their categories"
+    },
+    "CreateCatalog": {
+      "operationId": "createCatalog",
+      "tag": "Catalogs",
+      "summary": "Create a catalog"
+    },
+    "SearchProcesses": {
+      "operationId": "searchProcesses",
+      "tag": "Processes",
+      "summary": "Search diagrams (paginated)",
+      "description": "Filters: catalog, category, status, text, favourites, mine, recently modified, and `pending` (a version waits for the caller's decision). Rights are applied before counting and paging."
+    },
+    "CatalogDetail": {
+      "operationId": "getCatalog",
+      "tag": "Catalogs",
+      "summary": "Read a catalog, its categories and diagrams"
+    },
+    "UpdateCatalog": {
+      "operationId": "updateCatalog",
+      "tag": "Catalogs",
+      "summary": "Update a catalog"
+    },
+    "DeleteCatalog": {
+      "operationId": "deleteCatalog",
+      "tag": "Catalogs",
+      "summary": "Delete a catalog",
+      "description": "Refused with 409 while it still contains diagrams."
+    },
+    "CatalogSubjects": {
+      "operationId": "listCatalogSubjects",
+      "tag": "Catalogs",
+      "summary": "Members and functions that can receive a catalog permission"
+    },
+    "Members": {
+      "operationId": "listMembers",
+      "tag": "Members",
+      "summary": "List all members",
+      "description": "Unpaginated. Prefer `searchMembers` for large organizations."
+    },
+    "AddMember": {
+      "operationId": "addMember",
+      "tag": "Members",
+      "summary": "Add a member by email",
+      "description": "An unknown address is refused unless `account` is given by an instance administrator, which creates the sign-in account. A temporary password is then returned once for password accounts."
+    },
+    "Roles": {
+      "operationId": "listRoles",
+      "tag": "Roles",
+      "summary": "List all business functions"
+    },
+    "CreateRole": {
+      "operationId": "createRole",
+      "tag": "Roles",
+      "summary": "Create a business function",
+      "description": "Requires `functions.manage`."
+    },
+    "Commit": {
+      "operationId": "commitDocument",
+      "tag": "Documents",
+      "summary": "Apply a transaction to the document",
+      "description": "Requires a live session (`joinLiveSession`) and the leases of the edited elements. The mutations of `transaction` are applied atomically on top of `transaction.baseRevision`; the response carries the new revision."
+    },
+    "Join": {
+      "operationId": "joinLiveSession",
+      "tag": "Documents",
+      "summary": "Join the live collaboration session"
+    },
+    "Resume": {
+      "operationId": "resumeDocument",
+      "tag": "Documents",
+      "summary": "Reconcile pending transactions after a reconnection"
+    },
+    "Preferences": {
+      "operationId": "savePreferences",
+      "tag": "Workspace",
+      "summary": "Save the member's preferences"
+    },
+    "CreateOrganization": {
+      "operationId": "createOrganization",
+      "tag": "Workspace",
+      "summary": "Create an organization",
+      "description": "The caller becomes its owner. Choose the initial metamodel and optionally request demo data."
+    },
+    "RenameOrganization": {
+      "operationId": "renameOrganization",
+      "tag": "Organization",
+      "summary": "Rename the organization"
+    },
+    "ChangeMember": {
+      "operationId": "updateMember",
+      "tag": "Members",
+      "summary": "Change a member's access role and business functions"
+    },
+    "SetMemberActive": {
+      "operationId": "setMemberActive",
+      "tag": "Members",
+      "summary": "Deactivate or reactivate a member",
+      "description": "A deactivated member keeps their history but can no longer sign in to the organization."
+    },
+    "MemberAuthentications": {
+      "operationId": "listMemberAuthentications",
+      "tag": "Members",
+      "summary": "Read how members sign in (password or single sign-on)",
+      "description": "Requires `members.manage`. Accounts are listed only for an instance administrator who also holds `auth.manage`; other callers receive `canManage: false` and no accounts."
+    },
+    "SetMemberAuthentication": {
+      "operationId": "setMemberAuthentication",
+      "tag": "Members",
+      "summary": "Change how a member signs in",
+      "description": "Requires `members.manage` and `auth.manage`, and an instance administrator; never for themselves. The member's sessions are revoked. A temporary password is returned once when the member gains password sign-in without having a password."
+    },
+    "InstanceAdmins": {
+      "operationId": "listInstanceAdmins",
+      "tag": "Members",
+      "summary": "Read who administers the instance",
+      "description": "For an instance administrator: the active administrators of the instance and the active members of this organization who could become one. Anyone else receives `canManage: false`."
+    },
+    "SetInstanceAdmin": {
+      "operationId": "setInstanceAdmin",
+      "tag": "Members",
+      "summary": "Promote or demote an administrator of the instance",
+      "description": "Requires an instance administrator. Only a member of this organization is promoted; one never demotes oneself nor the last active administrator (`409 LAST_INSTANCE_ADMIN`). The change is recorded in this organization's audit log."
+    },
+    "SsoProvisioning": {
+      "operationId": "readSsoProvisioning",
+      "tag": "Members",
+      "summary": "Read where single sign-on accounts land",
+      "description": "Organization and default access role given to an account created by its first single sign-on. Readable to managers of the members and to instance administrators."
+    },
+    "SaveSsoProvisioning": {
+      "operationId": "saveSsoProvisioning",
+      "tag": "Members",
+      "summary": "Choose where single sign-on accounts land",
+      "description": "Requires an instance administrator who belongs to the open organization: that organization receives the new single sign-on accounts, with the chosen access role (null: Lecteur; never Administrateur)."
+    },
+    "DeleteMember": {
+      "operationId": "removeMember",
+      "tag": "Members",
+      "summary": "Remove a member from the organization"
+    },
+    "UpdateRole": {
+      "operationId": "updateRole",
+      "tag": "Roles",
+      "summary": "Update a business function",
+      "description": "Requires `functions.manage`."
+    },
+    "DeleteRole": {
+      "operationId": "deleteRole",
+      "tag": "Roles",
+      "summary": "Delete a business function",
+      "description": "Requires `functions.manage`. Refused with 409 while it is still used."
+    },
+    "CreateCategory": {
+      "operationId": "createCategory",
+      "tag": "Catalogs",
+      "summary": "Create a category in a catalog"
+    },
+    "UpdateCategory": {
+      "operationId": "updateCategory",
+      "tag": "Catalogs",
+      "summary": "Update a category"
+    },
+    "DeleteCategory": {
+      "operationId": "deleteCategory",
+      "tag": "Catalogs",
+      "summary": "Delete a category"
+    },
+    "GrantPermission": {
+      "operationId": "grantCatalogPermission",
+      "tag": "Catalogs",
+      "summary": "Grant a permission on a catalog"
+    },
+    "CreateProcess": {
+      "operationId": "createProcess",
+      "tag": "Processes",
+      "summary": "Create a diagram in a catalog"
+    },
+    "UpdateProcess": {
+      "operationId": "updateProcess",
+      "tag": "Processes",
+      "summary": "Update a diagram's metadata",
+      "description": "Requires the current metadata `version` (optimistic concurrency). A stale version returns 409."
+    },
+    "DeleteProcess": {
+      "operationId": "deleteProcess",
+      "tag": "Processes",
+      "summary": "Delete a diagram",
+      "description": "An entry with saved versions is kept: 409 `PROCESS_HAS_VERSIONS`. Archive it instead."
+    },
+    "Favorite": {
+      "operationId": "setFavorite",
+      "tag": "Processes",
+      "summary": "Add or remove a diagram from the member's favourites"
+    },
+    "DeletePermission": {
+      "operationId": "revokeCatalogPermission",
+      "tag": "Catalogs",
+      "summary": "Revoke a permission on a catalog"
+    },
+    "GrantCategoryPermission": {
+      "operationId": "grantCategoryPermission",
+      "tag": "Catalogs",
+      "summary": "Grant a permission on a category of a catalog",
+      "description": "View or edit on one category and its entries, for a person or a function. Requires the manage level on the catalog."
+    },
+    "DeleteCategoryPermission": {
+      "operationId": "revokeCategoryPermission",
+      "tag": "Catalogs",
+      "summary": "Revoke a permission on a category of a catalog"
+    },
+    "Login": {
+      "operationId": "login",
+      "tag": "Authentication",
+      "summary": "Sign in with email and password",
+      "description": "Sets the session cookie and returns `csrfToken`, required on later mutations. Rate-limited."
+    },
+    "Profile": {
+      "operationId": "updateProfile",
+      "tag": "Authentication",
+      "summary": "Update the signed-in member's profile"
+    },
+    "Password": {
+      "operationId": "changePassword",
+      "tag": "Authentication",
+      "summary": "Change the signed-in member's password"
+    },
+    "Logout": {
+      "operationId": "logout",
+      "tag": "Authentication",
+      "summary": "Sign out and revoke the session"
+    },
+    "SearchCatalogs": {
+      "operationId": "searchCatalogs",
+      "tag": "Catalogs",
+      "summary": "Search catalogs (paginated)"
+    },
+    "SearchMembers": {
+      "operationId": "searchMembers",
+      "tag": "Members",
+      "summary": "Search members (paginated)"
+    },
+    "SearchRoles": {
+      "operationId": "searchRoles",
+      "tag": "Roles",
+      "summary": "Search business functions (paginated)"
+    },
+    "AccessRoles": {
+      "operationId": "listAccessRoles",
+      "tag": "Access roles",
+      "summary": "List access roles and their permissions"
+    },
+    "CreateAccessRole": {
+      "operationId": "createAccessRole",
+      "tag": "Access roles",
+      "summary": "Create an access role"
+    },
+    "UpdateAccessRole": {
+      "operationId": "updateAccessRole",
+      "tag": "Access roles",
+      "summary": "Update an access role"
+    },
+    "DeleteAccessRole": {
+      "operationId": "deleteAccessRole",
+      "tag": "Access roles",
+      "summary": "Delete an access role",
+      "description": "Refused with 409 while members still hold it."
+    },
+    "ProcessContext": {
+      "operationId": "getProcessContext",
+      "tag": "Processes",
+      "summary": "Read a diagram's metadata, catalog and the caller's rights",
+      "description": "Includes the caller's level, what they read (`reading`: `current` or `published`), the published version and, for writers, whether the work in progress changed since."
+    },
+    "ProcessSubjects": {
+      "operationId": "listProcessSubjects",
+      "tag": "Processes",
+      "summary": "Members and functions that can receive a diagram permission"
+    },
+    "ProcessPermissions": {
+      "operationId": "listProcessPermissions",
+      "tag": "Processes",
+      "summary": "List a diagram's permissions"
+    },
+    "GrantProcessPermission": {
+      "operationId": "grantProcessPermission",
+      "tag": "Processes",
+      "summary": "Grant a permission on a diagram"
+    },
+    "DeleteProcessPermission": {
+      "operationId": "revokeProcessPermission",
+      "tag": "Processes",
+      "summary": "Revoke a permission on a diagram"
+    },
+    "ImportProcess": {
+      "operationId": "importProcess",
+      "tag": "Processes",
+      "summary": "Import a diagram into a catalog",
+      "description": "Creates a diagram from a Scalengi modeling document (`document`). Interchange formats such as BPMN are converted to this document by the client before the call. Requires `catalog.import` and write access to the catalog. The diagram is created as a draft."
+    },
+    "CreateDiagram": {
+      "operationId": "createProcessDiagram",
+      "tag": "Processes",
+      "summary": "Create the diagram of a catalogue entry",
+      "description": "Gives an empty diagram to a catalogue entry that has none (`hasDiagram` false). The entry keeps its place, category and children. Requires write access to the diagram, as for editing it; 409 when the entry already has a diagram."
+    },
+    "ImportDiagram": {
+      "operationId": "importProcessDiagram",
+      "tag": "Processes",
+      "summary": "Import the diagram of a catalogue entry",
+      "description": "Gives a catalogue entry that has no diagram the Scalengi modeling document `document`; the entry keeps its name, place, category and children. Requires `catalog.import` and write access to the diagram; 409 when the entry already has a diagram."
+    },
+    "ProcessVersions": {
+      "operationId": "listProcessVersions",
+      "tag": "Versions",
+      "summary": "List captured versions (paginated)"
+    },
+    "CaptureProcessVersion": {
+      "operationId": "captureProcessVersion",
+      "tag": "Versions",
+      "summary": "Capture a version of the current document",
+      "description": "Refused with 409 `VERSION_UNCHANGED` when the last version already holds the same work."
+    },
+    "ProcessVersion": {
+      "operationId": "getProcessVersion",
+      "tag": "Versions",
+      "summary": "Read a captured version"
+    },
+    "TransitionProcessVersion": {
+      "operationId": "transitionProcessVersion",
+      "tag": "Versions",
+      "summary": "Move a version through the review workflow",
+      "description": "Actions: submit, approve, reject, publish, archive and withdraw (a manager takes a version out of review, back to draft), depending on the caller's rights. Requires the current `stateVersion`. Each step tells the next validators, and a rejection or publication tells the author, through personal notifications."
+    },
+    "Responsibilities": {
+      "operationId": "getElementResponsibilities",
+      "tag": "Responsibilities",
+      "summary": "Read the responsibilities of an element"
+    },
+    "SaveResponsibilities": {
+      "operationId": "saveElementResponsibilities",
+      "tag": "Responsibilities",
+      "summary": "Replace the responsibilities of an element"
+    },
+    "ResponsibilitySubjects": {
+      "operationId": "listResponsibilitySubjects",
+      "tag": "Responsibilities",
+      "summary": "Functions and members that can be assigned a responsibility"
+    },
+    "ResponsibilityMatrix": {
+      "operationId": "getResponsibilityMatrix",
+      "tag": "Responsibilities",
+      "summary": "Read the RACI matrix of a diagram"
+    },
+    "RestoreProcessVersionPreview": {
+      "operationId": "previewProcessVersionRestore",
+      "tag": "Versions",
+      "summary": "Preview what restoring a version changes",
+      "description": "Counts the objects, assignments and links a restore adds, removes or changes. A link whose target the caller cannot read blocks the restore only when the work does not already hold it."
+    },
+    "RestoreProcessVersion": {
+      "operationId": "restoreProcessVersion",
+      "tag": "Versions",
+      "summary": "Restore a version as the current document"
+    },
+    "ElementLinks": {
+      "operationId": "getElementLinks",
+      "tag": "Links",
+      "summary": "Read the links of an element"
+    },
+    "SaveElementLinks": {
+      "operationId": "saveElementLinks",
+      "tag": "Links",
+      "summary": "Replace the links of an element"
+    },
+    "LinkTargets": {
+      "operationId": "searchLinkTargets",
+      "tag": "Links",
+      "summary": "Search diagrams and inventory objects an element can link to"
+    },
+    "LinkScopes": {
+      "operationId": "listLinkScopes",
+      "tag": "Links",
+      "summary": "List the catalogs and inventories an element can link into"
+    },
+    "LinkSources": {
+      "operationId": "listLinkSources",
+      "tag": "Links",
+      "summary": "List the elements of other diagrams that link to this diagram"
+    },
+    "VersionElementLinks": {
+      "operationId": "getVersionElementLinks",
+      "tag": "Links",
+      "summary": "Read the links of an element in a captured version"
+    },
+    "CanvasProjection": {
+      "operationId": "getCanvasProjection",
+      "tag": "Processes",
+      "summary": "Read the diagram as a canvas projection",
+      "description": "Shapes, positions and links as drawn, for read-only rendering."
+    },
+    "ValidationConfig": {
+      "operationId": "getValidationConfig",
+      "tag": "Validation",
+      "summary": "Read the validation circuit that applies to a diagram"
+    },
+    "CatalogValidation": {
+      "operationId": "getCatalogValidation",
+      "tag": "Validation",
+      "summary": "Read the validation circuit of a catalog and its categories"
+    },
+    "SaveCatalogValidation": {
+      "operationId": "saveCatalogValidation",
+      "tag": "Validation",
+      "summary": "Save the validation circuit of a catalog and its categories"
+    },
+    "ReviewProgress": {
+      "operationId": "getReviewProgress",
+      "tag": "Versions",
+      "summary": "Read the review progress of a version"
+    },
+    "PublicShares": {
+      "operationId": "listPublicShares",
+      "tag": "Public shares",
+      "summary": "List public links of a diagram"
+    },
+    "CreatePublicShare": {
+      "operationId": "createPublicShare",
+      "tag": "Public shares",
+      "summary": "Create a public link",
+      "description": "The token is returned once. Only its digest is stored."
+    },
+    "RevokePublicShare": {
+      "operationId": "revokePublicShare",
+      "tag": "Public shares",
+      "summary": "Revoke a public link"
+    },
+    "PublicProcess": {
+      "operationId": "getPublicProcess",
+      "tag": "Public shares",
+      "summary": "Read a diagram through a public link",
+      "description": "No authentication: the token in the path is the credential."
+    },
+    "Inventories": {
+      "operationId": "listInventories",
+      "tag": "Inventories",
+      "summary": "List inventories visible to the caller"
+    },
+    "SaveInventory": {
+      "operationId": "saveInventory",
+      "tag": "Inventories",
+      "summary": "Create or update an inventory definition",
+      "description": "Requires `metamodel.manage`."
+    },
+    "CheckInventoryConversion": {
+      "operationId": "checkInventoryConversion",
+      "tag": "Inventories",
+      "summary": "List the objects a type change could not convert",
+      "description": "Requires `metamodel.manage`. Saves nothing: for each attribute whose type changes, the first five objects whose value cannot be converted, by name, and their number."
+    },
+    "InventoryAccess": {
+      "operationId": "getInventoryAccess",
+      "tag": "Inventories",
+      "summary": "Read an inventory's access mode and permissions"
+    },
+    "SaveInventoryAccess": {
+      "operationId": "saveInventoryAccess",
+      "tag": "Inventories",
+      "summary": "Set an inventory open or restricted",
+      "description": "Requires `inventory.configure`."
+    },
+    "GrantInventoryPermission": {
+      "operationId": "grantInventoryPermission",
+      "tag": "Inventories",
+      "summary": "Grant a permission on a restricted inventory",
+      "description": "Requires `inventory.configure`."
+    },
+    "DeleteInventoryPermission": {
+      "operationId": "revokeInventoryPermission",
+      "tag": "Inventories",
+      "summary": "Revoke a permission on a restricted inventory",
+      "description": "Requires `inventory.configure`."
+    },
+    "DeleteInventory": {
+      "operationId": "deleteInventory",
+      "tag": "Inventories",
+      "summary": "Delete an inventory and its objects",
+      "description": "Requires `metamodel.manage`."
+    },
+    "InventoryObjects": {
+      "operationId": "listInventoryObjects",
+      "tag": "Inventories",
+      "summary": "List objects of an inventory (paginated)"
+    },
+    "QueryInventoryObjects": {
+      "operationId": "queryInventoryObjects",
+      "tag": "Inventories",
+      "summary": "Query objects with filters and sorting (paginated)"
+    },
+    "BulkInventoryObjects": {
+      "operationId": "bulkInventoryObjects",
+      "tag": "Inventories",
+      "summary": "Create, update or delete objects in bulk",
+      "description": "Applied in one transaction: all or nothing."
+    },
+    "InventoryListViews": {
+      "operationId": "listInventoryListViews",
+      "tag": "Inventories",
+      "summary": "List saved list views of an inventory"
+    },
+    "SaveInventoryListView": {
+      "operationId": "saveInventoryListView",
+      "tag": "Inventories",
+      "summary": "Create or update a saved list view"
+    },
+    "DeleteInventoryListView": {
+      "operationId": "deleteInventoryListView",
+      "tag": "Inventories",
+      "summary": "Delete a saved list view"
+    },
+    "InventoryObject": {
+      "operationId": "getInventoryObject",
+      "tag": "Inventories",
+      "summary": "Read an inventory object"
+    },
+    "InventoryObjectOccurrences": {
+      "operationId": "listInventoryObjectOccurrences",
+      "tag": "Inventories",
+      "summary": "List the diagram elements linked to an object"
+    },
+    "SaveInventoryObject": {
+      "operationId": "saveInventoryObject",
+      "tag": "Inventories",
+      "summary": "Create or update an inventory object"
+    },
+    "DeleteInventoryObject": {
+      "operationId": "deleteInventoryObject",
+      "tag": "Inventories",
+      "summary": "Delete an inventory object"
+    },
+    "ExportInventory": {
+      "operationId": "exportInventory",
+      "tag": "Inventories",
+      "summary": "Export all visible inventories and objects"
+    },
+    "ImportInventory": {
+      "operationId": "importInventory",
+      "tag": "Inventories",
+      "summary": "Import inventories and objects",
+      "description": "Requires `metamodel.manage`. Requires write access to every target inventory."
+    },
+    "MetamodelPreset": {
+      "operationId": "getMetamodelPreset",
+      "tag": "Inventories",
+      "summary": "Read the default metamodel preset",
+      "description": "Requires `metamodel.manage`."
+    },
+    "InstallMetamodel": {
+      "operationId": "installMetamodel",
+      "tag": "Inventories",
+      "summary": "Install the default metamodel preset",
+      "description": "Requires `metamodel.manage`."
+    },
+    "Feedbacks": {
+      "operationId": "listFeedbacks",
+      "tag": "Feedback",
+      "summary": "List feedback (cursor-paginated)"
+    },
+    "CreateFeedback": {
+      "operationId": "createFeedback",
+      "tag": "Feedback",
+      "summary": "Post feedback on a diagram or element"
+    },
+    "FeedbackDetail": {
+      "operationId": "getFeedback",
+      "tag": "Feedback",
+      "summary": "Read a feedback thread"
+    },
+    "FeedbackSummary": {
+      "operationId": "getFeedbackSummary",
+      "tag": "Feedback",
+      "summary": "Read the feedback summary of a diagram"
+    },
+    "ReplyFeedback": {
+      "operationId": "replyFeedback",
+      "tag": "Feedback",
+      "summary": "Reply to a feedback thread"
+    },
+    "VoteFeedback": {
+      "operationId": "voteFeedback",
+      "tag": "Feedback",
+      "summary": "Vote on a feedback"
+    },
+    "TreatFeedback": {
+      "operationId": "treatFeedback",
+      "tag": "Feedback",
+      "summary": "Set the treatment status of a feedback"
+    },
+    "DeleteFeedbackMessage": {
+      "operationId": "deleteFeedbackMessage",
+      "tag": "Feedback",
+      "summary": "Delete a message of a feedback thread"
+    },
+    "FeedbackReportPreview": {
+      "operationId": "previewFeedbackReport",
+      "tag": "Feedback",
+      "summary": "Compute a feedback report without saving it"
+    },
+    "FeedbackReports": {
+      "operationId": "listFeedbackReports",
+      "tag": "Feedback",
+      "summary": "List saved feedback reports"
+    },
+    "FeedbackReport": {
+      "operationId": "getFeedbackReport",
+      "tag": "Feedback",
+      "summary": "Read a saved feedback report"
+    },
+    "SaveFeedbackReport": {
+      "operationId": "saveFeedbackReport",
+      "tag": "Feedback",
+      "summary": "Create or update a saved feedback report"
+    },
+    "DeleteFeedbackReport": {
+      "operationId": "deleteFeedbackReport",
+      "tag": "Feedback",
+      "summary": "Delete a saved feedback report"
+    },
+    "SetOrganizationModule": {
+      "operationId": "setOrganizationModule",
+      "tag": "Organization",
+      "summary": "Enable or disable an optional module",
+      "description": "A module that is not compiled into this instance stays disabled."
+    },
+    "ModelingGuidance": {
+      "operationId": "getModelingGuidance",
+      "tag": "Organization",
+      "summary": "Read modeling guidance per library"
+    },
+    "SaveModelingGuidance": {
+      "operationId": "saveModelingGuidance",
+      "tag": "Organization",
+      "summary": "Save modeling guidance per library"
+    },
+    "ResponsibilityMode": {
+      "operationId": "getResponsibilityMode",
+      "tag": "Organization",
+      "summary": "Read the responsibility mode",
+      "description": "Whether responsibilities are assigned to business functions, to members, or both."
+    },
+    "SaveResponsibilityMode": {
+      "operationId": "saveResponsibilityMode",
+      "tag": "Organization",
+      "summary": "Save the responsibility mode"
+    },
+    "SaveLanguageSettings": {
+      "operationId": "saveLanguageSettings",
+      "tag": "Organization",
+      "summary": "Save the organization's languages"
+    },
+    "AuthenticationConfig": {
+      "operationId": "getAuthenticationConfig",
+      "tag": "Authentication",
+      "summary": "Read the sign-in methods offered by this instance"
+    },
+    "IdentityAdministration": {
+      "operationId": "getIdentityAdministration",
+      "tag": "Authentication",
+      "summary": "Read identity administration rights of the caller"
+    },
+    "OidcSettings": {
+      "operationId": "getOidcSettings",
+      "tag": "Authentication",
+      "summary": "Read single sign-on settings",
+      "description": "Instance administrators only. Secrets are never returned."
+    },
+    "SaveOidcSettings": {
+      "operationId": "saveOidcSettings",
+      "tag": "Authentication",
+      "summary": "Save single sign-on settings",
+      "description": "Instance administrators only. The client secret is write-only."
+    },
+    "OidcStart": {
+      "operationId": "startOidc",
+      "tag": "Authentication",
+      "summary": "Start single sign-on (browser redirect)"
+    },
+    "OidcCallback": {
+      "operationId": "completeOidc",
+      "tag": "Authentication",
+      "summary": "Single sign-on callback (browser redirect)"
+    },
+    "LinkOidc": {
+      "operationId": "linkOidc",
+      "tag": "Authentication",
+      "summary": "Link the signed-in account to the single sign-on provider"
+    },
+    "PublicBranding": {
+      "operationId": "getPublicBranding",
+      "tag": "System",
+      "summary": "Instance branding shown before sign-in"
+    },
+    "PublicBrandingIcon": {
+      "operationId": "getPublicBrandingIcon",
+      "tag": "System",
+      "summary": "Instance icon (favicon)"
+    },
+    "PublicBrandingLogo": {
+      "operationId": "getPublicBrandingLogo",
+      "tag": "System",
+      "summary": "Organization logo shown before sign-in"
+    },
+    "OdataTokens": {
+      "operationId": "listOdataTokens",
+      "tag": "OData",
+      "summary": "List OData feed tokens"
+    },
+    "CreateOdataToken": {
+      "operationId": "createOdataToken",
+      "tag": "OData",
+      "summary": "Create an OData feed token"
+    },
+    "RevokeOdataToken": {
+      "operationId": "revokeOdataToken",
+      "tag": "OData",
+      "summary": "Revoke an OData feed token"
+    },
+    "DeleteOdataToken": {
+      "operationId": "deleteOdataToken",
+      "tag": "OData",
+      "summary": "Delete an OData feed token",
+      "description": "Deletes one of the caller's own tokens, revoked or still active. The token can never be used again; the audit trail keeps its name."
+    },
+    "OrganizationOdataTokens": {
+      "operationId": "listOrganizationOdataTokens",
+      "tag": "OData",
+      "summary": "List the organization's active OData feed tokens",
+      "description": "Requires `members.manage`. Never returns a secret."
+    },
+    "RevokeMemberOdataToken": {
+      "operationId": "revokeMemberOdataToken",
+      "tag": "OData",
+      "summary": "Revoke a member's OData feed token",
+      "description": "Requires `members.manage`."
+    },
+    "OrderCategories": {
+      "operationId": "orderCatalogCategories",
+      "tag": "Catalogs",
+      "summary": "Reorder the categories of a catalog"
+    },
+    "PlaceProcess": {
+      "operationId": "placeCatalogProcess",
+      "tag": "Catalogs",
+      "summary": "Place a diagram under a category or parent diagram"
+    },
+    "MoveProcess": {
+      "operationId": "moveCatalogProcess",
+      "tag": "Catalogs",
+      "summary": "Move a diagram within its level"
+    },
+    "ImportHierarchy": {
+      "operationId": "importCatalogHierarchy",
+      "tag": "Catalogs",
+      "summary": "Import a process hierarchy (categories, diagrams, documents)",
+      "description": "Requires `catalog.import` and write access to the catalog. The whole hierarchy is created in one transaction."
+    },
+    "InventorySource": {
+      "operationId": "getInventorySource",
+      "tag": "Inventories",
+      "summary": "Get the external source of an inventory"
+    },
+    "SaveInventorySource": {
+      "operationId": "saveInventorySource",
+      "tag": "Inventories",
+      "summary": "Configure the external source of an inventory",
+      "description": "Requires `odata.manage`."
+    },
+    "DeleteInventorySource": {
+      "operationId": "deleteInventorySource",
+      "tag": "Inventories",
+      "summary": "Remove the external source of an inventory",
+      "description": "Requires `odata.manage`."
+    },
+    "DiscoverInventorySource": {
+      "operationId": "discoverInventorySource",
+      "tag": "Inventories",
+      "summary": "Discover the entity sets of an OData source",
+      "description": "Requires `odata.manage`."
+    },
+    "PreviewInventorySource": {
+      "operationId": "previewInventorySource",
+      "tag": "Inventories",
+      "summary": "Preview the objects of an external source",
+      "description": "Requires `odata.manage`."
+    },
+    "SyncInventorySource": {
+      "operationId": "syncInventorySource",
+      "tag": "Inventories",
+      "summary": "Synchronize an inventory from its source"
+    },
+    "InventoryLayers": {
+      "operationId": "listInventoryLayers",
+      "tag": "Inventories",
+      "summary": "List metamodel layers"
+    },
+    "OrderInventoryLayers": {
+      "operationId": "orderInventoryLayers",
+      "tag": "Inventories",
+      "summary": "Reorder metamodel layers",
+      "description": "Requires `metamodel.manage`."
+    },
+    "SaveInventoryLayer": {
+      "operationId": "saveInventoryLayer",
+      "tag": "Inventories",
+      "summary": "Create or update a metamodel layer",
+      "description": "Requires `metamodel.manage`."
+    },
+    "DeleteInventoryLayer": {
+      "operationId": "deleteInventoryLayer",
+      "tag": "Inventories",
+      "summary": "Delete a metamodel layer",
+      "description": "Requires `metamodel.manage`."
+    },
+    "AssignInventoryLayer": {
+      "operationId": "assignInventoryLayer",
+      "tag": "Inventories",
+      "summary": "Assign an inventory to a layer",
+      "description": "Requires `metamodel.manage`."
+    },
+    "Branding": {
+      "operationId": "getOrganizationBranding",
+      "tag": "Organization",
+      "summary": "Get the instance branding settings"
+    },
+    "SaveBranding": {
+      "operationId": "saveOrganizationBranding",
+      "tag": "Organization",
+      "summary": "Save the instance name, icon and logo"
+    },
+    "Notifications": {
+      "operationId": "listNotifications",
+      "tag": "Notifications",
+      "summary": "List the member's notifications",
+      "description": "Instance notifications the caller's access role grants, and the personal notifications addressed to them (review steps, rejections, publications)."
+    },
+    "MarkNotificationsRead": {
+      "operationId": "markNotificationsRead",
+      "tag": "Notifications",
+      "summary": "Mark all notifications as read"
+    },
+    "MarkNotificationRead": {
+      "operationId": "markNotificationRead",
+      "tag": "Notifications",
+      "summary": "Mark one notification as read"
+    },
+    "UpdateStatus": {
+      "operationId": "getUpdateStatus",
+      "tag": "Notifications",
+      "summary": "Latest release check result"
+    },
+    "AuditEvents": {
+      "operationId": "listAuditEvents",
+      "tag": "Audit",
+      "summary": "List audit events",
+      "description": "Requires `audit.read`."
+    },
+    "ExportAuditEvents": {
+      "operationId": "exportAuditEvents",
+      "tag": "Audit",
+      "summary": "Export filtered audit events",
+      "description": "Requires `audit.read`."
+    },
+    "AuditRetention": {
+      "operationId": "getAuditRetention",
+      "tag": "Audit",
+      "summary": "Get the audit retention in days",
+      "description": "Requires `audit.read`."
+    },
+    "SaveAuditRetention": {
+      "operationId": "saveAuditRetention",
+      "tag": "Audit",
+      "summary": "Set the audit retention in days",
+      "description": "System administrators only: removing old events is not part of `audit.read`."
+    }
+  }
+}

@@ -1,0 +1,17 @@
+packages:
+  - apps/*
+  - services/*
+  - packages/*
+onlyBuiltDependencies:
+  - esbuild
+injectWorkspacePackages: true
+syncInjectedDepsAfterScripts:
+  - build
+overrides:
+  # GHSA-g3hv-75wg-m249 and later Minimatch advisories: ESLint uses the preserved
+  # Minimatch API; full lint is the compatibility gate.
+  'eslint@10.12.0>minimatch': 11.0.10
+  '@eslint/config-array@0.23.5>minimatch': 11.0.10
+  '@typescript-eslint/typescript-estree>minimatch': 11.0.10
+  # GHSA-w3gc-668g-rf8f and the earlier cross-spawn advisories (ESLint's process spawning).
+  'eslint@10.12.0>cross-spawn': 7.1.2

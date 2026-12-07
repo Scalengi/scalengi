@@ -1,0 +1,907 @@
+//! Validation circuits: one circuit per catalogue, off by
+//! default, that a category may replace. A submitted version freezes the circuit in a review
+//! round; any current validator of a step decides it, the last approval publishes.
+use crate::{
+    error::{Error, Result},
+    infrastructure::database::{self as db, Param, Tx, id, json as param_json, optional_id},
+    modules::{
+        authorization::public::{self as auth, Actor},
+        catalog::public::{self as catalog, Level},
+        notifications::public as notifications,
+        organization::public as org,
+    },
+    protocol::string,
+};
+use serde_json::{Value, json};
+use std::collections::HashSet;
+use uuid::Uuid;
+
+/// The circuit that applies to a diagram now.
+struct Circuit {
+    enabled: bool,
+    source: &'static str,
+    steps: Value,
+    author_can_validate: bool,
+    multi_step_validator: bool,
+}
+async fn circuit(tx: &mut Tx, a: &Actor, process: Uuid) -> Result<Circuit> {
+    let row = db::one(
+        tx,
+        "SELECT v.enabled,v.steps,v.author_can_validate AS author,\
+         v.multi_step_validator AS multi,k.steps AS \"categorySteps\",\
+         k.author_can_validate AS \"categoryAuthor\",\
+         k.multi_step_validator AS \"categoryMulti\" \
+         FROM processes p \
+         LEFT JOIN catalog_validation v ON v.org_id=p.org_id \
+         AND v.catalog_id=p.catalog_id \
+         LEFT JOIN category_validation k ON k.org_id=p.org_id \
+         AND k.category_id=p.category_id \
+         WHERE p.org_id=$1 AND p.id=$2",
+        &[id(a.org), id(process)],
+    )
+    .await?;
+    if row["enabled"] != true {
+        return Ok(Circuit {
+            enabled: false,
+            source: "none",
+            steps: json!([]),
+            author_can_validate: false,
+            multi_step_validator: false,
+        });
+    }
+    // A category circuit replaces the catalogue's (advanced option).
+    Ok(if row["categorySteps"].is_array() {
+        Circuit {
+            enabled: true,
+            source: "category",
+            steps: row["categorySteps"].clone(),
+            author_can_validate: row["categoryAuthor"] == true,
+            multi_step_validator: row["categoryMulti"] == true,
+        }
+    } else {
+        Circuit {
+            enabled: true,
+            source: "catalog",
+            steps: row["steps"].clone(),
+            author_can_validate: row["author"] == true,
+            multi_step_validator: row["multi"] == true,
+        }
+    })
+}
+/// Whether the diagram's catalogue has its validation circuit on.
+pub(crate) async fn enabled(tx: &mut Tx, a: &Actor, process: Uuid) -> Result<bool> {
+    Ok(circuit(tx, a, process).await?.enabled)
+}
+fn subjects(step: &Value) -> impl Iterator<Item = &Value> {
+    step["validators"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .chain(step["backups"].as_array().into_iter().flatten())
+}
+fn split(steps: &Value) -> Result<(Vec<Uuid>, Vec<Uuid>)> {
+    let (mut users, mut roles) = (Vec::new(), Vec::new());
+    for step in steps.as_array().ok_or_else(Error::invalid)? {
+        for subject in subjects(step) {
+            let uid = auth::uuid(&subject["subjectId"])?;
+            if subject["subjectType"] == "user" {
+                users.push(uid);
+            } else {
+                roles.push(uid);
+            }
+        }
+    }
+    Ok((users, roles))
+}
+/// Every validator exists in the organization and is named once per step.
+async fn validate_subjects(tx: &mut Tx, a: &Actor, steps: &Value) -> Result<()> {
+    for step in steps.as_array().ok_or_else(Error::invalid)? {
+        let mut unique = HashSet::new();
+        for subject in subjects(step) {
+            let uid = auth::uuid(&subject["subjectId"])?;
+            if !unique.insert((string(subject, "subjectType")?.to_owned(), uid)) {
+                return Err(Error::invalid());
+            }
+        }
+    }
+    let (users, roles) = split(steps)?;
+    let expected = users
+        .iter()
+        .chain(roles.iter())
+        .map(Uuid::to_string)
+        .collect::<HashSet<_>>();
+    let labels = org::labels(tx, a, users, roles).await?;
+    if expected.iter().any(|key| !labels.contains_key(key)) {
+        return Err(Error::new(409, "VALIDATOR_UNAVAILABLE"));
+    }
+    Ok(())
+}
+/// Whether a validator can decide today: an active member, or a function with one.
+async fn active(tx: &mut Tx, a: &Actor, subject: &Value) -> Result<bool> {
+    let uid = auth::uuid(&subject["subjectId"])?;
+    let sql = if subject["subjectType"] == "user" {
+        "SELECT EXISTS(SELECT 1 FROM memberships \
+         WHERE org_id=$1 AND user_id=$2 AND deactivated_at IS NULL) AS ok"
+    } else {
+        "SELECT EXISTS(SELECT 1 FROM role_members rm \
+         JOIN memberships m ON m.org_id=rm.org_id AND m.user_id=rm.user_id \
+         WHERE rm.org_id=$1 AND rm.role_id=$2 AND m.deactivated_at IS NULL) AS ok"
+    };
+    Ok(db::one(tx, sql, &[id(a.org), id(uid)]).await?["ok"] == true)
+}
+/// Validators of the steps nobody can stand for: deactivated members, empty functions.
+async fn unavailable(tx: &mut Tx, a: &Actor, steps: &Value) -> Result<Vec<Value>> {
+    let mut gone = Vec::new();
+    for (stage, step) in steps.as_array().into_iter().flatten().enumerate() {
+        let mut any = false;
+        let mut missing = Vec::new();
+        for subject in subjects(step) {
+            if active(tx, a, subject).await? {
+                any = true;
+            } else {
+                missing.push(subject.clone());
+            }
+        }
+        if !any {
+            for subject in missing {
+                gone.push(json!({"stage":stage,"subjectType":subject["subjectType"],"subjectId":subject["subjectId"]}));
+            }
+        }
+    }
+    Ok(gone)
+}
+/// Members and functions named by the steps, with their names, in the directory's shape.
+async fn named(tx: &mut Tx, a: &Actor, steps: &Value) -> Result<Value> {
+    let (users, roles) = split(steps).unwrap_or_default();
+    let labels = org::labels(tx, a, users.clone(), roles.clone()).await?;
+    let entry = |uid: &Uuid| {
+        labels
+            .get(&uid.to_string())
+            .map(|name| json!({"id": uid, "name": name}))
+    };
+    let unique = |list: Vec<Uuid>| {
+        let mut seen = HashSet::new();
+        list.into_iter()
+            .filter(|uid| seen.insert(*uid))
+            .collect::<Vec<_>>()
+    };
+    Ok(json!({
+        "members": unique(users).iter().filter_map(entry).collect::<Vec<_>>(),
+        "roles": unique(roles).iter().filter_map(entry).collect::<Vec<_>>(),
+    }))
+}
+/// The circuit of one diagram, for everyone who reads it: names of validators only.
+pub(crate) async fn config(tx: &mut Tx, a: &Actor, process: Uuid) -> Result<Value> {
+    catalog::process_access(tx, a, process, false).await?;
+    let c = circuit(tx, a, process).await?;
+    let subjects = named(tx, a, &c.steps).await?;
+    let gone = unavailable(tx, a, &c.steps).await?;
+    Ok(json!({
+        "enabled": c.enabled,
+        "source": c.source,
+        "steps": c.steps,
+        "authorCanValidate": c.author_can_validate,
+        "multiStepValidator": c.multi_step_validator,
+        "subjects": subjects,
+        "unavailable": gone,
+    }))
+}
+
+/// Validators who cannot read what they validate (warned at configuration).
+async fn warnings(
+    tx: &mut Tx,
+    a: &Actor,
+    catalog: Uuid,
+    steps: &Value,
+    category: Option<Uuid>,
+) -> Result<Vec<Value>> {
+    let mut found = Vec::new();
+    let mut seen = HashSet::new();
+    for step in steps.as_array().into_iter().flatten() {
+        for subject in subjects(step) {
+            let uid = auth::uuid(&subject["subjectId"])?;
+            if !seen.insert(uid) {
+                continue;
+            }
+            let sql = if subject["subjectType"] == "user" {
+                "SELECT scalengi_can_read_catalog($1,$2,$3) OR ($4::uuid IS NOT NULL \
+                 AND scalengi_category_right($1,$4,$3) IS NOT NULL) AS ok"
+            } else {
+                "SELECT EXISTS(SELECT 1 FROM catalog_permissions \
+                 WHERE org_id=$1 AND catalog_id=$2 AND role_id=$3) OR ($4::uuid IS NOT NULL \
+                 AND EXISTS(SELECT 1 FROM category_permissions \
+                 WHERE org_id=$1 AND category_id=$4 AND role_id=$3)) AS ok"
+            };
+            let readable = db::one(
+                tx,
+                sql,
+                &[id(a.org), id(catalog), id(uid), Param::Id(category)],
+            )
+            .await?;
+            if readable["ok"] != true {
+                found.push(subject.clone());
+            }
+        }
+    }
+    let (users, roles): (Vec<&Value>, Vec<&Value>) =
+        found.iter().partition(|s| s["subjectType"] == "user");
+    let ids = |list: Vec<&Value>| {
+        list.iter()
+            .filter_map(|s| auth::uuid(&s["subjectId"]).ok())
+            .collect::<Vec<_>>()
+    };
+    let labels = org::labels(tx, a, ids(users), ids(roles)).await?;
+    Ok(found
+        .into_iter()
+        .map(|s| {
+            let key = s["subjectId"].as_str().unwrap_or("").to_owned();
+            json!({"subjectType":s["subjectType"],"subjectId":s["subjectId"],"name":labels.get(&key).cloned().unwrap_or(json!("")),"categoryId":category})
+        })
+        .collect())
+}
+/// The circuit of a catalogue and its categories, for those who manage the catalogue.
+pub(crate) async fn catalog_config(tx: &mut Tx, a: &Actor, catalog: Uuid) -> Result<Value> {
+    catalog::access(tx, a, catalog, Level::Manage).await?;
+    let mut result = db::rows(
+        tx,
+        "SELECT revision,enabled,steps,author_can_validate AS \"authorCanValidate\",\
+         multi_step_validator AS \"multiStepValidator\",\
+         reminder_days AS \"reminderDays\" \
+         FROM catalog_validation \
+         WHERE org_id=$1 AND catalog_id=$2",
+        &[id(a.org), id(catalog)],
+    )
+    .await?
+    .into_iter()
+    .next()
+    .unwrap_or_else(|| {
+        json!({"revision":0,"enabled":false,"steps":[],"authorCanValidate":false,"multiStepValidator":false,"reminderDays":null})
+    });
+    let categories = db::rows(
+        tx,
+        "SELECT v.category_id AS \"categoryId\",v.steps,\
+         v.author_can_validate AS \"authorCanValidate\",\
+         v.multi_step_validator AS \"multiStepValidator\" \
+         FROM category_validation v \
+         JOIN categories k ON k.org_id=v.org_id AND k.id=v.category_id \
+         WHERE v.org_id=$1 AND k.catalog_id=$2 \
+         ORDER BY k.position,k.name",
+        &[id(a.org), id(catalog)],
+    )
+    .await?;
+    let mut found = warnings(tx, a, catalog, &result["steps"], None).await?;
+    for category in &categories {
+        let category_id = auth::uuid(&category["categoryId"])?;
+        found.extend(warnings(tx, a, catalog, &category["steps"], Some(category_id)).await?);
+    }
+    result["categories"] = json!(categories);
+    result["subjects"] = org::directory(tx, a).await?;
+    result["warnings"] = json!(found);
+    Ok(result)
+}
+pub(crate) async fn save_catalog_config(
+    tx: &mut Tx,
+    a: &Actor,
+    catalog: Uuid,
+    input: &Value,
+) -> Result<Value> {
+    catalog::access(tx, a, catalog, Level::Manage).await?;
+    let current = db::rows(
+        tx,
+        "SELECT revision \
+         FROM catalog_validation \
+         WHERE org_id=$1 AND catalog_id=$2 FOR UPDATE",
+        &[id(a.org), id(catalog)],
+    )
+    .await?;
+    let revision = current
+        .first()
+        .map(|r| r["revision"].clone())
+        .unwrap_or(json!(0));
+    if revision != input["revision"] {
+        return Err(Error::new(409, "VALIDATION_CONFIG_CONFLICT"));
+    }
+    if input["enabled"] == true && input["steps"].as_array().is_none_or(Vec::is_empty) {
+        return Err(Error::invalid());
+    }
+    validate_subjects(tx, a, &input["steps"]).await?;
+    let categories = input["categories"].as_array().ok_or_else(Error::invalid)?;
+    let mut ids = HashSet::new();
+    for category in categories {
+        let category_id = auth::uuid(&category["categoryId"])?;
+        if !ids.insert(category_id) {
+            return Err(Error::invalid());
+        }
+        let known = db::rows(
+            tx,
+            "SELECT id FROM categories WHERE org_id=$1 AND catalog_id=$2 AND id=$3",
+            &[id(a.org), id(catalog), id(category_id)],
+        )
+        .await?;
+        if known.is_empty() {
+            return Err(Error::new(409, "CATEGORY_NOT_FOUND"));
+        }
+        validate_subjects(tx, a, &category["steps"]).await?;
+    }
+    db::execute(
+        tx,
+        "INSERT INTO catalog_validation(org_id,catalog_id,enabled,steps,\
+         author_can_validate,multi_step_validator,reminder_days,revision) \
+         VALUES($1,$2,$3,$4,$5,$6,$7::text::int,1) \
+         ON CONFLICT(org_id,catalog_id) \
+         DO UPDATE SET enabled=EXCLUDED.enabled,steps=EXCLUDED.steps,\
+         author_can_validate=EXCLUDED.author_can_validate,\
+         multi_step_validator=EXCLUDED.multi_step_validator,\
+         reminder_days=EXCLUDED.reminder_days,revision=catalog_validation.revision+1",
+        &[
+            id(a.org),
+            id(catalog),
+            Param::Bool(input["enabled"] == true),
+            param_json(&input["steps"]),
+            Param::Bool(input["authorCanValidate"] == true),
+            Param::Bool(input["multiStepValidator"] == true),
+            // One parameter type whatever the value: the prepared statement is cached.
+            Param::Text(input["reminderDays"].as_i64().map(|days| days.to_string())),
+        ],
+    )
+    .await?;
+    // With a circuit, entry statuses follow the versions. A grouping entry without a
+    // diagram has no version to publish: it keeps its status, so readers still see it.
+    if input["enabled"] == true {
+        db::execute(
+            tx,
+            "UPDATE processes p \
+             SET status=CASE WHEN NOT EXISTS(SELECT 1 FROM modeling_documents d \
+             WHERE d.org_id=p.org_id AND d.id=p.id) THEN p.status WHEN EXISTS(SELECT 1 \
+             FROM process_versions v \
+             WHERE v.org_id=p.org_id AND v.process_id=p.id \
+             AND v.status='review') THEN 'review' WHEN EXISTS(SELECT 1 \
+             FROM process_versions v \
+             WHERE v.org_id=p.org_id AND v.process_id=p.id \
+             AND v.status='published') THEN 'active' ELSE 'draft' END \
+             WHERE p.org_id=$1 AND p.catalog_id=$2 AND p.status<>'archived'",
+            &[id(a.org), id(catalog)],
+        )
+        .await?;
+    }
+    db::execute(
+        tx,
+        "DELETE FROM category_validation v USING categories k \
+         WHERE k.org_id=v.org_id AND k.id=v.category_id AND v.org_id=$1 \
+         AND k.catalog_id=$2",
+        &[id(a.org), id(catalog)],
+    )
+    .await?;
+    for category in categories {
+        db::execute(
+            tx,
+            "INSERT INTO category_validation(org_id,category_id,steps,author_can_validate,\
+             multi_step_validator) \
+             VALUES($1,$2,$3,$4,$5)",
+            &[
+                id(a.org),
+                optional_id(&category["categoryId"])?,
+                param_json(&category["steps"]),
+                Param::Bool(category["authorCanValidate"] == true),
+                Param::Bool(category["multiStepValidator"] == true),
+            ],
+        )
+        .await?;
+    }
+    // The steps and their validators, by name, as the circuit reads.
+    let circuit = db::one(
+        tx,
+        "SELECT string_agg(format('%s. %s : %s',s.n,s.step->>'name',\
+         coalesce((SELECT string_agg(coalesce(audit_resource_name($1,\
+         (v->>'subjectId')::uuid),'?'),', ') \
+         FROM jsonb_array_elements(coalesce(s.step->'validators','[]'::jsonb)) v),'')),\
+         ' ; ' ORDER BY s.n) AS circuit \
+         FROM jsonb_array_elements(coalesce($2::jsonb,\
+         '[]'::jsonb)) WITH ORDINALITY s(step,n)",
+        &[id(a.org), param_json(&input["steps"])],
+    )
+    .await?;
+    auth::audit_detail(
+        tx,
+        a,
+        "catalog.validation.configured",
+        catalog,
+        None,
+        json!({"enabled":input["enabled"],"steps":input["steps"].as_array().map_or(0, Vec::len),"circuit":circuit["circuit"],"authorCanValidate":input["authorCanValidate"] == true,"multiStepValidator":input["multiStepValidator"] == true,"reminderDays":input["reminderDays"],"categories":categories.len()}),
+    )
+    .await?;
+    catalog_config(tx, a, catalog).await
+}
+
+async fn current(tx: &mut Tx, a: &Actor, process: Uuid, version: Uuid) -> Result<Option<Value>> {
+    Ok(db::rows(
+        tx,
+        "SELECT round,stage,steps,submitted_by AS \"submittedBy\",\
+         author_can_validate AS \"authorCanValidate\",\
+         multi_step_validator AS \"multiStepValidator\" \
+         FROM process_reviews \
+         WHERE org_id=$1 AND process_id=$2 AND version_id=$3 \
+         ORDER BY round DESC \
+         LIMIT 1",
+        &[id(a.org), id(process), id(version)],
+    )
+    .await?
+    .into_iter()
+    .next())
+}
+/// Why the actor may not decide the current stage, if they may not.
+async fn refusal(
+    tx: &mut Tx,
+    a: &Actor,
+    process: Uuid,
+    version: Uuid,
+    row: &Value,
+) -> Result<Option<&'static str>> {
+    let stage = row["stage"].as_u64().ok_or_else(Error::internal)? as usize;
+    let Some(step) = row["steps"]
+        .as_array()
+        .ok_or_else(Error::internal)?
+        .get(stage)
+    else {
+        return Ok(Some("REVIEW_VALIDATOR_REQUIRED"));
+    };
+    let role_ids = org::catalog_roles(tx, a).await?;
+    let me = |v: &Value| {
+        v["subjectType"] == "user" && v["subjectId"] == a.user.to_string()
+            || v["subjectType"] == "role"
+                && role_ids
+                    .iter()
+                    .any(|role| v["subjectId"] == role.to_string())
+    };
+    let mut named = false;
+    let mut anyone_active = false;
+    for v in step["validators"].as_array().into_iter().flatten() {
+        named |= me(v);
+        if !anyone_active && active(tx, a, v).await? {
+            anyone_active = true;
+        }
+    }
+    // A backup decides only when no designated validator can.
+    let backup = !anyone_active && step["backups"].as_array().into_iter().flatten().any(me);
+    if !named && !backup {
+        return Ok(Some("REVIEW_VALIDATOR_REQUIRED"));
+    }
+    if row["authorCanValidate"] != true {
+        let author = db::one(
+            tx,
+            "SELECT created_by AS author \
+             FROM process_versions \
+             WHERE org_id=$1 AND process_id=$2 AND id=$3",
+            &[id(a.org), id(process), id(version)],
+        )
+        .await?;
+        if author["author"] == a.user.to_string() || row["submittedBy"] == a.user.to_string() {
+            return Ok(Some("REVIEW_AUTHOR_CANNOT_VALIDATE"));
+        }
+    }
+    if row["multiStepValidator"] != true {
+        let decided = db::one(
+            tx,
+            "SELECT EXISTS(SELECT 1 FROM process_review_decisions \
+             WHERE org_id=$1 AND process_id=$2 AND version_id=$3 AND round=$4 \
+             AND actor_id=$5) AS done",
+            &[
+                id(a.org),
+                id(process),
+                id(version),
+                Param::Int(row["round"].as_i64().ok_or_else(Error::internal)?),
+                id(a.user),
+            ],
+        )
+        .await?;
+        if decided["done"] == true {
+            return Ok(Some("REVIEW_STAGE_ALREADY_DECIDED"));
+        }
+    }
+    Ok(None)
+}
+/// A submission freezes the circuit of the diagram; every step needs someone who
+/// can decide it.
+pub(super) async fn start(tx: &mut Tx, a: &Actor, process: Uuid, version: Uuid) -> Result<()> {
+    let c = circuit(tx, a, process).await?;
+    if !c.enabled {
+        return Err(Error::new(409, "VALIDATION_DISABLED"));
+    }
+    validate_subjects(tx, a, &c.steps).await?;
+    if !unavailable(tx, a, &c.steps).await?.is_empty() {
+        return Err(Error::new(409, "VALIDATOR_UNAVAILABLE"));
+    }
+    let previous = current(tx, a, process, version).await?;
+    let round = previous
+        .map(|v| v["round"].as_i64().unwrap_or(200) + 1)
+        .unwrap_or(1);
+    if round > 200 {
+        return Err(Error::new(409, "CAPACITY_REACHED"));
+    }
+    db::execute(
+        tx,
+        "INSERT INTO process_reviews(org_id,process_id,version_id,round,stage,steps,\
+         submitted_by,author_can_validate,multi_step_validator) \
+         VALUES($1,$2,$3,$4,0,$5,$6,$7,$8)",
+        &[
+            id(a.org),
+            id(process),
+            id(version),
+            Param::Int(round),
+            param_json(&c.steps),
+            id(a.user),
+            Param::Bool(c.author_can_validate),
+            Param::Bool(c.multi_step_validator),
+        ],
+    )
+    .await?;
+    Ok(())
+}
+/// A designated validator decides whatever their access role; without a frozen
+/// circuit on the review round, the catalogue manager does.
+pub(super) async fn authorize(tx: &mut Tx, a: &Actor, process: Uuid, version: Uuid) -> Result<()> {
+    catalog::process_access(tx, a, process, false).await?;
+    if let Some(row) = current(tx, a, process, version).await?
+        && !row["steps"]
+            .as_array()
+            .ok_or_else(Error::internal)?
+            .is_empty()
+    {
+        if let Some(code) = refusal(tx, a, process, version, &row).await? {
+            return Err(Error::new(403, code));
+        }
+    } else {
+        catalog::manage_process(tx, a, process, "process.versions").await?;
+    }
+    Ok(())
+}
+/// Records a decision; true once the last step approved (or the version was rejected).
+pub(super) async fn decide(
+    tx: &mut Tx,
+    a: &Actor,
+    process: Uuid,
+    version: Uuid,
+    action: &str,
+    reason: &str,
+) -> Result<bool> {
+    let Some(row) = current(tx, a, process, version).await? else {
+        return Ok(true);
+    };
+    let steps = row["steps"].as_array().ok_or_else(Error::internal)?;
+    if steps.is_empty() {
+        return Ok(true);
+    }
+    authorize(tx, a, process, version).await?;
+    let round = row["round"].as_i64().ok_or_else(Error::internal)?;
+    let stage = row["stage"].as_i64().ok_or_else(Error::internal)?;
+    db::execute(
+        tx,
+        "INSERT INTO process_review_decisions(org_id,process_id,version_id,round,stage,\
+         actor_id,action,reason) \
+         VALUES($1,$2,$3,$4,$5,$6,$7,$8)",
+        &[
+            id(a.org),
+            id(process),
+            id(version),
+            Param::Int(round),
+            Param::Int(stage),
+            id(a.user),
+            db::text(action),
+            db::text(reason),
+        ],
+    )
+    .await?;
+    if action == "approve" {
+        db::execute(
+            tx,
+            "UPDATE process_reviews \
+             SET stage=stage+1 \
+             WHERE org_id=$1 AND process_id=$2 AND version_id=$3 AND round=$4",
+            &[id(a.org), id(process), id(version), Param::Int(round)],
+        )
+        .await?;
+    }
+    Ok(stage + 1 >= steps.len() as i64)
+}
+pub(crate) async fn progress(
+    tx: &mut Tx,
+    a: &Actor,
+    process: Uuid,
+    version: Uuid,
+) -> Result<Value> {
+    history_access(tx, a, process, Some(version)).await?;
+    let state = db::one(
+        tx,
+        "SELECT status FROM process_versions WHERE org_id=$1 AND process_id=$2 AND id=$3",
+        &[id(a.org), id(process), id(version)],
+    )
+    .await?;
+    let row = current(tx, a, process, version).await?;
+    let Some(row) = row else {
+        return Ok(
+            json!({"round":0,"stage":0,"steps":[],"decisions":[],"names":{},"canDecide":state["status"]=="review"&&can_manage(tx,a,process).await?}),
+        );
+    };
+    let can = state["status"] == "review"
+        && if row["steps"]
+            .as_array()
+            .ok_or_else(Error::internal)?
+            .is_empty()
+        {
+            can_manage(tx, a, process).await?
+        } else {
+            refusal(tx, a, process, version, &row).await?.is_none()
+        };
+    let decisions = db::rows(
+        tx,
+        "SELECT stage,actor_id AS \"actorId\",action,reason,created_at AS \"createdAt\" \
+         FROM process_review_decisions \
+         WHERE org_id=$1 AND process_id=$2 AND version_id=$3 AND round=$4 \
+         ORDER BY stage",
+        &[
+            id(a.org),
+            id(process),
+            id(version),
+            db::Param::Int(row["round"].as_i64().ok_or_else(Error::internal)?),
+        ],
+    )
+    .await?;
+    // Who decided, and who the current step waits for.
+    let (mut users, roles) = split(&row["steps"]).unwrap_or_default();
+    for d in &decisions {
+        users.push(auth::uuid(&d["actorId"])?);
+    }
+    let names = org::labels(tx, a, users, roles).await?;
+    Ok(
+        json!({"round":row["round"],"stage":row["stage"],"steps":row["steps"],"canDecide":can,"decisions":decisions,"names":names}),
+    )
+}
+
+/// Versions, their detail and review, the restore preview and the
+/// document's transaction history are for the people who write the diagram or manage its
+/// versions. A designated validator also reads the version waiting for their decision.
+pub(crate) async fn history_access(
+    tx: &mut Tx,
+    a: &Actor,
+    process: Uuid,
+    version: Option<Uuid>,
+) -> Result<()> {
+    let (_, editable) = catalog::process_access(tx, a, process, false).await?;
+    if editable || (a.can("process.versions") && catalog::manages(tx, a, process).await?) {
+        return Ok(());
+    }
+    if let Some(version) = version {
+        let state = db::one(
+            tx,
+            "SELECT status FROM process_versions WHERE org_id=$1 AND process_id=$2 AND id=$3",
+            &[id(a.org), id(process), id(version)],
+        )
+        .await?;
+        if state["status"] == "review"
+            && let Some(row) = current(tx, a, process, version).await?
+            && refusal(tx, a, process, version, &row).await?.is_none()
+        {
+            return Ok(());
+        }
+    }
+    Err(Error::new(403, "FORBIDDEN"))
+}
+/// Whether the versions button shows: history readers, or a validator with a version to
+/// decide.
+pub(crate) async fn reads_history(tx: &mut Tx, a: &Actor, process: Uuid) -> Result<bool> {
+    match history_access(tx, a, process, None).await {
+        Ok(()) => Ok(true),
+        Err(e) if e.kind == crate::error::Kind::Forbidden => {
+            Ok(!pending_for(tx, a, process).await?.is_empty())
+        }
+        Err(e) => Err(e),
+    }
+}
+/// Versions in review whose current stage the actor may decide.
+pub(crate) async fn pending_for(tx: &mut Tx, a: &Actor, process: Uuid) -> Result<Vec<Uuid>> {
+    let versions = db::rows(
+        tx,
+        "SELECT id \
+         FROM process_versions \
+         WHERE org_id=$1 AND process_id=$2 AND status='review'",
+        &[id(a.org), id(process)],
+    )
+    .await?;
+    let mut pending = Vec::new();
+    for row in versions {
+        let version = auth::uuid(&row["id"])?;
+        if let Some(review) = current(tx, a, process, version).await?
+            && !review["steps"].as_array().is_none_or(Vec::is_empty)
+            && refusal(tx, a, process, version, &review).await?.is_none()
+        {
+            pending.push(version);
+        }
+    }
+    Ok(pending)
+}
+async fn can_manage(tx: &mut Tx, a: &Actor, process: Uuid) -> Result<bool> {
+    match catalog::manage_process(tx, a, process, "process.versions").await {
+        Ok(()) => Ok(true),
+        Err(e) if e.kind == crate::error::Kind::Forbidden => Ok(false),
+        Err(e) => Err(e),
+    }
+}
+
+/// What a notification about a version says, whatever the language.
+async fn notice_data(tx: &mut Tx, a: &Actor, process: Uuid, version: Uuid) -> Result<Value> {
+    let row = db::one(
+        tx,
+        "SELECT v.number,p.name \
+         FROM process_versions v \
+         JOIN processes p ON p.org_id=v.org_id AND p.id=v.process_id \
+         WHERE v.org_id=$1 AND v.process_id=$2 AND v.id=$3",
+        &[id(a.org), id(process), id(version)],
+    )
+    .await?;
+    let actor = org::labels(tx, a, vec![a.user], vec![])
+        .await?
+        .remove(&a.user.to_string())
+        .unwrap_or(json!(""));
+    Ok(
+        json!({"processId":process,"versionId":version,"number":row["number"],"name":row["name"],"actorName":actor}),
+    )
+}
+async fn send(
+    tx: &mut Tx,
+    a: &Actor,
+    recipients: Vec<Uuid>,
+    kind: &str,
+    subject: &str,
+    title: &str,
+    data: &Value,
+) -> Result<()> {
+    let mut seen = HashSet::new();
+    for recipient in recipients {
+        if recipient == a.user || !seen.insert(recipient) {
+            continue;
+        }
+        notifications::notify_member(
+            tx,
+            a,
+            recipient,
+            &notifications::Notice {
+                kind,
+                subject,
+                title,
+                link: None,
+                data: data.clone(),
+                permission: "process.read",
+            },
+        )
+        .await?;
+    }
+    Ok(())
+}
+/// Active members a validator stands for: the member, or the active members of the function.
+async fn members_of(tx: &mut Tx, a: &Actor, subject: &Value) -> Result<Vec<Uuid>> {
+    let uid = auth::uuid(&subject["subjectId"])?;
+    let sql = if subject["subjectType"] == "user" {
+        "SELECT user_id AS id \
+         FROM memberships \
+         WHERE org_id=$1 AND user_id=$2 AND deactivated_at IS NULL"
+    } else {
+        "SELECT rm.user_id AS id \
+         FROM role_members rm \
+         JOIN memberships m ON m.org_id=rm.org_id AND m.user_id=rm.user_id \
+         WHERE rm.org_id=$1 AND rm.role_id=$2 AND m.deactivated_at IS NULL"
+    };
+    db::rows(tx, sql, &[id(a.org), id(uid)])
+        .await?
+        .iter()
+        .map(|r| auth::uuid(&r["id"]))
+        .collect()
+}
+/// Tells the validators of the current step that a version waits for them; backups only
+/// when no designated validator is active. The author is left out unless they may decide.
+pub(super) async fn notify_step(
+    tx: &mut Tx,
+    a: &Actor,
+    process: Uuid,
+    version: Uuid,
+) -> Result<()> {
+    let Some(row) = current(tx, a, process, version).await? else {
+        return Ok(());
+    };
+    let stage = row["stage"].as_u64().ok_or_else(Error::internal)? as usize;
+    let Some(step) = row["steps"].as_array().and_then(|s| s.get(stage)) else {
+        return Ok(());
+    };
+    let mut recipients = Vec::new();
+    for v in step["validators"].as_array().into_iter().flatten() {
+        recipients.extend(members_of(tx, a, v).await?);
+    }
+    if recipients.is_empty() {
+        for v in step["backups"].as_array().into_iter().flatten() {
+            recipients.extend(members_of(tx, a, v).await?);
+        }
+    }
+    if row["authorCanValidate"] != true {
+        let author = db::one(
+            tx,
+            "SELECT created_by AS author \
+             FROM process_versions \
+             WHERE org_id=$1 AND process_id=$2 AND id=$3",
+            &[id(a.org), id(process), id(version)],
+        )
+        .await?;
+        recipients
+            .retain(|r| author["author"] != r.to_string() && row["submittedBy"] != r.to_string());
+    }
+    let mut data = notice_data(tx, a, process, version).await?;
+    data["stage"] = json!(stage + 1);
+    data["step"] = step["name"].clone();
+    let title = format!(
+        "Version {} de « {} » à valider",
+        data["number"],
+        data["name"].as_str().unwrap_or("")
+    );
+    let subject = format!("{version}:{}:{stage}", row["round"]);
+    send(
+        tx,
+        a,
+        recipients,
+        "review.requested",
+        &subject,
+        &title,
+        &data,
+    )
+    .await
+}
+/// Tells the author and the submitter that a version was rejected or published.
+pub(super) async fn notify_authors(
+    tx: &mut Tx,
+    a: &Actor,
+    process: Uuid,
+    version: Uuid,
+    kind: &str,
+    reason: &str,
+) -> Result<()> {
+    let author = db::one(
+        tx,
+        "SELECT created_by AS author \
+         FROM process_versions \
+         WHERE org_id=$1 AND process_id=$2 AND id=$3",
+        &[id(a.org), id(process), id(version)],
+    )
+    .await?;
+    let mut recipients = vec![auth::uuid(&author["author"])?];
+    let review = current(tx, a, process, version).await?;
+    if let Some(review) = &review {
+        recipients.push(auth::uuid(&review["submittedBy"])?);
+    }
+    let mut data = notice_data(tx, a, process, version).await?;
+    data["reason"] = json!(reason);
+    let name = data["name"].as_str().unwrap_or("").to_owned();
+    let (title, subject) = if kind == "review.rejected" {
+        (
+            format!("Version {} de « {name} » renvoyée", data["number"]),
+            format!(
+                "{version}:{}",
+                review.as_ref().map_or(json!(0), |r| r["round"].clone())
+            ),
+        )
+    } else {
+        (
+            format!("Version {} de « {name} » publiée", data["number"]),
+            version.to_string(),
+        )
+    };
+    send(tx, a, recipients, kind, &subject, &title, &data).await
+}
+/// The step a decision is about, before it is recorded.
+pub(super) async fn stage_of(
+    tx: &mut Tx,
+    a: &Actor,
+    process: Uuid,
+    version: Uuid,
+) -> Result<Option<i64>> {
+    Ok(current(tx, a, process, version)
+        .await?
+        .filter(|r| !r["steps"].as_array().is_none_or(Vec::is_empty))
+        .and_then(|r| r["stage"].as_i64()))
+}

@@ -1,0 +1,16 @@
+# Optional override: build the images of deploy/compose.production.yml from these
+# sources instead of pulling the published ones. Tags them with the same names.
+#   docker compose --env-file <file> -f deploy/compose.production.yml -f deploy/compose.build.yml up -d --build --wait
+services:
+  core-migrate:
+    build:
+      context: ..
+      dockerfile: services/core-api/Dockerfile
+  core:
+    pull_policy: never
+  identity-migrate:
+    build:
+      context: ..
+      dockerfile: services/identity-api/Dockerfile
+  identity:
+    pull_policy: never

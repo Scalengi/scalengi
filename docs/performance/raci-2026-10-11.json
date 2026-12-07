@@ -1,0 +1,17 @@
+{
+  "date": "2026-10-11",
+  "runtime": "v24.21.0",
+  "fixture": {
+    "nodes": 4080,
+    "participants": 80,
+    "assignments": 8000,
+    "actors": 100,
+    "renderedRows": 100
+  },
+  "measurements": {
+    "indexRowsCountsAndFirstPageMs": 10.6,
+    "csvMs": 59.5,
+    "csvBytes": 1281304
+  },
+  "limits": "Mesure locale de projection et export, pas une capacité de production ni une mesure de rendu navigateur."
+}

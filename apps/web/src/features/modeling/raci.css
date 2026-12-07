@@ -1,0 +1,247 @@
+@scope ([data-scalengi-ui]) to ([data-scalengi-package]) {
+  .raci-panel {
+    position: relative;
+    flex: 0 0 auto;
+    min-height: 200px;
+    max-height: 80vh;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    background: var(--bg);
+    border-top: 1px solid var(--line);
+    box-shadow: 0 -4px 6px -1px #0000001a;
+    animation: scalengi-raci-enter 200ms ease-out;
+  }
+  .raci-resize {
+    position: absolute;
+    top: -2px;
+    left: 0;
+    right: 0;
+    height: 5px;
+    cursor: ns-resize;
+    z-index: 3;
+    touch-action: none;
+  }
+  .raci-resize:hover,
+  .raci-resize:focus-visible {
+    background: var(--accent);
+  }
+  .raci-heading {
+    height: 44px;
+    flex: 0 0 44px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 16px;
+    background: color-mix(in srgb, var(--secondary) 40%, var(--bg));
+    border-bottom: 1px solid var(--line);
+  }
+  .raci-heading h2 {
+    font-size: 14px;
+    font-weight: 600;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+  }
+  .raci-heading h2 svg {
+    color: var(--accent);
+  }
+  .raci-heading select {
+    height: 32px;
+    width: 200px;
+    min-width: 0;
+    border-color: transparent;
+    background: transparent;
+    font-size: 12px;
+  }
+  .raci-count {
+    margin-left: auto;
+    color: var(--muted);
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .raci-heading button {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    flex-shrink: 0;
+  }
+  .raci-scroll {
+    min-height: 0;
+    flex: 1;
+    overflow: auto;
+  }
+  .raci-scroll table {
+    width: 100%;
+    table-layout: fixed;
+    min-width: 560px;
+    font-size: 14px;
+    border-collapse: collapse;
+  }
+  .raci-scroll thead {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--bg);
+  }
+  .raci-scroll th,
+  .raci-scroll td {
+    border-bottom: 1px solid var(--line);
+    padding: 6px;
+  }
+  .raci-scroll thead th {
+    height: 36px;
+    width: 90px;
+    text-align: center;
+    border-left: 1px solid var(--line);
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .raci-scroll thead th:first-child {
+    width: 200px;
+    text-align: left;
+    padding-left: 16px;
+    border-left: none;
+    color: var(--text);
+  }
+  .raci-executor {
+    color: #3b82f6;
+    background: color-mix(in srgb, #3b82f6 6%, var(--bg));
+  }
+  .raci-supervisor {
+    color: #d97706;
+    background: color-mix(in srgb, #d97706 6%, var(--bg));
+  }
+  .raci-improver {
+    color: #a855f7;
+    background: color-mix(in srgb, #a855f7 6%, var(--bg));
+  }
+  .raci-viewer {
+    color: var(--muted);
+    background: color-mix(in srgb, var(--muted) 6%, var(--bg));
+  }
+  .raci-scroll tbody th {
+    text-align: left;
+    padding-left: 16px;
+    font-weight: 400;
+  }
+  .raci-scroll tbody th button {
+    display: block;
+    width: 100%;
+    padding: 0;
+    text-align: left;
+    border: 0;
+    background: transparent;
+    font-size: 14px;
+    line-height: 20px;
+    overflow-wrap: anywhere;
+  }
+  .raci-scroll tbody th small {
+    display: block;
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--muted);
+  }
+  .raci-scroll tbody tr:hover,
+  .raci-scroll tbody tr[aria-current="true"] {
+    background: var(--secondary);
+  }
+  .raci-actors {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px;
+    min-height: 36px;
+    align-items: center;
+  }
+  .raci-avatar {
+    width: 28px;
+    height: 28px;
+    flex: 0 0 28px;
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    border-radius: 50%;
+    border: 1px solid var(--line);
+    font-size: 10px;
+    font-weight: 600;
+    box-shadow: 0 1px 2px #0000000d;
+    cursor: help;
+  }
+  .raci-user {
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 10%, var(--bg));
+  }
+  .raci-role {
+    color: #f97316;
+    background: color-mix(in srgb, #f97316 10%, var(--bg));
+  }
+  .raci-empty {
+    height: 96px;
+    text-align: center;
+    color: var(--muted);
+  }
+  .raci-empty svg {
+    display: block;
+    margin: 0 auto 8px;
+    opacity: 0.5;
+  }
+  .raci-notice {
+    padding: 16px;
+    color: var(--muted);
+  }
+  .raci-pages {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 4px;
+    border-top: 1px solid var(--line);
+  }
+  .raci-pages button {
+    height: 28px;
+    font-size: 11px;
+  }
+  .raci-open {
+    margin-bottom: 8px;
+    height: 28px;
+    font-size: 11px;
+    gap: 6px;
+  }
+  @keyframes scalengi-raci-enter {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  @media (max-width: 600px) {
+    .raci-heading {
+      gap: 6px;
+      padding: 0 8px;
+    }
+    .raci-count {
+      display: none;
+    }
+    .raci-heading h2 {
+      font-size: 12px;
+      margin-right: auto;
+    }
+    .raci-heading select {
+      width: 110px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .raci-panel:not(:where([data-motion="full"] *)) {
+      animation: none;
+    }
+  }
+  .raci-panel:where([data-motion="reduced"] *) {
+    animation: none;
+  }
+}

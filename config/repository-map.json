@@ -1,0 +1,550 @@
+{
+  "schemaVersion": 1,
+  "entries": [
+    {
+      "id": "foundation",
+      "status": "active",
+      "purpose": "Socle, navigation, règles de code et analyse de l’existant",
+      "keywords": [
+        "architecture",
+        "llm",
+        "recherche",
+        "code",
+        "navigation",
+        "standards"
+      ],
+      "paths": [
+        "START_HERE.md",
+        "docs/foundations",
+        "docs/adr/0002-navigable-architecture.md",
+        "scripts/repo.py",
+        "config/repository-map.json",
+        "tests/pipeline/test_repository_map.py",
+        "services/core-api/README.md",
+        "docs/adr/0007-rust-backend-and-modeling-boundary.md",
+        "docs/adr/0019-control-and-report-modules.md",
+        "docs/foundations/design-system.md",
+        "services/core-api/rust/application/handlers",
+        "rust-toolchain.toml",
+        "apps/web/src/shared/csv.ts",
+        "apps/web/tests/csv-security.test.ts"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "delivery",
+      "status": "active",
+      "purpose": "Qualité, scans, candidates, exploitation et restauration",
+      "keywords": [
+        "pipeline",
+        "ci",
+        "release",
+        "restauration",
+        "backup",
+        "securite"
+      ],
+      "paths": [
+        "SECURITY.md",
+        ".github/workflows",
+        "scripts/control.py",
+        "scripts/install-trivy.sh",
+        "scripts/release.py",
+        "docs/pipeline.md",
+        "docs/operations/exploitation.md",
+        "tests/pipeline/test_controls.py",
+        "services/core-api/rust/http/budgets.rs",
+        "docs/adr/0021-telemetry-package-and-projections.md",
+        "scripts/check-ingestion-secrets.py",
+        "db/manifest.json",
+        "scripts/check-migrations.py",
+        "scripts/check-version.py",
+        "scripts/test-stack.py",
+        "scripts/dast.py",
+        "docs/operations/migrations-and-logs.md",
+        "docs/versioning.md",
+        "docs/adr/0027-observable-delivery-and-migration-integrity.md"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "identity",
+      "status": "active",
+      "purpose": "Comptes globaux et sessions Rust/PostgreSQL ; appartenance métier dans organization",
+      "keywords": [
+        "auth",
+        "connexion",
+        "session",
+        "tenant"
+      ],
+      "paths": [
+        "docs/domains/identity.md",
+        "services/core-api/rust/infrastructure/identity.rs",
+        "config/identity-provider.json",
+        "apps/web/src/features/session",
+        "services/identity-api",
+        "scripts/dev-identity.py",
+        "scripts/migrate-identity.py",
+        "scripts/import-identity-sqlite.py",
+        "scripts/test-identity.py",
+        "docs/operations/identity-postgresql.md",
+        "docs/adr/0009-identity-postgresql.md",
+        "docs/adr/0013-identity-oidc-aws-lc.md",
+        "docs/security/identity-rsa-review.md",
+        "packages/contracts/src/authentication.ts",
+        "services/core-api/rust/http/identity.rs",
+        "apps/web/src/features/settings/AuthenticationSettings.tsx",
+        "apps/web/src/features/settings/SsoAccountLink.tsx",
+        "scripts/test-sso.py",
+        "tests/e2e/identity-sso.mjs",
+        "docs/operations/sso-entra.md",
+        "docs/adr/0035-identity-administration-sso.md"
+      ],
+      "dependsOn": [],
+      "legacyReference": "Scalengi-backend/services/core-api/src/api/auth.routes.ts"
+    },
+    {
+      "id": "authorization",
+      "status": "active",
+      "purpose": "Politique action/ressource et droits d’organisation",
+      "keywords": [
+        "permissions",
+        "rbac",
+        "droits"
+      ],
+      "paths": [
+        "docs/domains/authorization.md",
+        "services/core-api/rust/modules/authorization",
+        "docs/adr/0032-access-roles-and-rights.md",
+        "docs/adr/0039-fine-grained-administration-rights.md",
+        "services/core-api/tests/integration/access-roles.test.ts",
+        "apps/web/src/features/settings/AccessRolesSettings.tsx",
+        "apps/web/src/features/settings/access-roles.ts",
+        "tests/e2e/access-roles.mjs",
+        "apps/web/src/shared/access.tsx",
+        "tests/e2e/role-gating.mjs"
+      ],
+      "dependsOn": [
+        "identity"
+      ],
+      "legacyReference": "Scalengi-backend/services/core-api/src/api/process-permission.routes.ts"
+    },
+    {
+      "id": "catalog",
+      "status": "active",
+      "purpose": "Découverte et cycle de vie des ressources",
+      "keywords": [
+        "catalogue",
+        "processus",
+        "favoris",
+        "recherche",
+        "pagination"
+      ],
+      "paths": [
+        "docs/domains/catalog.md",
+        "services/core-api/rust/modules/catalog",
+        "apps/web/src/features/catalog",
+        "apps/web/src/features/dashboard",
+        "tests/e2e/core-modeling-ux.mjs",
+        "docs/adr/0011-metadata-concurrency-and-pagination.md",
+        "docs/adr/0014-modeling-navigation-and-rights.md"
+      ],
+      "dependsOn": [
+        "authorization",
+        "organization"
+      ],
+      "legacyReference": "Scalengi-backend/services/core-api/src/api/catalog.routes.ts"
+    },
+    {
+      "id": "documents",
+      "status": "active",
+      "purpose": "Document natif, versions et liens d’occurrences",
+      "keywords": [
+        "diagram",
+        "modeling",
+        "document",
+        "revision",
+        "version",
+        "publication",
+        "validation",
+        "responsabilites",
+        "raci",
+        "visualisation",
+        "edition",
+        "restauration",
+        "presentation",
+        "liens"
+      ],
+      "paths": [
+        "docs/domains/documents.md",
+        "services/core-api/rust/modules/documents",
+        "apps/web/src/features/modeling",
+        "services/core-api/rust/domain",
+        "services/core-api/protocol",
+        "vendor/README.md",
+        "docs/adr/0015-process-versions.md",
+        "apps/web/src/shared/responsibilities",
+        "docs/adr/0016-object-responsibilities.md",
+        "apps/web/src/shared/workspace-mode",
+        "docs/adr/0017-restore-and-process-links.md",
+        "apps/web/src/shared/use-fullscreen.ts",
+        "docs/adr/0018-process-decorations-and-navigation.md",
+        "packages/contracts/src",
+        "apps/web/src/shared/property-controls",
+        "docs/adr/0026-composable-modeling-and-packs.md"
+      ],
+      "dependsOn": [
+        "authorization",
+        "catalog",
+        "organization"
+      ],
+      "legacyReference": "Scalengi-Frontend/src/features/process-editor/components/ProcessEditorPlayground/PlaygroundLayout.tsx"
+    },
+    {
+      "id": "inventory",
+      "status": "active",
+      "purpose": "Référentiel partagé versionné, relations, import/export et recherche",
+      "keywords": [
+        "inventaire",
+        "objet",
+        "relations",
+        "metamodele",
+        "initialisation"
+      ],
+      "paths": [
+        "docs/domains/inventory.md",
+        "packages/contracts/src/inventory.ts",
+        "services/core-api/rust/modules/inventory",
+        "apps/web/src/features/inventory",
+        "services/core-api/tests/integration/inventory.test.ts",
+        "config/metamodels",
+        "services/core-api/tests/integration/metamodel.test.ts",
+        "services/core-api/tests/integration/inventory-layers.test.ts",
+        "docs/adr/0040-inventory-attribute-fields.md",
+        "docs/adr/0024-settings-and-initial-metamodel.md"
+      ],
+      "dependsOn": [
+        "authorization"
+      ],
+      "legacyReference": "Scalengi-backend/services/core-api/src/services/inventory.service.ts"
+    },
+    {
+      "id": "renderers",
+      "status": "active",
+      "purpose": "Renderers gardés après le retrait des Rapports et Vues : nuage de verbatims des remontées et carte du métamodèle",
+      "keywords": [
+        "renderer",
+        "verbatims",
+        "métamodèle",
+        "rapports retirés",
+        "vues retirées"
+      ],
+      "paths": [
+        "docs/domains/views.md",
+        "apps/web/src/features/renderers",
+        "apps/web/tests/renderers-i18n.test.ts",
+        "apps/web/tests/metamodel-projection.test.ts",
+        "services/core-api/rust/modules/feedback/analyses.rs"
+      ],
+      "dependsOn": [],
+      "legacyReference": "scalengi-view/docs/MODULE_INTEGRATION.md"
+    },
+    {
+      "id": "collaboration",
+      "status": "active",
+      "purpose": "Transactions, reçus, reprise, présence et verrous",
+      "keywords": [
+        "websocket",
+        "conflit",
+        "presence",
+        "reconnexion"
+      ],
+      "paths": [
+        "docs/domains/collaboration.md",
+        "services/core-api/rust/modules/collaboration",
+        "services/core-api/rust/application/workspace.rs",
+        "apps/web/src/features/modeling/collaboration.ts",
+        "packages/contracts/src/collaboration.ts",
+        "docs/adr/0006-multi-account-collaboration.md",
+        "services/core-api/tests/integration/collaboration.test.ts",
+        "services/core-api/tests/performance/collaboration.mjs",
+        "docs/performance/collaboration.md",
+        "docs/performance/collaboration-2026-10-09.json",
+        "services/core-api/rust/http/streaming.rs",
+        "services/core-api/rust/infrastructure/collaboration.rs",
+        "services/core-api/rust/infrastructure/collaboration/memory.rs",
+        "tests/e2e/two-users.mjs",
+        "docs/adr/0010-redis-collaboration.md",
+        "docs/adr/0042-single-core-process.md"
+      ],
+      "dependsOn": [
+        "authorization",
+        "documents",
+        "catalog"
+      ],
+      "legacyReference": "scalengi-modeling/docs/adr/0007-transactions-et-collaboration.md"
+    },
+    {
+      "id": "contracts",
+      "status": "active",
+      "purpose": "Contrats runtime publics et schémas v1",
+      "keywords": [
+        "contracts",
+        "core",
+        "execution"
+      ],
+      "paths": [
+        "packages/contracts/src",
+        "packages/contracts/tests",
+        "packages/contracts/README.md",
+        "docs/foundations/running-core.md",
+        "docs/contracts/core-openapi.json"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "core-api",
+      "status": "active",
+      "purpose": "API, composition, configuration, santé et runtime",
+      "keywords": [
+        "core-api",
+        "core",
+        "execution"
+      ],
+      "paths": [
+        "services/core-api/rust",
+        "services/core-api/tests",
+        "services/core-api/README.md",
+        "docs/foundations/running-core.md",
+        "services/core-api/protocol/routes.json",
+        "services/core-api/protocol/route-docs.json",
+        "docs/contracts/api-overview.md",
+        "scripts/check-api-coverage.mjs",
+        "docs/adr/0008-rust-consolidation.md",
+        "compose.yml",
+        "deploy/local/generate-secrets.sh",
+        "tests/pipeline/test_compose_install.py"
+      ],
+      "dependsOn": [
+        "contracts"
+      ]
+    },
+    {
+      "id": "web",
+      "status": "active",
+      "purpose": "Shell React, connexion API et points de montage",
+      "keywords": [
+        "web",
+        "core",
+        "execution",
+        "styles",
+        "css",
+        "isolation"
+      ],
+      "paths": [
+        "apps/web/src",
+        "apps/web/tests",
+        "apps/web/README.md",
+        "docs/foundations/running-core.md",
+        "apps/web/src/shared/package-ui.tsx",
+        "apps/web/src/shared/TooltipButton.tsx",
+        "scripts/check-styles.mjs",
+        "tests/pipeline/styles.test.mjs",
+        "docs/adr/0012-host-style-isolation.md",
+        "docs/adr/0014-modeling-navigation-and-rights.md",
+        "docs/performance/modeling-access-geometry-2026-10-10.json"
+      ],
+      "dependsOn": [
+        "contracts"
+      ]
+    },
+    {
+      "id": "editions",
+      "status": "active",
+      "purpose": "Édition open core et contrat d'extension : composition Web, features Cargo, contrats séparés et contrôle des imports",
+      "keywords": [
+        "open-core",
+        "edition",
+        "extensions",
+        "extension",
+        "modules",
+        "composition",
+        "licence",
+        "core"
+      ],
+      "paths": [
+        "docs/adr/0030-open-core-and-compiled-extensions.md",
+        "docs/adr/0031-distributed-extensions-and-bsl-license.md",
+        "apps/web/src/extensions",
+        "apps/web/tsconfig.core.json",
+        "apps/web/vite.config.ts",
+        "services/core-api/rust/editions.rs",
+        "services/core-api/Cargo.toml",
+        "packages/contracts/src/extensions.ts",
+        "packages/contracts/src/protocol.ts",
+        "config/import-boundaries.json",
+        "scripts/check-architecture.mjs",
+        "tests/pipeline/architecture.test.mjs",
+        "services/core-api/rust/extension.rs",
+        "services/core-api/rust/sdk.rs",
+        "apps/web/src/host",
+        "apps/web/host-modules.ts",
+        "apps/web/src/extensions/runtime.ts",
+        "services/core-api/rust/http/extension_web.rs",
+        "apps/web/tests/host-contract.test.ts"
+      ],
+      "dependsOn": [
+        "web",
+        "core-api",
+        "contracts",
+        "organization"
+      ]
+    },
+    {
+      "id": "extension-gateway",
+      "status": "active",
+      "purpose": "Extensions en conteneur : protocole signé, passerelle du Core, points d'extension et événements durables, service, rôle SQL dédié, OpenAPI et profil Compose",
+      "keywords": [
+        "passerelle",
+        "gateway",
+        "conteneur",
+        "extension",
+        "contexte signé",
+        "service",
+        "rôle SQL",
+        "événement durable",
+        "point d'extension"
+      ],
+      "paths": [
+        "docs/adr/0031-distributed-extensions-and-bsl-license.md",
+        "docs/domains/extension-protocol.md",
+        "services/core-api/rust/extension_wire.rs",
+        "services/core-api/rust/infrastructure/extensions.rs",
+        "services/core-api/rust/http/gateway.rs",
+        "services/core-api/rust/http/extension_service.rs",
+        "services/core-api/rust/application/extension_host.rs",
+        "services/core-api/rust/application/remote_hooks.rs",
+        "services/core-api/rust/modules/extension_events"
+      ],
+      "dependsOn": [
+        "editions",
+        "core-api",
+        "authorization",
+        "organization",
+        "workspace-storage"
+      ]
+    },
+    {
+      "id": "organization",
+      "status": "active",
+      "purpose": "Organisations, appartenances, fonctions métier et paramètres UI",
+      "keywords": [
+        "organisation",
+        "membre",
+        "fonction",
+        "parametres",
+        "preferences",
+        "modules"
+      ],
+      "paths": [
+        "services/core-api/rust/modules/organization",
+        "apps/web/src/features/settings",
+        "docs/domains/organization.md",
+        "tests/e2e/settings.mjs",
+        "docs/adr/0029-optional-modules-per-organization.md",
+        "apps/web/src/shared/modules.tsx",
+        "apps/web/src/shared/i18n",
+        "docs/adr/0033-multilingual-interface.md",
+        "tests/e2e/languages.mjs",
+        "services/core-api/rust/application/demo.rs",
+        "services/core-api/tools/demo",
+        "config/demo",
+        "services/core-api/tests/integration/demo.test.ts",
+        "services/core-api/rust/application/member_accounts.rs",
+        "services/core-api/rust/http/members.rs",
+        "services/core-api/tests/integration/member-accounts.test.ts"
+      ],
+      "dependsOn": [
+        "identity",
+        "authorization"
+      ]
+    },
+    {
+      "id": "workspace-storage",
+      "status": "active",
+      "purpose": "Migrations PostgreSQL, RLS, transactions et recette de restauration",
+      "keywords": [
+        "postgres",
+        "rls",
+        "migration",
+        "persistance"
+      ],
+      "paths": [
+        "db/migrations",
+        "services/core-api/rust/infrastructure/database.rs",
+        "deploy/compose.database.yml",
+        "scripts/restore-workspace-test.py",
+        "docs/adr/0004-identity-and-catalog.md"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "feedback",
+      "status": "active",
+      "purpose": "Discussions processus/occurrences : fils, votes, traitement, badges et source Verbatims",
+      "keywords": [
+        "feedback",
+        "commentaires",
+        "verbatims",
+        "remontees",
+        "votes",
+        "discussion"
+      ],
+      "legacyReference": "Scalengi-Frontend/src/features/feedback et Scalengi-backend/services/core-api/src/adapters/supabase/feedback.repository.ts",
+      "paths": [
+        "docs/domains/feedback.md",
+        "docs/adr/0025-feedback-and-verbatims.md",
+        "services/core-api/rust/modules/feedback",
+        "apps/web/src/features/feedback",
+        "packages/contracts/src/feedback.ts",
+        "services/core-api/tests/integration/feedback.test.ts",
+        "tests/e2e/feedback.mjs"
+      ],
+      "dependsOn": [
+        "authorization",
+        "catalog",
+        "documents",
+        "organization"
+      ]
+    },
+    {
+      "id": "notifications",
+      "status": "active",
+      "purpose": "Centre de notifications et vérification des nouvelles versions",
+      "keywords": [
+        "notification",
+        "cloche",
+        "version",
+        "release",
+        "mise a jour"
+      ],
+      "paths": [
+        "services/core-api/rust/modules/notifications",
+        "services/core-api/rust/application/releases.rs",
+        "services/core-api/rust/application/handlers/notifications.rs",
+        "services/core-api/rust/infrastructure/releases.rs",
+        "services/core-api/rust/domain/releases.rs",
+        "packages/contracts/src/notifications.ts",
+        "apps/web/src/shared/notifications",
+        "apps/web/src/features/settings/UpdateSettings.tsx",
+        "docs/adr/0037-version-checks.md",
+        "docs/operations/upgrade.md",
+        "services/core-api/tests/integration/notifications.test.ts",
+        "tests/e2e/notifications.mjs"
+      ],
+      "dependsOn": [
+        "authorization",
+        "organization"
+      ]
+    }
+  ]
+}

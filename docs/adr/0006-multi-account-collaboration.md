@@ -1,0 +1,23 @@
+# ADR 0006 — Modeling collaboration between accounts
+
+9 October 2026. Requested explicitly by the owner after the first collaboration increment.
+
+Decisions completed since: Rust runtime backend (ADR 0007/0008), temporary Redis payloads and broadcast on change (ADR 0010). The following paragraphs describe the historical PostgreSQL/polling milestone of 9 October; the active contract is `docs/domains/collaboration.md`.
+
+Actors: authenticated members allowed to view a process, owners and managers allowed to edit it. The server derives identity and organization; coordinates, selection and previews can reveal business data. Refuse impersonation, leaks between documents or tenants, writes by a reader, reuse of an expired lock and unauthorized transactions.
+
+Modeling alpha.2 already exposes `presence`, `interactions` and `access.locks`; keep its public exports. The former PresenceBar, RemoteCursors, broadcastDrag and the Rust presence service are the behavioural reference. Their historical protocol is not compatible with the new package's transactions. This increment extends the TypeScript/PostgreSQL authority already active; it creates neither a second save engine nor a parallel Rust service.
+
+Duplex HTTP transport: validated POST commands and an SSE stream through an authenticated fetch carrying the organization header. SSE is an adapter Modeling allows; there is no need to change the package or add a broker. The stream rereads the durable journal and the temporary states every 250 ms; the connection does not hold a database transaction. PostgreSQL coordinates the instances. A commit lost before broadcast is found again in the journal. Each read checks membership and access, and the identity session is revalidated at least every second. Servers do not trust an identity sent in the messages.
+
+Separate editor sessions per tab, assigned by the server and expiring after 10 seconds; an explicit close or the end of the heartbeat releases the locks. Expired rows are excluded from reads immediately and cleaned up by the organization's next commands. Presence, selections, sequence and last preview are temporary and kept apart from the document. Stale messages do not renew presence and do not revive a gesture. Previews expire after 2 seconds. All instances read the same authority; no in-memory map grants a lock.
+
+Selection: atomic acquisition of its scope (nodes, descendants, ancestors; link endpoints). No partial lock if an element is already reserved. Intents may acquire their scope just before sending. Each lock has a generation UUID token, renewed without changing the token while it stays valid. After expiry or reassignment, the old token is refused. The server checks scope and tokens in the same transaction as the document and the receipt. Even the direct HTTP path enforces this check. A duplicate already committed returns its receipt after a rights check, without reapplying the intent.
+
+The client suspends editing while the stream is not connected or the rights have changed. It carries a single durable send at a time, keeps conflicts and checkpoints, and reconciles a lost acknowledgement through the journal. Temporary messages are coalesced; they never block transactions indefinitely. Body, rate, participant and selection limits are explicit.
+
+Criteria: two real fixture accounts; presence, cursor and selection; preview before commit; properties locked for the other editor; converging final move; deselection, abrupt departure, expiry and reconnection; read-only and revocation; isolation between documents and organizations; multi-element atomicity, fencing, duplicates and journal after restart. PostgreSQL and browser recipes, screenshots, contracts, boundaries and restore. No migration of an existing instance and no production deployment in this request. Production capacity and reverse proxies must be tested on the chosen hosting.
+
+Operator restore: purge the restored sessions and leases before traffic resumes, without deleting documents or receipts. A session active when the dump was taken is not a valid authority for the restored database. This step is checked in the disposable restore recipe and documented in running-workspace.md.
+
+Load audit, 9 October: [measurements and historical comparison](../performance/collaboration.md). The transport and storage described here remain active, but per-connection polling, writes serialized per organization and full cursor reads do not keep the pace targeted by the diagnostic with 32 moving accounts and 1,000 nodes. Pooling per room and a temporary Redis relay are proposed for a later change; this ADR does not announce them as delivered.

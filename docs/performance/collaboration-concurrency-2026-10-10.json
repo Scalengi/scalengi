@@ -1,0 +1,28 @@
+{
+  "measuredAt": "2026-10-10T15:46:48.050Z",
+  "runtime": "scalengi-core-api Rust",
+  "clientNode": "v24.21.0",
+  "postgresImage": "18.6-alpine",
+  "redisImage": "8.2.10-alpine (recipe pinned by digest)",
+  "limitations": "Two native Rust API processes; Node clients and identity fixture; local Docker database with 512 MiB limit; four-second samples; excludes real identity, WAN and rendering. SQL/lock metrics are unavailable. All clients share the real loopback IP and its server rate budget; no proxy headers are trusted.",
+  "rows": [
+    {
+      "name": "cursor-smoke",
+      "clients": 2,
+      "nodes": 1000,
+      "instances": 2,
+      "seconds": 4,
+      "sqlPerSecond": null,
+      "transactionsPerSecond": null,
+      "graphReadsPerSecond": null,
+      "framesPerClientPerSecond": 10.75,
+      "updatesPerClientPerSecond": 12.25,
+      "outputKBPerSecond": 11,
+      "updateP50Ms": 16.5,
+      "updateP95Ms": 33.9,
+      "organizationLockP95Ms": null,
+      "transactionP95Ms": null,
+      "errors": {}
+    }
+  ]
+}

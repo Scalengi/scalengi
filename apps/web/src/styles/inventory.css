@@ -1,0 +1,937 @@
+@scope ([data-scalengi-ui]) to ([data-scalengi-package]) {
+  .inventory-page,
+  .reports-page {
+    min-width: 0;
+  }
+  .inventory-page .admin-toolbar {
+    flex-wrap: wrap;
+  }
+  .inventory-import {
+    display: inline-flex;
+    position: relative;
+    padding: 8px 12px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .inventory-import input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    width: 100%;
+    cursor: pointer;
+  }
+  .inventory-content {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+    overflow: auto;
+  }
+  .inventory-list {
+    flex: 1;
+    min-width: 0;
+    overflow: auto;
+  }
+  .inventory-detail {
+    width: 440px;
+    max-width: 100%;
+    padding: 20px;
+    border-left: 1px solid var(--line);
+    overflow: auto;
+    flex-shrink: 0;
+  }
+  .inventory-page > .inventory-detail {
+    width: 100%;
+  }
+  .inventory-detail h2 {
+    font-size: 16px;
+    margin: 0 0 16px;
+  }
+  /* The object sheet, its typed values and its save bar. */
+  .object-form-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .object-form-heading h2 {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .object-form .field-section:first-child {
+    border-top: 1px solid var(--line);
+  }
+  .object-value {
+    display: grid;
+    gap: 3px;
+    margin-bottom: 12px;
+    font-size: 13px;
+  }
+  .object-value-label {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--muted);
+  }
+  .object-value-text {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .object-value-empty {
+    color: var(--muted);
+  }
+  .object-value a {
+    color: var(--accent);
+    overflow-wrap: anywhere;
+  }
+  .object-value-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .object-value-chip {
+    padding: 2px 9px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    font-size: 12px;
+    background: var(--secondary);
+  }
+  /* Shown only with unsaved changes (or for a new object), stuck to the panel's foot. */
+  .object-save-bar {
+    position: sticky;
+    bottom: -20px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 16px -20px -20px;
+    padding: 12px 20px;
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+    z-index: 2;
+  }
+  .object-save-state {
+    flex: 1;
+    min-width: 0;
+    font-size: 12px;
+    color: var(--warning);
+  }
+  /* Diagrams an object appears in, above its attributes. */
+  .object-occurrences {
+    margin: 0 0 20px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  .object-occurrences h3 {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 8px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .object-occurrences ul {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .object-occurrences a {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 10px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--surface);
+    color: inherit;
+    text-decoration: none;
+  }
+  .object-occurrences a:hover,
+  .object-occurrences a:focus-visible {
+    border-color: var(--accent, currentColor);
+  }
+  .object-occurrences a span {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+  }
+  .object-occurrences strong,
+  .object-occurrences small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .object-occurrences strong {
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .object-occurrences small {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .object-occurrences a svg {
+    flex-shrink: 0;
+    color: var(--muted);
+  }
+  /* Attribute editing: one row per attribute under shared headers. */
+  .attribute-grid {
+    display: grid;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+  .attribute-grid-head,
+  .attribute-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 72px 72px;
+    gap: 8px;
+    align-items: center;
+  }
+  .attribute-grid-head {
+    padding: 0 2px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .attribute-grid-head span:nth-child(3),
+  .attribute-row > input[type="checkbox"] {
+    justify-self: center;
+  }
+  .attribute-row {
+    padding: 6px 0;
+    border-top: 1px solid var(--line);
+  }
+  .attribute-row > input:not([type="checkbox"]),
+  .attribute-row > select,
+  .attribute-relation select {
+    min-height: 32px;
+    padding: 4px 8px;
+  }
+  .attribute-row-actions {
+    display: inline-flex;
+    justify-content: flex-end;
+    gap: 2px;
+  }
+  .attribute-relation {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    gap: 8px;
+    padding-left: 16px;
+    border-left: 2px solid var(--line);
+  }
+  /* Attribute groups, choice options and the group of each attribute. */
+  .attribute-groups {
+    display: grid;
+    gap: 6px;
+    margin: 0 0 8px;
+    padding: 0;
+    list-style: none;
+  }
+  .attribute-group-row,
+  .attribute-options li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 4px;
+    align-items: center;
+  }
+  .attribute-options li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .attribute-group-row input,
+  .attribute-options input {
+    min-height: 32px;
+    padding: 4px 8px;
+  }
+  .choice-filter {
+    display: grid;
+    gap: 4px;
+    max-height: 220px;
+    overflow: auto;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .choice-filter legend {
+    margin-bottom: 4px;
+    font-size: 12px;
+    font-weight: 500;
+  }
+  .choice-filter label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+  }
+  .cell-link {
+    color: var(--accent);
+  }
+  .metamodel-group h4 {
+    margin: 14px 0 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .metamodel-options {
+    display: block;
+    color: var(--muted);
+    font-size: 11px;
+  }
+  .attribute-add-group {
+    margin-bottom: 16px;
+  }
+  .attribute-choice {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+  }
+  .attribute-choice > select,
+  .attribute-options {
+    width: 100%;
+  }
+  .attribute-options {
+    display: grid;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .attribute-group-choice {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .attribute-group-choice label {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 8px;
+    align-items: center;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  @media (max-width: 900px) {
+    .inventory-content {
+      flex-direction: column;
+      overflow: auto;
+    }
+    .inventory-detail {
+      width: 100%;
+      border-left: 0;
+      border-right: 0;
+      border-top: 1px solid var(--line);
+    }
+    .inventory-list {
+      flex: none;
+      min-height: 160px;
+    }
+  }
+  /* Reports page: one question field, light chips, a quiet list. */
+}
+
+@scope ([data-scalengi-ui]) to ([data-scalengi-package]) {
+  @media (max-width: 900px) {
+    .reports-page.admin-page {
+      height: 100dvh;
+      min-height: 0;
+      overflow: hidden;
+    }
+  }
+  /* Count of live values an extension lays over the report. */
+}
+
+/* Inventory lists (ADR 0034). */
+@scope ([data-scalengi-ui]) to ([data-scalengi-package]) {
+  /* Report pages: a bar above the view, the scope panel beside it. */
+  .report-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+    padding: 10px 20px;
+    border-bottom: 1px solid var(--line);
+  }
+  .report-bar-title {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+  .report-bar-title strong {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    overflow: hidden;
+    font-size: 15px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .report-bar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .report-bar-actions button,
+  .report-bar-actions .button,
+  .report-bar-title .button {
+    white-space: nowrap;
+  }
+  .link-button {
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font-weight: 600;
+    text-align: left;
+  }
+  .link-button:hover {
+    background: transparent;
+    text-decoration: underline;
+  }
+  .inventory-page {
+    gap: 0;
+  }
+  .inventory-header,
+  .workspace-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--line);
+  }
+  .inventory-heading,
+  .workspace-heading {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+  .inventory-heading h1,
+  .workspace-heading h1 {
+    font-size: 18px;
+    letter-spacing: -0.3px;
+  }
+  .inventory-switcher {
+    max-width: 420px;
+    gap: 8px;
+  }
+  .inventory-switcher strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .inventory-dot {
+    width: 10px;
+    height: 10px;
+    flex: none;
+    border-radius: 999px;
+  }
+  .inventory-header-actions,
+  .workspace-header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .inventory-switcher-menu ul,
+  .relation-picker ul,
+  .columns-menu ul {
+    display: grid;
+    gap: 2px;
+    margin: 8px 0;
+    padding: 0;
+    list-style: none;
+    max-height: 320px;
+    overflow: auto;
+  }
+  .inventory-switcher-menu li button {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .inventory-switcher-menu li[aria-selected="true"] button {
+    color: var(--accent);
+  }
+  .inventory-list {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    min-height: 0;
+    padding: 12px 20px;
+  }
+  .inventory-list-tools button,
+  .inventory-header-actions button,
+  .list-filters button {
+    white-space: nowrap;
+  }
+  .inventory-list-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .inventory-list-tools .search-control {
+    max-width: 320px;
+  }
+  .search-control kbd {
+    margin-right: 8px;
+    padding: 0 6px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    font: 11px/18px inherit;
+  }
+  .toolbar-spacer {
+    flex: 1;
+  }
+  .list-views {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  .list-views select,
+  .list-filters select {
+    width: auto;
+    min-height: 36px;
+    max-width: 240px;
+  }
+  .list-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .filter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px 2px 2px 10px;
+    border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line));
+    border-radius: 999px;
+    background: var(--tint);
+    font-size: 13px;
+  }
+  .filter-chip button {
+    min-height: 26px;
+    padding: 4px;
+    border-radius: 999px;
+  }
+  .filter-editor,
+  .save-view {
+    display: grid;
+    gap: 10px;
+  }
+  .filter-range {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .relation-picker label,
+  .columns-menu label,
+  .checkbox-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .columns-menu li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .columns-move button {
+    min-height: 28px;
+    padding: 4px;
+  }
+  /* Lists of the host: the same search, count and table everywhere. */
+  .list-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    margin: 4px 0 10px;
+  }
+  .list-bar .search-control {
+    max-width: 360px;
+  }
+  .list-bar select {
+    width: auto;
+    max-width: 240px;
+    min-height: 36px;
+  }
+  .list-bar-count {
+    margin-left: auto;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .cell-person {
+    display: inline-flex;
+    flex-direction: column;
+    line-height: 1.3;
+  }
+  /*
+   * Lists on the ready-made grid (AG Grid Community, legacy CSS theme, as
+   * the CSP keeps runtime styles out). Its variables take the Scalengi tokens, so the
+   * grid follows the light and dark themes and the accent colour. Popups (filter menus)
+   * carry the theme class again: they take the same values.
+   */
+  .data-grid.ag-theme-quartz,
+  .data-grid .ag-theme-quartz {
+    --ag-font-family: inherit;
+    --ag-font-size: 13px;
+    --ag-foreground-color: var(--text);
+    --ag-data-color: var(--text);
+    --ag-secondary-foreground-color: var(--muted);
+    --ag-disabled-foreground-color: color-mix(
+      in srgb,
+      var(--muted) 60%,
+      transparent
+    );
+    --ag-background-color: var(--surface);
+    --ag-odd-row-background-color: var(--surface);
+    --ag-header-background-color: var(--surface);
+    --ag-header-foreground-color: var(--muted);
+    --ag-header-cell-hover-background-color: var(--secondary);
+    --ag-header-column-resize-handle-color: var(--line);
+    --ag-control-panel-background-color: var(--surface);
+    --ag-subheader-background-color: var(--secondary);
+    --ag-tooltip-background-color: var(--surface);
+    --ag-border-color: var(--line);
+    --ag-row-border-color: var(--line);
+    --ag-secondary-border-color: var(--line);
+    --ag-input-border-color: var(--line);
+    --ag-input-focus-border-color: var(--accent);
+    --ag-input-focus-box-shadow: 0 0 0 2px
+      color-mix(in srgb, var(--accent) 25%, transparent);
+    --ag-active-color: var(--accent);
+    --ag-checkbox-checked-color: var(--accent);
+    --ag-invalid-color: var(--danger);
+    --ag-row-hover-color: color-mix(
+      in srgb,
+      var(--secondary) 60%,
+      var(--surface)
+    );
+    --ag-selected-row-background-color: var(--tint);
+    --ag-modal-overlay-background-color: color-mix(
+      in srgb,
+      var(--surface) 66%,
+      transparent
+    );
+    --ag-wrapper-border-radius: 10px;
+    --ag-border-radius: 6px;
+    --ag-cell-horizontal-padding: 12px;
+    --ag-header-column-separator-display: none;
+    --ag-icon-size: 14px;
+    --ag-popup-shadow: 0 8px 24px
+      color-mix(in srgb, var(--text) 14%, transparent);
+    --ag-card-shadow: var(--ag-popup-shadow);
+    /* Read by the grid for its automatic height; the legacy theme leaves it unset. */
+    --ag-auto-height-max-body-height: 100000px;
+    --ag-auto-height-min-body-height: 44px;
+  }
+  .data-grid {
+    min-width: 0;
+  }
+  /* Room for the message of an empty list. */
+  .data-grid:has(.ag-overlay:not(.ag-hidden)) {
+    --ag-auto-height-min-body-height: 120px;
+  }
+  .data-grid:has(.ag-overlay-no-rows-wrapper) .ag-paging-panel {
+    display: none;
+  }
+  /* The filter button shows on hover or focus, and stays while its filter is active. */
+  .data-grid .ag-header-cell-filter-button:not(:has(.ag-filter-active)) {
+    opacity: 0;
+    transition: opacity 0.12s;
+  }
+  .data-grid .ag-header-cell:hover .ag-header-cell-filter-button,
+  .data-grid .ag-header-cell:focus-within .ag-header-cell-filter-button,
+  .data-grid .ag-header-cell-filter-button:focus-visible {
+    opacity: 1;
+  }
+  .data-grid .ag-header-cell-text {
+    font-weight: 500;
+  }
+  .data-grid .ag-row {
+    cursor: pointer;
+  }
+  .data-grid .ag-cell {
+    display: flex;
+    align-items: center;
+  }
+  /* Rows sized by their content keep the height of the density for one line. */
+  .data-grid .ag-cell-auto-height {
+    min-height: 44px;
+    padding-block: 6px;
+    line-height: 20px;
+  }
+  .data-grid.density-compact .ag-cell-auto-height {
+    min-height: 36px;
+    padding-block: 4px;
+  }
+  .data-grid .ag-cell > * {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .data-grid .ag-row.data-grid-active {
+    background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  }
+  .data-grid .ag-row-selected::before {
+    background: var(--tint);
+  }
+  .data-grid .ag-cell-focus:not(.ag-cell-range-selected):focus-within {
+    border-color: var(--accent);
+  }
+  /* Native checkboxes in the accent colour (no icon font: the CSP keeps fonts local). */
+  .data-grid .ag-checkbox-input-wrapper {
+    background: transparent;
+    box-shadow: none;
+  }
+  .data-grid .ag-checkbox-input-wrapper input {
+    appearance: auto;
+    opacity: 1;
+    margin: 0;
+    accent-color: var(--accent);
+  }
+  .data-grid .data-grid-icon {
+    display: block;
+    flex: none;
+  }
+  .data-grid .ag-header-cell-filter-button .ag-filter-active .data-grid-icon,
+  .data-grid .ag-filter-active .data-grid-icon {
+    color: var(--accent);
+    fill: color-mix(in srgb, var(--accent) 20%, transparent);
+  }
+  .data-grid .ag-paging-panel {
+    height: 44px;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .data-grid .ag-paging-page-size .ag-picker-field-wrapper {
+    min-height: 28px;
+  }
+  /* The page number is a field: the host's input rule would make it full size. */
+  .data-grid .ag-paging-panel .ag-paging-number input.ag-input-field-input {
+    min-width: 5ch;
+    height: 28px;
+    min-height: 28px;
+    margin: 0 4px;
+    padding: 0 6px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--surface);
+    color: var(--text);
+    font-size: 12px;
+    text-align: center;
+  }
+  .data-grid .ag-paging-button {
+    display: inline-flex;
+    align-items: center;
+    color: var(--text);
+  }
+  .data-grid .ag-paging-button.ag-disabled {
+    color: var(--muted);
+    opacity: 0.5;
+  }
+  .data-grid .ag-overlay-no-rows-wrapper {
+    padding-top: 40px;
+  }
+  .data-grid .ag-overlay-no-rows-center {
+    pointer-events: auto;
+  }
+  .data-grid-pending {
+    min-height: 124px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--surface);
+  }
+  .data-grid-empty {
+    display: flex;
+    justify-content: center;
+    padding: 16px;
+  }
+  .data-grid-note {
+    margin: 6px 4px 0;
+    font-size: 12px;
+  }
+  /* Rows of these lists hold two lines (name and email, process and catalog). */
+  .settings-list .data-grid .cell-person,
+  .page-list .data-grid .cell-person {
+    line-height: 1.25;
+  }
+  .cell-title {
+    font-weight: 600;
+  }
+  .cell-empty,
+  .cell-date {
+    color: var(--muted);
+  }
+  .cell-number {
+    font-variant-numeric: tabular-nums;
+  }
+  .cell-chips {
+    display: inline-flex;
+    gap: 4px;
+  }
+  .cell-chips .badge {
+    font-size: 12px;
+  }
+  .cell-flag.on {
+    color: var(--accent);
+  }
+  .cell-editable {
+    display: block;
+    cursor: text;
+  }
+  .cell-input {
+    width: 100%;
+    min-height: 30px;
+  }
+  .cell-editor {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .cell-error {
+    color: var(--danger);
+    font-size: 12px;
+    line-height: 1.3;
+    white-space: normal;
+  }
+  .inventory-list-status {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .bulk-bar {
+    position: sticky;
+    bottom: 12px;
+    z-index: 5;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    align-self: center;
+    padding: 8px 10px 8px 16px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--surface);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
+  }
+  @media (max-width: 700px) {
+    .report-bar {
+      padding: 10px 12px;
+    }
+    .report-bar-title {
+      flex-wrap: wrap;
+      gap: 4px 10px;
+    }
+    .report-bar-title strong {
+      flex: 1 1 100%;
+      white-space: normal;
+    }
+    .report-bar-actions {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      width: 100%;
+    }
+    .report-bar-actions .primary {
+      grid-column: 1 / -1;
+    }
+    .report-bar-actions button,
+    .report-bar-actions .button {
+      white-space: normal;
+    }
+  }
+  @media (max-width: 900px) {
+    .inventory-header,
+    .inventory-list {
+      padding-left: 12px;
+      padding-right: 12px;
+    }
+    .toolbar-spacer {
+      display: none;
+    }
+    .inventory-list-tools .search-control,
+    .list-views select {
+      max-width: none;
+      flex: 1 1 100%;
+    }
+  }
+  /* An inventory shared with chosen people only. */
+  .inventory-restricted {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--secondary);
+    color: var(--muted);
+    font-size: 11px;
+  }
+  /* Shares kept while the inventory is open, without effect. */
+  .inventory-access .modeling-grants.inactive > li > span {
+    opacity: 0.55;
+  }
+  .inventory-access .modeling-grants button {
+    flex-shrink: 0;
+  }
+  /* Object fed by the OData source, or absent from it. */
+  .inventory-source-badge {
+    margin-inline-start: 6px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--secondary);
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    vertical-align: middle;
+  }
+  .inventory-source-badge.missing {
+    color: var(--danger, var(--muted));
+  }
+  .inventory-source {
+    display: grid;
+    gap: 12px;
+  }
+  .inventory-source-form fieldset {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .inventory-source-runs h3,
+  .inventory-source-preview h3 {
+    margin: 8px 0;
+    font-size: 13px;
+  }
+  .inventory-source-mapping {
+    width: 100%;
+  }
+  .inventory-source-mapping select {
+    width: 100%;
+  }
+  .inventory-source-preview {
+    max-height: 280px;
+    overflow: auto;
+  }
+  /* The schedule and how often, side by side. */
+  .inventory-source-schedule {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+  .inventory-source-schedule > .field {
+    flex: 1;
+  }
+  .inventory-source-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}

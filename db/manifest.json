@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "migrations": [
+    {
+      "version": "001",
+      "file": "001-baseline.sql",
+      "sha256": "156994ea6e082de5c4b13a79a1322cb680bca27a4aaafda4080b78246f6be56c"
+    }
+  ],
+  "moved": [
+    {
+      "version": "012",
+      "extension": "telemetry",
+      "sha256": "b76448cb0ea7741c8e62ae9784cd3eee08721c606dc5e810d38d42e594266aea"
+    },
+    {
+      "version": "013",
+      "extension": "telemetry",
+      "sha256": "20f0ab1d23ac843c3767e7cd68be0a31ac03ee4475ec081c1cc705513b25d9b2"
+    },
+    {
+      "version": "014",
+      "extension": "telemetry",
+      "sha256": "d97d6e2201213d7f27b564bcf930b6c1fed93599fb190b5bf8c73f42bfae0dea"
+    },
+    {
+      "version": "017",
+      "extension": "telemetry",
+      "sha256": "f828a0b22a6de3360929f76e2a7981b720ba80e249c196bb92d0a1cf52138208"
+    },
+    {
+      "version": "018",
+      "extension": "telemetry",
+      "sha256": "75585350f89a648bc10323d0fa43abb4f298310dc9dec96394f99d5ee5af476e"
+    }
+  ]
+}

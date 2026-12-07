@@ -1,0 +1,38 @@
+{
+  "name": "scalengi-platform",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.32.1",
+  "engines": {
+    "node": "24.21.0"
+  },
+  "scripts": {
+    "build": "pnpm -r build",
+    "dev": "pnpm --filter @scalengi/contracts build && pnpm --parallel --filter @scalengi/core-api --filter @scalengi/web dev",
+    "lint": "eslint . && prettier --check \"{apps,services,packages}/**/*.{ts,tsx,css,html,json}\"",
+    "format": "prettier --write \"{apps,services,packages}/**/*.{ts,tsx,css,html,json}\"",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "check:architecture": "node scripts/check-architecture.mjs && node scripts/check-styles.mjs && node --test tests/pipeline/architecture.test.mjs tests/pipeline/styles.test.mjs tests/pipeline/ui-text.test.mjs && cargo test --locked --manifest-path services/core-api/Cargo.toml rust_boundaries",
+    "audit": "pnpm audit --audit-level=high",
+    "check:contracts": "node scripts/core-openapi.mjs && node scripts/check-api-coverage.mjs",
+    "test:e2e": "python3 scripts/test-workspace.py --browser",
+    "check:modeling-license": "python3 scripts/check-modeling-license.py",
+    "prepare": "git config core.hooksPath .githooks || true",
+    "check:publication": "node scripts/check-publication.mjs",
+    "verify:push": "pnpm lint && pnpm check:architecture"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@types/node": "24.19.1",
+    "eslint": "10.12.0",
+    "postcss": "8.5.29",
+    "prettier": "3.9.10",
+    "tsx": "4.23.15",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.71.1",
+    "vitest": "5.0.3"
+  },
+  "license": "BUSL-1.1"
+}

@@ -1,0 +1,24 @@
+{
+  "name": "@scalengi/core-api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "lint": "cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings && eslint tests tools",
+    "typecheck": "cargo check --locked && tsc --noEmit -p tsconfig.json",
+    "build": "cargo build --locked",
+    "test": "cargo test --locked && vitest run tests/contracts.test.ts tests/baseline.test.ts",
+    "test:contracts": "node export-protocol.mjs --check && node tools/demo/generate.mjs --check && cargo test --locked && vitest run tests/contracts.test.ts",
+    "test:parity": "node tests/export-native-fixtures.mjs --check && cargo test --locked native_wire_parity && vitest run tests/baseline.test.ts",
+    "dev": "cargo run --locked --bin scalengi-core-api",
+    "start": "./target/debug/scalengi-core-api",
+    "test:integration": "vitest run --maxWorkers=2 tests/integration",
+    "audit": "cargo audit --file Cargo.lock"
+  },
+  "devDependencies": {
+    "@scalengi/modeling": "file:../../vendor/scalengi-modeling-1.0.0.tgz",
+    "@scalengi/contracts": "workspace:*",
+    "pg": "8.23.1",
+    "@types/pg": "8.23.1"
+  }
+}

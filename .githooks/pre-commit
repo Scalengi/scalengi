@@ -1,0 +1,10 @@
+#!/bin/sh
+# Runs before every commit, on what is staged. CI runs the same checks.
+set -eu
+export PATH="$PWD/.tools:$PATH"
+node scripts/check-publication.mjs --staged
+python3 scripts/repo.py check
+python3 scripts/control.py
+python3 -m unittest discover -s tests/pipeline
+command -v gitleaks >/dev/null || { echo "Install Gitleaks 8.30.1 before committing (bash scripts/install-gitleaks.sh)."; exit 1; }
+gitleaks git --pre-commit --staged --redact --config .gitleaks.toml

@@ -1,0 +1,428 @@
+use crate::context::Session;
+use crate::error::{Error, Result};
+use crate::protocol::Protocol;
+use futures_util::StreamExt;
+use reqwest::header;
+use serde_json::Value;
+use std::sync::Arc;
+use std::time::Duration;
+/// A sign-in account as the instance administration lists it.
+#[derive(Clone, Debug)]
+pub struct Account {
+    pub id: uuid::Uuid,
+    pub email: String,
+    pub display_name: String,
+    pub auth_provider: String,
+    /// "admin" for an administrator of the instance.
+    pub role: String,
+    pub is_active: bool,
+}
+impl Account {
+    pub fn read(value: &Value) -> Result<Self> {
+        let field = |key: &str| {
+            value[key]
+                .as_str()
+                .map(str::to_owned)
+                .ok_or_else(|| Error::new(503, "IDENTITY_UNAVAILABLE"))
+        };
+        let auth_provider = field("authProvider")?;
+        if !matches!(auth_provider.as_str(), "local" | "oidc" | "both") {
+            return Err(Error::new(503, "IDENTITY_UNAVAILABLE"));
+        }
+        Ok(Self {
+            id: uuid::Uuid::parse_str(&field("id")?)
+                .map_err(|_| Error::new(503, "IDENTITY_UNAVAILABLE"))?,
+            email: field("email")?,
+            display_name: field("displayName")?,
+            auth_provider,
+            role: value["role"].as_str().unwrap_or("member").to_owned(),
+            is_active: value["isActive"].as_bool().unwrap_or(true),
+        })
+    }
+}
+#[derive(Clone)]
+pub struct Identity {
+    url: reqwest::Url,
+    client: reqwest::Client,
+    secure: bool,
+    protocol: Arc<Protocol>,
+}
+pub struct Relay {
+    pub status: u16,
+    pub payload: Value,
+    pub cookies: Vec<String>,
+    pub location: Option<String>,
+}
+pub fn cookie(raw: &str, secure: bool) -> String {
+    raw.split(';')
+        .map(str::trim)
+        .filter(|c| {
+            c.starts_with("__Host-scalengi_session=")
+                || (!secure && c.starts_with("scalengi_session="))
+        })
+        .collect::<Vec<_>>()
+        .join("; ")
+}
+impl Identity {
+    pub fn validate_url(url: &str) -> Result<reqwest::Url> {
+        let url = reqwest::Url::parse(url).map_err(|_| Error::invalid())?;
+        if !["http", "https"].contains(&url.scheme())
+            || !url.username().is_empty()
+            || url.password().is_some()
+            || url.query().is_some()
+            || url.fragment().is_some()
+            || url.path() != "/"
+        {
+            return Err(Error::invalid());
+        }
+        Ok(url)
+    }
+    pub fn new(url: &str, secure: bool, protocol: Arc<Protocol>) -> Result<Self> {
+        let url = Self::validate_url(url)?;
+        let client = reqwest::Client::builder()
+            .timeout(Duration::from_secs(4))
+            .redirect(reqwest::redirect::Policy::none())
+            .build()
+            .map_err(|_| Error::internal())?;
+        Ok(Self {
+            url,
+            client,
+            secure,
+            protocol,
+        })
+    }
+    pub async fn call(
+        &self,
+        path: &str,
+        method: &str,
+        raw_cookie: &str,
+        csrf: &str,
+        origin: &str,
+        body: Option<&Value>,
+    ) -> Result<Relay> {
+        if !matches!(
+            (method, path),
+            ("GET", "/api/auth/me" | "/api/auth/bootstrap")
+                | (
+                    "GET",
+                    "/api/auth/administration" | "/api/admin/settings/oidc"
+                )
+                | ("PATCH", "/api/admin/settings/oidc")
+                | ("POST", "/api/auth/oidc/link")
+                | (
+                    "POST",
+                    "/api/auth/login" | "/api/auth/logout" | "/api/auth/password"
+                )
+                | ("PATCH", "/api/auth/me")
+        ) {
+            return Err(Error::new(404, "NOT_FOUND"));
+        }
+        self.send(path, method, raw_cookie, csrf, origin, body, 65536)
+            .await
+    }
+
+    /// Whether the caller administers the instance's sign-in accounts.
+    /// creating an organization and attaching an account that already belongs to
+    /// another organization are theirs only.
+    pub async fn instance_admin(&self, raw_cookie: &str) -> Result<bool> {
+        let relay = self
+            .call("/api/auth/administration", "GET", raw_cookie, "", "", None)
+            .await?;
+        match relay.status {
+            200 => Ok(relay.payload["canManageIdentity"] == true),
+            401 => Err(Error::new(401, "UNAUTHORIZED")),
+            403 | 404 => Ok(false),
+            _ => Err(Error::new(503, "IDENTITY_UNAVAILABLE")),
+        }
+    }
+    /// Instance administration of sign-in accounts. Kept apart from `call`,
+    /// whose approved paths never include account administration: only the members
+    /// flow of the HTTP layer reaches these, after its own session and CSRF checks.
+    /// `None` when the caller is not an instance administrator.
+    pub async fn accounts(&self, raw_cookie: &str) -> Result<Option<Vec<Account>>> {
+        // About 200 bytes per account: room for the 1000-member organizations and more.
+        let relay = self
+            .send(
+                "/api/admin/users",
+                "GET",
+                raw_cookie,
+                "",
+                "",
+                None,
+                4 * 1024 * 1024,
+            )
+            .await?;
+        match relay.status {
+            200 => {}
+            401 => return Err(Error::new(401, "UNAUTHORIZED")),
+            403 => return Ok(None),
+            _ => return Err(Error::new(503, "IDENTITY_UNAVAILABLE")),
+        }
+        let users = relay.payload["users"]
+            .as_array()
+            .ok_or_else(|| Error::new(503, "IDENTITY_UNAVAILABLE"))?;
+        users
+            .iter()
+            .map(Account::read)
+            .collect::<Result<Vec<_>>>()
+            .map(Some)
+    }
+    pub async fn create_account(
+        &self,
+        raw_cookie: &str,
+        csrf: &str,
+        origin: &str,
+        body: &Value,
+    ) -> Result<Relay> {
+        self.send(
+            "/api/admin/users",
+            "POST",
+            raw_cookie,
+            csrf,
+            origin,
+            Some(body),
+            65536,
+        )
+        .await
+    }
+    pub async fn update_account(
+        &self,
+        raw_cookie: &str,
+        csrf: &str,
+        origin: &str,
+        account: uuid::Uuid,
+        body: &Value,
+    ) -> Result<Relay> {
+        self.send(
+            &format!("/api/admin/users/{account}"),
+            "PATCH",
+            raw_cookie,
+            csrf,
+            origin,
+            Some(body),
+            65536,
+        )
+        .await
+    }
+    /// Removes an account this flow has just created, when the membership that motivated
+    /// it could not be recorded: no orphan account with an unseen password.
+    pub async fn delete_account(
+        &self,
+        raw_cookie: &str,
+        csrf: &str,
+        origin: &str,
+        account: uuid::Uuid,
+    ) -> Result<Relay> {
+        self.send(
+            &format!("/api/admin/users/{account}"),
+            "DELETE",
+            raw_cookie,
+            csrf,
+            origin,
+            None,
+            65536,
+        )
+        .await
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn send(
+        &self,
+        path: &str,
+        method: &str,
+        raw_cookie: &str,
+        csrf: &str,
+        origin: &str,
+        body: Option<&Value>,
+        limit: usize,
+    ) -> Result<Relay> {
+        let unavailable = || Error::new(503, "IDENTITY_UNAVAILABLE");
+        let url = self.url.join(path).map_err(|_| unavailable())?;
+        let mut request = self
+            .client
+            .request(method.parse().map_err(|_| unavailable())?, url)
+            .header(header::COOKIE, cookie(raw_cookie, self.secure))
+            .header("x-csrf-token", csrf);
+        if !origin.is_empty() {
+            request = request.header(header::ORIGIN, origin);
+        }
+        if let Some(v) = body {
+            request = request.json(v);
+        }
+        if method == "PATCH" && path == "/api/admin/settings/oidc" {
+            request = request.timeout(Duration::from_secs(40));
+        }
+        let response = request.send().await.map_err(|_| unavailable())?;
+        self.read_response(response, path, method, limit).await
+    }
+
+    /// Only these two GET destinations may carry a query and return a redirect.
+    pub async fn oidc_redirect(&self, path: &str, raw_cookie: &str, query: &str) -> Result<Relay> {
+        if !matches!(path, "/api/auth/oidc/start" | "/api/auth/oidc/callback") {
+            return Err(Error::new(404, "NOT_FOUND"));
+        }
+        if query.len() > 8192 {
+            return Err(Error::invalid());
+        }
+        let mut url = self.url.join(path).map_err(|_| Error::internal())?;
+        url.set_query((!query.is_empty()).then_some(query));
+        let response = self
+            .client
+            .get(url)
+            .timeout(Duration::from_secs(40))
+            .header(header::COOKIE, cookie(raw_cookie, self.secure))
+            .send()
+            .await
+            .map_err(|_| Error::new(503, "IDENTITY_UNAVAILABLE"))?;
+        self.read_response(response, path, "GET", 65536).await
+    }
+
+    async fn read_response(
+        &self,
+        response: reqwest::Response,
+        path: &str,
+        method: &str,
+        limit: usize,
+    ) -> Result<Relay> {
+        let unavailable = || Error::new(503, "IDENTITY_UNAVAILABLE");
+        let status = response.status().as_u16();
+        let location = if matches!(path, "/api/auth/oidc/start" | "/api/auth/oidc/callback")
+            && matches!(status, 302 | 303 | 307)
+        {
+            Some(
+                response
+                    .headers()
+                    .get(header::LOCATION)
+                    .and_then(|v| v.to_str().ok())
+                    .filter(|v| v.len() <= 8192)
+                    .ok_or_else(unavailable)?
+                    .to_owned(),
+            )
+        } else {
+            None
+        };
+        if response.content_length().is_some_and(|n| n > limit as u64) {
+            return Err(unavailable());
+        }
+        let mut cookies = Vec::new();
+        for h in response.headers().get_all(header::SET_COOKIE) {
+            let v = h.to_str().map_err(|_| unavailable())?;
+            if !v.starts_with("scalengi_session=") && !v.starts_with("__Host-scalengi_session=") {
+                continue;
+            }
+            let attrs: Vec<_> = v
+                .split(';')
+                .skip(1)
+                .map(|s| s.trim().to_ascii_lowercase())
+                .collect();
+            // The maintained provider emits a bare removal cookie after logout. It
+            // contains no credential. Normalize only that confirmed 204 response,
+            // with the exact host/path and namespace; active cookies stay strict.
+            let removal = method == "POST"
+                && path == "/api/auth/logout"
+                && status == 204
+                && v.split(';').next().is_some_and(|pair| {
+                    ["scalengi_session=", "__Host-scalengi_session="].contains(&pair)
+                })
+                && attrs.iter().any(|s| s == "max-age=0");
+            if removal {
+                if !attrs.iter().any(|s| s == "path=/")
+                    || attrs.iter().any(|s| s.starts_with("domain="))
+                    || self.secure && !v.starts_with("__Host-scalengi_session=")
+                {
+                    return Err(Error::new(503, "UNSAFE_IDENTITY_COOKIE"));
+                }
+                cookies.push(format!(
+                    "{}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax{}",
+                    if v.starts_with("__Host-scalengi_session=") {
+                        "__Host-scalengi_session"
+                    } else {
+                        "scalengi_session"
+                    },
+                    if self.secure || v.starts_with("__Host-scalengi_session=") {
+                        "; Secure"
+                    } else {
+                        ""
+                    }
+                ));
+                continue;
+            }
+            if !attrs.iter().any(|s| s == "httponly")
+                || !attrs.iter().any(|s| s == "path=/")
+                || !attrs
+                    .iter()
+                    .any(|s| s == "samesite=lax" || s == "samesite=strict")
+                || attrs.iter().any(|s| s.starts_with("domain="))
+                || (self.secure
+                    && (!v.starts_with("__Host-scalengi_session=")
+                        || !attrs.iter().any(|s| s == "secure")))
+            {
+                return Err(Error::new(503, "UNSAFE_IDENTITY_COOKIE"));
+            }
+            cookies.push(v.to_owned());
+        }
+        let mut bytes = Vec::new();
+        let mut stream = response.bytes_stream();
+        while let Some(chunk) = stream.next().await {
+            let c = chunk.map_err(|_| unavailable())?;
+            if bytes.len() + c.len() > limit {
+                return Err(unavailable());
+            }
+            bytes.extend_from_slice(&c);
+        }
+        let payload = if bytes.is_empty() || location.is_some() {
+            Value::Null
+        } else {
+            serde_json::from_slice(&bytes).map_err(|_| unavailable())?
+        };
+        Ok(Relay {
+            status,
+            payload,
+            cookies,
+            location,
+        })
+    }
+    pub async fn session(&self, raw: &str) -> Result<Session> {
+        if cookie(raw, self.secure).is_empty() {
+            return Err(Error::new(401, "UNAUTHORIZED"));
+        }
+        let r = self.call("/api/auth/me", "GET", raw, "", "", None).await?;
+        if [401, 403].contains(&r.status) {
+            return Err(Error::new(401, "UNAUTHORIZED"));
+        }
+        if r.status != 200 {
+            return Err(Error::new(503, "IDENTITY_UNAVAILABLE"));
+        }
+        let mut s = self.validate_session(r.payload)?;
+        s.cookies = r.cookies;
+        Ok(s)
+    }
+    pub fn validate_session(&self, payload: Value) -> Result<Session> {
+        // The provider also returns roles and authentication metadata. Like the public
+        // contract's object projection, expose only its supported fields; its admin role
+        // must never become a platform authorization. Validate the projected values.
+        let mut s: Session =
+            serde_json::from_value(payload).map_err(|_| Error::new(503, "IDENTITY_UNAVAILABLE"))?;
+        s.user.display_name = s.user.display_name.trim().to_owned();
+        self.protocol
+            .validate("identitySession", &serde_json::to_value(&s)?)
+            .map_err(|_| Error::new(503, "IDENTITY_UNAVAILABLE"))?;
+        if !s.user.is_active
+            || s.csrf_token.len() < 16
+            || s.csrf_token.len() > 512
+            || !["standard", "demo"].contains(&s.installation_profile.as_str())
+        {
+            return Err(Error::new(503, "IDENTITY_UNAVAILABLE"));
+        }
+        Ok(s)
+    }
+    pub async fn ready(&self) -> Result<()> {
+        let r = self
+            .call("/api/auth/bootstrap", "GET", "", "", "", None)
+            .await?;
+        if r.status != 200 || !r.payload["hasAccounts"].is_boolean() {
+            return Err(Error::new(503, "IDENTITY_UNAVAILABLE"));
+        }
+        Ok(())
+    }
+}

@@ -1,0 +1,16 @@
+services:
+  core:
+    build:
+      context: ..
+      dockerfile: services/core-api/Dockerfile
+    ports:
+      - 127.0.0.1:8080:4000
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,mode=1777
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    init: true
+    mem_limit: 512m
+    pids_limit: 100
+    restart: unless-stopped

@@ -1,0 +1,244 @@
+@scope ([data-scalengi-ui]) to ([data-scalengi-package]) {
+  .responsibility-editor {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+    font-size: 11px;
+  }
+  .responsibility-editor button {
+    font-family: inherit;
+    cursor: pointer;
+  }
+  .responsibility-editor button:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+  .responsibility-editor button:focus-visible,
+  .responsibility-editor input:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .responsibility-editor .responsibility-empty {
+    padding-block: 8px;
+    font-size: 10px;
+    font-style: italic;
+    color: var(--muted);
+  }
+  .responsibility-editor .responsibility-rows {
+    display: grid;
+    gap: 4px;
+  }
+  .responsibility-editor .responsibility-inherited {
+    border-style: dashed;
+    background: color-mix(in srgb, var(--secondary) 20%, transparent);
+    opacity: 0.9;
+  }
+  .responsibility-editor .responsibility-indicator {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 4px;
+    flex-shrink: 0;
+  }
+  .responsibility-editor .responsibility-labelled {
+    width: auto;
+    padding: 0 6px;
+    gap: 6px;
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .responsibility-editor .responsibility-executor {
+    background: light-dark(#bfdbfe, #1e3a8a);
+    color: light-dark(#1e40af, #bfdbfe);
+  }
+  .responsibility-editor .responsibility-supervisor {
+    background: light-dark(#fde68a, #78350f);
+    color: light-dark(#92400e, #fde68a);
+  }
+  .responsibility-editor .responsibility-improver {
+    background: light-dark(#e9d5ff, #581c87);
+    color: light-dark(#6b21a8, #e9d5ff);
+  }
+  .responsibility-editor .responsibility-viewer {
+    background: light-dark(#e2e8f0, #1e293b);
+    color: light-dark(#1e293b, #e2e8f0);
+  }
+  .responsibility-editor .responsibility-avatar {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--secondary);
+    font-size: 8px;
+  }
+  .responsibility-editor .responsibility-function {
+    background: light-dark(#e0e7ff, #312e81);
+    color: light-dark(#4338ca, #a5b4fc);
+  }
+  .responsibility-editor .responsibility-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1;
+  }
+  .responsibility-editor .responsibility-off-mode {
+    flex: 0 0 auto;
+    padding: 2px 5px;
+    border: 1px solid var(--warning);
+    border-radius: 4px;
+    color: var(--warning);
+    font-size: 10px;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .responsibility-editor .responsibility-add-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    animation: scalengi-responsibility-enter 200ms ease-out;
+  }
+  .responsibility-editor .responsibility-role-picker {
+    position: relative;
+    flex-shrink: 0;
+  }
+  .responsibility-editor .responsibility-role-trigger {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 8px;
+    height: 32px;
+    border: 0;
+    border-radius: 4px;
+  }
+  .responsibility-editor .responsibility-role-menu {
+    position: fixed;
+    margin: 0;
+    inset: auto;
+    max-height: calc(100dvh - 16px);
+    overflow: auto;
+    left: 0;
+    top: calc(100% + 4px);
+    z-index: 40;
+    width: 128px;
+    padding: 4px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    box-shadow: 0 4px 12px #0002;
+    animation: scalengi-responsibility-enter 200ms ease-out;
+  }
+  .responsibility-editor .responsibility-role-menu button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    border: 0;
+    padding: 6px 4px;
+    font-size: 10px;
+    background: transparent;
+    color: var(--text);
+  }
+  .responsibility-editor .responsibility-role-menu button:hover {
+    background: var(--secondary);
+  }
+  .responsibility-editor .responsibility-role-menu .responsibility-indicator {
+    width: 16px;
+    height: 16px;
+  }
+  .responsibility-editor .responsibility-close {
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+  }
+  .responsibility-editor .responsibility-combobox {
+    flex: 1;
+    min-width: 0;
+    container-type: inline-size;
+  }
+  .responsibility-editor .responsibility-subject-tabs {
+    display: flex;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 4px;
+    background: var(--secondary);
+    margin-bottom: 8px;
+  }
+  .responsibility-editor .responsibility-subject-tabs button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 1;
+    gap: 6px;
+    padding: 6px 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--muted);
+    transition:
+      background 150ms,
+      color 150ms;
+  }
+  .responsibility-editor
+    .responsibility-subject-tabs
+    button[aria-pressed="true"] {
+    background: var(--bg);
+    color: var(--text);
+    box-shadow: 0 1px 2px #0001;
+  }
+  .responsibility-editor .responsibility-subject-tabs span {
+    display: none;
+  }
+  @container (min-width: 320px) {
+    .responsibility-editor .responsibility-subject-tabs span {
+      display: inline;
+      font-size: 10px;
+      text-transform: uppercase;
+      font-weight: 500;
+    }
+    .responsibility-editor .responsibility-subject-tabs button {
+      padding-block: 4px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .responsibility-editor
+      .responsibility-add-row:not(:where([data-motion="full"] *)),
+    .responsibility-editor
+      .responsibility-role-menu:not(:where([data-motion="full"] *)) {
+      animation: none;
+    }
+  }
+  .responsibility-editor
+    .responsibility-add-row:where([data-motion="reduced"] *),
+  .responsibility-editor
+    .responsibility-role-menu:where([data-motion="reduced"] *) {
+    animation: none;
+  }
+  @keyframes scalengi-responsibility-enter {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}

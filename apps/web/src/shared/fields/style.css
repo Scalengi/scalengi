@@ -1,0 +1,373 @@
+@scope ([data-scalengi-ui]) to ([data-scalengi-package]) {
+  /* The primitives inject this rule at run time; the CSP (style-src 'self') blocks it,
+     so the stylesheet carries it: no double-tap zoom delay on pressable controls. */
+  [data-react-aria-pressable] {
+    touch-action: pan-x pan-y pinch-zoom;
+  }
+  /* Typed fields: one label, one control, an optional hint or error. */
+  .typed-field {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+    margin-bottom: 14px;
+  }
+  .typed-field-label {
+    display: flex;
+    align-items: baseline;
+    gap: 3px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text);
+  }
+  .typed-field-required {
+    color: var(--danger);
+  }
+  .typed-field-hint {
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .typed-field-error {
+    font-size: 11px;
+    color: var(--danger);
+  }
+  .typed-field-control {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 36px;
+    color: var(--text);
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    font-size: 13px;
+  }
+  .typed-field-control:focus-within,
+  .typed-field-trigger[data-focus-visible] {
+    outline: 2px solid color-mix(in srgb, var(--accent) 35%, transparent);
+    outline-offset: 0;
+    border-color: var(--accent);
+  }
+  .typed-field[data-invalid] .typed-field-control,
+  .typed-field-control[data-invalid] {
+    border-color: var(--danger);
+  }
+  .typed-field[data-readonly] .typed-field-control,
+  .typed-field[data-disabled] .typed-field-control {
+    background: var(--secondary);
+  }
+  /* Input and buttons inside one bordered control. */
+  .typed-field-group {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 0 4px 0 0;
+  }
+  .typed-field-group input:not([type="checkbox"]) {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    background: transparent;
+    outline: none;
+  }
+  .typed-field-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    flex-shrink: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 5px;
+    color: var(--muted);
+    background: transparent;
+    cursor: pointer;
+  }
+  .typed-field-icon[data-hovered],
+  .typed-field-icon:hover {
+    color: var(--text);
+    background: var(--secondary);
+  }
+  .typed-field-icon[data-focus-visible],
+  .typed-field-icon:focus-visible {
+    outline: 2px solid var(--accent);
+  }
+  /* Date: one editable segment per part, in the reader's order. */
+  .typed-field-date {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    min-width: 0;
+    padding: 0 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  .typed-field-segment {
+    padding: 1px 1px;
+    border-radius: 3px;
+    outline: none;
+  }
+  .typed-field-segment[data-placeholder] {
+    color: var(--muted);
+  }
+  .typed-field-segment[data-type="literal"] {
+    padding: 0;
+    color: var(--muted);
+  }
+  .typed-field-segment[data-focused] {
+    color: var(--primary-foreground);
+    background: var(--accent);
+  }
+  /* Choice trigger. */
+  .typed-field-trigger {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 10px 0 12px;
+    text-align: start;
+    cursor: pointer;
+  }
+  .typed-field-trigger[data-disabled] {
+    cursor: default;
+  }
+  .typed-field-value {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .typed-field-value[data-placeholder] {
+    color: var(--muted);
+  }
+  /* Lists and calendar open over the page, in the host's tokens. */
+  .typed-field-popover {
+    box-sizing: border-box;
+    min-width: var(--trigger-width);
+    max-width: min(420px, calc(100vw - 24px));
+    max-height: 320px;
+    overflow: auto;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
+    z-index: 60;
+  }
+  .typed-field-list {
+    padding: 4px;
+    outline: none;
+  }
+  .typed-field-option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 10px;
+    border-radius: 5px;
+    font-size: 13px;
+    color: var(--text);
+    cursor: pointer;
+    outline: none;
+  }
+  .typed-field-option[data-focused] {
+    background: var(--secondary);
+  }
+  .typed-field-check {
+    visibility: hidden;
+    color: var(--accent);
+  }
+  .typed-field-option[data-selected] .typed-field-check {
+    visibility: visible;
+  }
+  .typed-field-option[data-selected] {
+    font-weight: 500;
+  }
+  .typed-field-empty {
+    margin: 0;
+    padding: 8px 10px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .typed-field-calendar-dialog {
+    padding: 10px;
+    outline: none;
+  }
+  .typed-field-calendar header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+  }
+  .typed-field-calendar h2 {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    text-transform: capitalize;
+  }
+  .typed-field-calendar table {
+    border-collapse: collapse;
+  }
+  .typed-field-calendar th {
+    padding: 4px 0;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--muted);
+  }
+  .typed-field-calendar td {
+    padding: 1px;
+  }
+  .typed-field-calendar [role="button"],
+  .typed-field-calendar .react-aria-CalendarCell {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 30px;
+    border-radius: 6px;
+    font-size: 12px;
+    cursor: pointer;
+    outline: none;
+  }
+  .typed-field-calendar .react-aria-CalendarCell[data-outside-month] {
+    visibility: hidden;
+  }
+  .typed-field-calendar .react-aria-CalendarCell[data-hovered],
+  .typed-field-calendar .react-aria-CalendarCell[data-focused] {
+    background: var(--secondary);
+  }
+  .typed-field-calendar .react-aria-CalendarCell[data-selected] {
+    color: var(--primary-foreground);
+    background: var(--accent);
+  }
+  .typed-field-calendar .react-aria-CalendarCell[data-focus-visible] {
+    outline: 2px solid var(--accent);
+  }
+  .typed-field-calendar
+    .react-aria-CalendarCell[data-today]:not([data-selected]) {
+    font-weight: 700;
+    color: var(--accent);
+  }
+  /* Switch: a track and its state in words. */
+  .typed-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    cursor: pointer;
+    outline: none;
+  }
+  .typed-switch[data-readonly] {
+    cursor: default;
+  }
+  .typed-switch-track {
+    position: relative;
+    width: 32px;
+    height: 18px;
+    flex-shrink: 0;
+    border-radius: 999px;
+    background: var(--line);
+    transition: background 0.15s;
+  }
+  .typed-switch-thumb {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--bg);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 20%);
+    transition: transform 0.15s;
+  }
+  .typed-switch[data-selected] .typed-switch-track {
+    background: var(--accent);
+  }
+  .typed-switch[data-selected] .typed-switch-thumb {
+    transform: translateX(14px);
+  }
+  .typed-switch[data-focus-visible] .typed-switch-track {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .typed-switch-state {
+    color: var(--muted);
+  }
+  /* Picked objects as tags above the search field. */
+  .typed-field-combo {
+    display: grid;
+    gap: 6px;
+  }
+  .typed-field-tags [role="grid"],
+  .typed-field-tags .react-aria-TagList {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .typed-field-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+    padding: 3px 4px 3px 9px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    font-size: 12px;
+    color: var(--text);
+    background: var(--secondary);
+    outline: none;
+  }
+  .typed-field-tag[data-focus-visible] {
+    outline: 2px solid var(--accent);
+  }
+  .typed-field-tag-remove {
+    display: inline-flex;
+    padding: 2px;
+    border: 0;
+    border-radius: 50%;
+    color: var(--muted);
+    background: transparent;
+    cursor: pointer;
+  }
+  .typed-field-tag-remove:hover {
+    color: var(--text);
+    background: var(--line);
+  }
+  /* Collapsible section of fields (attribute groups). */
+  .field-section {
+    border-bottom: 1px solid var(--line);
+  }
+  .field-section-heading {
+    margin: 0;
+  }
+  .field-section-trigger {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    padding: 12px 0;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    text-align: start;
+    cursor: pointer;
+  }
+  .field-section-trigger small {
+    margin-left: auto;
+    font-weight: 400;
+    color: var(--muted);
+  }
+  .field-section-trigger[data-focus-visible] {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  .field-section-chevron {
+    color: var(--muted);
+    transition: transform 0.15s;
+  }
+  .field-section[data-expanded] .field-section-chevron {
+    transform: rotate(90deg);
+  }
+  .field-section-body {
+    padding: 2px 0 6px;
+  }
+}

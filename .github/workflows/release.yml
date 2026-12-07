@@ -1,0 +1,133 @@
+name: Release
+# Started by hand on main. Who may publish is decided by the protection of the
+# `release` environment (required reviewers), not by who owns the repository.
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: candidate publishes vX.Y.Z-rc.N as a prerelease; stable publishes vX.Y.Z with tags X.Y.Z, X.Y and X
+        type: choice
+        options: [candidate, stable]
+        default: candidate
+permissions:
+  contents: read
+concurrency:
+  group: release
+  cancel-in-progress: false
+jobs:
+  validate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
+        with:
+          version: 10.32.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            services/core-api/target
+            services/identity-api/target
+            .tools/rust-audit
+          key: rust-${{ runner.os }}-${{ runner.arch }}-1.99.1-audit-0.22.2-${{ hashFiles('services/**/Cargo.lock') }}-${{ github.job }}
+          restore-keys: rust-${{ runner.os }}-${{ runner.arch }}-1.99.1-audit-0.22.2-${{ hashFiles('services/**/Cargo.lock') }}
+      - name: Rust toolchain and audit
+        run: |
+          rustup toolchain install 1.99.1 --profile minimal --component clippy --component rustfmt
+          rustup default 1.99.1
+          cargo install cargo-audit --version 0.22.2 --locked --root .tools/rust-audit
+          echo "$GITHUB_WORKSPACE/.tools/rust-audit/bin" >> "$GITHUB_PATH"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm lint
+      - run: pnpm check:contracts
+      - run: pnpm check:architecture
+      - run: make check
+      - run: python3 scripts/control.py --release
+      - run: python3 scripts/check-components.py
+      - run: python3 scripts/test-identity.py --container
+      - run: python3 scripts/prepare-database.py
+      - run: docker compose --env-file .tools/postgres.env -p scalengi-workspace-test -f deploy/compose.database.yml up -d --wait --wait-timeout 90
+      - run: python3 scripts/test-workspace.py
+      - run: python3 scripts/test-workspace.py --base
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: python3 scripts/test-workspace.py --base-browser
+      - run: python3 scripts/test-workspace.py --recipes
+      - run: python3 scripts/test-sso.py
+      - run: python3 scripts/test-workspace.py --browser
+      - run: python3 scripts/restore-workspace-test.py --core-only
+      - if: always()
+        run: |
+          docker compose --env-file .tools/postgres.env -p scalengi-workspace-test -f deploy/compose.database.yml down -v
+      - run: bash scripts/install-gitleaks.sh
+      - run: .tools/gitleaks git --redact --config .gitleaks.toml
+      - run: python3 scripts/check-ingestion-secrets.py
+      - run: |
+          bash scripts/install-trivy.sh
+          echo "$GITHUB_WORKSPACE/.tools" >> "$GITHUB_PATH"
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          version: v0.75.0
+          skip-setup-trivy: 'true'
+          scan-type: fs
+          scanners: vuln,misconfig,secret
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+  publish:
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    environment: release
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          # Release tags decide whether the moving X.Y and X tags may move.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
+      - uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6
+        with:
+          cosign-release: v3.1.3
+      - run: |
+          bash scripts/install-trivy.sh
+          echo "$GITHUB_WORKSPACE/.tools" >> "$GITHUB_PATH"
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          version: v0.75.0
+          skip-setup-trivy: 'true'
+          scan-type: fs
+          scan-ref: config
+          scanners: misconfig
+      - name: Build, scan, sign, verify, test and publish the images
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          COMMIT: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
+          RELEASE_CHANNEL: ${{ inputs.channel }}
+        run: python3 scripts/release.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: release-evidence
+          path: reports/
+          retention-days: 30

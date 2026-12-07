@@ -1,0 +1,330 @@
+@scope ([data-scalengi-ui]) to ([data-scalengi-package]) {
+  /* Settings and administration pages share one pattern
+     (docs/ux/settings-audit.md): a surface with one bar, the list on the left,
+     the item edited on the right, explicit saving, inline confirmations. */
+  .settings-surface {
+    display: flex;
+    flex-direction: column;
+    height: max(560px, calc(100dvh - 150px));
+    min-width: 0;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+    box-shadow: 0 1px 2px #00000008;
+    overflow: hidden;
+  }
+  .settings-surface > .list-with-detail {
+    flex: 1;
+  }
+  /* Form pages scroll inside their surface. The cards fill the width: side by side
+     on a wide screen, stacked on a narrow one. The first row's dividers slide under
+     the bar (margin -1px, clipped by the scroll). */
+  .settings-surface-body {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 560px), 1fr));
+    align-content: start;
+    align-items: start;
+    column-gap: 48px;
+    padding: 0 24px;
+  }
+  .settings-surface-body > .settings-card {
+    margin-top: -1px;
+  }
+  .settings-surface-body > :not(.settings-card) {
+    grid-column: 1 / -1;
+  }
+  .settings-surface-body > .notice {
+    margin: 16px 0;
+  }
+  .page-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    min-height: 56px;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  .page-bar-title {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    min-width: 0;
+    margin-right: auto;
+  }
+  .page-bar-title > h2 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: -0.2px;
+  }
+  .page-bar-title > span {
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .page-bar > .search-control {
+    flex: 0 1 300px;
+    min-width: 180px;
+  }
+  .page-bar > select {
+    width: auto;
+    max-width: 220px;
+    min-height: 36px;
+  }
+  .page-bar > button {
+    white-space: nowrap;
+  }
+  /* Cancel and save of the whole page, only while a card changed. */
+  .page-bar-changes {
+    display: inline-flex;
+    gap: 8px;
+  }
+  .page-bar-changes > button {
+    white-space: nowrap;
+  }
+  /* The list fills the space left of the panel; its table scrolls by itself. */
+  .settings-surface .settings-list {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    padding: 0;
+  }
+  .settings-surface .settings-list .data-table-scroll {
+    max-height: none;
+    flex: 1;
+    border-width: 0 0 1px;
+    border-radius: 0;
+  }
+  .settings-surface .settings-list > .notice {
+    margin: 12px 16px;
+  }
+  .settings-surface .settings-list > .empty {
+    margin: auto;
+  }
+  /* The panel's form: fields scroll, cancel and save stay at the bottom. */
+  .edit-panel .detail-panel-body {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .edit-panel-form {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .edit-panel-form > fieldset {
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+    margin: 0;
+    padding: 16px;
+    border: 0;
+    overflow: auto;
+  }
+  .edit-panel-form > .notice {
+    margin: 0 16px 12px;
+  }
+  .edit-panel-intro {
+    margin: 0 0 16px;
+    font-size: 12px;
+  }
+  .edit-panel-section {
+    margin: 20px 0 0;
+    padding: 16px 0 0;
+    border-top: 1px solid var(--line);
+  }
+  .edit-panel-section > h3 {
+    margin: 0 0 12px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .save-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 12px 16px;
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .save-bar-start {
+    display: inline-flex;
+    gap: 8px;
+    margin-right: auto;
+  }
+  .settings-card .save-bar {
+    margin-top: 12px;
+    padding: 0;
+    border-top: 0;
+    background: none;
+  }
+  .inline-confirm {
+    display: grid;
+    gap: 6px;
+    margin: 16px 0 0;
+    padding: 12px 14px;
+    border: 1px solid color-mix(in srgb, var(--danger) 35%, var(--line));
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--danger) 6%, var(--surface));
+  }
+  .inline-confirm > strong {
+    color: var(--danger);
+    font-size: 13px;
+  }
+  .inline-confirm > p {
+    margin: 0;
+    font-size: 12px;
+  }
+  .inline-confirm > .notice {
+    margin: 4px 0;
+  }
+  .inline-confirm-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+  /* Groups of a form page: sections of the surface, one rule between them. */
+  .settings-card {
+    padding: 20px 0;
+    border-top: 1px solid var(--line);
+  }
+  .settings-card:first-child {
+    border-top: 0;
+  }
+  .settings-card > header {
+    margin-bottom: 12px;
+  }
+  .settings-card > header > h3 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .settings-card > header > p {
+    margin: 4px 0 0;
+    font-size: 12px;
+  }
+  .settings-card > form > .notice {
+    margin: 12px 0 0;
+  }
+  /* Instance administrators, one account per row. */
+  .settings-card > .instance-admins {
+    margin: 0 0 12px;
+    padding: 0;
+    list-style: none;
+  }
+  .instance-admins > li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .instance-admin-grant {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+  }
+  .instance-admin-grant > .field {
+    flex: 1;
+    margin: 0;
+  }
+  .instance-admins > li > span {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .settings-card > form > fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .setting-row,
+  .module-settings-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .setting-row:last-child {
+    border-bottom: 0;
+  }
+  .setting-row > span:first-child,
+  .module-settings-row > span:first-child {
+    flex: 1;
+    min-width: 0;
+  }
+  .setting-row small,
+  .module-settings-row small {
+    display: block;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+  .setting-row input[type="checkbox"],
+  .module-settings-row input[type="checkbox"] {
+    appearance: none;
+    width: 34px;
+    height: 20px;
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    background: var(--secondary);
+    position: relative;
+    flex: 0 0 auto;
+    cursor: pointer;
+  }
+  .setting-row input[type="checkbox"]::before,
+  .module-settings-row input::before {
+    content: "";
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    top: 2px;
+    left: 2px;
+    border-radius: 50%;
+    background: var(--muted);
+  }
+  .setting-row input[type="checkbox"]:checked,
+  .module-settings-row input:checked {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  .setting-row input[type="checkbox"]:checked::before,
+  .module-settings-row input:checked::before {
+    left: 16px;
+    background: white;
+  }
+  .setting-row input:focus-visible,
+  .module-settings-row input:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+  .setting-row input:disabled,
+  .module-settings-row input:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+  .setting-row-status {
+    min-width: 65px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  @media (max-width: 900px) {
+    .settings-surface {
+      height: auto;
+      min-height: 480px;
+      overflow: visible;
+    }
+    .page-bar > .search-control {
+      flex: 1 1 100%;
+    }
+  }
+}

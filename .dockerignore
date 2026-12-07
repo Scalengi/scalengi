@@ -1,0 +1,13 @@
+.git
+.tools
+**/node_modules
+**/dist
+**/target
+**/__pycache__
+reports
+.env
+.env.*
+*.log
+docs/screenshots
+analyses-audits
+tests/e2e/artifacts

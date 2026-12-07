@@ -1,0 +1,62 @@
+import { DiagramSession, validateDocument } from "@scalengi/modeling/core";
+import {
+  modelingResumeSchema,
+  modelingSnapshotSchema,
+} from "@scalengi/contracts";
+import type { ApiClient } from "../../shared/api.js";
+import { freeRegistry, registry } from "./registry.js";
+export const snapshotParser = {
+  parse(raw: unknown) {
+    const parsed = modelingSnapshotSchema.parse(raw);
+    return { ...parsed, document: validateDocument(parsed.document, registry) };
+  },
+};
+export async function openSession(
+  api: ApiClient,
+  id: string,
+  signal: AbortSignal,
+) {
+  const path = `/api/v1/processes/${id}/document`;
+  const snapshot = await api.request(path, snapshotParser, { signal });
+  if (snapshot.document.id !== id) throw new Error("Document incompatible");
+  const key = `scalengi.modeling.v1:${api.organizationId}:${api.userId}:${id}`;
+  let checkpoint: string | null = null;
+  try {
+    checkpoint = sessionStorage.getItem(key);
+  } catch {
+    /* Optional browser persistence. */
+  }
+  if (checkpoint) {
+    let restored: DiagramSession;
+    try {
+      restored = DiagramSession.restore(JSON.parse(checkpoint), freeRegistry, {
+        bpmnRules: false,
+      });
+    } catch {
+      return {
+        session: new DiagramSession(snapshot, freeRegistry, {
+          bpmnRules: false,
+        }),
+        editable: snapshot.editable,
+        key,
+      };
+    }
+    if (restored.getSnapshot().document.id !== id)
+      throw new Error("Checkpoint incompatible");
+    const resume = await api.request(`${path}/resume`, modelingResumeSchema, {
+      method: "POST",
+      body: { ids: restored.getSnapshot().pending.map((t) => t.id) },
+      signal,
+    });
+    restored.synchronize(
+      snapshotParser.parse(resume.snapshot),
+      resume.resolutions,
+    );
+    return { session: restored, editable: resume.snapshot.editable, key };
+  }
+  return {
+    session: new DiagramSession(snapshot, freeRegistry, { bpmnRules: false }),
+    editable: snapshot.editable,
+    key,
+  };
+}

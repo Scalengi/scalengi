@@ -1,0 +1,22 @@
+name: Changement Scalengi
+description: Cadrer une tranche avant son implémentation
+title: "[Tranche] "
+body:
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Parcours, périmètre et fonctionnalités Fxx
+    validations:
+      required: true
+  - type: textarea
+    id: security
+    attributes:
+      label: Acteurs, droits, données et accès interdits
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Critères de sortie, tests de parité et retour arrière
+    validations:
+      required: true

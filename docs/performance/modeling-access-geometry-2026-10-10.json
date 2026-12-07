@@ -1,0 +1,126 @@
+{
+  "source": "Native Modeling candidate alpha.3, browser CUA",
+  "notPublished": true,
+  "measurements": [
+    {
+      "locked": false,
+      "ports": [
+        {
+          "error": 0,
+          "height": 30,
+          "visibility": "hidden",
+          "width": 30
+        },
+        {
+          "error": 0,
+          "height": 30,
+          "visibility": "hidden",
+          "width": 30
+        }
+      ],
+      "readOnly": true,
+      "viewport": {
+        "height": 1080,
+        "width": 1920
+      }
+    },
+    {
+      "locked": false,
+      "ports": [
+        {
+          "error": 0,
+          "height": 30,
+          "visibility": "visible",
+          "width": 30
+        },
+        {
+          "error": 0,
+          "height": 30,
+          "visibility": "visible",
+          "width": 30
+        }
+      ],
+      "readOnly": false,
+      "viewport": {
+        "height": 1080,
+        "width": 1920
+      }
+    },
+    {
+      "locked": true,
+      "ports": [
+        {
+          "error": 0,
+          "height": 30,
+          "visibility": "visible",
+          "width": 30
+        },
+        {
+          "error": 0,
+          "height": 30,
+          "visibility": "hidden",
+          "width": 30
+        }
+      ],
+      "readOnly": false,
+      "viewport": {
+        "height": 1080,
+        "width": 1920
+      }
+    },
+    {
+      "locked": true,
+      "ports": [
+        {
+          "error": 0,
+          "height": 30,
+          "visibility": "visible",
+          "width": 30
+        },
+        {
+          "error": 0,
+          "height": 30,
+          "visibility": "hidden",
+          "width": 30
+        }
+      ],
+      "readOnly": false,
+      "viewport": {
+        "height": 1080,
+        "width": 1920
+      }
+    },
+    {
+      "locked": false,
+      "ports": [
+        {
+          "error": 0,
+          "height": 30,
+          "visibility": "hidden",
+          "width": 30
+        },
+        {
+          "error": 0,
+          "height": 30,
+          "visibility": "hidden",
+          "width": 30
+        }
+      ],
+      "readOnly": true,
+      "viewport": {
+        "height": 1080,
+        "width": 1920
+      }
+    }
+  ],
+  "limitations": [
+    "Viewport resize to 390x844 did not apply; actual sizes are recorded.",
+    "No production capacity or old frontend runtime parity claim."
+  ],
+  "publicationVerified": {
+    "run": "Modeling official publication workflow",
+    "commit": "744873c516d0367d3526b37fbfdf56cf3b8cc878",
+    "version": "0.1.0-alpha.3",
+    "desktopAndMobileE2E": "passed in official CI; local measurements below predate publication"
+  }
+}

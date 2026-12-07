@@ -1,0 +1,1618 @@
+[
+  {
+    "path": "/health/live",
+    "method": "get",
+    "operation": "HealthLive",
+    "response": "health",
+    "input": null,
+    "public": true,
+    "kind": "public"
+  },
+  {
+    "path": "/health/ready",
+    "method": "get",
+    "operation": "HealthReady",
+    "response": "health",
+    "input": null,
+    "public": true,
+    "kind": "public"
+  },
+  {
+    "path": "/api/v1/platform",
+    "method": "get",
+    "operation": "Platform",
+    "response": "platform",
+    "input": null,
+    "public": true,
+    "kind": "public"
+  },
+  {
+    "path": "/api/v1/extensions",
+    "method": "get",
+    "operation": "Extensions",
+    "response": "installedExtensions",
+    "input": null,
+    "public": true,
+    "kind": "public"
+  },
+  {
+    "path": "/api/v1/capabilities",
+    "method": "get",
+    "operation": "Capabilities",
+    "response": "capabilities",
+    "input": null,
+    "public": true,
+    "kind": "public"
+  },
+  {
+    "path": "/api/v1/branding",
+    "method": "get",
+    "operation": "PublicBranding",
+    "response": "publicBranding",
+    "input": null,
+    "public": true,
+    "kind": "public"
+  },
+  {
+    "path": "/api/v1/branding/icon",
+    "method": "get",
+    "operation": "PublicBrandingIcon",
+    "response": "brandingImage",
+    "input": null,
+    "public": true,
+    "kind": "public"
+  },
+  {
+    "path": "/api/v1/branding/logo",
+    "method": "get",
+    "operation": "PublicBrandingLogo",
+    "response": "brandingImage",
+    "input": null,
+    "public": true,
+    "kind": "public"
+  },
+  {
+    "path": "/api/v1/openapi.json",
+    "method": "get",
+    "operation": "OpenApi",
+    "response": "openApiDocument",
+    "input": null,
+    "public": true,
+    "kind": "public"
+  },
+  {
+    "path": "/api/v1/processes/{id}/document",
+    "method": "get",
+    "operation": "Snapshot",
+    "response": "modelingSnapshot",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/processes/{id}/document/live/{child}",
+    "method": "get",
+    "operation": "LiveFrame",
+    "response": "collaborationFrame",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/processes/{id}/document/live/{child}",
+    "method": "post",
+    "operation": "UpdatePresence",
+    "response": "collaborationState",
+    "input": "collaborationUpdateInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/processes/{id}/document/live/{child}",
+    "method": "delete",
+    "operation": "Leave",
+    "response": "ok",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/processes/{id}/document/commits",
+    "method": "get",
+    "operation": "Journal",
+    "response": "modelingJournal",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/processes/{id}/document/elements",
+    "method": "get",
+    "operation": "SearchElements",
+    "response": "modelingElements",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/processes/{id}/document/elements/{element}/neighborhood",
+    "method": "get",
+    "operation": "Neighborhood",
+    "response": "modelingNeighborhood",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/workspace",
+    "method": "get",
+    "operation": "Workspace",
+    "response": "workspace",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/overview",
+    "method": "get",
+    "operation": "Overview",
+    "response": "overview",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/catalogs",
+    "method": "get",
+    "operation": "Catalogs",
+    "response": "catalogs",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/catalogs",
+    "method": "post",
+    "operation": "CreateCatalog",
+    "response": "id",
+    "input": "catalogInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/processes",
+    "method": "get",
+    "operation": "SearchProcesses",
+    "response": "processSearch",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/catalogs/{id}",
+    "method": "get",
+    "operation": "CatalogDetail",
+    "response": "catalogDetail",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/catalogs/{id}",
+    "method": "put",
+    "operation": "UpdateCatalog",
+    "response": "id",
+    "input": "catalogUpdate",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/catalogs/{id}",
+    "method": "delete",
+    "operation": "DeleteCatalog",
+    "response": "ok",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/catalogs/{id}/subjects",
+    "method": "get",
+    "operation": "CatalogSubjects",
+    "response": "permissionDirectory",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/catalogs/{id}/validation",
+    "method": "get",
+    "operation": "CatalogValidation",
+    "response": "catalogValidation",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/catalogs/{id}/validation",
+    "method": "put",
+    "operation": "SaveCatalogValidation",
+    "response": "catalogValidation",
+    "input": "catalogValidationInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/members",
+    "method": "get",
+    "operation": "Members",
+    "response": "members",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/members",
+    "method": "post",
+    "operation": "AddMember",
+    "response": "memberAdded",
+    "input": "memberInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/roles",
+    "method": "get",
+    "operation": "Roles",
+    "response": "roles",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/roles",
+    "method": "post",
+    "operation": "CreateRole",
+    "response": "id",
+    "input": "roleInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/processes/{id}/document/transactions",
+    "method": "post",
+    "operation": "Commit",
+    "response": "modelingCommit",
+    "input": "collaborationCommitInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/processes/{id}/document/live/sessions",
+    "method": "post",
+    "operation": "Join",
+    "response": "collaborationJoin",
+    "input": "collaborationJoinInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/processes/{id}/document/resume",
+    "method": "post",
+    "operation": "Resume",
+    "response": "modelingResume",
+    "input": "modelingResumeInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/preferences",
+    "method": "put",
+    "operation": "Preferences",
+    "response": "preferences",
+    "input": "preferences",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/odata/tokens",
+    "method": "get",
+    "operation": "OdataTokens",
+    "response": "odataTokens",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/odata/tokens",
+    "method": "post",
+    "operation": "CreateOdataToken",
+    "response": "odataTokenCreated",
+    "input": "odataTokenInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/odata/tokens/{id}",
+    "method": "delete",
+    "operation": "RevokeOdataToken",
+    "response": "ok",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/odata/organization-tokens",
+    "method": "get",
+    "operation": "OrganizationOdataTokens",
+    "response": "organizationOdataTokens",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/odata/organization-tokens/{id}",
+    "method": "delete",
+    "operation": "RevokeMemberOdataToken",
+    "response": "ok",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/odata/tokens/{id}/permanent",
+    "method": "delete",
+    "operation": "DeleteOdataToken",
+    "response": "ok",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/organizations",
+    "method": "post",
+    "operation": "CreateOrganization",
+    "response": "id",
+    "input": "organizationCreateInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/organization",
+    "method": "put",
+    "operation": "RenameOrganization",
+    "response": "ok",
+    "input": "organizationInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/members/{id}",
+    "method": "put",
+    "operation": "ChangeMember",
+    "response": "ok",
+    "input": "memberUpdate",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/members/{id}/active",
+    "method": "put",
+    "operation": "SetMemberActive",
+    "response": "ok",
+    "input": "memberActive",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/members/authentication",
+    "method": "get",
+    "operation": "MemberAuthentications",
+    "response": "memberAuthentications",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/instance/admins",
+    "method": "get",
+    "operation": "InstanceAdmins",
+    "response": "instanceAdmins",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/instance/admins/{id}",
+    "method": "put",
+    "operation": "SetInstanceAdmin",
+    "response": "instanceAdmin",
+    "input": "instanceAdminInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/instance/sso-provisioning",
+    "method": "get",
+    "operation": "SsoProvisioning",
+    "response": "ssoProvisioning",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/instance/sso-provisioning",
+    "method": "put",
+    "operation": "SaveSsoProvisioning",
+    "response": "ssoProvisioning",
+    "input": "ssoProvisioningInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/members/{id}/authentication",
+    "method": "put",
+    "operation": "SetMemberAuthentication",
+    "response": "memberAuthentication",
+    "input": "memberAuthenticationInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/members/{id}",
+    "method": "delete",
+    "operation": "DeleteMember",
+    "response": "ok",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/roles/{id}",
+    "method": "put",
+    "operation": "UpdateRole",
+    "response": "id",
+    "input": "roleInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/roles/{id}",
+    "method": "delete",
+    "operation": "DeleteRole",
+    "response": "ok",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/catalogs/{id}/categories",
+    "method": "post",
+    "operation": "CreateCategory",
+    "response": "id",
+    "input": "categoryInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/catalogs/{id}/categories/{child}",
+    "method": "put",
+    "operation": "UpdateCategory",
+    "response": "id",
+    "input": "categoryInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/catalogs/{id}/categories/{child}",
+    "method": "delete",
+    "operation": "DeleteCategory",
+    "response": "ok",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/catalogs/{id}/category-order",
+    "method": "put",
+    "operation": "OrderCategories",
+    "response": "ok",
+    "input": "categoryOrderInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/catalogs/{id}/processes/{child}/placement",
+    "method": "put",
+    "operation": "PlaceProcess",
+    "response": "ok",
+    "input": "processPlacementInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/catalogs/{id}/processes/{child}/position",
+    "method": "put",
+    "operation": "MoveProcess",
+    "response": "ok",
+    "input": "processPositionInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/catalogs/{id}/permissions",
+    "method": "post",
+    "operation": "GrantPermission",
+    "response": "ok",
+    "input": "permissionInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/catalogs/{id}/processes",
+    "method": "post",
+    "operation": "CreateProcess",
+    "response": "id",
+    "input": "processCreationInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/catalogs/{id}/processes/{child}",
+    "method": "put",
+    "operation": "UpdateProcess",
+    "response": "id",
+    "input": "processUpdate",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/catalogs/{id}/processes/{child}",
+    "method": "delete",
+    "operation": "DeleteProcess",
+    "response": "ok",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/catalogs/{id}/processes/{child}/favorite",
+    "method": "put",
+    "operation": "Favorite",
+    "response": "ok",
+    "input": "favoriteInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/catalogs/{id}/permissions/{child}",
+    "method": "delete",
+    "operation": "DeletePermission",
+    "response": "ok",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/catalogs/{id}/category-permissions",
+    "method": "post",
+    "operation": "GrantCategoryPermission",
+    "response": "ok",
+    "input": "categoryPermissionInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/catalogs/{id}/category-permissions/{child}",
+    "method": "delete",
+    "operation": "DeleteCategoryPermission",
+    "response": "ok",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/auth/login",
+    "method": "post",
+    "operation": "Login",
+    "response": "identitySession",
+    "input": "loginInput",
+    "public": true,
+    "kind": "auth"
+  },
+  {
+    "path": "/api/auth/me",
+    "method": "patch",
+    "operation": "Profile",
+    "response": "identitySession",
+    "input": "profileInput",
+    "public": false,
+    "kind": "auth"
+  },
+  {
+    "path": "/api/auth/password",
+    "method": "post",
+    "operation": "Password",
+    "response": "identitySession",
+    "input": "passwordInput",
+    "public": false,
+    "kind": "auth"
+  },
+  {
+    "path": "/api/auth/logout",
+    "method": "post",
+    "operation": "Logout",
+    "response": "ok",
+    "input": "logoutInput",
+    "public": false,
+    "kind": "auth"
+  },
+  {
+    "path": "/api/v1/catalogs/search",
+    "method": "get",
+    "operation": "SearchCatalogs",
+    "response": "catalogPage",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/members/search",
+    "method": "get",
+    "operation": "SearchMembers",
+    "response": "memberPage",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/roles/search",
+    "method": "get",
+    "operation": "SearchRoles",
+    "response": "rolePage",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/access-roles",
+    "method": "get",
+    "operation": "AccessRoles",
+    "response": "accessRoles",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/access-roles",
+    "method": "post",
+    "operation": "CreateAccessRole",
+    "response": "id",
+    "input": "accessRoleInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/access-roles/{id}",
+    "method": "put",
+    "operation": "UpdateAccessRole",
+    "response": "id",
+    "input": "accessRoleInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/access-roles/{id}",
+    "method": "delete",
+    "operation": "DeleteAccessRole",
+    "response": "ok",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/processes/{id}/context",
+    "method": "get",
+    "operation": "ProcessContext",
+    "response": "processContext",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/processes/{id}/subjects",
+    "method": "get",
+    "operation": "ProcessSubjects",
+    "response": "permissionDirectory",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/processes/{id}/permissions",
+    "method": "get",
+    "operation": "ProcessPermissions",
+    "response": "processPermissions",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/processes/{id}/permissions",
+    "method": "post",
+    "operation": "GrantProcessPermission",
+    "response": "ok",
+    "input": "processPermissionInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/processes/{id}/permissions/{child}",
+    "method": "delete",
+    "operation": "DeleteProcessPermission",
+    "response": "ok",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/catalogs/{id}/processes/import",
+    "method": "post",
+    "operation": "ImportProcess",
+    "response": "id",
+    "input": "processImportInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/processes/{id}/diagram",
+    "method": "post",
+    "operation": "CreateDiagram",
+    "response": "ok",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/processes/{id}/diagram/import",
+    "method": "post",
+    "operation": "ImportDiagram",
+    "response": "ok",
+    "input": "diagramImportInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/catalogs/{id}/hierarchy/import",
+    "method": "post",
+    "operation": "ImportHierarchy",
+    "response": "hierarchyImportResult",
+    "input": "hierarchyImportInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/processes/{id}/versions",
+    "operation": "ProcessVersions",
+    "response": "processVersions",
+    "public": false,
+    "kind": "workspace",
+    "input": null
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/processes/{id}/versions",
+    "operation": "CaptureProcessVersion",
+    "response": "id",
+    "input": "processVersionCaptureInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/processes/{id}/versions/{child}",
+    "operation": "ProcessVersion",
+    "response": "processVersion",
+    "public": false,
+    "kind": "workspace",
+    "input": null
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/processes/{id}/versions/{child}/transitions",
+    "operation": "TransitionProcessVersion",
+    "response": "ok",
+    "input": "processVersionTransitionInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/processes/{id}/document/elements/{element}/responsibilities",
+    "operation": "Responsibilities",
+    "response": "responsibilities",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "method": "put",
+    "path": "/api/v1/processes/{id}/document/elements/{element}/responsibilities",
+    "operation": "SaveResponsibilities",
+    "response": "responsibilities",
+    "input": "responsibilitiesInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/processes/{id}/responsibility-subjects",
+    "operation": "ResponsibilitySubjects",
+    "response": "permissionDirectory",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/processes/{id}/responsibility-matrix",
+    "operation": "ResponsibilityMatrix",
+    "response": "responsibilityMatrix",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/processes/{id}/versions/{child}/restore-preview",
+    "method": "get",
+    "operation": "RestoreProcessVersionPreview",
+    "response": "processVersionRestorePreview",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/processes/{id}/versions/{child}/restore",
+    "method": "post",
+    "operation": "RestoreProcessVersion",
+    "response": "processVersionRestoreResult",
+    "input": "processVersionRestoreInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/processes/{id}/document/elements/{element}/links",
+    "method": "get",
+    "operation": "ElementLinks",
+    "response": "processLinks",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/processes/{id}/document/elements/{element}/links",
+    "method": "put",
+    "operation": "SaveElementLinks",
+    "response": "processLinks",
+    "input": "processLinksInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/processes/{id}/link-targets",
+    "method": "get",
+    "operation": "LinkTargets",
+    "response": "processLinkTargets",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/processes/{id}/link-scopes",
+    "method": "get",
+    "operation": "LinkScopes",
+    "response": "processLinkScopes",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/processes/{id}/link-sources",
+    "method": "get",
+    "operation": "LinkSources",
+    "response": "processLinkSources",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/processes/{id}/versions/{child}/elements/{element}/links",
+    "method": "get",
+    "operation": "VersionElementLinks",
+    "response": "processLinks",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/processes/{id}/canvas-projection",
+    "method": "get",
+    "operation": "CanvasProjection",
+    "response": "canvasProjection",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/processes/{id}/validation",
+    "method": "get",
+    "operation": "ValidationConfig",
+    "response": "validationConfig",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/processes/{id}/versions/{child}/review",
+    "method": "get",
+    "operation": "ReviewProgress",
+    "response": "reviewProgress",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/processes/{id}/public-shares",
+    "method": "get",
+    "operation": "PublicShares",
+    "response": "publicShares",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/processes/{id}/public-shares",
+    "method": "post",
+    "operation": "CreatePublicShare",
+    "response": "publicShareCreated",
+    "input": "publicShareInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/processes/{id}/public-shares/{child}",
+    "method": "delete",
+    "operation": "RevokePublicShare",
+    "response": "ok",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/public/processes/{token}",
+    "method": "get",
+    "operation": "PublicProcess",
+    "response": "publicProcess",
+    "input": null,
+    "public": true,
+    "kind": "public"
+  },
+  {
+    "path": "/api/v1/inventories",
+    "method": "get",
+    "operation": "Inventories",
+    "response": "inventories",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/inventories/{id}",
+    "method": "put",
+    "operation": "SaveInventory",
+    "response": "inventoryDefinition",
+    "input": "inventorySaveInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/inventories/{id}/conversion-check",
+    "method": "post",
+    "operation": "CheckInventoryConversion",
+    "response": "inventoryConversionCheck",
+    "input": "inventorySaveInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/inventories/{id}/access",
+    "method": "get",
+    "operation": "InventoryAccess",
+    "response": "inventoryAccess",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/inventories/{id}/access",
+    "method": "put",
+    "operation": "SaveInventoryAccess",
+    "response": "inventoryAccess",
+    "input": "inventoryAccessInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/inventories/{id}/source",
+    "method": "get",
+    "operation": "InventorySource",
+    "response": "inventorySource",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/inventories/{id}/source",
+    "method": "put",
+    "operation": "SaveInventorySource",
+    "response": "inventorySource",
+    "input": "inventorySourceInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/inventories/{id}/source",
+    "method": "delete",
+    "operation": "DeleteInventorySource",
+    "response": "inventorySource",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/inventories/{id}/source/discover",
+    "method": "post",
+    "operation": "DiscoverInventorySource",
+    "response": "inventorySourceDiscovery",
+    "input": "inventorySourceDiscoverInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/inventories/{id}/source/preview",
+    "method": "post",
+    "operation": "PreviewInventorySource",
+    "response": "inventorySourcePreview",
+    "input": "inventorySourcePreviewInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/inventories/{id}/source/sync",
+    "method": "post",
+    "operation": "SyncInventorySource",
+    "response": "inventorySource",
+    "input": "inventorySourceSyncInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/inventories/{id}/permissions",
+    "method": "post",
+    "operation": "GrantInventoryPermission",
+    "response": "ok",
+    "input": "processPermissionInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/inventories/{id}/permissions/{child}",
+    "method": "delete",
+    "operation": "DeleteInventoryPermission",
+    "response": "ok",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/inventories/{id}",
+    "method": "delete",
+    "operation": "DeleteInventory",
+    "response": "ok",
+    "input": "inventoryDeleteInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/inventories/{id}/objects",
+    "method": "get",
+    "operation": "InventoryObjects",
+    "response": "inventoryPage",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/inventories/{id}/objects/query",
+    "method": "post",
+    "operation": "QueryInventoryObjects",
+    "response": "inventoryPage",
+    "input": "inventoryObjectsQueryInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/inventories/{id}/objects/bulk",
+    "method": "post",
+    "operation": "BulkInventoryObjects",
+    "response": "inventoryBulkResult",
+    "input": "inventoryBulkInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/inventories/{id}/list-views",
+    "method": "get",
+    "operation": "InventoryListViews",
+    "response": "inventoryListViews",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/inventories/{id}/list-views/{child}",
+    "method": "put",
+    "operation": "SaveInventoryListView",
+    "response": "inventoryListView",
+    "input": "inventoryListViewInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/inventories/{id}/list-views/{child}",
+    "method": "delete",
+    "operation": "DeleteInventoryListView",
+    "response": "ok",
+    "input": "inventoryDeleteInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/inventories/{id}/objects/{child}",
+    "method": "get",
+    "operation": "InventoryObject",
+    "response": "inventoryObject",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/inventories/{id}/objects/{child}/occurrences",
+    "method": "get",
+    "operation": "InventoryObjectOccurrences",
+    "response": "inventoryObjectOccurrences",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/inventories/{id}/objects/{child}",
+    "method": "put",
+    "operation": "SaveInventoryObject",
+    "response": "inventoryObject",
+    "input": "inventoryObjectInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/inventories/{id}/objects/{child}",
+    "method": "delete",
+    "operation": "DeleteInventoryObject",
+    "response": "ok",
+    "input": "inventoryDeleteInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/inventory/export",
+    "method": "get",
+    "operation": "ExportInventory",
+    "response": "inventoryRepository",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/inventory/import",
+    "method": "post",
+    "operation": "ImportInventory",
+    "response": "inventoryImportResult",
+    "input": "inventoryImportInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/inventory/metamodel/default",
+    "method": "get",
+    "operation": "MetamodelPreset",
+    "response": "metamodelPreset",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/inventory/metamodel/default",
+    "method": "post",
+    "operation": "InstallMetamodel",
+    "response": "inventories",
+    "input": "metamodelInstallInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/inventory/layers",
+    "method": "get",
+    "operation": "InventoryLayers",
+    "response": "inventoryLayers",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/inventory/layers",
+    "method": "put",
+    "operation": "OrderInventoryLayers",
+    "response": "inventoryLayers",
+    "input": "inventoryLayerOrderInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/inventory/layers/{id}",
+    "method": "put",
+    "operation": "SaveInventoryLayer",
+    "response": "inventoryLayers",
+    "input": "inventoryLayerInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/inventory/layers/{id}",
+    "method": "delete",
+    "operation": "DeleteInventoryLayer",
+    "response": "inventoryLayers",
+    "input": "inventoryDeleteInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/inventories/{id}/layer",
+    "method": "put",
+    "operation": "AssignInventoryLayer",
+    "response": "inventoryLayers",
+    "input": "inventoryLayerAssignInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/feedbacks",
+    "operation": "Feedbacks",
+    "response": "feedbackPage",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/feedbacks",
+    "operation": "CreateFeedback",
+    "response": "id",
+    "input": "feedbackCreateInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/feedbacks/{id}",
+    "operation": "FeedbackDetail",
+    "response": "feedbackDetail",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/processes/{id}/feedback-summary",
+    "operation": "FeedbackSummary",
+    "response": "feedbackSummary",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/feedbacks/{id}/replies",
+    "operation": "ReplyFeedback",
+    "response": "id",
+    "input": "feedbackReplyInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "method": "put",
+    "path": "/api/v1/feedbacks/{id}/vote",
+    "operation": "VoteFeedback",
+    "response": "ok",
+    "input": "feedbackVoteInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "method": "put",
+    "path": "/api/v1/feedbacks/{id}/treatment",
+    "operation": "TreatFeedback",
+    "response": "ok",
+    "input": "feedbackTreatInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "method": "delete",
+    "path": "/api/v1/feedbacks/{id}/messages/{child}",
+    "operation": "DeleteFeedbackMessage",
+    "response": "ok",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/feedback-reports/preview",
+    "operation": "FeedbackReportPreview",
+    "response": "feedbackReportPreview",
+    "input": "feedbackReportQueryInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/feedback-reports",
+    "operation": "FeedbackReports",
+    "response": "savedFeedbackReports",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/feedback-reports/{id}",
+    "operation": "FeedbackReport",
+    "response": "savedFeedbackReport",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "method": "put",
+    "path": "/api/v1/feedback-reports/{id}",
+    "operation": "SaveFeedbackReport",
+    "response": "savedFeedbackReport",
+    "input": "feedbackReportSaveInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "method": "delete",
+    "path": "/api/v1/feedback-reports/{id}",
+    "operation": "DeleteFeedbackReport",
+    "response": "ok",
+    "input": "inventoryDeleteInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/organization/modules",
+    "method": "put",
+    "operation": "SetOrganizationModule",
+    "response": "organizationModules",
+    "input": "organizationModuleInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/organization/modeling-guidance",
+    "method": "get",
+    "operation": "ModelingGuidance",
+    "response": "modelingGuidance",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/organization/modeling-guidance",
+    "method": "put",
+    "operation": "SaveModelingGuidance",
+    "response": "modelingGuidance",
+    "input": "modelingGuidance",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/organization/responsibility-mode",
+    "method": "get",
+    "operation": "ResponsibilityMode",
+    "response": "responsibilityMode",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/organization/responsibility-mode",
+    "method": "put",
+    "operation": "SaveResponsibilityMode",
+    "response": "responsibilityMode",
+    "input": "responsibilityMode",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/organization/branding",
+    "method": "get",
+    "operation": "Branding",
+    "response": "organizationBranding",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/organization/branding",
+    "method": "put",
+    "operation": "SaveBranding",
+    "response": "organizationBranding",
+    "input": "organizationBranding",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/organization/languages",
+    "method": "put",
+    "operation": "SaveLanguageSettings",
+    "response": "languageSettings",
+    "input": "languageSettings",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/auth/oidc/config",
+    "method": "get",
+    "operation": "AuthenticationConfig",
+    "response": "authenticationConfig",
+    "input": null,
+    "public": true,
+    "kind": "identity"
+  },
+  {
+    "path": "/api/auth/administration",
+    "method": "get",
+    "operation": "IdentityAdministration",
+    "response": "identityAdministration",
+    "input": null,
+    "public": false,
+    "kind": "identity"
+  },
+  {
+    "path": "/api/admin/settings/oidc",
+    "method": "get",
+    "operation": "OidcSettings",
+    "response": "adminOidcSettings",
+    "input": null,
+    "public": false,
+    "kind": "identity"
+  },
+  {
+    "path": "/api/admin/settings/oidc",
+    "method": "patch",
+    "operation": "SaveOidcSettings",
+    "response": "adminOidcSettings",
+    "input": "oidcSettings",
+    "public": false,
+    "kind": "identity"
+  },
+  {
+    "path": "/api/auth/oidc/start",
+    "method": "get",
+    "operation": "OidcStart",
+    "response": "ok",
+    "input": null,
+    "public": true,
+    "kind": "identity",
+    "redirect": true
+  },
+  {
+    "path": "/api/auth/oidc/callback",
+    "method": "get",
+    "operation": "OidcCallback",
+    "response": "ok",
+    "input": null,
+    "public": true,
+    "kind": "identity",
+    "redirect": true
+  },
+  {
+    "path": "/api/auth/oidc/link",
+    "method": "post",
+    "operation": "LinkOidc",
+    "response": "authorizationRedirect",
+    "input": "oidcLinkInput",
+    "public": false,
+    "kind": "identity"
+  },
+  {
+    "path": "/api/v1/notifications",
+    "method": "get",
+    "operation": "Notifications",
+    "response": "notificationList",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/notifications/read",
+    "method": "post",
+    "operation": "MarkNotificationsRead",
+    "response": "notificationList",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/notifications/{id}/read",
+    "method": "post",
+    "operation": "MarkNotificationRead",
+    "response": "notificationList",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/system/updates",
+    "method": "get",
+    "operation": "UpdateStatus",
+    "response": "updateStatus",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/audit-events",
+    "method": "get",
+    "operation": "AuditEvents",
+    "response": "auditEventList",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/audit-events/export",
+    "method": "post",
+    "operation": "ExportAuditEvents",
+    "response": "auditExport",
+    "input": "auditExportInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/audit-retention",
+    "method": "get",
+    "operation": "AuditRetention",
+    "response": "auditRetention",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/audit-retention",
+    "method": "put",
+    "operation": "SaveAuditRetention",
+    "response": "auditRetention",
+    "input": "auditRetention",
+    "public": false,
+    "kind": "workspace"
+  }
+]

@@ -1,0 +1,15 @@
+# Identity
+
+Responsibility: actors, accounts, sessions and memberships; resource policy belongs to authorization. See [ADR 0004](../adr/0004-identity-and-catalog.md) for identity and persistence.
+
+Invariants to preserve: revocable server session; verified membership; operator bootstrap; cookies and CSRF; no tenant chosen freely by the client.
+
+Essential scenarios: sign-in and sign-out, expiry, revocation, organization change, attempt to attach to a foreign organization.
+
+Accounts and sessions live in PostgreSQL in `services/identity-api`, the platform's Rust service (ADR 0009). The public API relayed by the Core stays limited; UUIDs do not change and the identity admin role does not become an organization owner. [Service](../../services/identity-api/README.md), [operations](../operations/identity-postgresql.md).
+
+OIDC: public API, UUIDs and storage unchanged; OIDC RS256 validated through AWS-LC and PostgreSQL sessions in the previous format ([ADR 0013](../adr/0013-identity-oidc-aws-lc.md)). Accounts give no implicit organization right.
+
+SSO administration and Entra ID ([ADR 0035](../adr/0035-identity-administration-sso.md)). The closed public list adds `GET /api/auth/oidc/config`, `GET /api/auth/administration` (`canManageIdentity`, `canLinkSso`), `GET/PATCH /api/admin/settings/oidc`, `GET /api/auth/oidc/start`, `GET /api/auth/oidc/callback` and `POST /api/auth/oidc/link`. The strict, bounded contracts are in `packages/contracts/src/authentication.ts`, the canonical routing and the OpenAPI in the Core. The link POST requires Origin/CSRF, an active session and `currentPassword`; only the server produces the authorization URL. No user administration proxy is opened. The client secret is injected by the operator; the panel only reports whether it is set. [Entra configuration and revocation limits](../operations/sso-entra.md).
+
+Sign-in protections: after 50 consecutive failed passwords an account is locked for 15 minutes; from a session, wrong current passwords count toward the same lock and the fifth one ends the session.

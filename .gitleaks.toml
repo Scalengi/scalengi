@@ -1,0 +1,9 @@
+title = "Scalengi — aucune exclusion globale"
+[extend]
+useDefault = true
+
+[[rules]]
+id = "scalengi-ingestion-key"
+description = "Scalengi write-only ingestion credential"
+regex = '''\bsgi_[a-f0-9]{32}_[a-f0-9]{64}\b'''
+keywords = ["sgi_"]

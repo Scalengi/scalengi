@@ -1,0 +1,140 @@
+@scope ([data-scalengi-ui]) to ([data-scalengi-package]) {
+  /* Same proportions as a navigation entry, above the account menu. */
+  .notification-bell {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 12px;
+    width: 100%;
+    min-height: 32px;
+    margin-bottom: 4px;
+    padding: 7px 8px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 14px;
+    text-align: left;
+    cursor: pointer;
+  }
+  .notification-bell:hover,
+  .notification-bell[aria-expanded="true"] {
+    background: var(--secondary);
+  }
+  .notification-bell:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .notification-bell-icon {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+  }
+  .notification-bell-icon svg {
+    width: 16px;
+    height: 16px;
+  }
+  .notification-badge {
+    position: absolute;
+    top: -6px;
+    right: -8px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    box-sizing: border-box;
+    border-radius: 8px;
+    background: var(--accent);
+    color: var(--primary-foreground);
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 16px;
+    text-align: center;
+  }
+  .sidebar-collapsed .notification-bell-label {
+    display: none;
+  }
+  .notification-panel-actions {
+    display: flex;
+    justify-content: flex-end;
+    padding: 8px 10px 0;
+  }
+  .notification-panel-actions button,
+  .notification-mark {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--surface);
+    color: inherit;
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .notification-panel-actions button:hover,
+  .notification-mark:hover {
+    background: var(--secondary);
+  }
+  .notification-list {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .notification-item {
+    display: grid;
+    gap: 6px;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--line);
+    font-size: 13px;
+  }
+  .notification-item:last-child {
+    border-bottom: 0;
+  }
+  .notification-item[data-read] {
+    color: var(--muted);
+  }
+  .notification-item p {
+    margin: 0;
+  }
+  .notification-item-head {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .notification-item-head strong {
+    flex: 1;
+    min-width: 0;
+  }
+  .notification-item-head time {
+    color: var(--muted);
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .notification-dot {
+    flex-shrink: 0;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+  .notification-item-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 14px;
+  }
+  .notification-item-actions a {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--accent);
+  }
+  .notification-empty {
+    margin: 0;
+    padding: 16px 14px;
+    font-size: 13px;
+  }
+}

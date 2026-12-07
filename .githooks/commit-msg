@@ -1,0 +1,4 @@
+#!/bin/sh
+# Commit messages are public too: same publication policy as the files.
+set -eu
+node scripts/check-publication.mjs --message-file "$1"

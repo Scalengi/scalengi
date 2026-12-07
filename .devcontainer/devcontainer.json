@@ -1,0 +1,18 @@
+{
+  "name": "Scalengi demo",
+  "image": "mcr.microsoft.com/devcontainers/base:noble",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {},
+    "ghcr.io/devcontainers/features/python:1": { "version": "os-provided" }
+  },
+  "hostRequirements": { "cpus": 4, "memory": "8gb" },
+  "forwardPorts": [8080],
+  "portsAttributes": {
+    "8080": { "label": "Scalengi", "onAutoForward": "openBrowserOnce" }
+  },
+  "postCreateCommand": "bash .devcontainer/setup-demo.sh",
+  "postStartCommand": "bash .devcontainer/start-demo.sh",
+  "customizations": {
+    "codespaces": { "openFiles": [".devcontainer/WELCOME.md"] }
+  }
+}
