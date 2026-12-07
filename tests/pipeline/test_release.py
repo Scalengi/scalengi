@@ -27,6 +27,16 @@ class Tags(unittest.TestCase):
         self.assertEqual(release.stable_tags((2, 0, 1), existing), ['2.0.1', '2.0', '2'])
 
 
+class Candidates(unittest.TestCase):
+    def test_candidates_are_numbered_from_one_per_version(self):
+        self.assertEqual(release.candidate_number('1.0.0', []), 1)
+        self.assertEqual(release.candidate_number('1.0.0', ['v1.0.0-rc.1', 'v1.0.0-rc.2', 'v1.0.1-rc.7']), 3)
+        self.assertEqual(release.candidate_number('1.0.1', ['v1.0.0-rc.2']), 1)
+
+    def test_a_candidate_named_after_a_run_id_does_not_count(self):
+        self.assertEqual(release.candidate_number('1.0.0', ['v1.0.0-rc.47918314866']), 1)
+
+
 class Notes(unittest.TestCase):
     def test_the_section_of_the_version_without_its_heading(self):
         text = '# Changelog\n\n## 1.0.1 — 2027-01-10\n\nFixes.\n\n## 1.0.0 — 2026-12-06\n\nFirst.\n'
@@ -86,7 +96,7 @@ class Steps(unittest.TestCase):
                 return 'sha256:' + args[4].split('/')[-1].split(':')[0][:6] + '\n'
             return None
 
-        environment = {'REPO': 'Scalengi/scalengi', 'COMMIT': 'abc', 'RUN_ID': '7', 'RELEASE_CHANNEL': channel}
+        environment = {'REPO': 'Scalengi/scalengi', 'COMMIT': 'abc', 'RELEASE_CHANNEL': channel}
         with patch.object(release, 'ROOT', self.root), patch.object(release, 'run', run), \
                 patch.object(release, 'validate', lambda release: []), patch.dict(os.environ, environment):
             release.main()
@@ -116,10 +126,12 @@ class Steps(unittest.TestCase):
         self.assertEqual(sorted(set(tags)), ['1', '1.0', '1.0.0'])
 
     def test_a_candidate_is_a_prerelease_with_one_tag(self):
-        calls = self.release('1.0.1', ['v1.0.0'], 'candidate')
+        calls = self.release('1.0.1', ['v1.0.0', 'v1.0.1-rc.1'], 'candidate')
         tags = {c[c.index('--tag') + 1].split(':')[-1] for c in calls if '--tag' in c}
-        self.assertEqual(tags, {'1.0.1-rc.7'})
+        self.assertEqual(tags, {'1.0.1-rc.2'})
         self.assertIn('--prerelease', calls[-1])
+        self.assertIn('v1.0.1-rc.2', calls[-1])
+        self.assertIn('Scalengi 1.0.1 release candidate 2', calls[-1])
 
     def test_an_already_released_version_stops_before_any_build(self):
         with self.assertRaises(SystemExit):

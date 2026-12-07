@@ -22,7 +22,7 @@ Merging requires a pull request, an up-to-date branch and `gate`.
 
 `Release` is started manually on main, with a channel: `candidate` or `stable`. A new validation runs before publishing permissions are granted; the publishing job then waits for the `release` environment, whose required reviewers decide who may publish. BuildKit rebuilds the images on pinned bases with provenance and SBOM and pushes them **by digest only**; Trivy scans each digest, Cosign signs and then verifies the exact workflow identity. The HTTPS stack and ZAP run **on those same digests**. Only then are tags added to those digests, without rebuilding:
 
-- `candidate`: image tag `<VERSION>-rc.<run-id>` and prerelease `v<VERSION>-rc.<run-id>`;
+- `candidate`: image tag `<VERSION>-rc.<n>` and prerelease `v<VERSION>-rc.<n>`, n counting that version's candidates from 1;
 - `stable`: image tags `<VERSION>`, `<MAJOR>.<MINOR>` and `<MAJOR>` (the moving tags never go back to an older release) and release `v<VERSION>`, whose notes are the version's section of `CHANGELOG.md`. A version already released is refused.
 
 An interrupted run leaves untagged digests only, which nothing installs. The release with `release-images.json` identifies a validated set. No `latest` tag and no automatic deployment.

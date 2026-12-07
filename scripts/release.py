@@ -4,7 +4,8 @@ Nothing is deployed. Each image is pushed by digest only, scanned, signed, its
 signature verified, and the whole set is exercised by the DAST suite. Only then
 are tags added, on those same digests, and the GitHub release created:
 
-- RELEASE_CHANNEL=candidate: tag `<version>-rc.<run>` and prerelease `v<version>-rc.<run>`;
+- RELEASE_CHANNEL=candidate: tag `<version>-rc.<n>` and prerelease `v<version>-rc.<n>`, where n
+  counts the candidates of that version from 1;
 - RELEASE_CHANNEL=stable: tags `<version>`, `<major>.<minor>` and `<major>` (the last two
   only when no higher release exists on that line) and release `v<version>`, whose notes
   are the version's section of CHANGELOG.md.
@@ -31,6 +32,19 @@ def released_versions():
     """Stable versions already tagged in the repository, as integer triples."""
     tags = run(['git', 'tag', '--list', 'v*'], capture=True).split()
     return [tuple(map(int, m.groups())) for m in (SEMVER.fullmatch(t[1:]) for t in tags) if m]
+
+
+def next_candidate(version):
+    """The number of the next candidate of a version: 1, then one more than the last."""
+    tags = run(['git', 'tag', '--list', f'v{version}-rc.*'], capture=True).split()
+    return candidate_number(version, tags)
+
+
+def candidate_number(version, tags):
+    pattern = re.compile(rf'v{re.escape(version)}-rc\.(\d+)')
+    # Candidates once numbered by run id are ignored: numbering restarts at 1.
+    numbers = [int(m.group(1)) for m in map(pattern.fullmatch, tags) if m and len(m.group(1)) < 6]
+    return max(numbers, default=0) + 1
 
 
 def stable_tags(version, existing):
@@ -73,7 +87,6 @@ def main():
         raise SystemExit('\n'.join(errors))
     repo = os.environ['REPO']
     commit = os.environ['COMMIT']
-    run_id = os.environ['RUN_ID']
     channel = os.environ.get('RELEASE_CHANNEL', 'candidate')
     if channel not in ('candidate', 'stable'):
         raise SystemExit(f'Unknown release channel: {channel}')
@@ -90,8 +103,9 @@ def main():
         tags = stable_tags(tuple(map(int, parsed.groups())), existing)
         release = f'v{version}'
     else:
-        tags = [f'{version}-rc.{run_id}']
-        release = f'v{version}-rc.{run_id}'
+        candidate = next_candidate(version)
+        tags = [f'{version}-rc.{candidate}']
+        release = f'v{version}-rc.{candidate}'
 
     report = ROOT / 'reports'
     report.mkdir(exist_ok=True)
@@ -142,7 +156,7 @@ def main():
     notes.write_text(release_notes(channel, version, manifest, repo))
     compose = report / 'compose.yml'
     compose.write_text(pinned_compose((ROOT / 'compose.yml').read_text(), tags[0]))
-    title = f'Scalengi {version}' if channel == 'stable' else f'Scalengi {version} (candidate {run_id})'
+    title = f'Scalengi {version}' if channel == 'stable' else f'Scalengi {version} release candidate {candidate}'
     run(['gh', 'release', 'create', release, '--repo', repo, '--target', commit, '--title', title,
          '--notes-file', str(notes), *(['--prerelease'] if channel == 'candidate' else []),
          str(compose), str(report / 'release-images.json'), *map(str, report.glob('*-sbom.spdx.json'))])
