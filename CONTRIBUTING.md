@@ -5,6 +5,7 @@ Thank you for your interest. This guide says how a change lands and what it must
 ## Before you start
 
 - **Changes start as an issue.** Describe the problem or the idea first in the [issues](https://github.com/Scalengi/scalengi/issues). Pull requests are opened by the maintainers for now; others are closed automatically with a pointer here.
+- **Contributor License Agreement.** Scalengi is distributed under the Business Source License, then the AGPLv3. To keep that possible, every contributor signs the [CLA](CLA.md) before a first pull request is merged: one comment on the pull request.
 - **Larger changes.** A change to domain boundaries, storage or the collaboration protocol needs an ADR in [`docs/adr`](docs/adr).
 - **Security issues** follow [SECURITY.md](SECURITY.md), never a public issue.
 - **Everything here is public.** Read [PUBLICATION.md](PUBLICATION.md).
