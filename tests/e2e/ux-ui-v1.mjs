@@ -515,7 +515,20 @@ try {
   // A fresh page has its pointer in the top-left corner, over the reveal edge:
   // Chromium may report it there once the layout settles, which peeks the navigation.
   await otherPage.mouse.move(640, 360);
-  await expect(otherPage.locator("#scalengi-navigation")).toBeHidden();
+  try {
+    await expect(otherPage.locator("#scalengi-navigation")).toBeHidden();
+  } catch (error) {
+    // Which reveal kept the navigation: the shell's classes and the focused element.
+    console.error(
+      await otherPage.evaluate(() => ({
+        shell: document.querySelector(".workspace-shell")?.className,
+        focus: document.activeElement?.outerHTML.slice(0, 300),
+        hash: location.hash,
+        storage: { ...localStorage },
+      })),
+    );
+    throw error;
+  }
   await otherPage
     .getByRole("button", { name: "Mode visualisation", exact: true })
     .click();
