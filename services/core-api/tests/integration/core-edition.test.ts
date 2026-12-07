@@ -114,7 +114,6 @@ describe.skipIf(!core)("core edition without optional extensions", () => {
     ).toEqual({
       inventory: true,
       feedback: false,
-      cases: false,
     });
     const platform = (await request("/platform")).json();
     expect(platform.modules.map((m: { id: string }) => m.id)).toEqual([
@@ -146,8 +145,8 @@ describe.skipIf(!core)("core edition without optional extensions", () => {
   });
 
   it("refuses to enable a module that is not installed", async () => {
-    // Views was removed: its switch is no longer offered.
-    for (const module of ["telemetry", "feedback", "cases", "views"]) {
+    // Views and Cases were removed: their switches are no longer offered.
+    for (const module of ["telemetry", "feedback", "views"]) {
       const response = await request("/organization/modules", "PUT", {
         module,
         enabled: true,
@@ -158,11 +157,7 @@ describe.skipIf(!core)("core edition without optional extensions", () => {
   });
 
   it("closes the optional APIs and the machine ingestion route", async () => {
-    for (const path of [
-      "/feedbacks",
-      "/feedback-reports",
-      `/processes/${randomUUID()}/cases`,
-    ]) {
+    for (const path of ["/feedbacks", "/feedback-reports"]) {
       const response = await request(path);
       expect(response.statusCode, path).toBe(403);
       expect(response.json().error).toBe("MODULE_DISABLED");
