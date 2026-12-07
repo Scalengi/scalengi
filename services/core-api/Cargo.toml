@@ -34,7 +34,7 @@ sqlx-core = { version = "=0.9.0", default-features = false, features = ["_rt-tok
 sqlx-postgres = { version = "=0.9.0", default-features = false, features = ["uuid", "json"] }
 uuid = { version = "=1.28.0", features = ["v4", "serde"] }
 subtle = "=2.6.1"
-sha2 = "=0.11.1"
+sha2 = "=0.11.3"
 hmac = "=0.13.0"
 getrandom = "=0.4.3"
 ring = "=0.17.14"
