@@ -173,7 +173,8 @@ jobs:
       - run: SCALENGI_CORE_API_BINARY="$GITHUB_WORKSPACE/.tools/core-edition/debug/scalengi-core-api" python3 scripts/test-workspace.py --core-edition
       - run: SCALENGI_CORE_API_BINARY="$GITHUB_WORKSPACE/.tools/core-edition/debug/scalengi-core-api" python3 scripts/test-workspace.py --core-browser
       - run: python3 scripts/restore-workspace-test.py --core-only
-      - if: always()
+      # Only once the database was started: an earlier failure leaves nothing to stop.
+      - if: always() && hashFiles('.tools/postgres.env') != ''
         run: |
           docker compose --env-file .tools/postgres.env -p scalengi-workspace-test -f deploy/compose.database.yml down -v
   gate:
