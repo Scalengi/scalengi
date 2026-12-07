@@ -51,6 +51,7 @@ services:
   # The Core starts after it.
   core-migrate:
     image: ${SCALENGI_IMAGE_REPOSITORY:-ghcr.io/scalengi/scalengi}/core-api:${SCALENGI_VERSION:?Set the Scalengi version, e.g. 1.0.0}
+    platform: ${SCALENGI_PLATFORM:-linux/amd64}
     command: [scalengi-core-api, migrate]
     environment:
       MIGRATION_DATABASE_URL: postgresql://scalengi_migrator:${SCALENGI_DB_PASSWORD:?}@database:5432/scalengi
@@ -65,6 +66,7 @@ services:
   # One-shot: applies the identity schema with the migrator role, then exits.
   identity-migrate:
     image: ${SCALENGI_IMAGE_REPOSITORY:-ghcr.io/scalengi/scalengi}/identity-api:${SCALENGI_VERSION:?}
+    platform: ${SCALENGI_PLATFORM:-linux/amd64}
     command: [scalengi-identity-api, migrate]
     environment:
       SCALENGI_IDENTITY_MIGRATION_DATABASE_URL: postgresql://identity_migrator:${SCALENGI_IDENTITY_DB_PASSWORD:?}@database:5432/scalengi_identity
@@ -80,6 +82,7 @@ services:
       file: compose.core.yml
       service: core
     image: ${SCALENGI_IMAGE_REPOSITORY:-ghcr.io/scalengi/scalengi}/core-api:${SCALENGI_VERSION:?}
+    platform: ${SCALENGI_PLATFORM:-linux/amd64}
     build: !reset null
     # The only published port, on loopback for the proxy running on the same host.
     # Publish on a private address otherwise. Identity is never published.
@@ -109,6 +112,7 @@ services:
         condition: service_healthy
   identity:
     image: ${SCALENGI_IMAGE_REPOSITORY:-ghcr.io/scalengi/scalengi}/identity-api:${SCALENGI_VERSION:?}
+    platform: ${SCALENGI_PLATFORM:-linux/amd64}
     environment:
       SCALENGI_AUTH_DATABASE_URL: postgresql://identity_app:${SCALENGI_IDENTITY_APP_PASSWORD:?}@database:5432/scalengi_identity
       SCALENGI_AUTH_BIND: 0.0.0.0:8788

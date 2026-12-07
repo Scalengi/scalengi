@@ -27,7 +27,7 @@ The button starts Scalengi in a GitHub Codespace, with an English demo organizat
 
 ## Install
 
-You need Docker with Compose v2.24 or later. In an empty folder:
+You need Docker with Compose v2.24 or later. The images are built for Intel and AMD processors; on a Mac with Apple Silicon, Docker Desktop runs them through emulation. In an empty folder:
 
 ```bash
 curl -fsSLO https://github.com/Scalengi/scalengi/releases/latest/download/compose.yml
