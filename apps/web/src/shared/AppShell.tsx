@@ -119,6 +119,10 @@ export function AppShell({
   const revealed =
     hidden && (peek || focused || accountOpen || accountMenuOpen);
   const rail = mode !== "expanded";
+  // Where the mouse last was: a hover peek opens only while it still rests on the
+  // edge, and closes once it is clearly away from the navigation.
+  const pointerX = useRef(Number.POSITIVE_INFINITY);
+  const sidebar = useRef<HTMLElement>(null);
   const cancelHover = useCallback(() => {
     if (hoverTimer.current !== null) clearTimeout(hoverTimer.current);
     hoverTimer.current = null;
@@ -135,6 +139,20 @@ export function AppShell({
     },
     [compact, context, workspace.user.id, cancelHover],
   );
+  useEffect(() => {
+    if (!hidden) return;
+    const moved = (event: PointerEvent) => {
+      if (event.pointerType !== "mouse") return;
+      pointerX.current = event.clientX;
+      const edge = sidebar.current?.getBoundingClientRect().right ?? 0;
+      if (event.clientX > edge + 24) {
+        cancelHover();
+        setPeek(false);
+      }
+    };
+    document.addEventListener("pointermove", moved);
+    return () => document.removeEventListener("pointermove", moved);
+  }, [hidden, cancelHover]);
   useEffect(() => {
     const media = window.matchMedia("(max-width: 650px)");
     const resize = () => {
@@ -200,12 +218,17 @@ export function AppShell({
           onPointerEnter={(event) => {
             if (event.pointerType !== "mouse" || event.buttons !== 0) return;
             cancelHover();
-            hoverTimer.current = setTimeout(() => setPeek(true), 140);
+            pointerX.current = event.clientX;
+            const edge = event.currentTarget.getBoundingClientRect().right;
+            hoverTimer.current = setTimeout(() => {
+              if (pointerX.current <= edge) setPeek(true);
+            }, 140);
           }}
           onPointerLeave={cancelHover}
         />
       )}
       <aside
+        ref={sidebar}
         id="scalengi-navigation"
         className="sidebar"
         aria-label={t("shell.navigation")}
