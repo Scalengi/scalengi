@@ -520,13 +520,16 @@ try {
     ).status(),
     403,
   );
-  const ownOrg = await mutation(
-    memberBrowser.request,
-    member,
-    `${origin}/api/v1/organizations`,
-    { name: "Organisation du membre", metamodel: "empty" },
+  // Only instance administrators create organizations.
+  assert.equal(
+    (
+      await memberBrowser.request.post(`${origin}/api/v1/organizations`, {
+        data: { name: "Organisation du membre", metamodel: "empty" },
+        headers: headers(member),
+      })
+    ).status(),
+    403,
   );
-  assert(ownOrg.id);
   assert.equal(
     (
       await memberBrowser.request.get(`${origin}/api/admin/settings/oidc`, {
