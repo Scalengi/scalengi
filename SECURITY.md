@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability
 
-Please report vulnerabilities privately through GitHub: **Security → Report a vulnerability** on this repository. Do not open a public issue, and do not include real customer data in a report.
+Please report vulnerabilities privately through GitHub: **Security → Report a vulnerability** on this repository. Do not post it in a public discussion, and do not include real customer data in a report.
 
 We acknowledge a report within five working days and keep you informed until it is fixed. Once a fix is released, we credit reporters who wish to be named.
 
