@@ -2278,4 +2278,23 @@ it("linked objects without the Inventories area, and inventories chosen per cata
       .links.map((l: { label: string }) => l.label)
       .sort(),
   ).toEqual(["CRM 123", "Usine 123"]);
+
+  // Deleting a linked object removes its link and gives the diagram a new link
+  // revision, so its versions see the change.
+  const before = (await request(owner, linkPath)).json().revision as number;
+  const gone = (
+    await request(owner, `/inventories/${sites}/objects/${plant}`)
+  ).json();
+  expect(
+    (
+      await request(owner, `/inventories/${sites}/objects/${plant}`, "DELETE", {
+        expectedVersion: gone.version,
+      })
+    ).statusCode,
+  ).toBe(200);
+  const after = (await request(owner, linkPath)).json();
+  expect(after.revision).toBe(before + 1);
+  expect(after.links.map((l: { label: string }) => l.label)).toEqual([
+    "CRM 123",
+  ]);
 });

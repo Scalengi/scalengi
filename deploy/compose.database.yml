@@ -13,6 +13,7 @@ services:
       - workspace-data:/var/lib/postgresql
       - ./init-database.sql:/docker-entrypoint-initdb.d/000-init.sql:ro
       - ../db/migrations/001-baseline.sql:/docker-entrypoint-initdb.d/001-baseline.sql:ro
+      - ../db/migrations/002-patch-1-0-1.sql:/docker-entrypoint-initdb.d/002-patch-1-0-1.sql:ro
       - ./init-migration-checksums.sql:/docker-entrypoint-initdb.d/999-checksums.sql:ro
     read_only: true
     tmpfs:
