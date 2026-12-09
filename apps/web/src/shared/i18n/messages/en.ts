@@ -2170,6 +2170,7 @@ export const en: Messages = {
             submit: "Version submitted for approval",
             approve: "Version approved",
             reject: "Version rejected",
+            withdraw: "Version withdrawn from review",
             supersede: "Version superseded",
             restored: "Version restored",
             publish: "Version published",

@@ -2209,6 +2209,7 @@ export const es: Messages = {
             submit: "Versión enviada a validación",
             approve: "Versión aprobada",
             reject: "Versión rechazada",
+            withdraw: "Versión retirada de la revisión",
             supersede: "Versión sustituida",
             restored: "Versión restaurada",
             publish: "Versión publicada",

@@ -2215,6 +2215,7 @@ export const fr = {
             submit: "Version soumise à validation",
             approve: "Version approuvée",
             reject: "Version refusée",
+            withdraw: "Version retirée de la révision",
             supersede: "Version remplacée",
             restored: "Version restaurée",
             publish: "Version publiée",
