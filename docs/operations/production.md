@@ -120,6 +120,8 @@ A backup that was never restored is not a verified backup: try this procedure on
 
 `SCALENGI_STORAGE_QUOTA_MB` caps the database space each organization may use (diagrams, versions, history, inventories): 5120 MB when empty, `0` for no limit. At the ceiling, writes that would grow the database are refused with `409 CAPACITY_REACHED` and the Core logs `storage.quota_reached`; reading and deleting keep working. A value that is not a number stops the Core at startup. Watch the free disk space of the database volume as well.
 
+`SCALENGI_DEFAULT_LANGUAGE` (`en`, `fr` or `es`, `en` when empty) is the language of the sign-in screens when the browser asks for none of these, and of an organization created through the API without a `locale`. Any other value stops the Core at startup. Existing organizations keep their own language.
+
 ## Verify the images
 
 Each release image is signed with cosign (keyless) by the release workflow and comes with an SPDX SBOM:

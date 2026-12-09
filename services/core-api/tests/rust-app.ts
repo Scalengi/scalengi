@@ -275,6 +275,9 @@ export async function createApp(
       ...(config.BRANDING_ORGANIZATION
         ? { SCALENGI_BRANDING_ORGANIZATION: config.BRANDING_ORGANIZATION }
         : {}),
+      // The scenarios were written against French organizations; an installation
+      // defaults to English, which the Core's own tests check.
+      SCALENGI_DEFAULT_LANGUAGE: "fr",
       ...(config.ENV ?? {}),
       ...(config.RELEASES
         ? {

@@ -52,7 +52,7 @@ pub(crate) async fn preset(tx: &mut Tx, actor: &Actor, protocol: &Protocol) -> R
     .await?;
     localize(
         &mut value,
-        locale["default_locale"].as_str().unwrap_or("fr"),
+        locale["default_locale"].as_str().unwrap_or("en"),
     )?;
     let current = inventory::list(tx, actor).await?;
     let definitions = value["definitions"]

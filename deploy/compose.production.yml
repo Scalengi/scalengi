@@ -101,6 +101,8 @@ services:
       SCALENGI_UPDATE_CHECK: ${SCALENGI_UPDATE_CHECK:-true}
       # Storage ceiling per organization in MB; empty = 5120, 0 = unlimited.
       SCALENGI_STORAGE_QUOTA_MB: ${SCALENGI_STORAGE_QUOTA_MB:-}
+      # Language of the sign-in screens and of new organizations: en, fr or es.
+      SCALENGI_DEFAULT_LANGUAGE: ${SCALENGI_DEFAULT_LANGUAGE:-en}
       # Encrypts the OData connector secrets stored in the database (32 bytes, hex or base64).
       SCALENGI_CONNECTOR_KEY: ${SCALENGI_CONNECTOR_KEY:?Set SCALENGI_CONNECTOR_KEY, e.g. openssl rand -hex 32}
     depends_on:

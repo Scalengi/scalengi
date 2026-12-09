@@ -28,6 +28,26 @@ pub(crate) struct Config {
     pub releases: Option<releases::ReleaseSettings>,
     /// Bytes an organization may store; `None` when turned off.
     pub storage_limit: Option<u64>,
+    /// Language of the screens before sign-in and of new organizations whose creator
+    /// names none (`SCALENGI_DEFAULT_LANGUAGE`, English unless set).
+    pub default_locale: &'static str,
+}
+
+/// Interface languages the instance may default to: `supportedLocales` in the contracts.
+pub(crate) const LOCALES: [&str; 3] = ["en", "fr", "es"];
+/// Language of a fresh installation.
+pub(crate) const DEFAULT_LOCALE: &str = "en";
+
+/// `SCALENGI_DEFAULT_LANGUAGE`: one of the shipped languages, English when unset.
+fn default_locale(read: &impl Fn(&str) -> Option<String>) -> Result<&'static str> {
+    match read("SCALENGI_DEFAULT_LANGUAGE") {
+        None => Ok(DEFAULT_LOCALE),
+        Some(value) if value.trim().is_empty() => Ok(DEFAULT_LOCALE),
+        Some(value) => LOCALES
+            .into_iter()
+            .find(|locale| *locale == value.trim().to_ascii_lowercase())
+            .ok_or_else(Error::invalid),
+    }
 }
 
 /// `SCALENGI_UPDATE_CHECK=false` turns the release check off (offline instances). It is on
@@ -296,6 +316,7 @@ impl Config {
             crate::infrastructure::secrets::SecretBox::parse(key)?;
         }
         let storage_limit = crate::application::storage::limit(read("SCALENGI_STORAGE_QUOTA_MB"))?;
+        let default_locale = default_locale(&read)?;
         Ok(Self {
             trusted_proxies,
             production,
@@ -311,6 +332,7 @@ impl Config {
             connector_key,
             releases,
             storage_limit,
+            default_locale,
         })
     }
 }
