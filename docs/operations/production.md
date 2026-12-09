@@ -35,7 +35,7 @@ Both run on a distroless base (no shell, no package manager) as user `10001`, wi
 
    To build the images from these sources instead of pulling them, add `-f deploy/compose.build.yml` and `--build`.
 
-On every start, two one-shot services apply the schemas with the migrator roles and exit: `core-migrate` (`scalengi-core-api migrate`) and `identity-migrate` (`scalengi-identity-api migrate`). The identity service and the Core start only once they have succeeded.
+On every start, two one-shot services apply the schemas with the migrator roles and exit: `core-migrate` (`scalengi-core-api migrate`) and `identity-migrate` (`scalengi-identity-api migrate`). The identity service and the Core start only once they have succeeded. Both then show as exited in `docker compose ps -a` and in Docker Desktop: that is their normal state, not a failure.
 
 Only `127.0.0.1:${SCALENGI_PORT}` is published. The database and the identity service are never published. Each database has a migrator role that owns it and a restricted runtime role, and no role can connect to the other database: the Core never reaches the accounts.
 

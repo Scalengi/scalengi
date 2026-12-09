@@ -47,6 +47,8 @@ Scalengi administrator created.
 This password works for the first sign-in only: you will choose your own.
 ```
 
+Docker Desktop then lists six containers, three of them stopped. That is expected: `secrets`, `core-migrate` and `identity-migrate` run once at each start (they create the secrets, then apply the two database schemas) and exit when they succeed. `docker compose ps` shows only the three that keep running: `database`, `identity` and `core`. If one of the three one-shot containers exited with an error, `docker compose logs <name>` says why.
+
 Open http://localhost:8080, sign in with it and choose your own password. Then create an organization, and pick **With demo data** to explore a fictitious industrial group.
 
 To use another e-mail or port, set `SCALENGI_ADMIN_EMAIL` or `SCALENGI_PORT` in the environment, or in a `.env` file next to `compose.yml`, before the first start.
