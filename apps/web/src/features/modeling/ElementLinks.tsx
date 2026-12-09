@@ -47,6 +47,16 @@ import { useCan } from "../../shared/access.js";
 import { useOrganizationModules } from "../../shared/modules.js";
 import { shapeTitle } from "./shape-title.js";
 import type { InventoryObjectTarget } from "./InventoryObjectProperties.js";
+/**
+ * The organization of the diagram showing the link travels with it: a new tab
+ * opens the target there, whatever organization another tab chose since.
+ */
+const inOrganization = (organizationId: string | null | undefined) =>
+  organizationId ? `organizationId=${encodeURIComponent(organizationId)}` : "";
+const withQuery = (hash: string, ...parts: string[]) => {
+  const query = parts.filter(Boolean).join("&");
+  return query ? `${hash}${hash.includes("?") ? "&" : "?"}${query}` : hash;
+};
 /** A diagram link naming an element opens the diagram on it. */
 export const processLinkHref = (
   target: Pick<
@@ -57,14 +67,20 @@ export const processLinkHref = (
     | "targetElementId"
     | "targetElementMissing"
   >,
+  organizationId?: string | null,
 ) =>
   target.targetType === "process"
-    ? `#modeling/${target.targetId}?returnTo=%23processes${
+    ? withQuery(
+        `#modeling/${target.targetId}?returnTo=%23processes`,
         target.targetElementId && !target.targetElementMissing
-          ? `&element=${encodeURIComponent(target.targetElementId)}`
-          : ""
-      }`
-    : `#inventory/${target.inventoryId}/${target.targetId}`;
+          ? `element=${encodeURIComponent(target.targetElementId)}`
+          : "",
+        inOrganization(organizationId),
+      )
+    : withQuery(
+        `#inventory/${target.inventoryId}/${target.targetId}`,
+        inOrganization(organizationId),
+      );
 /** Business links point at diagrams and inventory objects (catalog links removed). */
 export const linkKinds = {
   process: { icon: Link2 },
@@ -98,8 +114,15 @@ export type InheritedLink = { link: ProcessLink; from: string };
  * every element then inherits it, like a link held by the outermost container.
  */
 export type ParentLink = { source: ProcessLinkSource; inheritedFrom?: string };
-export const parentLinkHref = (source: ProcessLinkSource) =>
-  `#modeling/${source.processId}?returnTo=%23processes&element=${encodeURIComponent(source.elementId)}`;
+export const parentLinkHref = (
+  source: ProcessLinkSource,
+  organizationId?: string | null,
+) =>
+  withQuery(
+    `#modeling/${source.processId}?returnTo=%23processes`,
+    `element=${encodeURIComponent(source.elementId)}`,
+    inOrganization(organizationId),
+  );
 export function ElementLinks({
   api,
   documentId,
@@ -255,12 +278,14 @@ export function ElementLinks({
                   <ParentRow
                     key={`parent:${parent.source.processId}:${parent.source.elementId}`}
                     {...parent}
+                    organizationId={api.organizationId}
                   />
                 ))}
                 {heirs.map(({ link, from }) => (
                   <LinkRow
                     key={`inherited:${link.targetType}:${link.targetId}`}
                     link={link}
+                    organizationId={api.organizationId}
                     inheritedFrom={from}
                     onOpenInventory={onOpenInventory}
                   />
@@ -273,7 +298,11 @@ export function ElementLinks({
                   );
                   return (
                     <Fragment key={link.targetType + link.targetId}>
-                      <LinkRow link={link} onOpenInventory={onOpenInventory}>
+                      <LinkRow
+                        link={link}
+                        organizationId={api.organizationId}
+                        onOpenInventory={onOpenInventory}
+                      >
                         {editable && link.targetType === "process" && (
                           <button
                             type="button"
@@ -556,11 +585,13 @@ function LinkTargetPicker({
 /** One business link: kind, target, and the element of a diagram when one is aimed at. */
 function LinkRow({
   link,
+  organizationId,
   inheritedFrom,
   onOpenInventory,
   children,
 }: {
   link: ProcessLink;
+  organizationId: string | null;
   inheritedFrom?: string;
   onOpenInventory?: ((target: InventoryObjectTarget) => void) | undefined;
   children?: ReactNode;
@@ -627,7 +658,7 @@ function LinkRow({
       ) : (
         <a
           className="element-link-target"
-          href={processLinkHref(link)}
+          href={processLinkHref(link, organizationId)}
           aria-label={label}
           title={caption ? `${link.label} · ${caption}` : link.label}
         >
@@ -743,7 +774,11 @@ function ElementTargetPicker({
   );
 }
 /** A parent diagram: its name, the element linking here, and where it is inherited from. */
-function ParentRow({ source, inheritedFrom }: ParentLink) {
+function ParentRow({
+  source,
+  inheritedFrom,
+  organizationId,
+}: ParentLink & { organizationId: string | null }) {
   const { t } = useI18n();
   const inherited =
     inheritedFrom !== undefined
@@ -762,7 +797,7 @@ function ParentRow({ source, inheritedFrom }: ParentLink) {
       </span>
       <a
         className="element-link-target"
-        href={parentLinkHref(source)}
+        href={parentLinkHref(source, organizationId)}
         aria-label={
           t("modeling.links.parent", {
             name: source.processName,

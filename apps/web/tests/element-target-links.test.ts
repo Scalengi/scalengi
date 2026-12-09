@@ -1,7 +1,10 @@
 import { expect, it } from "vitest";
 import { addNode, createDocument } from "@scalengi/modeling/core";
 import { canvasBadges } from "../src/features/modeling/canvas-badges.js";
-import { processLinkHref } from "../src/features/modeling/ElementLinks.js";
+import {
+  parentLinkHref,
+  processLinkHref,
+} from "../src/features/modeling/ElementLinks.js";
 import { registry } from "../src/features/modeling/registry.js";
 
 const target = "00000000-0000-4000-8000-000000000002";
@@ -23,6 +26,34 @@ it("a diagram link naming an element opens the diagram on it, unless the element
   ).toBe(`#modeling/${target}?returnTo=%23processes`);
   expect(processLinkHref({ targetType: "process", targetId: target })).toBe(
     `#modeling/${target}?returnTo=%23processes`,
+  );
+});
+it("business and parent links carry the organization of the diagram showing them", () => {
+  const organization = "00000000-0000-4000-8000-0000000000aa";
+  expect(
+    processLinkHref(
+      { targetType: "process", targetId: target, targetElementId: "a" },
+      organization,
+    ),
+  ).toBe(
+    `#modeling/${target}?returnTo=%23processes&element=a&organizationId=${organization}`,
+  );
+  expect(
+    processLinkHref(
+      { targetType: "inventory", targetId: target, inventoryId: "inv" },
+      organization,
+    ),
+  ).toBe(`#inventory/inv/${target}?organizationId=${organization}`);
+  expect(
+    parentLinkHref(
+      {
+        processId: target,
+        elementId: "node a/1",
+      } as Parameters<typeof parentLinkHref>[0],
+      organization,
+    ),
+  ).toBe(
+    `#modeling/${target}?returnTo=%23processes&element=node%20a%2F1&organizationId=${organization}`,
   );
 });
 it("a single diagram badge carries the linked element; several links or a removed element do not", () => {
