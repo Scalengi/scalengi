@@ -72,12 +72,20 @@ export function InventoryList({
   }, [refreshKey, reload]);
   useEffect(() => onTotal(rows.total), [rows.total, onTotal]);
   const [search, setSearch] = useState(state.search);
+  // A search the address brings back (Back, Forward, a shared link) replaces the
+  // typed one; the search this field just sent does not, so typing goes on.
+  const sent = useRef(state.search);
+  useEffect(() => {
+    if (state.search === sent.current) return;
+    sent.current = state.search;
+    setSearch(state.search);
+  }, [state.search]);
   useEffect(() => {
     if (search.trim() === state.search) return;
-    const timer = setTimeout(
-      () => onState({ ...state, search: search.trim() }),
-      300,
-    );
+    const timer = setTimeout(() => {
+      sent.current = search.trim();
+      onState({ ...state, search: search.trim() });
+    }, 300);
     return () => clearTimeout(timer);
   }, [search, state, onState]);
   const [selection, setSelection] = useState<RowSelectionState>({});
