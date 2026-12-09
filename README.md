@@ -23,7 +23,17 @@ Scalengi is a collaborative platform to model how an organization works and keep
 
 [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/Scalengi/scalengi?quickstart=1)
 
-The button starts Scalengi in a GitHub Codespace, with an English demo organization already loaded: a fictitious industrial group whose landscape uses real products such as SAP S/4HANA, Siemens Opcenter, Salesforce and Azure. After 3 to 5 minutes, the terminal prints the address, the e-mail and a password generated for your Codespace, and Scalengi opens in a new tab. Only your GitHub account can open it. Codespaces is billed to your GitHub account beyond its free monthly quota.
+The button starts Scalengi in a GitHub Codespace, with an English demo organization already loaded: a fictitious industrial group whose landscape uses real products such as SAP S/4HANA, Siemens Opcenter, Salesforce and Azure. Only your GitHub account can open it. Codespaces is billed to your GitHub account beyond its free monthly quota.
+
+The first start takes a few minutes (usually 3 to 5). Then Scalengi opens in a new tab, and the Codespace shows how to sign in:
+
+> **Sign in to the Codespace**
+>
+> - **Address:** the new tab, or port **8080** in the **Ports** tab
+> - **E-mail:** `admin@scalengi.localhost`
+> - **Password:** `Scalengi-Demo-1`
+>
+> The port is private to your GitHub account: do not make it public without changing this password first. `python3 .devcontainer/demo.py` prints these details again in the Codespace terminal.
 
 ## Install
 
@@ -34,22 +44,29 @@ curl -fsSLO https://github.com/Scalengi/scalengi/releases/latest/download/compos
 docker compose pull && docker compose up -d
 ```
 
-That is the whole installation. The first start generates every database password and key in a Docker volume, so there is no file to fill in, and creates the administrator `admin@scalengi.localhost` with a one-time password. Read it with:
+That is the whole installation. The first start generates every database password and key in a Docker volume, so there is no file to fill in, and creates an administrator with a one-time password.
 
-```bash
-docker compose logs identity
-```
-
-```text
-Scalengi administrator created.
-  Email     admin@scalengi.localhost
-  Password  <generated password>
-This password works for the first sign-in only: you will choose your own.
-```
+> **First sign-in**
+>
+> 1. **Address:** http://localhost:8080
+> 2. **E-mail:** `admin@scalengi.localhost`
+> 3. **Password:** a one-time password; print it, from the folder of `compose.yml`, with
+>
+>    ```bash
+>    docker compose logs identity | grep -A2 "administrator created"
+>    ```
+>
+>    ```text
+>    Scalengi administrator created.
+>      Email     admin@scalengi.localhost
+>      Password  <generated password>
+>    ```
+>
+> Scalengi then asks you to choose your own password: the one-time password works for the first sign-in only.
 
 Docker Desktop then lists six containers, three of them stopped. That is expected: `secrets`, `core-migrate` and `identity-migrate` run once at each start (they create the secrets, then apply the two database schemas) and exit when they succeed. `docker compose ps` shows only the three that keep running: `database`, `identity` and `core`. If one of the three one-shot containers exited with an error, `docker compose logs <name>` says why.
 
-Open http://localhost:8080, sign in with it and choose your own password. Then create an organization, and pick **With demo data** to explore a fictitious industrial group.
+Then create an organization, and pick **With demo data** to explore a fictitious industrial group.
 
 To use another e-mail or port, set `SCALENGI_ADMIN_EMAIL` or `SCALENGI_PORT` in the environment, or in a `.env` file next to `compose.yml`, before the first start.
 
