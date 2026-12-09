@@ -308,6 +308,11 @@ try {
   await page
     .getByRole("button", { name: "Révoquer le lien", exact: true })
     .click();
+  // The open share checks its link once a minute, and when its tab comes back
+  // into view: simulate the return instead of waiting.
+  await publicPage.evaluate(() =>
+    document.dispatchEvent(new Event("visibilitychange")),
+  );
   await publicPage
     .getByText("Ce lien public est indisponible, expiré ou révoqué.", {
       exact: true,
