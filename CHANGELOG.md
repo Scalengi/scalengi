@@ -2,6 +2,30 @@
 
 All notable changes to Scalengi are recorded here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.0.1 — 2026-12-10
+
+A patch release with the fixes reported after 1.0.0. An existing installation upgrades as usual: download the new `compose.yml`, then `docker compose pull && docker compose up -d`. The one database migration is applied automatically.
+
+### Changes
+
+- **English by default.** A new installation starts in English; a browser asking for French or Spanish still gets that language. `SCALENGI_DEFAULT_LANGUAGE` (`en`, `fr` or `es`) sets the fallback for the sign-in screens and for organizations created through the API without a language. Existing organizations keep their language.
+- **Native ARM images.** `core-api` and `identity-api` are published for `linux/amd64` and `linux/arm64`: Apple Silicon Macs and ARM servers run them without emulation. `compose.yml` no longer forces `linux/amd64`.
+- **Scalengi Modeling 1.0.1**: link ends fixed, the selected element stays visible beside the properties panel.
+
+### Fixes
+
+- Diagram lists (catalog, search, home) check read rights once per request instead of once per diagram, so they stay fast in large catalogs with many hidden diagrams.
+- Deleting an inventory object now gives the diagrams that linked it a new link revision, so their versions see the removed link.
+- A public share no longer reloads the whole diagram every five seconds; it checks its link once a minute while visible.
+- Links from a diagram element open in the diagram's organization, also in a new tab.
+- Back and Forward restore the inventory search.
+- The audit log names withdrawn versions instead of showing a raw code.
+- New index on memberships by account.
+
+### Documentation
+
+- The README explains the three one-shot containers (`secrets`, `core-migrate`, `identity-migrate`) that stop after each start, and how to sign in for the first time in a Codespace and after the install.
+
 ## 1.0.0 — 2026-12-07
 
 First public release.
