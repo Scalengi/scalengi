@@ -40,7 +40,7 @@ pub(crate) async fn install(
     )
     .await?;
     let data: Value =
-        serde_json::from_str(source(locale["default_locale"].as_str().unwrap_or("fr")))?;
+        serde_json::from_str(source(locale["default_locale"].as_str().unwrap_or("en")))?;
     let list = |value: &Value| value.as_array().cloned().ok_or_else(Error::internal);
     let key = |value: &Value| value.as_str().unwrap_or("").to_owned();
     // Parents come first in the file, so each parent id is known when its children are created.

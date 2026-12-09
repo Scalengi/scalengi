@@ -141,6 +141,8 @@ services:
       RUST_LOG: warn
       SCALENGI_UPDATE_CHECK: ${SCALENGI_UPDATE_CHECK:-true}
       SCALENGI_STORAGE_QUOTA_MB: ${SCALENGI_STORAGE_QUOTA_MB:-}
+      # Language of the sign-in screens and of new organizations: en, fr or es.
+      SCALENGI_DEFAULT_LANGUAGE: ${SCALENGI_DEFAULT_LANGUAGE:-en}
       SCALENGI_CONNECTOR_KEY_FILE: /run/scalengi/core/connector-key
     volumes:
       - secrets:/run/scalengi:ro

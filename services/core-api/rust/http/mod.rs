@@ -275,7 +275,7 @@ async fn ready(ExtractState(s): ExtractState<State>) -> Result<Json<serde_json::
     Ok(Json(json!({"status":"ok"})))
 }
 async fn capabilities(ExtractState(s): ExtractState<State>) -> Json<serde_json::Value> {
-    Json(json!({"workspace":s.workspace()}))
+    Json(json!({"workspace":s.workspace(),"defaultLocale":s.default_locale}))
 }
 /// The OpenAPI description generated from the route manifest, served as built.
 async fn openapi() -> Response {
