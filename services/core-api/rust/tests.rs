@@ -354,8 +354,21 @@ async fn native_http_contract_routes_and_error_correlation()
         streams: Arc::new(Semaphore::new(200)),
         shutdown: watch::channel(false).0,
         extension_tasks: Arc::new(Mutex::new(Vec::new())),
+        default_locale: "en",
     };
     let router = crate::http::router(state).map_err(|e| e.code.to_owned())?;
+    // The screens before sign-in take the instance language: English on a fresh install.
+    let capabilities = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/capabilities")
+                .body(Body::empty())?,
+        )
+        .await?;
+    assert_eq!(capabilities.status(), 200);
+    let body: Value = serde_json::from_slice(&to_bytes(capabilities.into_body(), 1 << 16).await?)?;
+    assert_eq!(body, json!({"workspace": true, "defaultLocale": "en"}));
     let contract: Value =
         serde_json::from_str(include_str!("../../../docs/contracts/core-openapi.json"))?;
     // The instance serves the very document generated from the manifest, without a session.
@@ -1680,5 +1693,25 @@ fn nesting_is_bounded_and_element_walks_do_not_scan() -> Result<(), Box<dyn std:
         label("absent", "jamais là"),
     ]));
     assert!(modeling::apply(&flat, 0, &gone, &p).is_err());
+    Ok(())
+}
+
+#[test]
+fn a_fresh_instance_defaults_to_english() -> Result<(), Box<dyn std::error::Error>> {
+    use crate::config::Config;
+    let parse = |language: Option<&'static str>| {
+        Config::parse(move |name| match name {
+            "NODE_ENV" => Some("test".to_owned()),
+            "SCALENGI_DEFAULT_LANGUAGE" => language.map(str::to_owned),
+            _ => None,
+        })
+    };
+    assert_eq!(parse(None).map_err(|e| e.code)?.default_locale, "en");
+    assert_eq!(parse(Some("")).map_err(|e| e.code)?.default_locale, "en");
+    assert_eq!(parse(Some("fr")).map_err(|e| e.code)?.default_locale, "fr");
+    assert_eq!(parse(Some(" ES ")).map_err(|e| e.code)?.default_locale, "es");
+    for invalid in ["de", "french", "fr-FR"] {
+        assert!(parse(Some(invalid)).is_err(), "{invalid}");
+    }
     Ok(())
 }

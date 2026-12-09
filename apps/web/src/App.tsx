@@ -32,6 +32,7 @@ import { LoadBoundary } from "./shared/LoadBoundary.js";
 import {
   I18nProvider,
   browserLocale,
+  setInstanceLocale,
   resolveLocale,
   useI18n,
 } from "./shared/i18n/public.js";
@@ -102,6 +103,7 @@ function AuthenticatedApp() {
         capabilitiesSchema,
         { signal },
       );
+      setInstanceLocale(capabilities.defaultLocale);
       if (!capabilities.workspace)
         return { configured: false, workspace: null };
       try {

@@ -51,6 +51,8 @@ Open http://localhost:8080, sign in with it and choose your own password. Then c
 
 To use another e-mail or port, set `SCALENGI_ADMIN_EMAIL` or `SCALENGI_PORT` in the environment, or in a `.env` file next to `compose.yml`, before the first start.
 
+Scalengi follows the browser's language when it is English, French or Spanish, and English otherwise. A new organization starts in the language of the person who creates it. Set `SCALENGI_DEFAULT_LANGUAGE=fr` (or `es`) to fall back to another language; each organization then picks its languages in its settings, and each person their own. An upgrade never changes the language of existing organizations.
+
 ```bash
 docker compose stop        # stop, keep the data
 docker compose up -d       # start again, or apply a change

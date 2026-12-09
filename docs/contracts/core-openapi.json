@@ -12180,10 +12180,20 @@
         "properties": {
           "workspace": {
             "type": "boolean"
+          },
+          "defaultLocale": {
+            "default": "en",
+            "type": "string",
+            "enum": [
+              "fr",
+              "en",
+              "es"
+            ]
           }
         },
         "required": [
-          "workspace"
+          "workspace",
+          "defaultLocale"
         ],
         "additionalProperties": false
       },
@@ -12990,7 +13000,6 @@
             ]
           },
           "locale": {
-            "default": "fr",
             "type": "string",
             "enum": [
               "fr",

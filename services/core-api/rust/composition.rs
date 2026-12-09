@@ -27,6 +27,8 @@ pub struct State {
     pub(crate) extension_tasks: Arc<Mutex<Vec<tokio::task::JoinHandle<()>>>>,
     /// Extension services behind the gateway; `None` when none is configured.
     pub(crate) remote: Option<Arc<Remote>>,
+    /// Language of the screens before sign-in (`SCALENGI_DEFAULT_LANGUAGE`).
+    pub(crate) default_locale: &'static str,
 }
 impl State {
     pub fn workspace(&self) -> bool {
@@ -171,6 +173,7 @@ impl State {
                 .with_connectors(connectors.clone())
                 .with_branding_organization(config.branding_organization)
                 .with_storage_limit(config.storage_limit)
+                .with_default_locale(config.default_locale)
         });
         if let Some(service) = workspace.clone() {
             // Inventory source runs, woken by a manual request or every 15 s.
@@ -231,6 +234,7 @@ impl State {
             streams: Arc::new(Semaphore::new(200)),
             shutdown,
             extension_tasks: Arc::new(Mutex::new(extension_tasks)),
+            default_locale: config.default_locale,
         })
     }
 }

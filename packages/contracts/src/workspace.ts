@@ -238,6 +238,7 @@ export const languageSettingsSchema = z
     { message: "Default language must be one of the available languages" },
   );
 export type LanguageSettings = z.infer<typeof languageSettingsSchema>;
+/** Only for servers older than the languages field, which all ran in French. */
 export const defaultLanguageSettings = {
   available: [...supportedLocales],
   default: "fr",
@@ -489,7 +490,11 @@ export const rolesResponseSchema = z.strictObject({
 });
 export const idResponseSchema = z.strictObject({ id: idSchema });
 export const okSchema = z.strictObject({ ok: z.literal(true) });
-export const capabilitiesSchema = z.strictObject({ workspace: z.boolean() });
+export const capabilitiesSchema = z.strictObject({
+  workspace: z.boolean(),
+  /** Language of the screens before sign-in (`SCALENGI_DEFAULT_LANGUAGE`, English unless set). */
+  defaultLocale: localeSchema.default("en"),
+});
 export const overviewSchema = z.strictObject({
   catalogCount: z.number().int().nonnegative(),
   processCount: z.number().int().nonnegative(),
@@ -610,8 +615,11 @@ export const organizationCreateInputSchema = organizationInputSchema.extend({
    * installs it whenever `demo` is true, whatever this field says.
    */
   metamodel: z.enum(["enterprise", "empty"]).default("empty"),
-  /** Default language of the new organization, and of its initial data: the creator's. */
-  locale: localeSchema.default("fr"),
+  /**
+   * Default language of the new organization, and of its initial data: the creator's.
+   * Absent, the instance default language (`SCALENGI_DEFAULT_LANGUAGE`, English unless set).
+   */
+  locale: localeSchema.optional(),
   /** Fills the new organization with a fictitious industrial group (catalogs, diagrams, inventory). */
   demo: z.boolean().default(false),
 });
