@@ -72,16 +72,24 @@ def main():
     if not any(o['name'] == ORGANIZATION for o in workspace['organizations']):
         print('Loading the demo organization...')
         call('/api/v1/organizations', 'POST', {'name': ORGANIZATION, 'demo': True, 'locale': 'en'})
-    print(f"""
-  Scalengi is running, with the {ORGANIZATION} demo.
+    port = settings.get('SCALENGI_PORT', '8080')
+    print(box([
+        f'Scalengi is ready, with the {ORGANIZATION} demo.',
+        '',
+        f'1. Open      {ORIGIN}',
+        f'             (or the Ports tab: port {port}, globe icon)',
+        f'2. Email     {EMAIL}',
+        f'3. Password  {PASSWORD}',
+        '',
+        'Show this again:  python3 .devcontainer/demo.py',
+    ]))
 
-    Open      {ORIGIN}
-              (or the Ports tab: port {settings.get('SCALENGI_PORT', '8080')}, globe icon)
-    Email     {EMAIL}
-    Password  {PASSWORD}
 
-  Show this again: python3 .devcontainer/demo.py
-""")
+def box(lines):
+    """Frames the sign-in details so they stand out in the terminal log."""
+    width = max(len(line) for line in lines)
+    edge = '+' + '-' * (width + 4) + '+'
+    return '\n'.join(['', edge, *(f'|  {line.ljust(width)}  |' for line in lines), edge, ''])
 
 
 if __name__ == '__main__':

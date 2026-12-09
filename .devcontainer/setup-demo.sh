@@ -29,6 +29,7 @@ SETTINGS
 
 compose() { docker compose --env-file "$env_file" -f compose.yml -f .devcontainer/compose.codespaces.yml "$@"; }
 
+echo "Starting Scalengi: the first start takes a few minutes. The sign-in details come at the end."
 echo "Waiting for Docker..."
 for _ in $(seq 60); do docker info >/dev/null 2>&1 && break; sleep 2; done
 

@@ -3,9 +3,15 @@
 #   docker compose pull && docker compose up -d
 #
 # The first start generates every secret in the `secrets` volume and creates the
-# administrator. Read its one-time password with `docker compose logs identity`, open
-# http://localhost:8080 and sign in. Plain HTTP on 127.0.0.1 only: for anyone else, put
-# an HTTPS proxy in front (docs/operations/production.md).
+# administrator. First sign-in:
+#
+#   Address   http://localhost:8080
+#   E-mail    admin@scalengi.localhost (or SCALENGI_ADMIN_EMAIL)
+#   Password  one-time, printed by:
+#             docker compose logs identity | grep -A2 "administrator created"
+#
+# Plain HTTP on 127.0.0.1 only: for anyone else, put an HTTPS proxy in front
+# (docs/operations/production.md).
 #
 # Settings, through the environment or a .env file next to this one:
 #   SCALENGI_ADMIN_EMAIL (default admin@scalengi.localhost), SCALENGI_PORT (default 8080),
