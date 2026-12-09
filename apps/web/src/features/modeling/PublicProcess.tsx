@@ -8,6 +8,7 @@ import { ErrorNotice, Loading } from "../../shared/ui.js";
 import { useResource } from "../../shared/use-resource.js";
 import { ReadOnlyDiagram } from "./ReadOnlyDiagram.js";
 import { registry } from "./registry.js";
+import { sameShare, watchShare } from "./share-check.js";
 import "./style.css";
 import { useI18n } from "../../shared/i18n/public.js";
 export function PublicProcess({ token }: { token: string }) {
@@ -37,11 +38,8 @@ export function PublicProcess({ token }: { token: string }) {
     },
     [api, token],
   );
-  const { state, reload } = useResource(load, true);
-  useEffect(() => {
-    const timer = setInterval(reload, 5000);
-    return () => clearInterval(timer);
-  }, [reload]);
+  const { state, reload } = useResource(load, true, sameShare);
+  useEffect(() => watchShare(document, reload), [reload]);
   return (
     <main className="public-process">
       <Brand />
