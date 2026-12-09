@@ -109,11 +109,24 @@ class Codespace(unittest.TestCase):
         self.assertIn('SCALENGI_AUTH_ALLOWED_ORIGINS: ${SCALENGI_PUBLIC_ORIGIN:?', override)
         self.assertIn('SCALENGI_INSTALLATION_PROFILE: demo', override)
         self.assertIn('SCALENGI_INITIAL_ADMIN_EMAIL: !reset null', override)
-        self.assertNotRegex(override, r'_PASSWORD:\s+(?!\$\{)', 'the password comes from the generated .env')
+        self.assertNotRegex(override, r'_PASSWORD:\s+(?!\$\{)', 'the password comes from the .env written by setup-demo.sh')
 
-    def test_the_password_is_generated_and_never_committed(self):
+    def test_the_demo_password_is_the_one_on_the_welcome_page(self):
         setup = (self.folder / 'setup-demo.sh').read_text()
-        self.assertIn('/dev/urandom', setup)
+        default = re.search(r'password="\$\{password:-([^}]+)\}"', setup).group(1)
+        self.assertIn(f'`{default}`', (self.folder / 'WELCOME.md').read_text())
+        # The identity service refuses a weaker demo password at the first start.
+        self.assertTrue(12 <= len(default) <= 128)
+        self.assertRegex(default, r'[A-Z]')
+        self.assertRegex(default, r'[a-z]')
+        self.assertRegex(default, r'[0-9]')
+        self.assertRegex(default, r'[^A-Za-z0-9]')
+        self.assertNotIn('admin', default.lower())
+        # SCALENGI_DEMO_PASSWORD (environment or Codespaces secret) still wins.
+        self.assertIn('password="${SCALENGI_DEMO_PASSWORD:-', setup)
+
+    def test_the_settings_are_never_committed(self):
+        setup = (self.folder / 'setup-demo.sh').read_text()
         self.assertIn('umask 077', setup)
         ignored = (ROOT / '.gitignore').read_text().splitlines()
         self.assertIn('.env', ignored)

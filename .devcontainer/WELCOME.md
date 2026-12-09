@@ -6,11 +6,15 @@ The first start takes a few minutes (usually 3 to 5) while the Codespace pulls a
 
 1. **Open Scalengi.** It opens in a new browser tab when it is ready. If it did not, go to the **Ports** tab and open port **8080** (globe icon).
 2. **E-mail:** `admin@scalengi.localhost`
-3. **Password:** generated for this Codespace only, so nobody else knows it. Print it, with the address and the e-mail, in the terminal:
+3. **Password:** `Scalengi-Demo-1`
 
-   ```bash
-   python3 .devcontainer/demo.py
-   ```
+The port is private: only your GitHub account can open it. Do not make it public, or change this password first (your account menu → **Change password**, or a `SCALENGI_DEMO_PASSWORD` Codespaces secret set before the Codespace is created).
+
+To print the address, the e-mail and the password again in the terminal:
+
+```bash
+python3 .devcontainer/demo.py
+```
 
 If Scalengi is still starting, the command waits until it is ready, then prints the framed block.
 
@@ -22,6 +26,6 @@ This Codespace runs Scalengi with **Thermalis Industries**, a demo industrial gr
 - **Inventories → Applications**: SAP S/4HANA, its flows and the diagrams it appears in.
 - **Catalogs → IT architecture**: the plant application view in ArchiMate and the MES context in C4.
 
-The port is private: only your GitHub account can open it. The data lives in this Codespace and goes away when you delete it.
+The data lives in this Codespace and goes away when you delete it.
 
 To install Scalengi on your own machine, follow the [README](../README.md#install).

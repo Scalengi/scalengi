@@ -1,7 +1,8 @@
 # Added to compose.yml by setup-demo.sh in a GitHub Codespace or a dev container:
 # the browser reaches Scalengi through the forwarded HTTPS address, and the
-# installation starts with a demo administrator whose password setup-demo.sh
-# generates. Values come from .devcontainer/.env, written by setup-demo.sh.
+# installation starts with a demo administrator whose password is fixed by
+# setup-demo.sh (Scalengi-Demo-1, or SCALENGI_DEMO_PASSWORD when set).
+# Values come from .devcontainer/.env, written by setup-demo.sh.
 services:
   core:
     environment:

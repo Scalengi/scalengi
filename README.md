@@ -31,11 +31,9 @@ The first start takes a few minutes (usually 3 to 5). Then Scalengi opens in a n
 >
 > - **Address:** the new tab, or port **8080** in the **Ports** tab
 > - **E-mail:** `admin@scalengi.localhost`
-> - **Password:** generated for your Codespace; print it in the Codespace terminal with
+> - **Password:** `Scalengi-Demo-1`
 >
->   ```bash
->   python3 .devcontainer/demo.py
->   ```
+> The port is private to your GitHub account: do not make it public without changing this password first. `python3 .devcontainer/demo.py` prints these details again in the Codespace terminal.
 
 ## Install
 

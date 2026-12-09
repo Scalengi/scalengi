@@ -13,10 +13,11 @@ else
   origin="${SCALENGI_PUBLIC_ORIGIN:-http://localhost:${SCALENGI_PORT:-8080}}"
   secure="${SCALENGI_COOKIE_SECURE:-false}"
 fi
-password=$(sed -n 's/^SCALENGI_DEMO_PASSWORD=//p' "$env_file" 2>/dev/null || true)
-if [[ -z "$password" ]]; then
-  password="Demo-$(od -An -tx1 -N9 /dev/urandom | tr -d ' \n')"
-fi
+# The demo password is fixed and printed in WELCOME.md: the port stays private to
+# your GitHub account. To use your own, set SCALENGI_DEMO_PASSWORD (a Codespaces
+# secret or an environment variable); a password already in .env is kept.
+password="${SCALENGI_DEMO_PASSWORD:-$(sed -n 's/^SCALENGI_DEMO_PASSWORD=//p' "$env_file" 2>/dev/null || true)}"
+password="${password:-Scalengi-Demo-1}"
 umask 077
 cat > "$env_file" <<SETTINGS
 SCALENGI_PUBLIC_ORIGIN=$origin
