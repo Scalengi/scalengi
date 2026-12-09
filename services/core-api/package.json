@@ -16,7 +16,7 @@
     "audit": "cargo audit --file Cargo.lock"
   },
   "devDependencies": {
-    "@scalengi/modeling": "file:../../vendor/scalengi-modeling-1.0.0.tgz",
+    "@scalengi/modeling": "file:../../vendor/scalengi-modeling-1.0.1.tgz",
     "@scalengi/contracts": "workspace:*",
     "pg": "8.23.1",
     "@types/pg": "8.23.1"
