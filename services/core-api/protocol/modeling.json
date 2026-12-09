@@ -11064,8 +11064,15 @@
     "capabilities": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
-      "properties": { "workspace": { "type": "boolean" } },
-      "required": ["workspace"],
+      "properties": {
+        "workspace": { "type": "boolean" },
+        "defaultLocale": {
+          "default": "en",
+          "type": "string",
+          "enum": ["fr", "en", "es"]
+        }
+      },
+      "required": ["workspace", "defaultLocale"],
       "additionalProperties": false
     },
     "organizationInput": {
@@ -11546,11 +11553,7 @@
           "type": "string",
           "enum": ["enterprise", "empty"]
         },
-        "locale": {
-          "default": "fr",
-          "type": "string",
-          "enum": ["fr", "en", "es"]
-        },
+        "locale": { "type": "string", "enum": ["fr", "en", "es"] },
         "demo": { "default": false, "type": "boolean" }
       },
       "required": ["name"],

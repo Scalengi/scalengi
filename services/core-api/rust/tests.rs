@@ -1709,7 +1709,10 @@ fn a_fresh_instance_defaults_to_english() -> Result<(), Box<dyn std::error::Erro
     assert_eq!(parse(None).map_err(|e| e.code)?.default_locale, "en");
     assert_eq!(parse(Some("")).map_err(|e| e.code)?.default_locale, "en");
     assert_eq!(parse(Some("fr")).map_err(|e| e.code)?.default_locale, "fr");
-    assert_eq!(parse(Some(" ES ")).map_err(|e| e.code)?.default_locale, "es");
+    assert_eq!(
+        parse(Some(" ES ")).map_err(|e| e.code)?.default_locale,
+        "es"
+    );
     for invalid in ["de", "french", "fr-FR"] {
         assert!(parse(Some(invalid)).is_err(), "{invalid}");
     }
