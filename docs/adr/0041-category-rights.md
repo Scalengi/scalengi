@@ -28,3 +28,5 @@ A catalog's rights (ADR 0032) apply to the whole catalog: view, create diagrams,
 - A person can see a catalog read-only without seeing all its categories; the interface offers creation only in the allowed categories and hides the single-diagram import.
 - The rights of a diagram shared on its own stay valid and add up as well.
 - Removing a category right removes it immediately: rights are re-evaluated on every request.
+
+**1.0.1.** Lists (catalog detail, search, home indicators) filter with `scalengi_readable_processes(organization, actor)`, the same rule as `scalengi_can_read_process` computed once per query for the whole organization, instead of one call per row. Any change to the rule changes both functions; the integration tests compare them for every member and diagram.

@@ -231,14 +231,14 @@ pub(crate) async fn detail(tx: &mut Tx, a: &Actor, c: Uuid) -> Result<Value> {
         "SELECT c.id,c.name,c.description,c.position,\
          (SELECT count(*)::int FROM processes p \
          WHERE p.org_id=c.org_id AND p.category_id=c.id \
-         AND scalengi_can_read_process(p.org_id,p.id,$3)) AS \"processCount\" \
+         AND p.id IN (SELECT scalengi_readable_processes($1,$3))) AS \"processCount\" \
          FROM categories c \
          WHERE c.org_id=$1 AND c.catalog_id=$2 \
          AND (scalengi_can_read_catalog(c.org_id,c.catalog_id,$3) \
          OR scalengi_category_right(c.org_id,c.id,$3) IS NOT NULL \
          OR EXISTS(SELECT 1 FROM processes p \
          WHERE p.org_id=c.org_id AND p.category_id=c.id \
-         AND scalengi_can_read_process(p.org_id,p.id,$3))) \
+         AND p.id IN (SELECT scalengi_readable_processes($1,$3)))) \
          ORDER BY c.position,c.name,c.id \
          LIMIT 500",
         &[id(a.org), id(c), id(a.user)],
@@ -253,7 +253,7 @@ pub(crate) async fn detail(tx: &mut Tx, a: &Actor, c: Uuid) -> Result<Value> {
                 " \
                  FROM processes p \
                  WHERE p.org_id=$1 AND p.catalog_id=$2 \
-                 AND scalengi_can_read_process(p.org_id,p.id,$3) \
+                 AND p.id IN (SELECT scalengi_readable_processes($1,$3)) \
                  ORDER BY p.updated_at DESC \
                  LIMIT 1000",
             ),
@@ -1051,7 +1051,7 @@ pub(crate) async fn overview(tx: &mut Tx, a: &Actor) -> Result<Value> {
          AND f.user_id=$3))::int AS \"favoriteCount\" \
          FROM processes \
          WHERE org_id=$1 AND catalog_id=ANY($2::uuid[]) \
-         AND scalengi_can_read_process(org_id,id,$3) AND EXISTS(SELECT 1 \
+         AND id IN (SELECT scalengi_readable_processes($1,$3)) AND EXISTS(SELECT 1 \
          FROM modeling_documents d WHERE d.org_id=processes.org_id AND d.id=processes.id)",
         &params,
     )
@@ -1064,7 +1064,7 @@ pub(crate) async fn overview(tx: &mut Tx, a: &Actor) -> Result<Value> {
                 " \
                  FROM processes p \
                  WHERE p.org_id=$1 AND p.catalog_id=ANY($2::uuid[]) \
-                 AND scalengi_can_read_process(p.org_id,p.id,$3) AND EXISTS(SELECT 1 \
+                 AND p.id IN (SELECT scalengi_readable_processes($1,$3)) AND EXISTS(SELECT 1 \
                  FROM modeling_documents d WHERE d.org_id=p.org_id AND d.id=p.id) \
                  ORDER BY p.updated_at DESC \
                  LIMIT 8"
@@ -1081,7 +1081,7 @@ pub(crate) async fn overview(tx: &mut Tx, a: &Actor) -> Result<Value> {
                  FROM processes p \
                  JOIN favorites f ON f.org_id=p.org_id AND f.process_id=p.id AND f.user_id=$3 \
                  WHERE p.org_id=$1 AND p.catalog_id=ANY($2::uuid[]) \
-                 AND scalengi_can_read_process(p.org_id,p.id,$3) AND EXISTS(SELECT 1 \
+                 AND p.id IN (SELECT scalengi_readable_processes($1,$3)) AND EXISTS(SELECT 1 \
                  FROM modeling_documents d WHERE d.org_id=p.org_id AND d.id=p.id) \
                  ORDER BY p.updated_at DESC \
                  LIMIT 8"
@@ -1097,7 +1097,7 @@ pub(crate) async fn overview(tx: &mut Tx, a: &Actor) -> Result<Value> {
             " \
              FROM processes p \
              WHERE p.org_id=$1 AND p.catalog_id=ANY($2::uuid[]) \
-             AND scalengi_can_read_process(p.org_id,p.id,$3) \
+             AND p.id IN (SELECT scalengi_readable_processes($1,$3)) \
              AND scalengi_awaits_decision(p.org_id,p.id,$3) \
              ORDER BY p.updated_at DESC \
              LIMIT 50",
@@ -1127,7 +1127,7 @@ pub(crate) async fn search(tx: &mut Tx, a: &Actor, q: &Value) -> Result<Value> {
     // Status, favourites, mine and modified follow the home indicators, which
     // count diagrams only; a plain search also finds the entries without a diagram.
     let condition = "p.org_id=$1 AND p.catalog_id=ANY($2::uuid[]) \
-                     AND scalengi_can_read_process(p.org_id,p.id,$3) AND ($4::text IS NULL \
+                     AND p.id IN (SELECT scalengi_readable_processes($1,$3)) AND ($4::text IS NULL \
                      OR scalengi_shown_status(p.org_id,p.id,$3)=$4) AND ($5::text='' \
                      OR strpos(lower(p.name||' '||p.description),lower($5))>0) AND (NOT $6::boolean \
                      OR EXISTS(SELECT 1 FROM favorites f \
@@ -1182,7 +1182,7 @@ pub(crate) async fn search(tx: &mut Tx, a: &Actor, q: &Value) -> Result<Value> {
              OR scalengi_category_right(c.org_id,c.id,$3) IS NOT NULL \
              OR EXISTS(SELECT 1 FROM processes p \
              WHERE p.org_id=c.org_id AND p.category_id=c.id \
-             AND scalengi_can_read_process(p.org_id,p.id,$3))) \
+             AND p.id IN (SELECT scalengi_readable_processes($1,$3)))) \
              ORDER BY c.position,c.name,c.id \
              LIMIT 500",
             &[id(a.org), id(c), id(a.user)],

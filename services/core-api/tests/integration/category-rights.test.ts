@@ -535,3 +535,25 @@ it("forces RLS on category rights", async () => {
   );
   expect(forced.rows[0].forced).toBe(true);
 });
+
+it("lists the same readable diagrams as the per-diagram check", async () => {
+  // scalengi_readable_processes repeats scalengi_can_read_process for a whole
+  // organization at once: compare them for every member and diagram of this suite.
+  const differences = await admin.query(
+    `WITH readable AS MATERIALIZED (
+       SELECT m.user_id, r AS id FROM memberships m,
+         scalengi_readable_processes(m.org_id, m.user_id) r WHERE m.org_id = $1)
+     SELECT m.user_id, p.id FROM memberships m
+     JOIN processes p ON p.org_id = m.org_id
+     WHERE m.org_id = $1
+       AND scalengi_can_read_process(p.org_id, p.id, m.user_id) IS DISTINCT FROM
+           EXISTS(SELECT 1 FROM readable x WHERE x.user_id = m.user_id AND x.id = p.id)`,
+    [organization],
+  );
+  expect(differences.rows).toEqual([]);
+  const compared = await admin.query(
+    "SELECT count(*)::int AS n FROM memberships m JOIN processes p ON p.org_id = m.org_id WHERE m.org_id = $1",
+    [organization],
+  );
+  expect(compared.rows[0].n).toBeGreaterThan(0);
+});

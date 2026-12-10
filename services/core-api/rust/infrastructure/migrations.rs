@@ -8,7 +8,10 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 const LOCK: i64 = 72641401;
-const CORE_SOURCES: &[&str] = &[include_str!("../../../../db/migrations/001-baseline.sql")];
+const CORE_SOURCES: &[&str] = &[
+    include_str!("../../../../db/migrations/001-baseline.sql"),
+    include_str!("../../../../db/migrations/002-patch-1-0-1.sql"),
+];
 
 #[derive(Debug, Deserialize)]
 pub struct Entry {

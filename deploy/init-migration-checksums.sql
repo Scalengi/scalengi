@@ -3,4 +3,5 @@ BEGIN;
 CREATE TABLE schema_migration_checksums (version text PRIMARY KEY REFERENCES schema_migrations(version), sha256 text NOT NULL);
 GRANT SELECT ON schema_migration_checksums TO scalengi_app;
 INSERT INTO schema_migration_checksums VALUES ('001', '156994ea6e082de5c4b13a79a1322cb680bca27a4aaafda4080b78246f6be56c');
+INSERT INTO schema_migration_checksums VALUES ('002', '40fe5656b2a85b49eea80c2669b6ac1f7f2a9cb4c3a1872b5671b056ca2ccd5b');
 COMMIT;
