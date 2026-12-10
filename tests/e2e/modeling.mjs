@@ -735,9 +735,13 @@ try {
   await page
     .getByRole("button", { name: "Fermer les versions", exact: true })
     .click();
+  // The details come back with the selection, and the editor may pan to keep
+  // it beside the panel: click only once the camera is still.
+  await cameraSettled(page);
   await page
     .locator(".react-flow__pane")
     .click({ position: { x: 80, y: 300 } });
+  await cameraSettled(page);
   await page.locator(".react-flow__node").first().click();
   await page
     .getByRole("complementary", { name: "Détails en visualisation" })
@@ -1516,4 +1520,21 @@ try {
     sessions.map((s) => s.user.id),
   ]);
   await admin.end();
+}
+
+/** Waits until the canvas camera stops moving (the editor pans with an animation). */
+async function cameraSettled(page) {
+  let previous = null;
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    const current = await page.evaluate(
+      () =>
+        document
+          .querySelector(".react-flow__viewport")
+          ?.getAttribute("style") ?? "",
+    );
+    if (current === previous) return;
+    previous = current;
+    await page.waitForTimeout(150);
+  }
+  throw new Error("The canvas camera did not settle");
 }
