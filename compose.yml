@@ -16,9 +16,7 @@
 # Settings, through the environment or a .env file next to this one:
 #   SCALENGI_ADMIN_EMAIL (default admin@scalengi.localhost), SCALENGI_PORT (default 8080),
 #   SCALENGI_VERSION (default: the release this file comes from).
-# The images are built for Intel/AMD (amd64): Docker Desktop runs them on Apple
-# Silicon too, through emulation. Building from a clone on such a Mac, set
-# SCALENGI_PLATFORM=linux/arm64 for a native build.
+# The images are published for Intel/AMD (amd64) and ARM (arm64, Apple Silicon included).
 # From a clone, `docker compose up -d --build` builds the images from the sources.
 name: scalengi
 x-hardening: &hardening
@@ -88,7 +86,6 @@ services:
   # One-shot: creates or upgrades the Core schema with the migrator role, then exits.
   core-migrate:
     image: ${SCALENGI_IMAGE_REPOSITORY:-ghcr.io/scalengi/scalengi}/core-api:${SCALENGI_VERSION:-1.0.0}
-    platform: ${SCALENGI_PLATFORM:-linux/amd64}
     build:
       context: .
       dockerfile: services/core-api/Dockerfile
@@ -109,7 +106,6 @@ services:
   # One-shot: applies the identity schema with the migrator role, then exits.
   identity-migrate:
     image: ${SCALENGI_IMAGE_REPOSITORY:-ghcr.io/scalengi/scalengi}/identity-api:${SCALENGI_VERSION:-1.0.0}
-    platform: ${SCALENGI_PLATFORM:-linux/amd64}
     build:
       context: .
       dockerfile: services/identity-api/Dockerfile
@@ -127,7 +123,6 @@ services:
     restart: on-failure:10
   core:
     image: ${SCALENGI_IMAGE_REPOSITORY:-ghcr.io/scalengi/scalengi}/core-api:${SCALENGI_VERSION:-1.0.0}
-    platform: ${SCALENGI_PLATFORM:-linux/amd64}
     # The only published port, on loopback.
     ports:
       - 127.0.0.1:${SCALENGI_PORT:-8080}:4000
@@ -168,7 +163,6 @@ services:
     restart: unless-stopped
   identity:
     image: ${SCALENGI_IMAGE_REPOSITORY:-ghcr.io/scalengi/scalengi}/identity-api:${SCALENGI_VERSION:-1.0.0}
-    platform: ${SCALENGI_PLATFORM:-linux/amd64}
     # Never published: only the Core reaches it, on the project network.
     user: "10002:10002"
     networks: [default, database]

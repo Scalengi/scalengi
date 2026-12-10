@@ -37,7 +37,7 @@ The first start takes a few minutes (usually 3 to 5). Then Scalengi opens in a n
 
 ## Install
 
-You need Docker with Compose v2.24 or later. The images are built for Intel and AMD processors; on a Mac with Apple Silicon, Docker Desktop runs them through emulation. In an empty folder:
+You need Docker with Compose v2.24 or later. The images run natively on Intel and AMD processors and on ARM ones, Apple Silicon Macs included. In an empty folder:
 
 ```bash
 curl -fsSLO https://github.com/Scalengi/scalengi/releases/latest/download/compose.yml
