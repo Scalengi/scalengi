@@ -358,12 +358,34 @@ try {
   await expect(
     pane.getByRole("button", { name: "Feedbacks de l’élément", exact: true }),
   ).toHaveCount(0);
+  // The editor may pan to keep the selection beside the panel: wait for the
+  // camera to settle, then compare zoom only (a pan is allowed, a zoom is not).
+  const settledZoom = async () => {
+    const read = () =>
+      page.evaluate(
+        () =>
+          document
+            .querySelector(".modeling-canvas .react-flow__viewport")
+            .getAttribute("style") ?? "",
+      );
+    let previous = "";
+    await expect
+      .poll(
+        async () => {
+          const current = await read();
+          const settled = current === previous;
+          previous = current;
+          return settled;
+        },
+        { intervals: [300] },
+      )
+      .toBe(true);
+    return /scale\(([^)]+)\)/.exec(previous)?.[1];
+  };
+  const zoom57 = await settledZoom();
   await page.evaluate(() => {
     window.__inspector57 = document.querySelector("[data-diagram-inspector]");
     window.__canvas57 = document.querySelector(".modeling-canvas .react-flow");
-    window.__camera57 = document
-      .querySelector(".modeling-canvas .react-flow__viewport")
-      .getAttribute("style");
   });
   const versions = page.getByRole("button", { name: "Versions", exact: true });
   await versions.click();
@@ -416,14 +438,7 @@ try {
       );
     })
     .toBe(true);
-  assert.equal(
-    await page.evaluate(() =>
-      document
-        .querySelector(".modeling-canvas .react-flow__viewport")
-        .getAttribute("style"),
-    ),
-    await page.evaluate(() => window.__camera57),
-  );
+  assert.equal(await settledZoom(), zoom57);
   assert(await pane.evaluate((el) => el.scrollWidth <= el.clientWidth));
   await page.screenshot({
     path: resolve(captures, "versions-panneau.png"),
