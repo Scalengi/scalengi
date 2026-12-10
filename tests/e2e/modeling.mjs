@@ -738,9 +738,12 @@ try {
   // The details come back with the selection, and the editor may pan to keep
   // it beside the panel: click only once the camera is still.
   await cameraSettled(page);
+  // Deselect on a point of the pane that no shape covers: the camera may have
+  // moved, and a click on the selected shape would not change the selection.
   await page
     .locator(".react-flow__pane")
-    .click({ position: { x: 80, y: 300 } });
+    .click({ position: await emptyPanePoint(page) });
+  await expect(page.locator(".react-flow__node.selected")).toHaveCount(0);
   await cameraSettled(page);
   await page.locator(".react-flow__node").first().click();
   await page
@@ -1537,4 +1540,24 @@ async function cameraSettled(page) {
     await page.waitForTimeout(150);
   }
   throw new Error("The canvas camera did not settle");
+}
+
+/** A point of the pane, relative to it, where a click reaches the pane itself. */
+async function emptyPanePoint(page) {
+  const point = await page.evaluate(() => {
+    const pane = document.querySelector(".react-flow__pane");
+    const box = pane.getBoundingClientRect();
+    const free = (x, y) =>
+      [-16, 0, 16].every((dx) =>
+        [-16, 0, 16].every(
+          (dy) => document.elementFromPoint(x + dx, y + dy) === pane,
+        ),
+      );
+    for (let y = box.top + 40; y < box.bottom - 40; y += 20)
+      for (let x = box.left + 40; x < box.right - 40; x += 20)
+        if (free(x, y)) return { x: x - box.left, y: y - box.top };
+    return null;
+  });
+  if (!point) throw new Error("No empty point on the canvas");
+  return point;
 }
