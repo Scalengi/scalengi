@@ -21,6 +21,7 @@ A patch release with the fixes reported after 1.0.0. An existing installation up
 - Back and Forward restore the inventory search.
 - The audit log names withdrawn versions instead of showing a raw code.
 - New index on memberships by account.
+- The runtime images use the Debian glibc update for CVE-2026-136270.
 
 ### Documentation
 
