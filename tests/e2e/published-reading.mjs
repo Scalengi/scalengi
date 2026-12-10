@@ -148,23 +148,8 @@ try {
     })
   ).id;
   await draw(entry, "Préparer la commande");
-  const heads = await request(`/processes/${entry}/versions`);
-  const ctx = await request(`/processes/${entry}/context`);
-  const snapshot = await request(`/processes/${entry}/document`);
-  const version = (
-    await request(`/processes/${entry}/versions`, "POST", {
-      requestId: randomUUID(),
-      responsibilityRevision: heads.responsibilityRevision,
-      linkRevision: heads.linkRevision,
-      processVersion: ctx.process.version,
-      documentRevision: snapshot.revision,
-    })
-  ).id;
-  const detail = await request(`/processes/${entry}/versions/${version}`);
-  await request(`/processes/${entry}/versions/${version}/transitions`, "POST", {
-    action: "publish",
-    stateVersion: detail.version.stateVersion,
-    reason: "",
+  await request(`/processes/${entry}/draft/publish`, "POST", {
+    requestId: randomUUID(),
   });
   await draw(entry, "Contrôle en préparation");
   await rename(entry, { name: "Expédier (refonte)" });

@@ -2,6 +2,14 @@
 
 All notable changes to Scalengi are recorded here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Changes
+
+- **One draft and a published version.** A diagram no longer has saved versions to capture by hand. Its current document is the draft. Without an approval workflow, a manager publishes it. With one, an author submits it, and the last approval publishes exactly the revision that was submitted. The draft stays editable during approval. The Versions panel shows the draft, its approval progress, the reason of the last refusal, and the versions that were in force with their dates. Restoring a version puts it back into the draft and leaves the status alone.
+- **API.** `GET|POST /processes/{id}/versions`, `…/versions/{version}/transitions` and `…/versions/{version}/review` are removed. Their replacements are `GET /processes/{id}/draft`, `POST …/draft/submit|publish|withdraw|decisions` and `GET /processes/{id}/history[/{version}]`. Restore and frozen links move under `/history/{version}`. See ADR 0043.
+- **Upgrade.** Migration 003 keeps the published and superseded versions as the history. Reviews still open in 1.0 are closed, and their diagrams start with a draft in progress.
+
 ## 1.0.1 — 2026-12-10
 
 A patch release with the fixes reported after 1.0.0. An existing installation upgrades as usual: download the new `compose.yml`, then `docker compose pull && docker compose up -d`. The one database migration is applied automatically.

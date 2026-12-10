@@ -116,10 +116,8 @@ try {
   // The waiting version offers « Valider la version » to the validator.
   await page.goto(`${origin}/#modeling/${waiting.id}?mode=edit`);
   await page.getByRole("button", { name: "Versions" }).first().click();
-  await expect(
-    page.getByText("Aucun changement depuis la version 2."),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Consulter" }).first().click();
+  await expect(page.getByText("En validation").first()).toBeVisible();
+  await page.getByRole("button", { name: "Examiner la proposition" }).click();
   await expect(
     page.getByRole("button", { name: "Valider la version" }).first(),
   ).toBeVisible();

@@ -1745,10 +1745,6 @@
       {
        "action": "describe",
        "text": "From detecting a defect to closing the corrective action, with root cause analysis."
-      },
-      {
-       "action": "capture",
-       "text": ""
       }
      ]
     },
@@ -2038,16 +2034,7 @@
        "replies": []
       }
      ],
-     "versions": [
-      {
-       "action": "capture",
-       "text": ""
-      },
-      {
-       "action": "archive",
-       "text": "Replaced by the new purchasing flow with a call for tenders."
-      }
-     ]
+     "versions": []
     },
     {
      "ref": "bpmn/Recruter un opérateur",

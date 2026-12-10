@@ -129,10 +129,9 @@ async function entry(user: IdentitySession, name: string, cat = catalog) {
 async function context(user: IdentitySession, id: string) {
   return (await request(user, `/processes/${id}/context`)).json();
 }
-/** Capturing again needs a change; the record is touched as a person would. */
+/** Submitting or publishing again needs a change; the record is touched as a person would. */
 async function changeIfCaptured(id: string) {
-  const versions = (await request(owner, `/processes/${id}/versions`)).json();
-  if (!versions.versions?.length || versions.versions[0].outdated) return;
+  if ((await request(owner, `/processes/${id}/draft`)).json().changed) return;
   const record = (await context(owner, id)).process;
   const response = await request(
     owner,
@@ -148,44 +147,42 @@ async function changeIfCaptured(id: string) {
   );
   expect(response.statusCode, response.body).toBe(200);
 }
-async function capture(id: string, actor: IdentitySession) {
-  await changeIfCaptured(id);
-  const ctx = await context(actor, id);
-  const snapshot = (await request(actor, `/processes/${id}/document`)).json();
-  const heads = (await request(actor, `/processes/${id}/versions`)).json();
-  const response = await request(actor, `/processes/${id}/versions`, "POST", {
-    requestId: randomUUID(),
-    responsibilityRevision: heads.responsibilityRevision,
-    linkRevision: heads.linkRevision,
-    processVersion: ctx.process.version,
-    documentRevision: snapshot.revision,
-  });
-  expect(response.statusCode, response.body).toBe(200);
-  return response.json().id as string;
-}
-async function transition(
+/** Submit, publish or withdraw the draft. */
+async function act(
   id: string,
-  version: string,
-  action: string,
+  action: "submit" | "publish" | "withdraw",
+  actor: IdentitySession,
+) {
+  if (action !== "withdraw") await changeIfCaptured(id);
+  const draft = (await request(owner, `/processes/${id}/draft`)).json();
+  return request(
+    actor,
+    `/processes/${id}/draft/${action}`,
+    "POST",
+    action === "withdraw"
+      ? { stateVersion: draft.proposal?.stateVersion }
+      : { requestId: randomUUID() },
+  );
+}
+async function proposal(id: string) {
+  return (await request(owner, `/processes/${id}/draft`)).json().proposal
+    .id as string;
+}
+async function decide(
+  id: string,
+  action: "approve" | "reject",
   actor: IdentitySession,
   reason = "",
 ) {
-  const detail = (
-    await request(owner, `/processes/${id}/versions/${version}`)
-  ).json();
-  return request(
-    actor,
-    `/processes/${id}/versions/${version}/transitions`,
-    "POST",
-    {
-      action,
-      stateVersion: detail.version.stateVersion,
-      reason,
-    },
-  );
+  const draft = (await request(owner, `/processes/${id}/draft`)).json();
+  return request(actor, `/processes/${id}/draft/decisions`, "POST", {
+    action,
+    stateVersion: draft.proposal?.stateVersion ?? 1,
+    reason,
+  });
 }
 async function status(id: string, version: string) {
-  return (await request(owner, `/processes/${id}/versions/${version}`)).json()
+  return (await request(owner, `/processes/${id}/history/${version}`)).json()
     .version.status as string;
 }
 async function update(
@@ -297,9 +294,8 @@ it("Créer works on one's own entries, Modifier on all, Gérer publishes", async
     200,
   );
   // Créer does not publish one's own entry.
-  const copy = await capture(own, author);
-  expect((await transition(own, copy, "publish", author)).statusCode).toBe(403);
-  expect((await transition(own, copy, "publish", owner)).statusCode).toBe(200);
+  expect((await act(own, "publish", author)).statusCode).toBe(403);
+  expect((await act(own, "publish", owner)).statusCode).toBe(200);
   // Someone else's entry: Créer reads it, Modifier edits it, only Gérer archives it.
   const theirs = await entry(owner, "Libérer les lots");
   // Someone else's Brouillon entry stays hidden from Créer.
@@ -331,8 +327,9 @@ it("Créer works on one's own entries, Modifier on all, Gérer publishes", async
 it("separation of duties, any role decides, the last approval publishes", async () => {
   const id = await entry(author, "Étalonner");
   // Off by default: no submission.
-  const off = await transition(id, await capture(id, author), "submit", author);
+  const off = await act(id, "submit", author);
   expect(off.statusCode).toBe(409);
+  expect(off.json().error).toBe("VALIDATION_DISABLED");
   expect(
     (
       await saveCircuit(catalog, {
@@ -353,28 +350,24 @@ it("separation of duties, any role decides, the last approval publishes", async 
   const circuit = (await request(author, `/processes/${id}/validation`)).json();
   expect(circuit).toMatchObject({ enabled: true, source: "catalog" });
   expect(circuit.unavailable).toEqual([]);
-  const version = await capture(id, author);
-  expect((await transition(id, version, "submit", author)).statusCode).toBe(
-    200,
-  );
+  expect((await act(id, "submit", author)).statusCode).toBe(200);
+  const version = await proposal(id);
   expect((await context(owner, id)).process.status).toBe("review");
   // A validator with the Lecteur role decides.
-  const first = await transition(id, version, "approve", validator);
+  const first = await decide(id, "approve", validator);
   expect(first.statusCode, first.body).toBe(200);
   // The author does not validate their own version.
-  const self = await transition(id, version, "approve", author);
+  const self = await decide(id, "approve", author);
   expect(self.statusCode).toBe(403);
   expect(self.json().error).toBe("REVIEW_AUTHOR_CANNOT_VALIDATE");
-  expect((await transition(id, version, "approve", second)).statusCode).toBe(
-    200,
-  );
+  expect((await decide(id, "approve", second)).statusCode).toBe(200);
   expect(await status(id, version)).toBe("published");
   const events = (
-    await request(owner, `/processes/${id}/versions/${version}`)
+    await request(owner, `/processes/${id}/history/${version}`)
   ).json().events as { action: string; reason: string }[];
   expect(events.at(-1)).toMatchObject({
     action: "publish",
-    reason: "Publication automatique après le dernier accord",
+    reason: "Published automatically after the last approval",
   });
   expect((await context(owner, id)).process.status).toBe("active");
   // With a circuit the status is derived; only Gérer archives.
@@ -394,27 +387,20 @@ it("separation of duties, any role decides, the last approval publishes", async 
       })
     ).statusCode,
   ).toBe(200);
-  const next = await capture(id, author);
-  expect((await transition(id, next, "submit", author)).statusCode).toBe(200);
-  expect((await transition(id, next, "approve", second)).statusCode).toBe(200);
-  const twice = await transition(id, next, "approve", second);
+  expect((await act(id, "submit", author)).statusCode).toBe(200);
+  expect((await decide(id, "approve", second)).statusCode).toBe(200);
+  const twice = await decide(id, "approve", second);
   expect(twice.statusCode).toBe(403);
   expect(twice.json().error).toBe("REVIEW_STAGE_ALREADY_DECIDED");
-  // One version in review at a time; a new submission replaces it.
-  const latest = await capture(id, author);
-  expect((await transition(id, latest, "submit", author)).statusCode).toBe(200);
-  expect(await status(id, next)).toBe("draft");
-  const replaced = (
-    await request(owner, `/processes/${id}/versions/${next}`)
-  ).json().events as { action: string; reason: string }[];
-  expect(replaced.at(-1)?.action).toBe("supersede");
-  // Gérer still republishes an earlier version.
-  expect(
-    (await transition(id, version, "archive", owner, "Retrait")).statusCode,
-  ).toBe(200);
-  expect((await transition(id, version, "publish", owner)).statusCode).toBe(
-    200,
-  );
+  // One proposal at a time: its author withdraws it before submitting again.
+  const again = await act(id, "submit", author);
+  expect(again.statusCode).toBe(409);
+  expect(again.json().error).toBe("DRAFT_IN_APPROVAL");
+  expect((await act(id, "withdraw", author)).statusCode).toBe(200);
+  expect((await act(id, "submit", author)).statusCode).toBe(200);
+  expect((await act(id, "withdraw", owner)).statusCode).toBe(200);
+  // The version in force stays the one the last approval published.
+  expect(await status(id, version)).toBe("published");
   expect(await saveCircuit(catalog, { enabled: false })).toMatchObject({
     statusCode: 200,
   });
@@ -439,8 +425,7 @@ it("a step nobody can decide blocks the submission, a backup unblocks it", async
   expect(
     (await request(owner, `/processes/${id}/validation`)).json().unavailable,
   ).toEqual([{ stage: 0, ...subject(absent) }]);
-  const version = await capture(id, owner);
-  const blocked = await transition(id, version, "submit", owner);
+  const blocked = await act(id, "submit", owner);
   expect(blocked.statusCode).toBe(409);
   expect(blocked.json().error).toBe("VALIDATOR_UNAVAILABLE");
   expect(
@@ -456,18 +441,17 @@ it("a step nobody can decide blocks the submission, a backup unblocks it", async
       })
     ).statusCode,
   ).toBe(200);
-  expect((await transition(id, version, "submit", owner)).statusCode).toBe(200);
-  expect((await transition(id, version, "approve", second)).statusCode).toBe(
-    200,
-  );
+  expect((await act(id, "submit", owner)).statusCode).toBe(200);
+  const version = await proposal(id);
+  expect((await decide(id, "approve", second)).statusCode).toBe(200);
   expect(await status(id, version)).toBe("published");
   await request(owner, `/members/${absent.user.id}/active`, "PUT", {
     active: true,
   });
   // With the designated validator back, the backup no longer decides.
-  const next = await capture(id, owner);
-  expect((await transition(id, next, "submit", owner)).statusCode).toBe(200);
-  expect((await transition(id, next, "approve", second)).statusCode).toBe(403);
+  expect((await act(id, "submit", owner)).statusCode).toBe(200);
+  expect((await decide(id, "approve", second)).statusCode).toBe(403);
+  expect((await act(id, "withdraw", owner)).statusCode).toBe(200);
   expect(await saveCircuit(catalog, { enabled: false })).toMatchObject({
     statusCode: 200,
   });

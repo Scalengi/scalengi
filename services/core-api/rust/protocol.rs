@@ -377,6 +377,18 @@ pub fn string<'a>(v: &'a Value, key: &str) -> Result<&'a str> {
 // Public Zod contracts apply defaults while parsing output (e.g. legacy themeColor).
 // Apply the same declared defaults recursively; unknown fields are still rejected.
 fn defaults(value: &mut Value, schema: &Value) {
+    // A nullable object (`anyOf: [object, null]`) takes the defaults of its object branch.
+    if let Some(branches) = schema["anyOf"].as_array() {
+        let kind = match value {
+            Value::Object(_) => "object",
+            Value::Array(_) => "array",
+            _ => return,
+        };
+        if let Some(branch) = branches.iter().find(|branch| branch["type"] == kind) {
+            defaults(value, branch);
+        }
+        return;
+    }
     if let (Some(object), Some(properties)) =
         (value.as_object_mut(), schema["properties"].as_object())
     {

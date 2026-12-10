@@ -400,8 +400,9 @@ try {
         window.__canvas57,
     ),
   );
+  await pane.getByRole("button", { name: "Publier", exact: true }).click();
   await pane
-    .getByRole("button", { name: "Enregistrer une version", exact: true })
+    .getByRole("button", { name: "Consulter la version 1", exact: true })
     .click();
   await expect(
     pane.getByRole("heading", { name: /Version 1 ·/ }),
@@ -464,7 +465,10 @@ try {
     .getByRole("button", { name: "Consulter la version 1", exact: true })
     .click();
   await pane
-    .getByRole("button", { name: "Restaurer cette version", exact: true })
+    .getByRole("button", {
+      name: "Restaurer cette version dans le brouillon",
+      exact: true,
+    })
     .click();
   await pane
     .getByLabel("Motif de la restauration", { exact: true })
@@ -480,7 +484,8 @@ try {
         ).label,
     )
     .toBe("Activité");
-  assert.equal((await request(`/processes/${process}/versions`)).total, 2);
+  // The restore keeps an internal backup; the history lists the versions in force.
+  assert.equal((await request(`/processes/${process}/history`)).total, 1);
   const readContext = await browser.newContext({
     viewport: { width: 1440, height: 900 },
     reducedMotion: "reduce",
@@ -490,10 +495,9 @@ try {
   ]);
   const reader = await readContext.newPage();
   await reader.goto(origin + `/#modeling/${process}?mode=edit`);
-  // A reader reads only what is published: this draft, versions included, stays closed.
-  await expect(reader.getByRole("alert")).toContainText(
-    "Ce contenu ne vous est pas accessible.",
-  );
+  // A reader reads the version in force, never the draft or the versions panel.
+  await reader.locator(".react-flow__node").first().waitFor();
+  await expect(reader.getByRole("alert")).toHaveCount(0);
   await expect(
     reader.getByRole("button", { name: "Versions", exact: true }),
   ).toHaveCount(0);

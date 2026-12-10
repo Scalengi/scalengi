@@ -218,15 +218,11 @@ try {
   await expect(summary).toContainText(
     "L’auteur d’une version ne la valide pas.",
   );
-  await authorPage
-    .getByRole("button", { name: "Enregistrer une version", exact: true })
-    .click();
-  await authorPage.getByRole("heading", { name: /Version 1 ·/ }).waitFor();
   await expect(
     authorPage.getByRole("button", { name: "Publier", exact: true }),
   ).toHaveCount(0);
   await authorPage
-    .getByRole("button", { name: "Soumettre en révision", exact: true })
+    .getByRole("button", { name: "Soumettre à validation", exact: true })
     .click();
   await authorPage
     .getByText("Qualité · En attente d’un accord", { exact: false })
@@ -252,7 +248,7 @@ try {
     .getByRole("button", { name: "Versions", exact: true })
     .click();
   await validatorPage
-    .getByRole("button", { name: "Consulter la version 1", exact: true })
+    .getByRole("button", { name: "Examiner la proposition", exact: true })
     .click();
   await validatorPage
     .getByRole("button", { name: "Valider la version", exact: true })
@@ -261,7 +257,7 @@ try {
     .getByText("Votre décision est enregistrée.", { exact: true })
     .waitFor();
   await shot(validatorPage, "validation-lecteur");
-  const versions = await request(`/processes/${entry}/versions`);
+  const versions = await request(`/processes/${entry}/history`);
   assert.equal(versions.versions[0].status, "published");
   assert.equal(
     (await request(`/processes/${entry}/context`)).process.status,

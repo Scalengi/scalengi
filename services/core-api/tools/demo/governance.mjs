@@ -186,12 +186,11 @@ export const attributeGroups = {
 /**
  * Version history of a few diagrams, played in order once every diagram, RACI and link
  * exists. Steps:
- * - ["publish"]: capture a version, then submit, approve and publish it (no circuit:
- *   the demo leaves validation off, its default);
- * - ["capture"]: capture a version and leave it as a draft;
- * - ["archive", reason]: archive the latest version;
- * - ["describe", text]: change the entry description, so the next version differs.
- * Publishing a version archives the one published before it.
+ * - ["publish"]: publish the draft (no circuit: the demo leaves validation off, its
+ *   default);
+ * - ["describe", text]: change the entry description, so the draft differs from the
+ *   version in force.
+ * Publishing supersedes the version published before it.
  */
 export const versions = {
   "bpmn/Traiter une commande client": [
@@ -217,19 +216,8 @@ export const versions = {
         "De la detección de un defecto al cierre de la acción correctiva, con análisis de causas.",
       ),
     ],
-    ["capture"],
   ],
-  "bpmn/Acheter des matières premières": [
-    ["capture"],
-    [
-      "archive",
-      T(
-        "Remplacée par le nouveau circuit d’achat avec appel d’offres.",
-        "Replaced by the new purchasing flow with a call for tenders.",
-        "Sustituida por el nuevo circuito de compra con licitación.",
-      ),
-    ],
-  ],
+  "bpmn/Acheter des matières premières": [],
   "procedures/Consigner une machine": [["publish"]],
 };
 

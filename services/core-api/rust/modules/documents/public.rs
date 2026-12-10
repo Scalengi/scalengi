@@ -7,7 +7,7 @@ pub(crate) use super::repository::{
 };
 pub(crate) use super::reviews::{
     catalog_config as catalog_validation, config as validation_config, enabled as circuit_enabled,
-    progress as review_progress, reads_history, save_catalog_config as save_catalog_validation,
+    reads_history, save_catalog_config as save_catalog_validation,
 };
 pub(crate) use super::shares::{
     create as create_public_share, list as public_shares, public_read,
@@ -34,7 +34,7 @@ pub(crate) use super::responsibilities::{
 pub(crate) use super::restores::restoration_receipt;
 pub(crate) use super::restores::{restore_preview, restore_version};
 pub(crate) use super::versions::{
-    capture_backup, capture_version, transition_version, version, versions,
+    capture_backup, demo_submit, draft, draft_action, history, version,
 };
 
 #[cfg(feature = "feedback")]

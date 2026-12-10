@@ -17,10 +17,7 @@ import {
   processVersionSchema,
   responsibilityMatrixSchema,
 } from "@scalengi/contracts";
-import type {
-  IdentitySession,
-  ProcessVersionAction,
-} from "@scalengi/contracts";
+import type { IdentitySession } from "@scalengi/contracts";
 import { FixtureIdentityError } from "../support/identity.js";
 const registry = createRegistryFromLibraries(bundledLibraries);
 const url = process.env["TEST_DATABASE_URL"],
@@ -249,55 +246,28 @@ afterAll(async () => {
   await admin.end();
 });
 
-async function captureVersion(
-  id: string,
-  actor = owner,
-  requestId = randomUUID(),
-) {
-  const context = (await request(actor, `/processes/${id}/context`)).json();
-  const snapshot = (await request(actor, `/processes/${id}/document`)).json();
-  const input = {
-    requestId,
-    processVersion: context.process.version,
-    documentRevision: snapshot.revision,
-    responsibilityRevision: (
-      await request(actor, `/processes/${id}/versions`)
-    ).json().responsibilityRevision,
-  };
+/** Freezes the draft: submitted with a circuit, published without one. */
+async function captureVersion(id: string, actor = owner) {
+  const draft = (await request(actor, `/processes/${id}/draft`)).json();
   const response = await request(
     actor,
-    `/processes/${id}/versions`,
+    `/processes/${id}/draft/${draft.circuit ? "submit" : "publish"}`,
     "POST",
-    input,
+    { requestId: randomUUID() },
   );
   expect(response.statusCode, response.body).toBe(200);
-  return { id: response.json().id as string, input };
+  const after = (await request(actor, `/processes/${id}/draft`)).json();
+  return {
+    id: (draft.circuit ? after.proposal.id : after.published.id) as string,
+  };
 }
 async function readVersion(id: string, versionId: string, actor = owner) {
   const response = await request(
     actor,
-    `/processes/${id}/versions/${versionId}`,
+    `/processes/${id}/history/${versionId}`,
   );
   expect(response.statusCode, response.body).toBe(200);
   return processVersionSchema.parse(response.json());
-}
-async function transitionVersion(
-  id: string,
-  versionId: string,
-  action: ProcessVersionAction,
-  actor = owner,
-  reason = "",
-  stateVersion?: number,
-) {
-  const state =
-    stateVersion ??
-    (await readVersion(id, versionId, actor)).version.stateVersion;
-  return request(
-    actor,
-    `/processes/${id}/versions/${versionId}/transitions`,
-    "POST",
-    { action, stateVersion: state, reason },
-  );
 }
 async function objectFixture(catalogId = catalog) {
   const process = await createProcessFixture(owner, catalogId);
@@ -498,8 +468,8 @@ it("captures immutable responsibilities and blocks review after assignment edits
   ).toBe(200);
   expect((await readVersion(process, capture.id)).version.outdated).toBe(true);
   expect(
-    (await transitionVersion(process, capture.id, "submit")).json().error,
-  ).toBe("VERSION_OUTDATED");
+    (await request(owner, `/processes/${process}/draft`)).json().changed,
+  ).toBe(true);
   expect(
     (await readVersion(process, capture.id)).responsibilities[0]!.label,
   ).toBe("modeler");

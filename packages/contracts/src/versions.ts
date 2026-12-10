@@ -6,6 +6,7 @@ import { z } from "zod";
 import { responsibilitySnapshotSchema } from "./responsibilities.js";
 import { idSchema, processInputSchema } from "./workspace.js";
 import { modelingSnapshotSchema } from "./modeling.js";
+import { reviewProgressSchema } from "./process-paths.js";
 
 export const processVersionStatusSchema = z.enum([
   "draft",
@@ -14,32 +15,22 @@ export const processVersionStatusSchema = z.enum([
   "published",
   "archived",
 ]);
-export const processVersionActionSchema = z.enum([
-  "submit",
-  "approve",
-  "reject",
-  "publish",
-  "archive",
-  /** Gérer takes a version out of review, back to draft. */
-  "withdraw",
-]);
 const revision = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
-export const processVersionCaptureInputSchema = z.strictObject({
-  requestId: idSchema,
-  processVersion: z.number().int().positive(),
-  linkRevision: revision.default(0),
-  documentRevision: revision,
-  responsibilityRevision: revision.default(0),
+/** Submit, publish or withdraw the draft (ADR 0043). */
+export const processDraftInputSchema = z.strictObject({
+  requestId: idSchema.optional(),
+  /** The state of the proposal in approval, to withdraw it. */
+  stateVersion: z.number().int().min(1).max(199).optional(),
+  reason: z.string().trim().max(2000).default(""),
 });
-export const processVersionTransitionInputSchema = z
+/** A validator's decision on the proposal in approval. */
+export const processDraftDecisionInputSchema = z
   .strictObject({
-    action: processVersionActionSchema,
+    action: z.enum(["approve", "reject"]),
     stateVersion: z.number().int().min(1).max(199),
     reason: z.string().trim().max(2000).default(""),
   })
-  .refine(
-    (v) => !["reject", "archive"].includes(v.action) || v.reason.length > 0,
-  );
+  .refine((v) => v.action !== "reject" || v.reason.length > 0);
 export const processVersionSummarySchema = z.strictObject({
   id: idSchema,
   number: z.number().int().min(1).max(1000),
@@ -53,21 +44,54 @@ export const processVersionSummarySchema = z.strictObject({
   createdBy: idSchema,
   createdAt: z.string(),
   updatedAt: z.string(),
-  outdated: z.boolean(),
+  /** In force from, and until; a copy never in force has neither. */
+  publishedAt: z.string().nullable().default(null),
+  supersededAt: z.string().nullable().default(null),
+  outdated: z.boolean().default(false),
 });
-export const processVersionsSchema = z.strictObject({
-  versions: z.array(processVersionSummarySchema).max(50),
+/** The versions that were in force, newest first. */
+export const processHistorySchema = z.strictObject({
+  versions: z
+    .array(
+      processVersionSummarySchema.extend({
+        publishedBy: idSchema.nullable().default(null),
+        publishedByName: z.string().nullable().default(null),
+      }),
+    )
+    .max(50),
   total: z.number().int().min(0).max(1000),
   page: z.number().int().min(1),
   limit: z.number().int().min(1).max(50),
+});
+/** The draft of a diagram, for its authors and the validators of its proposal. */
+export const processDraftSchema = z.strictObject({
+  state: z.enum(["in_progress", "in_approval"]),
+  circuit: z.boolean(),
   editable: z.boolean(),
   manageable: z.boolean(),
+  /** Whether the draft differs from the version in force (always before a first one). */
+  changed: z.boolean(),
+  proposal: processVersionSummarySchema.nullable(),
+  progress: reviewProgressSchema.nullable(),
+  refusal: z
+    .strictObject({
+      reason: z.string().max(2000),
+      actorId: idSchema,
+      actorName: z.string().nullable(),
+      createdAt: z.string(),
+    })
+    .nullable(),
+  published: processVersionSummarySchema.nullable(),
+  canSubmit: z.boolean(),
+  canPublish: z.boolean(),
+  canWithdraw: z.boolean(),
   processVersion: z.number().int().positive(),
   documentRevision: revision,
   responsibilityRevision: revision.default(0),
   linkRevision: revision.default(0),
-  publishedVersionId: idSchema.nullable(),
 });
+export type ProcessDraft = z.infer<typeof processDraftSchema>;
+export type ProcessHistory = z.infer<typeof processHistorySchema>;
 export const processVersionMetadataSchema = processInputSchema.extend({
   version: z.number().int().positive(),
   catalogId: idSchema,
@@ -112,7 +136,6 @@ export const processVersionSchema = z.strictObject({
 });
 export type ProcessVersionSummary = z.infer<typeof processVersionSummarySchema>;
 export type ProcessVersion = z.infer<typeof processVersionSchema>;
-export type ProcessVersionAction = z.infer<typeof processVersionActionSchema>;
 
 const restoreHeads = {
   documentRevision: revision,

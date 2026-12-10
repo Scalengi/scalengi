@@ -1745,10 +1745,6 @@
       {
        "action": "describe",
        "text": "De la detección de un defecto al cierre de la acción correctiva, con análisis de causas."
-      },
-      {
-       "action": "capture",
-       "text": ""
       }
      ]
     },
@@ -2038,16 +2034,7 @@
        "replies": []
       }
      ],
-     "versions": [
-      {
-       "action": "capture",
-       "text": ""
-      },
-      {
-       "action": "archive",
-       "text": "Sustituida por el nuevo circuito de compra con licitación."
-      }
-     ]
+     "versions": []
     },
     {
      "ref": "bpmn/Recruter un opérateur",

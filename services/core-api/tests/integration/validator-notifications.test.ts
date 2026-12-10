@@ -130,34 +130,37 @@ async function draw(id: string, label: string) {
   });
   return after.nodes.at(-1)!.id;
 }
-async function capture(id: string) {
-  const ctx = await ok(owner, `/processes/${id}/context`);
-  const snapshot = await ok(owner, `/processes/${id}/document`);
-  const heads = await ok(owner, `/processes/${id}/versions`);
-  return (
-    await ok(owner, `/processes/${id}/versions`, "POST", {
+/** Submits the draft to the circuit and returns the proposal. */
+async function submit(id: string) {
+  const response = await request(
+    owner,
+    `/processes/${id}/draft/submit`,
+    "POST",
+    {
       requestId: randomUUID(),
-      responsibilityRevision: heads.responsibilityRevision,
-      linkRevision: heads.linkRevision,
-      processVersion: ctx.process.version,
-      documentRevision: snapshot.revision,
-    })
-  ).id as string;
+    },
+  );
+  expect(response.statusCode, response.body).toBe(200);
+  return (await ok(owner, `/processes/${id}/draft`)).proposal.id as string;
 }
-async function transition(
+async function decide(
   id: string,
-  version: string,
-  action: string,
+  action: "approve" | "reject",
   actor = owner,
   reason = "",
 ) {
-  const detail = await ok(owner, `/processes/${id}/versions/${version}`);
-  return request(
-    actor,
-    `/processes/${id}/versions/${version}/transitions`,
-    "POST",
-    { action, stateVersion: detail.version.stateVersion, reason },
-  );
+  const draft = await ok(owner, `/processes/${id}/draft`);
+  return request(actor, `/processes/${id}/draft/decisions`, "POST", {
+    action,
+    stateVersion: draft.proposal?.stateVersion ?? 1,
+    reason,
+  });
+}
+async function withdraw(id: string, actor = owner) {
+  const draft = await ok(owner, `/processes/${id}/draft`);
+  return request(actor, `/processes/${id}/draft/withdraw`, "POST", {
+    stateVersion: draft.proposal?.stateVersion,
+  });
 }
 type Notice = {
   id: string;
@@ -241,23 +244,8 @@ afterAll(async () => {
 it("each step tells its validators, the author hears the outcome", async () => {
   const id = await entry("Expédier");
   await draw(id, "Préparer");
-  const version = await capture(id);
-  // The same work again is not a new version.
-  const ctx = await ok(owner, `/processes/${id}/context`);
-  const snapshot = await ok(owner, `/processes/${id}/document`);
-  const heads = await ok(owner, `/processes/${id}/versions`);
-  const same = await request(owner, `/processes/${id}/versions`, "POST", {
-    requestId: randomUUID(),
-    responsibilityRevision: heads.responsibilityRevision,
-    linkRevision: heads.linkRevision,
-    processVersion: ctx.process.version,
-    documentRevision: snapshot.revision,
-  });
-  expect(same.statusCode).toBe(409);
-  expect(same.json().error).toBe("VERSION_UNCHANGED");
-
   // Submission: the first validator is told, nobody else.
-  expect((await transition(id, version, "submit")).statusCode).toBe(200);
+  const version = await submit(id);
   const told = await reviews(first);
   expect(told).toHaveLength(1);
   expect(told[0]).toMatchObject({
@@ -292,15 +280,13 @@ it("each step tells its validators, the author hears the outcome", async () => {
   expect((await ok(second, "/processes?pending=true")).total).toBe(0);
 
   // First step agreed: the second validator is told; the step is recorded.
-  expect((await transition(id, version, "approve", first)).statusCode).toBe(
-    200,
-  );
+  expect((await decide(id, "approve", first)).statusCode).toBe(200);
   expect((await ok(first, "/overview")).pendingCount).toBe(0);
   expect((await ok(second, "/overview")).pendingCount).toBe(1);
   expect(await reviews(second)).toMatchObject([
     { kind: "review.requested", data: { stage: 2, step: "Direction" } },
   ]);
-  const detail = await ok(owner, `/processes/${id}/versions/${version}`);
+  const detail = await ok(owner, `/processes/${id}/history/${version}`);
   const approval = detail.events.find(
     (e: { action: string }) => e.action === "approve",
   );
@@ -309,10 +295,7 @@ it("each step tells its validators, the author hears the outcome", async () => {
     stage: 0,
     actorName: "C2c first",
   });
-  const progress = await ok(
-    owner,
-    `/processes/${id}/versions/${version}/review`,
-  );
+  const progress = (await ok(owner, `/processes/${id}/draft`)).progress;
   expect(progress.names[second.user.id]).toBe("C2c second");
   expect(progress.names[first.user.id]).toBe("C2c first");
   const audit = await admin.query(
@@ -325,8 +308,7 @@ it("each step tells its validators, the author hears the outcome", async () => {
 
   // Rejection: the author is told why.
   expect(
-    (await transition(id, version, "reject", second, "Manque une étape"))
-      .statusCode,
+    (await decide(id, "reject", second, "Manque une étape")).statusCode,
   ).toBe(200);
   expect(await reviews(owner)).toMatchObject([
     {
@@ -335,19 +317,16 @@ it("each step tells its validators, the author hears the outcome", async () => {
     },
   ]);
 
-  // Submitted again (a new round), the first validator is told again.
-  expect((await transition(id, version, "submit")).statusCode).toBe(200);
+  // Submitted again (a new proposal), the first validator is told again.
+  const again = await submit(id);
+  expect(again).not.toBe(version);
   expect(
     (await reviews(first)).filter((n) => n.kind === "review.requested"),
   ).toHaveLength(2);
-  expect((await transition(id, version, "approve", first)).statusCode).toBe(
-    200,
-  );
-  expect((await transition(id, version, "approve", second)).statusCode).toBe(
-    200,
-  );
+  expect((await decide(id, "approve", first)).statusCode).toBe(200);
+  expect((await decide(id, "approve", second)).statusCode).toBe(200);
   // The last approval publishes, and the author hears it.
-  const published = await ok(owner, `/processes/${id}/versions/${version}`);
+  const published = await ok(owner, `/processes/${id}/history/${again}`);
   expect(published.version.status).toBe("published");
   expect((await reviews(owner)).map((n) => n.kind)).toEqual([
     "review.published",
@@ -359,48 +338,39 @@ it("each step tells its validators, the author hears the outcome", async () => {
   expect(last.at(-1)).toMatchObject({ toStatus: "approved", stage: 1 });
 });
 
-it("Gérer withdraws a version from review and republishes an archived one", async () => {
+it("authors and Gérer withdraw a proposal, a validator cannot", async () => {
   const id = await entry("Facturer");
   await draw(id, "Émettre");
-  const version = await capture(id);
-  expect((await transition(id, version, "submit")).statusCode).toBe(200);
-  expect((await transition(id, version, "withdraw")).statusCode).toBe(200);
-  const detail = await ok(owner, `/processes/${id}/versions/${version}`);
-  expect(detail.version.status).toBe("draft");
-  expect(detail.events.at(-1)).toMatchObject({
+  const version = await submit(id);
+  expect((await withdraw(id)).statusCode).toBe(200);
+  const draft = await ok(owner, `/processes/${id}/draft`);
+  expect(draft.state).toBe("in_progress");
+  expect(draft.proposal).toBeNull();
+  // A withdrawn proposal was never in force: it is not in the history.
+  expect(
+    (await request(owner, `/processes/${id}/history/${version}`)).statusCode,
+  ).toBe(404);
+  const event = await admin.query(
+    "SELECT action, from_status, to_status FROM process_version_events WHERE org_id=$1 AND version_id=$2 ORDER BY sequence DESC LIMIT 1",
+    [organization, version],
+  );
+  expect(event.rows[0]).toEqual({
     action: "withdraw",
-    fromStatus: "review",
-    toStatus: "draft",
+    from_status: "review",
+    to_status: "draft",
   });
   // A validator cannot withdraw.
-  expect((await transition(id, version, "submit")).statusCode).toBe(200);
-  expect((await transition(id, version, "withdraw", first)).statusCode).toBe(
-    403,
-  );
-  expect((await transition(id, version, "approve", first)).statusCode).toBe(
-    200,
-  );
-  expect((await transition(id, version, "approve", second)).statusCode).toBe(
-    200,
-  );
-  // Archived, the entry has no published version; republishing brings it back.
-  expect(
-    (await transition(id, version, "archive", owner, "Revue annuelle"))
-      .statusCode,
-  ).toBe(200);
-  expect(
-    (await ok(owner, `/processes/${id}/versions`)).publishedVersionId,
-  ).toBeNull();
-  expect((await transition(id, version, "publish")).statusCode).toBe(200);
-  expect(
-    (await ok(owner, `/processes/${id}/versions`)).publishedVersionId,
-  ).toBe(version);
+  const next = await submit(id);
+  expect((await withdraw(id, first)).statusCode).toBe(403);
+  expect((await decide(id, "approve", first)).statusCode).toBe(200);
+  expect((await decide(id, "approve", second)).statusCode).toBe(200);
+  expect((await ok(owner, `/processes/${id}/draft`)).published.id).toBe(next);
 });
 
 it("saved versions keep the entry; restoring an identical copy changes nothing", async () => {
   const id = await entry("Livrer");
   await draw(id, "Charger");
-  const version = await capture(id);
+  const version = await submit(id);
   const context = await ok(owner, `/processes/${id}/context`);
   expect(context).toMatchObject({
     deletable: false,
@@ -423,7 +393,7 @@ it("saved versions keep the entry; restoring an identical copy changes nothing",
   });
   const preview = await ok(
     owner,
-    `/processes/${id}/versions/${version}/restore-preview`,
+    `/processes/${id}/history/${version}/restore-preview`,
   );
   expect(preview.changes).toEqual({
     added: 0,

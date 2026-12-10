@@ -204,11 +204,11 @@ try {
     animations: "disabled",
   });
   await page.getByRole("button", { name: "Versions", exact: true }).click();
+  await page.getByRole("button", { name: "Publier", exact: true }).click();
   await page
-    .getByRole("button", { name: "Enregistrer une version", exact: true })
-    .click();
-  await page.getByRole("heading", { name: /Version 1 ·/ }).waitFor();
-  const version = (await request(`/processes/${processId}/versions`))
+    .getByRole("button", { name: "Consulter la version 1", exact: true })
+    .waitFor();
+  const version = (await request(`/processes/${processId}/history`))
     .versions[0];
   await page.keyboard.press("Escape");
   await page
@@ -333,7 +333,10 @@ try {
     .getByRole("button", { name: "Consulter la version 1", exact: true })
     .click();
   await page
-    .getByRole("button", { name: "Restaurer cette version", exact: true })
+    .getByRole("button", {
+      name: "Restaurer cette version dans le brouillon",
+      exact: true,
+    })
     .click();
   await page
     .getByRole("region", { name: "Aperçu de restauration", exact: true })
@@ -363,16 +366,13 @@ try {
   );
   const restored = await request(`/processes/${processId}/document`);
   assert.deepEqual(restored.document, document);
-  const versions = await request(`/processes/${processId}/versions`);
-  assert.equal(versions.total, 2);
-  const backup = await request(
-    `/processes/${processId}/versions/${versions.versions.find((v) => v.id !== version.id).id}`,
-  );
-  assert.equal(backup.snapshot.document.nodes[0].label, "Modifié P1");
-  const copy = await request(`/processes/${processId}/versions/${version.id}`);
+  // The backup kept by the restore is internal: the history lists the versions in force.
+  const versions = await request(`/processes/${processId}/history`);
+  assert.equal(versions.total, 1);
+  const copy = await request(`/processes/${processId}/history/${version.id}`);
   assert.equal(copy.snapshot.document.nodes[0].label, "Début P1");
   const frozen = await request(
-    `/processes/${processId}/versions/${version.id}/elements/${a}/links`,
+    `/processes/${processId}/history/${version.id}/elements/${a}/links`,
   );
   assert.equal(frozen.links[0].targetId, target);
   assert.equal(frozen.editable, false);

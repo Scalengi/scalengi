@@ -7432,104 +7432,6 @@
       "required": ["revision", "enabled", "steps"],
       "additionalProperties": false
     },
-    "reviewProgress": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "properties": {
-        "round": { "type": "integer", "minimum": 0, "maximum": 200 },
-        "stage": { "type": "integer", "minimum": 0, "maximum": 16 },
-        "steps": {
-          "maxItems": 16,
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "name": { "type": "string", "minLength": 1, "maxLength": 120 },
-              "validators": {
-                "minItems": 1,
-                "maxItems": 32,
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "subjectType": {
-                      "type": "string",
-                      "enum": ["user", "role"]
-                    },
-                    "subjectId": {
-                      "type": "string",
-                      "format": "uuid",
-                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                    }
-                  },
-                  "required": ["subjectType", "subjectId"],
-                  "additionalProperties": false
-                }
-              },
-              "backups": {
-                "default": [],
-                "maxItems": 32,
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "subjectType": {
-                      "type": "string",
-                      "enum": ["user", "role"]
-                    },
-                    "subjectId": {
-                      "type": "string",
-                      "format": "uuid",
-                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                    }
-                  },
-                  "required": ["subjectType", "subjectId"],
-                  "additionalProperties": false
-                }
-              }
-            },
-            "required": ["name", "validators", "backups"],
-            "additionalProperties": false
-          }
-        },
-        "canDecide": { "type": "boolean" },
-        "decisions": {
-          "maxItems": 16,
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "stage": { "type": "integer", "minimum": 0, "maximum": 15 },
-              "actorId": {
-                "type": "string",
-                "format": "uuid",
-                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-              },
-              "action": { "type": "string", "enum": ["approve", "reject"] },
-              "reason": { "type": "string", "maxLength": 2000 },
-              "createdAt": { "type": "string" }
-            },
-            "required": ["stage", "actorId", "action", "reason", "createdAt"],
-            "additionalProperties": false
-          }
-        },
-        "names": {
-          "default": {},
-          "type": "object",
-          "propertyNames": { "type": "string" },
-          "additionalProperties": { "type": "string" }
-        }
-      },
-      "required": [
-        "round",
-        "stage",
-        "steps",
-        "canDecide",
-        "decisions",
-        "names"
-      ],
-      "additionalProperties": false
-    },
     "publicShares": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -8519,7 +8421,7 @@
       "required": ["revision", "assignments"],
       "additionalProperties": false
     },
-    "processVersionCaptureInput": {
+    "processDraftInput": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
       "properties": {
@@ -8528,15 +8430,340 @@
           "format": "uuid",
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
         },
+        "stateVersion": { "type": "integer", "minimum": 1, "maximum": 199 },
+        "reason": { "default": "", "type": "string", "maxLength": 2000 }
+      },
+      "additionalProperties": false
+    },
+    "processDraftDecisionInput": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "action": { "type": "string", "enum": ["approve", "reject"] },
+        "stateVersion": { "type": "integer", "minimum": 1, "maximum": 199 },
+        "reason": { "default": "", "type": "string", "maxLength": 2000 }
+      },
+      "required": ["action", "stateVersion"],
+      "additionalProperties": false
+    },
+    "processDraft": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "state": { "type": "string", "enum": ["in_progress", "in_approval"] },
+        "circuit": { "type": "boolean" },
+        "editable": { "type": "boolean" },
+        "manageable": { "type": "boolean" },
+        "changed": { "type": "boolean" },
+        "proposal": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "number": { "type": "integer", "minimum": 1, "maximum": 1000 },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "draft",
+                    "review",
+                    "approved",
+                    "published",
+                    "archived"
+                  ]
+                },
+                "stateVersion": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 200
+                },
+                "documentRevision": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "responsibilityRevision": {
+                  "default": 0,
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "linkRevision": {
+                  "default": 0,
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "processVersion": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "name": { "type": "string", "maxLength": 120 },
+                "createdBy": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "createdAt": { "type": "string" },
+                "updatedAt": { "type": "string" },
+                "publishedAt": { "default": null, "type": ["string", "null"] },
+                "supersededAt": { "default": null, "type": ["string", "null"] },
+                "outdated": { "default": false, "type": "boolean" }
+              },
+              "required": [
+                "id",
+                "number",
+                "status",
+                "stateVersion",
+                "documentRevision",
+                "responsibilityRevision",
+                "linkRevision",
+                "processVersion",
+                "name",
+                "createdBy",
+                "createdAt",
+                "updatedAt",
+                "publishedAt",
+                "supersededAt",
+                "outdated"
+              ],
+              "additionalProperties": false
+            },
+            { "type": "null" }
+          ]
+        },
+        "progress": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "round": { "type": "integer", "minimum": 0, "maximum": 200 },
+                "stage": { "type": "integer", "minimum": 0, "maximum": 16 },
+                "steps": {
+                  "maxItems": 16,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "validators": {
+                        "minItems": 1,
+                        "maxItems": 32,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "subjectType": {
+                              "type": "string",
+                              "enum": ["user", "role"]
+                            },
+                            "subjectId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            }
+                          },
+                          "required": ["subjectType", "subjectId"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "backups": {
+                        "default": [],
+                        "maxItems": 32,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "subjectType": {
+                              "type": "string",
+                              "enum": ["user", "role"]
+                            },
+                            "subjectId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            }
+                          },
+                          "required": ["subjectType", "subjectId"],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": ["name", "validators", "backups"],
+                    "additionalProperties": false
+                  }
+                },
+                "canDecide": { "type": "boolean" },
+                "decisions": {
+                  "maxItems": 16,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "stage": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 15
+                      },
+                      "actorId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      "action": {
+                        "type": "string",
+                        "enum": ["approve", "reject"]
+                      },
+                      "reason": { "type": "string", "maxLength": 2000 },
+                      "createdAt": { "type": "string" }
+                    },
+                    "required": [
+                      "stage",
+                      "actorId",
+                      "action",
+                      "reason",
+                      "createdAt"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "names": {
+                  "default": {},
+                  "type": "object",
+                  "propertyNames": { "type": "string" },
+                  "additionalProperties": { "type": "string" }
+                }
+              },
+              "required": [
+                "round",
+                "stage",
+                "steps",
+                "canDecide",
+                "decisions",
+                "names"
+              ],
+              "additionalProperties": false
+            },
+            { "type": "null" }
+          ]
+        },
+        "refusal": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "reason": { "type": "string", "maxLength": 2000 },
+                "actorId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "actorName": { "type": ["string", "null"] },
+                "createdAt": { "type": "string" }
+              },
+              "required": ["reason", "actorId", "actorName", "createdAt"],
+              "additionalProperties": false
+            },
+            { "type": "null" }
+          ]
+        },
+        "published": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "number": { "type": "integer", "minimum": 1, "maximum": 1000 },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "draft",
+                    "review",
+                    "approved",
+                    "published",
+                    "archived"
+                  ]
+                },
+                "stateVersion": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 200
+                },
+                "documentRevision": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "responsibilityRevision": {
+                  "default": 0,
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "linkRevision": {
+                  "default": 0,
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "processVersion": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "name": { "type": "string", "maxLength": 120 },
+                "createdBy": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "createdAt": { "type": "string" },
+                "updatedAt": { "type": "string" },
+                "publishedAt": { "default": null, "type": ["string", "null"] },
+                "supersededAt": { "default": null, "type": ["string", "null"] },
+                "outdated": { "default": false, "type": "boolean" }
+              },
+              "required": [
+                "id",
+                "number",
+                "status",
+                "stateVersion",
+                "documentRevision",
+                "responsibilityRevision",
+                "linkRevision",
+                "processVersion",
+                "name",
+                "createdBy",
+                "createdAt",
+                "updatedAt",
+                "publishedAt",
+                "supersededAt",
+                "outdated"
+              ],
+              "additionalProperties": false
+            },
+            { "type": "null" }
+          ]
+        },
+        "canSubmit": { "type": "boolean" },
+        "canPublish": { "type": "boolean" },
+        "canWithdraw": { "type": "boolean" },
         "processVersion": {
           "type": "integer",
           "exclusiveMinimum": 0,
-          "maximum": 9007199254740991
-        },
-        "linkRevision": {
-          "default": 0,
-          "type": "integer",
-          "minimum": 0,
           "maximum": 9007199254740991
         },
         "documentRevision": {
@@ -8549,33 +8776,35 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 9007199254740991
+        },
+        "linkRevision": {
+          "default": 0,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
         }
       },
-      "required": ["requestId", "processVersion", "documentRevision"],
+      "required": [
+        "state",
+        "circuit",
+        "editable",
+        "manageable",
+        "changed",
+        "proposal",
+        "progress",
+        "refusal",
+        "published",
+        "canSubmit",
+        "canPublish",
+        "canWithdraw",
+        "processVersion",
+        "documentRevision",
+        "responsibilityRevision",
+        "linkRevision"
+      ],
       "additionalProperties": false
     },
-    "processVersionTransitionInput": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "properties": {
-        "action": {
-          "type": "string",
-          "enum": [
-            "submit",
-            "approve",
-            "reject",
-            "publish",
-            "archive",
-            "withdraw"
-          ]
-        },
-        "stateVersion": { "type": "integer", "minimum": 1, "maximum": 199 },
-        "reason": { "default": "", "type": "string", "maxLength": 2000 }
-      },
-      "required": ["action", "stateVersion"],
-      "additionalProperties": false
-    },
-    "processVersions": {
+    "processHistory": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
       "properties": {
@@ -8630,7 +8859,21 @@
               },
               "createdAt": { "type": "string" },
               "updatedAt": { "type": "string" },
-              "outdated": { "type": "boolean" }
+              "publishedAt": { "default": null, "type": ["string", "null"] },
+              "supersededAt": { "default": null, "type": ["string", "null"] },
+              "outdated": { "default": false, "type": "boolean" },
+              "publishedBy": {
+                "default": null,
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  { "type": "null" }
+                ]
+              },
+              "publishedByName": { "default": null, "type": ["string", "null"] }
             },
             "required": [
               "id",
@@ -8645,7 +8888,11 @@
               "createdBy",
               "createdAt",
               "updatedAt",
-              "outdated"
+              "publishedAt",
+              "supersededAt",
+              "outdated",
+              "publishedBy",
+              "publishedByName"
             ],
             "additionalProperties": false
           }
@@ -8656,55 +8903,9 @@
           "minimum": 1,
           "maximum": 9007199254740991
         },
-        "limit": { "type": "integer", "minimum": 1, "maximum": 50 },
-        "editable": { "type": "boolean" },
-        "manageable": { "type": "boolean" },
-        "processVersion": {
-          "type": "integer",
-          "exclusiveMinimum": 0,
-          "maximum": 9007199254740991
-        },
-        "documentRevision": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 9007199254740991
-        },
-        "responsibilityRevision": {
-          "default": 0,
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 9007199254740991
-        },
-        "linkRevision": {
-          "default": 0,
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 9007199254740991
-        },
-        "publishedVersionId": {
-          "anyOf": [
-            {
-              "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-            },
-            { "type": "null" }
-          ]
-        }
+        "limit": { "type": "integer", "minimum": 1, "maximum": 50 }
       },
-      "required": [
-        "versions",
-        "total",
-        "page",
-        "limit",
-        "editable",
-        "manageable",
-        "processVersion",
-        "documentRevision",
-        "responsibilityRevision",
-        "linkRevision",
-        "publishedVersionId"
-      ],
+      "required": ["versions", "total", "page", "limit"],
       "additionalProperties": false
     },
     "processVersion": {
@@ -8755,7 +8956,9 @@
             },
             "createdAt": { "type": "string" },
             "updatedAt": { "type": "string" },
-            "outdated": { "type": "boolean" }
+            "publishedAt": { "default": null, "type": ["string", "null"] },
+            "supersededAt": { "default": null, "type": ["string", "null"] },
+            "outdated": { "default": false, "type": "boolean" }
           },
           "required": [
             "id",
@@ -8770,6 +8973,8 @@
             "createdBy",
             "createdAt",
             "updatedAt",
+            "publishedAt",
+            "supersededAt",
             "outdated"
           ],
           "additionalProperties": false

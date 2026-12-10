@@ -289,10 +289,8 @@ it("caps resource grants with the viewer role (D4)", async () => {
   ).toBe(403);
   expect(
     (
-      await request(viewer, `/processes/${process}/versions`, "POST", {
+      await request(viewer, `/processes/${process}/draft/publish`, "POST", {
         requestId: randomUUID(),
-        processVersion: 1,
-        documentRevision: 0,
       })
     ).statusCode,
   ).toBe(403);
@@ -304,12 +302,12 @@ it("caps resource grants with the viewer role (D4)", async () => {
   ).toBe(403);
   // Version flags follow `process.versions`, independently of editing and sharing.
   const versionFlags = async (user: IdentitySession) => {
-    const body = (await request(user, `/processes/${process}/versions`)).json();
+    const body = (await request(user, `/processes/${process}/draft`)).json();
     return { editable: body.editable, manageable: body.manageable };
   };
   // A reader does not see the versions at all.
   expect(
-    (await request(viewer, `/processes/${process}/versions`)).statusCode,
+    (await request(viewer, `/processes/${process}/draft`)).statusCode,
   ).toBe(403);
   expect(await versionFlags(member)).toEqual({
     editable: true,

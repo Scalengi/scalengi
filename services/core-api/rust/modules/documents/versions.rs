@@ -1,4 +1,5 @@
-//! Immutable process copies with a separately versioned approval/publication lifecycle.
+//! The draft of a diagram, its proposal in approval and the frozen copies that were in force
+//! (ADR 0043).
 use super::public::{
     fingerprint, link_revision, link_snapshot, responsibility_revision, responsibility_snapshot,
     snapshot, visible_links,
@@ -17,7 +18,7 @@ use crate::{
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-const SUMMARY: &str = "id,number,status,state_version AS \"stateVersion\",document_revision AS \"documentRevision\",process_version AS \"processVersion\",responsibility_revision AS \"responsibilityRevision\",link_revision AS \"linkRevision\",metadata->>'name' AS name,created_by AS \"createdBy\",created_at AS \"createdAt\",updated_at AS \"updatedAt\"";
+const SUMMARY: &str = "id,number,status,state_version AS \"stateVersion\",document_revision AS \"documentRevision\",process_version AS \"processVersion\",responsibility_revision AS \"responsibilityRevision\",link_revision AS \"linkRevision\",metadata->>'name' AS name,created_by AS \"createdBy\",created_at AS \"createdAt\",updated_at AS \"updatedAt\",published_at AS \"publishedAt\",superseded_at AS \"supersededAt\"";
 
 pub(super) async fn heads(tx: &mut Tx, a: &Actor, process: Uuid) -> Result<(Value, Value, Value)> {
     let metadata = catalog::process_record(tx, a, process).await?;
@@ -72,83 +73,6 @@ async fn summary(tx: &mut Tx, a: &Actor, process: Uuid, version: Uuid) -> Result
     )
     .await
 }
-pub(crate) async fn versions(
-    tx: &mut Tx,
-    a: &Actor,
-    process: Uuid,
-    q: &Value,
-    p: &Protocol,
-) -> Result<Value> {
-    // A designated validator without writing rights lists only the versions waiting for
-    // their decision.
-    let only = match super::reviews::history_access(tx, a, process, None).await {
-        Ok(()) => None,
-        Err(e) if e.kind == crate::error::Kind::Forbidden => {
-            let pending = super::reviews::pending_for(tx, a, process).await?;
-            if pending.is_empty() {
-                return Err(e);
-            }
-            Some(pending)
-        }
-        Err(e) => return Err(e),
-    };
-    let context = catalog::process_context(tx, a, process, p).await?;
-    // Validation settings follow `process.versions`, not the sharing ceiling of the context.
-    let manageable = a.can("process.versions") && catalog::manages(tx, a, process).await?;
-    let (metadata, revision, responsibilities_revision) = heads(tx, a, process).await?;
-    let search = string(q, "search")?;
-    let page = q["page"].as_i64().ok_or_else(Error::invalid)?;
-    let limit = q["limit"].as_i64().ok_or_else(Error::invalid)?;
-    let params = [
-        id(a.org),
-        id(process),
-        text(search),
-        Param::Bool(only.is_some()),
-        Param::Ids(only.clone().unwrap_or_default()),
-        Param::Int(limit),
-        Param::Int((page - 1) * limit),
-    ];
-    let rows = db::rows(
-        tx,
-        crate::infrastructure::database::Statement::new("")
-            .push("SELECT ")
-            .push(SUMMARY)
-            .push(
-                " \
-                 FROM process_versions \
-                 WHERE org_id=$1 AND process_id=$2 \
-                 AND strpos(lower(metadata->>'name'),lower($3))>0 \
-                 AND (NOT $4 OR id=ANY($5::uuid[])) \
-                 ORDER BY number DESC \
-                 LIMIT $6 \
-                 OFFSET $7",
-            ),
-        &params,
-    )
-    .await?;
-    let count = db::one(
-        tx,
-        "SELECT count(*)::int AS total \
-         FROM process_versions \
-         WHERE org_id=$1 AND process_id=$2 \
-         AND strpos(lower(metadata->>'name'),lower($3))>0 \
-         AND (NOT $4 OR id=ANY($5::uuid[]))",
-        &params[..5],
-    )
-    .await?;
-    let links_revision = link_revision(tx, a, process).await?;
-    let published = db::rows(
-        tx,
-        "SELECT id \
-         FROM process_versions \
-         WHERE org_id=$1 AND process_id=$2 AND status='published'",
-        &params[..2],
-    )
-    .await?;
-    Ok(
-        json!({"versions":rows.into_iter().map(|r|{let mut row=with_outdated(r,&metadata,&revision,&responsibilities_revision);if row["linkRevision"]!=links_revision{row["outdated"]=json!(true);}row}).collect::<Vec<_>>(),"total":count["total"],"page":page,"limit":limit,"editable":context["editable"] == true && a.can("process.versions"),"manageable":manageable,"processVersion":metadata,"documentRevision":revision,"responsibilityRevision":responsibilities_revision,"linkRevision":links_revision,"publishedVersionId":published.first().map(|r|r["id"].clone()).unwrap_or(Value::Null)}),
-    )
-}
 pub(crate) async fn version(
     tx: &mut Tx,
     a: &Actor,
@@ -157,6 +81,18 @@ pub(crate) async fn version(
     p: &Protocol,
 ) -> Result<Value> {
     super::reviews::history_access(tx, a, process, Some(version)).await?;
+    // Copies that never came into force are internal, except the one in approval.
+    let shown = db::rows(
+        tx,
+        "SELECT 1 FROM process_versions \
+         WHERE org_id=$1 AND process_id=$2 AND id=$3 \
+         AND (published_at IS NOT NULL OR status='review')",
+        &[id(a.org), id(process), id(version)],
+    )
+    .await?;
+    if shown.is_empty() {
+        return Err(Error::new(404, "NOT_FOUND"));
+    }
     let (metadata_version, revision, responsibilities_revision) = heads(tx, a, process).await?;
     let row = db::one(
         tx,
@@ -267,15 +203,6 @@ async fn event(
         detail["stage"] = json!(stage + 1);
     }
     auth::audit_detail(tx, a, &code, process, None, detail).await
-}
-pub(crate) async fn capture_version(
-    tx: &mut Tx,
-    a: &Actor,
-    process: Uuid,
-    input: &Value,
-    p: &Protocol,
-) -> Result<Value> {
-    capture(tx, a, process, input, p, false).await
 }
 /// The backup copy of a restore keeps the work even when a version already holds it.
 pub(crate) async fn capture_backup(
@@ -444,163 +371,436 @@ async fn change(
     db::execute(
         tx,
         "UPDATE process_versions \
-         SET status=$4,state_version=state_version+1,updated_at=now() \
+         SET status=$4,state_version=state_version+1,updated_at=now(),\
+         published_at=CASE WHEN $4='published' THEN now() ELSE published_at END,\
+         superseded_at=CASE WHEN $5 THEN now() ELSE superseded_at END \
          WHERE org_id=$1 AND process_id=$2 AND id=$3",
-        &[id(a.org), id(process), id(version), text(transition.to)],
+        &[
+            id(a.org),
+            id(process),
+            id(version),
+            text(transition.to),
+            Param::Bool(transition.action == "supersede" && transition.from == Some("published")),
+        ],
     )
     .await?;
     event(tx, a, process, version, state + 1, &transition).await
 }
-pub(crate) async fn transition_version(
+/// The copy given to approval, while the draft is in approval.
+async fn proposal(tx: &mut Tx, a: &Actor, process: Uuid) -> Result<Option<Value>> {
+    Ok(db::rows(
+        tx,
+        db::Statement::new("").push("SELECT ").push(SUMMARY).push(
+            " \
+             FROM process_versions \
+             WHERE org_id=$1 AND process_id=$2 AND status='review' \
+             ORDER BY number DESC \
+             LIMIT 1",
+        ),
+        &[id(a.org), id(process)],
+    )
+    .await?
+    .into_iter()
+    .next())
+}
+/// The version in force.
+async fn in_force(tx: &mut Tx, a: &Actor, process: Uuid) -> Result<Option<Value>> {
+    Ok(db::rows(
+        tx,
+        db::Statement::new("").push("SELECT ").push(SUMMARY).push(
+            " \
+             FROM process_versions \
+             WHERE org_id=$1 AND process_id=$2 AND status='published' \
+             LIMIT 1",
+        ),
+        &[id(a.org), id(process)],
+    )
+    .await?
+    .into_iter()
+    .next())
+}
+/// Whether the draft differs from the version in force (always, before a first publication).
+async fn differs(tx: &mut Tx, a: &Actor, process: Uuid, published: Option<&Value>) -> Result<bool> {
+    match published {
+        Some(copy) => changed_since(tx, a, process, copy).await,
+        None => Ok(true),
+    }
+}
+/// The last refusal, while the draft has not been submitted, withdrawn or published since.
+async fn refusal(tx: &mut Tx, a: &Actor, process: Uuid) -> Result<Value> {
+    let last = db::rows(
+        tx,
+        "SELECT action,reason,actor_id AS \"actorId\",created_at AS \"createdAt\" \
+         FROM process_version_events \
+         WHERE org_id=$1 AND process_id=$2 \
+         AND action IN ('submit','reject','withdraw','publish') \
+         ORDER BY created_at DESC,sequence DESC \
+         LIMIT 1",
+        &[id(a.org), id(process)],
+    )
+    .await?;
+    let Some(mut row) = last.into_iter().next().filter(|r| r["action"] == "reject") else {
+        return Ok(Value::Null);
+    };
+    let actor = auth::uuid(&row["actorId"])?;
+    row["actorName"] = org::labels(tx, a, vec![actor], vec![])
+        .await?
+        .remove(&actor.to_string())
+        .unwrap_or(Value::Null);
+    if let Some(object) = row.as_object_mut() {
+        object.remove("action");
+    }
+    Ok(row)
+}
+/// The draft of a diagram: its state, the proposal in approval and what the actor may do.
+/// Readers only ever see the published version.
+pub(crate) async fn draft(tx: &mut Tx, a: &Actor, process: Uuid, p: &Protocol) -> Result<Value> {
+    let open = proposal(tx, a, process).await?;
+    let open_id = open.as_ref().map(|v| auth::uuid(&v["id"])).transpose()?;
+    match super::reviews::history_access(tx, a, process, open_id).await {
+        Ok(()) => {}
+        Err(e) if e.kind == crate::error::Kind::Forbidden => {
+            return Err(Error::new(403, "PUBLISHED_VERSION_ONLY"));
+        }
+        Err(e) => return Err(e),
+    }
+    let context = catalog::process_context(tx, a, process, p).await?;
+    let editable = context["editable"] == true && a.can("process.versions");
+    let manageable = a.can("process.versions") && catalog::manages(tx, a, process).await?;
+    let circuit = super::reviews::enabled(tx, a, process).await?;
+    let published = in_force(tx, a, process).await?;
+    let changed = differs(tx, a, process, published.as_ref()).await?;
+    let (metadata, revision, responsibilities) = heads(tx, a, process).await?;
+    let outdated = |copy: Option<Value>| {
+        copy.map(|row| with_outdated(row, &metadata, &revision, &responsibilities))
+    };
+    let (open, published) = (outdated(open), outdated(published));
+    let progress = match open_id {
+        Some(version) => super::reviews::progress(tx, a, process, version).await?,
+        None => Value::Null,
+    };
+    let refused = if open.is_none() {
+        refusal(tx, a, process).await?
+    } else {
+        Value::Null
+    };
+    Ok(json!({
+        "state": if open.is_some() { "in_approval" } else { "in_progress" },
+        "circuit": circuit,
+        "editable": editable,
+        "manageable": manageable,
+        "changed": changed,
+        "proposal": open,
+        "progress": progress,
+        "refusal": refused,
+        "published": published,
+        "canSubmit": circuit && open.is_none() && editable && changed,
+        "canPublish": !circuit && open.is_none() && manageable && changed,
+        "canWithdraw": open.is_some() && (editable || manageable),
+        "processVersion": metadata,
+        "documentRevision": revision,
+        "responsibilityRevision": responsibilities,
+        "linkRevision": link_revision(tx, a, process).await?,
+    }))
+}
+/// The versions that were in force, newest first.
+pub(crate) async fn history(
     tx: &mut Tx,
     a: &Actor,
     process: Uuid,
-    version: Uuid,
-    input: &Value,
+    q: &Value,
     _p: &Protocol,
 ) -> Result<Value> {
-    let action = string(input, "action")?;
-    let circuit = super::reviews::enabled(tx, a, process).await?;
-    // A designated validator decides whatever their access role; submitting needs
-    // the versions permission and write access; publication and archiving stay with Gérer.
-    match action {
-        "approve" | "reject" => super::reviews::authorize(tx, a, process, version).await?,
-        // Gérer takes a version out of review, back to draft.
-        "submit" => {
-            if !a.can("process.versions") {
-                return Err(Error::new(403, "FORBIDDEN"));
-            }
-            catalog::process_access(tx, a, process, true).await?;
-        }
-        _ => catalog::manage_process(tx, a, process, "process.versions").await?,
-    }
-    let row = summary(tx, a, process, version).await?;
-    if row["stateVersion"] != input["stateVersion"] {
-        return Err(Error::new(409, "VERSION_STATE_CONFLICT"));
-    }
-    let from = string(&row, "status")?;
-    let mut status = match (action, from) {
-        ("submit", "draft") if circuit => "review",
-        ("approve", "review") => "approved",
-        ("reject", "review") | ("withdraw", "review") => "draft",
-        // Without a circuit a manager publishes a dated copy; with one, only the last
-        // approval publishes, and Gérer may republish an earlier version.
-        ("publish", "draft" | "approved") if !circuit => "published",
-        ("publish", "approved" | "archived") => "published",
-        ("archive", s) if s != "archived" => "archived",
-        _ => return Err(Error::new(409, "VERSION_TRANSITION_INVALID")),
-    };
-    let reason = string(input, "reason")?;
-    // Refinements are also enforced in Rust: exported JSON Schema cannot encode all Zod predicates.
-    if ["reject", "archive"].contains(&action) && reason.trim().is_empty() {
-        return Err(Error::invalid());
-    }
-    // The review is about a frozen copy; only the submission compares with the work.
-    if action == "submit" {
-        let (metadata, revision, responsibilities_revision) = heads(tx, a, process).await?;
-        if with_outdated(
-            row.clone(),
-            &metadata,
-            &revision,
-            &responsibilities_revision,
-        )["outdated"]
-            == true
-            || row["linkRevision"] != link_revision(tx, a, process).await?
-        {
-            return Err(Error::new(409, "VERSION_OUTDATED"));
-        }
-        // One version in review at a time: the new submission replaces the previous one.
-        let waiting = db::rows(
-            tx,
-            db::Statement::new("").push("SELECT ").push(SUMMARY).push(
-                " \
-                 FROM process_versions \
-                 WHERE org_id=$1 AND process_id=$2 AND status='review' AND id<>$3",
-            ),
-            &[id(a.org), id(process), id(version)],
-        )
-        .await?;
-        for previous in &waiting {
-            change(
-                tx,
-                a,
-                process,
-                auth::uuid(&previous["id"])?,
-                previous,
-                Transition {
-                    action: "supersede",
-                    from: Some("review"),
-                    to: "draft",
-                    // Stored in English; the versions panel shows it in the reader's language.
-                    reason: &format!("Superseded by version {}", row["number"]),
-                    stage: None,
-                },
-            )
-            .await?;
-        }
-        super::reviews::start(tx, a, process, version).await?;
-    }
-    let mut automatic = false;
-    let mut stage = None;
-    if ["approve", "reject"].contains(&action) {
-        stage = super::reviews::stage_of(tx, a, process, version).await?;
-        let last = super::reviews::decide(tx, a, process, version, action, reason).await?;
-        if action == "approve" && !last {
-            status = "review";
-        }
-        // A frozen circuit publishes on its last approval, even if switched off since.
-        automatic = action == "approve" && last;
-    }
-    if action == "publish" {
-        supersede_published(tx, a, process, version, &row).await?;
-    }
-    change(
+    super::reviews::history_access(tx, a, process, None).await?;
+    let search = string(q, "search")?;
+    let page = q["page"].as_i64().ok_or_else(Error::invalid)?;
+    let limit = q["limit"].as_i64().ok_or_else(Error::invalid)?;
+    let params = [
+        id(a.org),
+        id(process),
+        text(search),
+        Param::Int(limit),
+        Param::Int((page - 1) * limit),
+    ];
+    let versions = db::rows(
         tx,
-        a,
-        process,
-        version,
-        &row,
-        Transition {
-            action,
-            from: Some(from),
-            to: status,
-            reason,
-            stage,
-        },
+        db::Statement::new("").push("SELECT ").push(SUMMARY).push(
+            " \
+             FROM process_versions \
+             WHERE org_id=$1 AND process_id=$2 AND published_at IS NOT NULL \
+             AND strpos(lower(metadata->>'name'),lower($3))>0 \
+             ORDER BY published_at DESC,number DESC \
+             LIMIT $4 \
+             OFFSET $5",
+        ),
+        &params,
     )
     .await?;
-    if automatic {
-        // The last approval publishes.
-        supersede_published(tx, a, process, version, &row).await?;
-        let approved = summary(tx, a, process, version).await?;
-        change(
+    let count = db::one(
+        tx,
+        "SELECT count(*)::int AS total \
+         FROM process_versions \
+         WHERE org_id=$1 AND process_id=$2 AND published_at IS NOT NULL \
+         AND strpos(lower(metadata->>'name'),lower($3))>0",
+        &params[..3],
+    )
+    .await?;
+    // Who published each version.
+    let mut versions = versions;
+    let authors = db::rows(
+        tx,
+        "SELECT DISTINCT ON (version_id) version_id::text AS version,actor_id AS \"actorId\" \
+         FROM process_version_events \
+         WHERE org_id=$1 AND process_id=$2 AND action='publish' \
+         ORDER BY version_id,sequence",
+        &params[..2],
+    )
+    .await?;
+    let ids = authors
+        .iter()
+        .filter_map(|r| auth::uuid(&r["actorId"]).ok())
+        .collect::<Vec<_>>();
+    let names = org::labels(tx, a, ids, vec![]).await?;
+    let (metadata, revision, responsibilities) = heads(tx, a, process).await?;
+    for version in &mut versions {
+        *version = with_outdated(version.take(), &metadata, &revision, &responsibilities);
+        let author = authors.iter().find(|r| r["version"] == version["id"]);
+        version["publishedBy"] = author.map_or(Value::Null, |r| r["actorId"].clone());
+        version["publishedByName"] = author
+            .and_then(|r| r["actorId"].as_str())
+            .and_then(|key| names.get(key).cloned())
+            .unwrap_or(Value::Null);
+    }
+    Ok(json!({"versions":versions,"total":count["total"],"page":page,"limit":limit}))
+}
+/// Freezes the draft as it is now, for a proposal or a publication.
+async fn freeze(
+    tx: &mut Tx,
+    a: &Actor,
+    process: Uuid,
+    request: Uuid,
+    p: &Protocol,
+) -> Result<Uuid> {
+    let (metadata, revision, responsibilities) = heads(tx, a, process).await?;
+    let input = json!({
+        "requestId": request,
+        "processVersion": metadata,
+        "documentRevision": revision,
+        "responsibilityRevision": responsibilities,
+        "linkRevision": link_revision(tx, a, process).await?,
+    });
+    auth::uuid(&capture(tx, a, process, &input, p, true).await?["id"])
+}
+/// Submit, publish, withdraw, approve or refuse the draft.
+pub(crate) async fn draft_action(
+    tx: &mut Tx,
+    a: &Actor,
+    process: Uuid,
+    action: &str,
+    input: &Value,
+    p: &Protocol,
+) -> Result<Value> {
+    act(tx, a, process, action, input, p, true).await
+}
+/// The demonstration submits a diagram identical to its publication, to show a circuit.
+pub(crate) async fn demo_submit(
+    tx: &mut Tx,
+    a: &Actor,
+    process: Uuid,
+    input: &Value,
+    p: &Protocol,
+) -> Result<Value> {
+    act(tx, a, process, "submit", input, p, false).await
+}
+async fn act(
+    tx: &mut Tx,
+    a: &Actor,
+    process: Uuid,
+    action: &str,
+    input: &Value,
+    p: &Protocol,
+    require_change: bool,
+) -> Result<Value> {
+    let reason = string(input, "reason")?;
+    // A retried submission or publication answers like the first one.
+    if let Some(request) = input.get("requestId").filter(|v| !v.is_null()) {
+        let request = auth::uuid(request)?;
+        let replay = db::rows(
             tx,
-            a,
-            process,
-            version,
-            &approved,
-            Transition {
-                action: "publish",
-                from: Some("approved"),
-                to: "published",
-                reason: "Publication automatique après le dernier accord",
-                stage: None,
-            },
+            "SELECT 1 FROM process_versions WHERE org_id=$1 AND process_id=$2 AND request_id=$3",
+            &[id(a.org), id(process), id(request)],
         )
         .await?;
+        if !replay.is_empty() {
+            catalog::process_access(tx, a, process, false).await?;
+            return Ok(json!({"ok":true}));
+        }
     }
-    // The validators of the step now open, the author once it is decided.
-    if action == "submit" || (action == "approve" && status == "review") {
-        super::reviews::notify_step(tx, a, process, version).await?;
-    }
-    if action == "reject" {
-        super::reviews::notify_authors(tx, a, process, version, "review.rejected", reason).await?;
-    }
-    if action == "publish" || automatic {
-        super::reviews::notify_authors(tx, a, process, version, "review.published", "").await?;
-    }
-    if circuit {
-        sync_status(tx, a, process).await?;
+    let circuit = super::reviews::enabled(tx, a, process).await?;
+    let open = proposal(tx, a, process).await?;
+    match action {
+        "submit" | "publish" => {
+            if action == "submit" {
+                if !a.can("process.versions") {
+                    return Err(Error::new(403, "FORBIDDEN"));
+                }
+                catalog::process_access(tx, a, process, true).await?;
+                if !circuit {
+                    return Err(Error::new(409, "VALIDATION_DISABLED"));
+                }
+            } else {
+                catalog::manage_process(tx, a, process, "process.versions").await?;
+                if circuit {
+                    return Err(Error::new(409, "VALIDATION_REQUIRED"));
+                }
+            }
+            if open.is_some() {
+                return Err(Error::new(409, "DRAFT_IN_APPROVAL"));
+            }
+            let published = in_force(tx, a, process).await?;
+            if require_change && !differs(tx, a, process, published.as_ref()).await? {
+                return Err(Error::new(409, "DRAFT_UNCHANGED"));
+            }
+            let request = auth::uuid(&input["requestId"])?;
+            let version = freeze(tx, a, process, request, p).await?;
+            let row = summary(tx, a, process, version).await?;
+            if action == "submit" {
+                super::reviews::start(tx, a, process, version).await?;
+                change(
+                    tx,
+                    a,
+                    process,
+                    version,
+                    &row,
+                    Transition {
+                        action: "submit",
+                        from: Some("draft"),
+                        to: "review",
+                        reason: "",
+                        stage: None,
+                    },
+                )
+                .await?;
+                super::reviews::notify_step(tx, a, process, version).await?;
+                sync_status(tx, a, process).await?;
+            } else {
+                supersede_published(tx, a, process, version, &row).await?;
+                change(
+                    tx,
+                    a,
+                    process,
+                    version,
+                    &row,
+                    Transition {
+                        action: "publish",
+                        from: Some("draft"),
+                        to: "published",
+                        reason: "",
+                        stage: None,
+                    },
+                )
+                .await?;
+                super::reviews::notify_authors(tx, a, process, version, "review.published", "")
+                    .await?;
+            }
+        }
+        "withdraw" | "approve" | "reject" => {
+            let Some(row) = open else {
+                return Err(Error::new(409, "DRAFT_NOT_IN_APPROVAL"));
+            };
+            let version = auth::uuid(&row["id"])?;
+            if action == "withdraw" {
+                let (_, editable) = catalog::process_access(tx, a, process, false).await?;
+                let manages = a.can("process.versions") && catalog::manages(tx, a, process).await?;
+                if !(editable && a.can("process.versions")) && !manages {
+                    return Err(Error::new(403, "FORBIDDEN"));
+                }
+            } else {
+                super::reviews::authorize(tx, a, process, version).await?;
+            }
+            if row["stateVersion"] != input["stateVersion"] {
+                return Err(Error::new(409, "DRAFT_STATE_CONFLICT"));
+            }
+            if action == "reject" && reason.trim().is_empty() {
+                return Err(Error::invalid());
+            }
+            if action == "withdraw" {
+                change(
+                    tx,
+                    a,
+                    process,
+                    version,
+                    &row,
+                    Transition {
+                        action: "withdraw",
+                        from: Some("review"),
+                        to: "draft",
+                        reason,
+                        stage: None,
+                    },
+                )
+                .await?;
+            } else {
+                let stage = super::reviews::stage_of(tx, a, process, version).await?;
+                let last = super::reviews::decide(tx, a, process, version, action, reason).await?;
+                let to = match action {
+                    "reject" => "draft",
+                    _ if last => "approved",
+                    _ => "review",
+                };
+                change(
+                    tx,
+                    a,
+                    process,
+                    version,
+                    &row,
+                    Transition {
+                        action,
+                        from: Some("review"),
+                        to,
+                        reason,
+                        stage,
+                    },
+                )
+                .await?;
+                if action == "reject" {
+                    super::reviews::notify_authors(
+                        tx,
+                        a,
+                        process,
+                        version,
+                        "review.rejected",
+                        reason,
+                    )
+                    .await?;
+                } else if last {
+                    // The last approval publishes exactly the revision given to approval.
+                    supersede_published(tx, a, process, version, &row).await?;
+                    let approved = summary(tx, a, process, version).await?;
+                    change(
+                        tx,
+                        a,
+                        process,
+                        version,
+                        &approved,
+                        Transition {
+                            action: "publish",
+                            from: Some("approved"),
+                            to: "published",
+                            reason: "Published automatically after the last approval",
+                            stage: None,
+                        },
+                    )
+                    .await?;
+                    super::reviews::notify_authors(tx, a, process, version, "review.published", "")
+                        .await?;
+                } else {
+                    super::reviews::notify_step(tx, a, process, version).await?;
+                }
+            }
+            sync_status(tx, a, process).await?;
+        }
+        _ => return Err(Error::invalid()),
     }
     Ok(json!({"ok":true}))
 }

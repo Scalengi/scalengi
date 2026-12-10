@@ -125,28 +125,9 @@ try {
   });
   // Readers comment on the published diagram, never on the draft work.
   {
-    const heads = await request(`/processes/${processId}/versions`),
-      ctx = await request(`/processes/${processId}/context`),
-      snapshot = await request(`/processes/${processId}/document`);
-    const version = (
-      await request(`/processes/${processId}/versions`, "POST", {
-        requestId: randomUUID(),
-        responsibilityRevision: heads.responsibilityRevision,
-        linkRevision: heads.linkRevision,
-        processVersion: ctx.process.version,
-        documentRevision: snapshot.revision,
-      })
-    ).id;
-    const detail = await request(`/processes/${processId}/versions/${version}`);
-    await request(
-      `/processes/${processId}/versions/${version}/transitions`,
-      "POST",
-      {
-        action: "publish",
-        stateVersion: detail.version.stateVersion,
-        reason: "",
-      },
-    );
+    await request(`/processes/${processId}/draft/publish`, "POST", {
+      requestId: randomUUID(),
+    });
   }
   await app.listen({ host: "127.0.0.1", port: 8204 });
   browser = await chromium.launch({ headless: true });

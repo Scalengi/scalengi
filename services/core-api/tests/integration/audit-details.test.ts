@@ -332,38 +332,22 @@ it("records the circuit and the version, round and step of each decision", async
       categoryId: category,
     })
   ).id;
-  const context = (await ok(author, `/processes/${id}/context`)).process;
-  const snapshot = await ok(author, `/processes/${id}/document`);
-  const heads = await ok(author, `/processes/${id}/versions`);
-  const version = (
-    await ok(author, `/processes/${id}/versions`, "POST", {
-      requestId: randomUUID(),
-      responsibilityRevision: heads.responsibilityRevision,
-      linkRevision: heads.linkRevision,
-      processVersion: context.version,
-      documentRevision: snapshot.revision,
-    })
-  ).id as string;
-  const move = async (action: string, actor: IdentitySession) => {
-    const detail = await ok(owner, `/processes/${id}/versions/${version}`);
-    await ok(
-      actor,
-      `/processes/${id}/versions/${version}/transitions`,
-      "POST",
-      {
-        action,
-        stateVersion: detail.version.stateVersion,
-        reason: "",
-      },
-    );
-  };
-  await move("submit", author);
+  await ok(author, `/processes/${id}/draft/submit`, "POST", {
+    requestId: randomUUID(),
+  });
+  const version = (await ok(author, `/processes/${id}/draft`)).proposal
+    .id as string;
   expect(await last("process.version.submit", id)).toMatchObject({
     version: 1,
     versionId: version,
     round: 1,
   });
-  await move("approve", validator);
+  await ok(validator, `/processes/${id}/draft/decisions`, "POST", {
+    action: "approve",
+    stateVersion: (await ok(owner, `/processes/${id}/draft`)).proposal
+      .stateVersion,
+    reason: "",
+  });
   expect(await last("process.version.approve", id)).toMatchObject({
     version: 1,
     round: 1,

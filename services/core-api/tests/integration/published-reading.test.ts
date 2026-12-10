@@ -129,33 +129,23 @@ async function draw(id: string, label: string) {
   });
   return after.nodes.at(-1)!.id;
 }
-async function capture(id: string) {
-  const ctx = await ok(owner, `/processes/${id}/context`);
-  const snapshot = await ok(owner, `/processes/${id}/document`);
-  const heads = await ok(owner, `/processes/${id}/versions`);
+/** Submits the draft (with a circuit) or publishes it (without); returns the frozen copy. */
+async function freeze(id: string, action: "submit" | "publish") {
+  await ok(owner, `/processes/${id}/draft/${action}`, "POST", {
+    requestId: randomUUID(),
+  });
+  const draft = await ok(owner, `/processes/${id}/draft`);
   return (
-    await ok(owner, `/processes/${id}/versions`, "POST", {
-      requestId: randomUUID(),
-      responsibilityRevision: heads.responsibilityRevision,
-      linkRevision: heads.linkRevision,
-      processVersion: ctx.process.version,
-      documentRevision: snapshot.revision,
-    })
-  ).id as string;
+    action === "submit" ? draft.proposal.id : draft.published.id
+  ) as string;
 }
-async function transition(
-  id: string,
-  version: string,
-  action: string,
-  actor = owner,
-) {
-  const detail = await ok(owner, `/processes/${id}/versions/${version}`);
-  return request(
-    actor,
-    `/processes/${id}/versions/${version}/transitions`,
-    "POST",
-    { action, stateVersion: detail.version.stateVersion, reason: "" },
-  );
+async function decide(id: string, action: "approve" | "reject", actor = owner) {
+  const draft = await ok(owner, `/processes/${id}/draft`);
+  return request(actor, `/processes/${id}/draft/decisions`, "POST", {
+    action,
+    stateVersion: draft.proposal.stateVersion,
+    reason: "",
+  });
 }
 const labels = (snapshot: { document: { nodes: { label: string }[] } }) =>
   snapshot.document.nodes.map((n) => n.label);
@@ -235,8 +225,7 @@ it("without a circuit: Brouillon hidden, Actif current, then the published versi
     "Préparer",
   ]);
   // Published, then changed: the reader keeps the published version.
-  const version = await capture(id);
-  expect((await transition(id, version, "publish")).statusCode).toBe(200);
+  const version = await freeze(id, "publish");
   const added = await draw(id, "Brouillon de travail");
   const renamed = (await ok(owner, `/processes/${id}/context`)).process;
   await ok(owner, `/catalogs/${catalog}/processes/${id}`, "PUT", {
@@ -339,8 +328,7 @@ it("with a circuit: never published is hidden, the validator reads the version t
     expect((await request(user, `/processes/${id}/context`)).statusCode).toBe(
       403,
     );
-  const version = await capture(id);
-  expect((await transition(id, version, "submit")).statusCode).toBe(200);
+  const version = await freeze(id, "submit");
   await draw(id, "Après soumission");
   // The reader still sees nothing; the validator reads the submitted copy.
   expect((await request(reader, `/processes/${id}/context`)).statusCode).toBe(
@@ -354,9 +342,7 @@ it("with a circuit: never published is hidden, the validator reads the version t
     "Mesurer",
   ]);
   // The last approval publishes: the reader now reads that version.
-  expect((await transition(id, version, "approve", validator)).statusCode).toBe(
-    200,
-  );
+  expect((await decide(id, "approve", validator)).statusCode).toBe(200);
   expect(await ok(reader, `/processes/${id}/context`)).toMatchObject({
     reading: "published",
     published: { id: version, status: "published" },
@@ -471,14 +457,10 @@ it("with a circuit: a grouping level stays readable, a review in progress stays 
   // the review, a reader sees the published entry.
   const id = await entry("Vérifier");
   await draw(id, "Premier");
-  const first = await capture(id);
-  expect((await transition(id, first, "submit")).statusCode).toBe(200);
-  expect((await transition(id, first, "approve", validator)).statusCode).toBe(
-    200,
-  );
+  await freeze(id, "submit");
+  expect((await decide(id, "approve", validator)).statusCode).toBe(200);
   await draw(id, "Second");
-  const second = await capture(id);
-  expect((await transition(id, second, "submit")).statusCode).toBe(200);
+  await freeze(id, "submit");
   expect(await seen(owner)).toContainEqual([id, "review"]);
   expect(await seen(validator)).toContainEqual([id, "review"]);
   expect(await seen(reader)).toContainEqual([id, "active"]);

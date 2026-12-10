@@ -150,23 +150,8 @@ try {
     })
   ).id;
   await draw(entry, "Préparer la commande");
-  const heads = await request(`/processes/${entry}/versions`);
-  const ctx = await request(`/processes/${entry}/context`);
-  const snapshot = await request(`/processes/${entry}/document`);
-  const version = (
-    await request(`/processes/${entry}/versions`, "POST", {
-      requestId: randomUUID(),
-      responsibilityRevision: heads.responsibilityRevision,
-      linkRevision: heads.linkRevision,
-      processVersion: ctx.process.version,
-      documentRevision: snapshot.revision,
-    })
-  ).id;
-  const detail = await request(`/processes/${entry}/versions/${version}`);
-  await request(`/processes/${entry}/versions/${version}/transitions`, "POST", {
-    action: "submit",
-    stateVersion: detail.version.stateVersion,
-    reason: "",
+  await request(`/processes/${entry}/draft/submit`, "POST", {
+    requestId: randomUUID(),
   });
 
   await mkdir(captures, { recursive: true });
@@ -232,7 +217,7 @@ try {
   await actions.getByRole("button", { name: "Versions", exact: true }).click();
   await expect(
     page.getByText(
-      "Une version attend votre décision. Ouvrez-la pour donner votre accord ou la renvoyer au brouillon.",
+      "Une proposition attend votre décision. Ouvrez-la pour donner votre accord ou la renvoyer.",
       { exact: true },
     ),
   ).toBeVisible();
@@ -240,7 +225,7 @@ try {
     page.getByText("Votre rôle d’accès ne permet pas de gérer les versions."),
   ).toHaveCount(0);
   await page
-    .getByRole("button", { name: "Consulter la version 1", exact: true })
+    .getByRole("button", { name: "Examiner la proposition", exact: true })
     .click();
   const approve = page.getByRole("button", {
     name: "Valider la version",
@@ -274,14 +259,13 @@ try {
   await tools.waitFor();
   await tools.getByRole("button", { name: "Versions", exact: true }).click();
   await expect(
-    writer.getByText("Aucun changement depuis la version 1.", { exact: true }),
-  ).toBeVisible();
-  await expect(
-    writer.getByRole("button", {
-      name: "Enregistrer une version",
+    writer.getByText("Le brouillon est identique à la version en vigueur.", {
       exact: true,
     }),
-  ).toBeDisabled();
+  ).toBeVisible();
+  await expect(
+    writer.getByRole("button", { name: "Soumettre à validation", exact: true }),
+  ).toHaveCount(0);
   await writer
     .getByRole("button", { name: "Consulter la version 1", exact: true })
     .click();

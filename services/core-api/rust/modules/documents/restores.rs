@@ -56,7 +56,8 @@ async fn preview(
         .iter()
         .filter(|(id, element)| before.get(*id).is_some_and(|old| *old != **element))
         .count();
-    let metadata = ["name", "description", "status", "categoryId"]
+    // The status follows the publication: a restore into the draft leaves it as it is.
+    let metadata = ["name", "description", "categoryId"]
         .into_iter()
         .filter(|k| record[*k] != copy["metadata"][*k])
         .collect::<Vec<_>>();
@@ -236,7 +237,7 @@ pub(crate) async fn restore_version(
     let add = json!({"protocolVersion":1,"id":Uuid::new_v4(),"documentId":process,"baseRevision":rev+1,"mutations":additions});
     documents::persist(tx, a, process, &empty, &add, p).await?;
     let record = catalog::process_record(tx, a, process).await?;
-    let metadata = json!({"name":copy["metadata"]["name"],"description":copy["metadata"]["description"],"status":copy["metadata"]["status"],"categoryId":copy["metadata"]["categoryId"],"version":record["version"]});
+    let metadata = json!({"name":copy["metadata"]["name"],"description":copy["metadata"]["description"],"status":record["status"],"categoryId":copy["metadata"]["categoryId"],"version":record["version"]});
     catalog::process(
         tx,
         a,

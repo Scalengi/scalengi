@@ -101,6 +101,29 @@ def snapshot(client):
     return {'organizations': names, 'processes': sorted(p['name'] for p in processes['processes'])}
 
 
+def drafts(client):
+    """Each diagram has its draft in progress, and the publications became the history.
+
+    Fails only on what every upgrade must keep: readable drafts with no open approval
+    (open reviews are closed by the 1.1 migration) and at least one version in force.
+    Older targets without the draft routes are skipped.
+    """
+    status, processes = client.call('/api/v1/processes?page=1&limit=50')
+    assert status == 200, ('processes', status)
+    in_force = 0
+    for process in processes['processes']:
+        status, draft = client.call(f"/api/v1/processes/{process['id']}/draft")
+        if status == 404:
+            return None
+        assert status == 200, ('draft', process['name'], status)
+        assert draft['state'] == 'in_progress', ('open approval after upgrade', process['name'])
+        status, history = client.call(f"/api/v1/processes/{process['id']}/history?page=1&limit=10")
+        assert status == 200, ('history', process['name'], status)
+        in_force += sum(1 for v in history['versions'] if v['supersededAt'] is None)
+    assert in_force, 'No version in force after the upgrade'
+    return in_force
+
+
 def applied_migrations():
     rows = compose(BOTH, 'exec', '-T', 'database', 'psql', '-U', 'postgres', '-d', 'scalengi', '-Atc',
                    'SELECT version FROM schema_migrations ORDER BY version', capture=True)
@@ -159,8 +182,10 @@ def main():
         client.organization = org['id']
         after = snapshot(client)
         assert after == before, ('Data changed across the upgrade', before, after)
+        published = drafts(client)
         print(f'Upgrade passed: {len(expected)} migrations, {len(after["processes"])} diagrams kept, '
-              'administrator signed in with the password set before the upgrade.')
+              'administrator signed in with the password set before the upgrade'
+              + (f', {published} versions in force.' if published else '.'))
     finally:
         subprocess.run(['docker', 'compose', '-p', PROJECT, '-f', str(old), 'down', '-v'],
                        env={**os.environ, 'SCALENGI_PORT': PORT}, capture_output=True, timeout=300)

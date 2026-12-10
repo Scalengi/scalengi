@@ -556,87 +556,85 @@ export const en: Messages = {
     },
     versions: {
       validatorIntro:
-        "A version awaits your decision. Open it to approve it or send it back to draft.",
-      emptyValidator: "No version awaits your decision.",
+        "A proposal awaits your decision. Open it to approve it or send it back.",
       blocked:
         "Step “{step}” has no active validator ({who}): the catalogue manager must fix the circuit before anything can be submitted.",
       blockedUnknown:
         "A step of the circuit has no active validator: the catalogue manager must fix the circuit before anything can be submitted.",
-      noPublished:
-        "No version is published: readers no longer see this diagram.",
-      openArchived: "Open version {number} to republish it",
-      unchanged: "No change since version {number}.",
       waitingFor: "Step “{step}” is waiting for: {names}.",
-      rejectedUnchanged:
-        "This version was sent back to draft. Submitting it as it is asks for the same decision again: save a new version after your changes instead.",
       decided: "Your decision is recorded.",
-      lifecycle: "Draft → In review → Approved → Published → Archived",
-      explanation:
-        "A version keeps the diagram and its record as they were when saved. You can keep working without changing this copy.",
       count: {
-        zero: "0 saved versions",
-        one: "{count} saved version",
-        other: "{count} saved versions",
+        zero: "0 versions in force so far",
+        one: "{count} version in force so far",
+        other: "{count} versions in force so far",
       },
-      capturing: "Saving…",
-      capture: "Save a version",
       waitPending:
-        "Wait until your changes are saved before creating a version.",
+        "Wait until your changes are saved before submitting or publishing.",
       empty:
-        "No saved version. The current diagram remains your working draft.",
+        "This diagram has never been published. Readers do not see it yet.",
       number: "Version {number}",
-      status: {
-        draft: "Draft",
-        review: "In review",
-        approved: "Approved",
-        published: "Published",
-        archived: "Archived",
-      },
-      outdated: "The current work has changed",
+      inForce: "In force",
+      former: "Former version",
+      period: "In force from {from} to {to}",
+      since: "In force since {from}",
+      publishedBy: "published by {name}",
       open: "Open version {number}",
       consult: "Open",
       pages: "Version pages",
       previous: "Previous",
       page: "Page {page} of {total}",
       next: "Next",
-      back: "Back to the list",
-      savedOn: "Saved on {date} · Read-only view",
-      outdatedDetail:
-        "The diagram or its record changed since this capture. Save a new version to submit, approve or publish the current work. This copy is kept.",
+      back: "Back",
+      savedOn: "In force from {date} · Read-only view",
       steps: "Approval steps",
       step: {
-        rejected: "Rejected",
         approved: "Approved",
         waiting: "Awaiting approval",
         upcoming: "Upcoming",
       },
       hideDiagram: "Hide the diagram",
       showDiagram: "Show this version's diagram",
-      restore: "Restore this version",
-      reason: "Reason for sending back or archiving",
-      reasonHint: "Required to send back to draft or archive.",
+      restore: "Restore this version into the draft",
+      reason: "Reason for sending back",
+      reasonHint: "Required to send the proposal back.",
       actions: {
-        submit: "Submit for review",
+        submit: "Submit for approval",
         approve: "Validate the version",
-        reject: "Send back to draft",
+        reject: "Send back",
         publish: "Publish",
-        archive: "Archive",
         approveStep: "Approve step “{step}”",
-        republish: "Republish version {number}",
-        withdraw: "Withdraw from review",
+        withdraw: "Withdraw from approval",
       },
-      history: "History",
+      history: "Versions in force",
       events: {
         capture: "Version saved",
-        submit: "Submitted for review",
+        submit: "Submitted for approval",
         approve: "Version validated",
-        reject: "Sent back to draft",
-        publish: "Publication",
-        archive: "Archiving",
-        supersede: "Publication replaced",
-        supersededBy: "Superseded by version {number}",
+        reject: "Sent back",
+        publish: "Published",
+        archive: "Archived",
+        supersede: "No longer in force",
+        supersededBy: "Replaced by version {number}",
         stageApproved: "Step “{step}” approved",
-        withdraw: "Withdrawn from review",
+        withdraw: "Withdrawn from approval",
+        title: "What happened",
+        automatic: "Published automatically after the last approval",
+        upgraded: "Approval closed by the upgrade to 1.1",
+      },
+      draft: {
+        title: "Draft",
+        state: {
+          in_progress: "In progress",
+          in_approval: "In approval",
+        },
+        inApproval:
+          "The proposal is in approval. You can keep editing: your changes stay in the draft and are not part of this proposal.",
+        changed: "The draft has changes that are not published yet.",
+        neverPublished: "The draft has never been published.",
+        unchanged: "The draft is identical to the version in force.",
+        refused: "Sent back by {name} on {date}: {reason}",
+        review: "Review the proposal",
+        openProposal: "Open the proposal",
       },
       readOnlyDiagram: "Read-only diagram of the version",
       details: "Version details",
@@ -776,6 +774,7 @@ export const en: Messages = {
       collaboration: "Collaboration",
     },
     sync: {
+      saving: "Saving…",
       denied: "Access removed",
       reconnecting: "Reconnecting…",
       viewing: "Viewing",
@@ -2731,22 +2730,30 @@ export const en: Messages = {
         "A historical person or function is no longer available.",
       CATEGORY_UNAVAILABLE:
         "The historical category is no longer available in this catalog.",
+      VERSION_UNCHANGED:
+        "The draft is identical to the version in force: there is nothing new to submit or publish.",
+      VERSION_CAPTURE_CONFLICT:
+        "The diagram or its record changed while the draft was being frozen. Refresh and try again.",
+      VERSION_REQUEST_REUSED:
+        "This request has already been used with different content. Open the versions again to retry.",
+      DRAFT_UNCHANGED:
+        "The draft is identical to the version in force: there is nothing new to submit or publish.",
+      DRAFT_IN_APPROVAL:
+        "The draft is already in approval. Withdraw the proposal before submitting or publishing again.",
+      DRAFT_NOT_IN_APPROVAL:
+        "No proposal is waiting for a decision any more. Refresh to see the draft.",
+      DRAFT_STATE_CONFLICT:
+        "The proposal changed elsewhere. Refresh to see its new state.",
+      VALIDATION_DISABLED:
+        "This catalog has no approval workflow: a manager publishes the draft.",
+      VALIDATION_REQUIRED:
+        "This catalog has an approval workflow: submit the draft for approval.",
       PUBLISHED_VERSION_ONLY:
         "You read the published version of this diagram: this action works on the work in progress.",
       PROCESS_HAS_VERSIONS:
         "This diagram keeps saved versions: it cannot be deleted. Archive it instead.",
-      VERSION_UNCHANGED:
-        "No change since the last version: there is nothing new to save.",
-      VERSION_OUTDATED:
-        "The current work changed since this capture. Save a new version before continuing.",
-      VERSION_CAPTURE_CONFLICT:
-        "The diagram or its record changed while the version was being saved. Refresh and try again.",
       VERSION_STATE_CONFLICT:
         "This version's state changed elsewhere. Refresh to see its new state.",
-      VERSION_TRANSITION_INVALID:
-        "This action is not available in the version's current state.",
-      VERSION_REQUEST_REUSED:
-        "This save request has already been used with different content. Open the versions again to retry.",
       MODELING_LIBRARY_DISABLED:
         "This family is not allowed in the catalog. Your existing elements remain available.",
       IMPORT_ID_REUSED:

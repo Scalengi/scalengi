@@ -34,9 +34,9 @@ pub(super) fn ceiling(operation: &Operation) -> Option<&'static str> {
         Operation::CreateOdataToken => "process.read",
         // The people who manage members revoke a leaked token.
         Operation::OrganizationOdataTokens | Operation::RevokeMemberOdataToken => "members.manage",
-        // A designated validator decides whatever their access role: transitions
+        // A designated validator decides whatever their access role: the draft actions
         // check process.versions for every other action themselves.
-        Operation::CaptureProcessVersion | Operation::RestoreProcessVersion => "process.versions",
+        Operation::RestoreProcessVersion => "process.versions",
         Operation::CreatePublicShare | Operation::RevokePublicShare => "process.share",
         Operation::CreateCatalog => "catalog.create",
         // The organization settings refuse before reading the body.
@@ -346,7 +346,6 @@ pub(super) async fn dispatch(
         | Operation::ValidationConfig
         | Operation::CatalogValidation
         | Operation::SaveCatalogValidation
-        | Operation::ReviewProgress
         | Operation::PublicShares
         | Operation::CreatePublicShare
         | Operation::RevokePublicShare
@@ -360,10 +359,13 @@ pub(super) async fn dispatch(
         | Operation::LinkSources
         | Operation::RestoreProcessVersionPreview
         | Operation::RestoreProcessVersion
-        | Operation::ProcessVersions
+        | Operation::ProcessDraft
+        | Operation::ProcessHistory
         | Operation::ProcessVersion
-        | Operation::CaptureProcessVersion
-        | Operation::TransitionProcessVersion
+        | Operation::SubmitProcessDraft
+        | Operation::PublishProcessDraft
+        | Operation::WithdrawProcessDraft
+        | Operation::DecideProcessDraft
         | Operation::ProcessContext
         | Operation::ProcessSubjects
         | Operation::ProcessPermissions

@@ -718,12 +718,11 @@ try {
     "Visualization must not mutate through deletion or undo shortcuts",
   );
   await page.getByRole("button", { name: "Versions", exact: true }).click();
-  assert.equal(
-    await page
-      .getByRole("button", { name: "Enregistrer une version", exact: true })
-      .count(),
-    0,
-  );
+  for (const action of ["Publier", "Soumettre à validation"])
+    assert.equal(
+      await page.getByRole("button", { name: action, exact: true }).count(),
+      0,
+    );
   assert.equal(
     await page
       .getByRole("button", { name: "Mode édition", exact: true })
@@ -1177,42 +1176,54 @@ try {
   await page.getByRole("button", { name: "Versions", exact: true }).waitFor();
   await page.getByRole("button", { name: "Versions", exact: true }).click();
   await page
-    .getByRole("button", { name: "Enregistrer une version", exact: true })
+    .getByRole("button", { name: "Soumettre à validation", exact: true })
     .click();
-  await page.getByRole("heading", { name: /Version 1 ·/ }).waitFor();
   await page
-    .getByRole("button", { name: "Soumettre en révision", exact: true })
+    .getByRole("button", { name: "Examiner la proposition", exact: true })
     .click();
   await page
     .getByRole("button", { name: "Valider la version", exact: true })
     .waitFor();
+  await page.getByLabel("Motif du renvoi").fill("Compléter la revue");
+  await page.getByRole("button", { name: "Renvoyer", exact: true }).click();
   await page
-    .getByLabel("Motif du retour ou de l’archivage")
-    .fill("Compléter la revue");
+    .getByText("Compléter la revue", { exact: false })
+    .first()
+    .waitFor();
   await page
-    .getByRole("button", { name: "Renvoyer au brouillon", exact: true })
+    .getByRole("button", { name: "Soumettre à validation", exact: true })
     .click();
   await page
-    .getByRole("button", { name: "Soumettre en révision", exact: true })
+    .getByRole("button", { name: "Examiner la proposition", exact: true })
     .click();
   await page
     .getByRole("button", { name: "Valider la version", exact: true })
     .click();
-  await page.getByText("Publié", { exact: true }).waitFor();
+  await page
+    .getByText("Le brouillon est identique à la version en vigueur.", {
+      exact: true,
+    })
+    .waitFor();
   assert.equal(
     await page.getByRole("button", { name: "Publier", exact: true }).count(),
     0,
   );
-  const versions = await request(`/processes/${processId}/versions`);
+  const versions = await request(`/processes/${processId}/history`);
   assert.equal(versions.total, 1);
   assert.equal(versions.versions[0].status, "published");
   const savedVersion = await request(
-    `/processes/${processId}/versions/${versions.publishedVersionId}`,
+    `/processes/${processId}/history/${versions.versions[0].id}`,
   );
   assert.deepEqual(
     savedVersion.events.map((e) => e.action),
-    ["capture", "submit", "reject", "submit", "approve", "publish"],
+    ["capture", "submit", "approve", "publish"],
   );
+  await page
+    .getByRole("button", {
+      name: `Consulter la version ${versions.versions[0].number}`,
+      exact: true,
+    })
+    .click();
   assert.equal(savedVersion.snapshot.editable, false);
   assert.equal(savedVersion.responsibilities.length, 2);
   await page
@@ -1280,14 +1291,17 @@ try {
     );
   });
   const previewBounds = await page.locator(".version-preview").boundingBox(),
-    reasonBounds = await page
-      .getByLabel("Motif du retour ou de l’archivage")
+    restoreBounds = await page
+      .getByRole("button", {
+        name: "Restaurer cette version dans le brouillon",
+        exact: true,
+      })
       .boundingBox();
   assert(
     previewBounds &&
-      reasonBounds &&
-      previewBounds.y + previewBounds.height <= reasonBounds.y,
-    "Native preview must not overlap the reason field",
+      restoreBounds &&
+      previewBounds.y + previewBounds.height <= restoreBounds.y,
+    "Native preview must not overlap the restore button",
   );
   await page.screenshot({
     animations: "disabled",
@@ -1311,14 +1325,16 @@ try {
   });
   await page.getByRole("button", { name: "Versions", exact: true }).click();
   await page
-    .getByText("Le travail courant a changé", { exact: false })
+    .getByText("Le brouillon contient des changements pas encore publiés.", {
+      exact: true,
+    })
     .waitFor();
-  await page
-    .getByRole("button", { name: "Enregistrer une version", exact: true })
-    .click();
-  await page.getByRole("heading", { name: /Version 2 ·/ }).waitFor();
   try {
-    for (const action of ["Soumettre en révision", "Valider la version"])
+    for (const action of [
+      "Soumettre à validation",
+      "Examiner la proposition",
+      "Valider la version",
+    ])
       await page.getByRole("button", { name: action, exact: true }).click();
   } catch (error) {
     console.log(
@@ -1331,14 +1347,18 @@ try {
     });
     throw error;
   }
-  await page.getByText("Publié", { exact: true }).waitFor();
-  const nextVersions = await request(`/processes/${processId}/versions`);
+  await page
+    .getByText("Le brouillon est identique à la version en vigueur.", {
+      exact: true,
+    })
+    .waitFor();
+  const nextVersions = await request(`/processes/${processId}/history`);
   assert.deepEqual(
     nextVersions.versions.map((v) => v.status),
     ["published", "archived"],
   );
   const retained = await request(
-    `/processes/${processId}/versions/${savedVersion.version.id}`,
+    `/processes/${processId}/history/${savedVersion.version.id}`,
   );
   assert.deepEqual(retained.snapshot, savedVersion.snapshot);
   assert.equal(

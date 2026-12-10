@@ -169,7 +169,7 @@ for (const operation of Object.keys(docs.operations))
 for (const [path, schemaName] of [
   ["/api/v1/catalogs/search", "listSearchInput"],
   ["/api/v1/inventories/{id}/objects", "listSearchInput"],
-  ["/api/v1/processes/{id}/versions", "listSearchInput"],
+  ["/api/v1/processes/{id}/history", "listSearchInput"],
   ["/api/v1/members/search", "listSearchInput"],
   ["/api/v1/roles/search", "listSearchInput"],
   ["/api/v1/processes/{id}/document/elements", "modelingElementsQueryInput"],

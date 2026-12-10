@@ -28,7 +28,7 @@ export function RestoreVersion({
   const load = useCallback(
     (signal: AbortSignal) =>
       api.request(
-        `/api/v1/processes/${processId}/versions/${versionId}/restore-preview`,
+        `/api/v1/processes/${processId}/history/${versionId}/restore-preview`,
         processVersionRestorePreviewSchema,
         { signal },
       ),
@@ -125,7 +125,7 @@ export function RestoreVersion({
                 linkRevision: data.linkRevision,
               };
               const restored = await api.request(
-                `/api/v1/processes/${processId}/versions/${versionId}/restore`,
+                `/api/v1/processes/${processId}/history/${versionId}/restore`,
                 processVersionRestoreResultSchema,
                 { method: "POST", body: request.current.body },
               );

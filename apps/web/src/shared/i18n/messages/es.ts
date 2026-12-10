@@ -575,87 +575,84 @@ export const es: Messages = {
     },
     versions: {
       validatorIntro:
-        "Una versión espera su decisión. Ábrala para dar su conformidad o devolverla a borrador.",
-      emptyValidator: "Ninguna versión espera su decisión.",
+        "Una propuesta espera su decisión. Ábrala para dar su conformidad o devolverla.",
       blocked:
         "La etapa «{step}» no tiene ningún validador activo ({who}): el gestor del catálogo debe corregir el circuito antes de cualquier envío.",
       blockedUnknown:
         "Una etapa del circuito no tiene ningún validador activo: el gestor del catálogo debe corregir el circuito antes de cualquier envío.",
-      noPublished:
-        "Ninguna versión está publicada: los lectores ya no ven este diagrama.",
-      openArchived: "Abrir la versión {number} para volver a publicarla",
-      unchanged: "Sin cambios desde la versión {number}.",
-      waitingFor: "Etapa «{step}» a la espera de: {names}.",
-      rejectedUnchanged:
-        "Esta versión fue devuelta a borrador. Enviarla tal cual pide la misma decisión: guarde mejor una nueva versión tras sus cambios.",
-      decided: "Su decisión ha quedado registrada.",
-      lifecycle: "Borrador → En revisión → Validado → Publicado → Archivado",
-      explanation:
-        "Una versión conserva el diagrama y su ficha tal como estaban al guardarse. Puede seguir trabajando sin modificar esta copia.",
+      waitingFor: "La etapa «{step}» espera a: {names}.",
+      decided: "Su decisión está registrada.",
       count: {
-        zero: "0 versiones guardadas",
-        one: "{count} versión guardada",
-        other: "{count} versiones guardadas",
+        zero: "0 versiones vigentes hasta ahora",
+        one: "{count} versión vigente hasta ahora",
+        other: "{count} versiones vigentes hasta ahora",
       },
-      capturing: "Guardando…",
-      capture: "Guardar una versión",
       waitPending:
-        "Espere a que se guarden sus cambios antes de crear una versión.",
-      empty:
-        "Ninguna versión guardada. El diagrama actual sigue siendo su borrador de trabajo.",
+        "Espere a que se guarden sus cambios antes de enviar o publicar.",
+      empty: "Este diagrama nunca se ha publicado. Los lectores aún no lo ven.",
       number: "Versión {number}",
-      status: {
-        draft: "Borrador",
-        review: "En revisión",
-        approved: "Validado",
-        published: "Publicado",
-        archived: "Archivado",
-      },
-      outdated: "El trabajo actual ha cambiado",
+      inForce: "Vigente",
+      former: "Versión anterior",
+      period: "Vigente del {from} al {to}",
+      since: "Vigente desde el {from}",
+      publishedBy: "publicada por {name}",
       open: "Consultar la versión {number}",
       consult: "Consultar",
       pages: "Páginas de versiones",
       previous: "Anterior",
       page: "Página {page} de {total}",
       next: "Siguiente",
-      back: "Volver a la lista",
-      savedOn: "Guardada el {date} · Consulta de solo lectura",
-      outdatedDetail:
-        "El diagrama o su ficha ha cambiado desde esta captura. Guarde una nueva versión para enviar, validar o publicar el trabajo actual. Esta copia se conserva.",
-      steps: "Pasos de validación",
+      back: "Volver",
+      savedOn: "Vigente desde el {date} · Vista de solo lectura",
+      steps: "Etapas de validación",
       step: {
-        rejected: "Rechazada",
         approved: "Conformidad dada",
         waiting: "Pendiente de aprobación",
         upcoming: "Próxima",
       },
       hideDiagram: "Ocultar el diagrama",
       showDiagram: "Mostrar el diagrama de esta versión",
-      restore: "Restaurar esta versión",
-      reason: "Motivo de la devolución o del archivado",
-      reasonHint: "Obligatorio para devolver a borrador o archivar.",
+      restore: "Restaurar esta versión en el borrador",
+      reason: "Motivo de la devolución",
+      reasonHint: "Obligatorio para devolver la propuesta.",
       actions: {
-        submit: "Enviar a revisión",
+        submit: "Enviar a validación",
         approve: "Validar la versión",
-        reject: "Devolver a borrador",
+        reject: "Devolver",
         publish: "Publicar",
-        archive: "Archivar",
         approveStep: "Dar la conformidad de la etapa «{step}»",
-        republish: "Volver a publicar la versión {number}",
-        withdraw: "Retirar de la revisión",
+        withdraw: "Retirar de la validación",
       },
-      history: "Historial",
+      history: "Versiones vigentes",
       events: {
         capture: "Versión guardada",
-        submit: "Enviada a revisión",
+        submit: "Enviada a validación",
         approve: "Versión validada",
-        reject: "Devuelta a borrador",
-        publish: "Publicación",
-        archive: "Archivado",
-        supersede: "Publicación reemplazada",
+        reject: "Devuelta",
+        publish: "Publicada",
+        archive: "Archivada",
+        supersede: "Ya no está vigente",
         supersededBy: "Sustituida por la versión {number}",
         stageApproved: "Conformidad de la etapa «{step}»",
-        withdraw: "Retirada de la revisión",
+        withdraw: "Retirada de la validación",
+        title: "Historial",
+        automatic: "Publicada automáticamente tras la última conformidad",
+        upgraded: "Validación cerrada por la actualización 1.1",
+      },
+      draft: {
+        title: "Borrador",
+        state: {
+          in_progress: "En curso",
+          in_approval: "En validación",
+        },
+        inApproval:
+          "La propuesta está en validación. Puede seguir modificando: sus cambios quedan en el borrador y no forman parte de esta propuesta.",
+        changed: "El borrador tiene cambios aún no publicados.",
+        neverPublished: "El borrador nunca se ha publicado.",
+        unchanged: "El borrador es idéntico a la versión vigente.",
+        refused: "Devuelta por {name} el {date}: {reason}",
+        review: "Examinar la propuesta",
+        openProposal: "Abrir la propuesta",
       },
       readOnlyDiagram: "Diagrama de la versión en solo lectura",
       details: "Detalles de la versión",
@@ -798,6 +795,7 @@ export const es: Messages = {
       collaboration: "Colaboración",
     },
     sync: {
+      saving: "Guardando…",
       denied: "Acceso retirado",
       reconnecting: "Reconectando…",
       viewing: "Visualización",
@@ -2773,22 +2771,30 @@ export const es: Messages = {
         "Una persona o función histórica ya no está disponible.",
       CATEGORY_UNAVAILABLE:
         "La categoría histórica ya no está disponible en este catálogo.",
+      VERSION_UNCHANGED:
+        "El borrador es idéntico a la versión vigente: no hay nada nuevo que enviar o publicar.",
+      VERSION_CAPTURE_CONFLICT:
+        "El diagrama o su ficha cambió mientras se congelaba el borrador. Actualice e inténtelo de nuevo.",
+      VERSION_REQUEST_REUSED:
+        "Esta solicitud ya se usó con otro contenido. Abra de nuevo las versiones para reintentar.",
+      DRAFT_UNCHANGED:
+        "El borrador es idéntico a la versión vigente: no hay nada nuevo que enviar o publicar.",
+      DRAFT_IN_APPROVAL:
+        "El borrador ya está en validación. Retire la propuesta antes de enviar o publicar de nuevo.",
+      DRAFT_NOT_IN_APPROVAL:
+        "Ninguna propuesta espera ya una decisión. Actualice para ver el borrador.",
+      DRAFT_STATE_CONFLICT:
+        "La propuesta cambió en otro lugar. Actualice para ver su nuevo estado.",
+      VALIDATION_DISABLED:
+        "Este catálogo no tiene circuito de validación: un responsable publica el borrador.",
+      VALIDATION_REQUIRED:
+        "Este catálogo tiene un circuito de validación: envíe el borrador a validación.",
       PUBLISHED_VERSION_ONLY:
         "Usted lee la versión publicada de este diagrama: esta acción trabaja sobre el trabajo en curso.",
       PROCESS_HAS_VERSIONS:
         "Este diagrama conserva versiones guardadas: no se puede eliminar. Archívelo en su lugar.",
-      VERSION_UNCHANGED:
-        "Sin cambios desde la última versión: no hay nada nuevo que guardar.",
-      VERSION_OUTDATED:
-        "El trabajo actual cambió desde esta captura. Guarde una nueva versión antes de continuar.",
-      VERSION_CAPTURE_CONFLICT:
-        "El diagrama o su ficha cambió mientras se guardaba la versión. Actualice e inténtelo de nuevo.",
       VERSION_STATE_CONFLICT:
         "El estado de esta versión cambió en otro lugar. Actualice para ver su nuevo estado.",
-      VERSION_TRANSITION_INVALID:
-        "Esta acción no está disponible en el estado actual de la versión.",
-      VERSION_REQUEST_REUSED:
-        "Esta solicitud de guardado ya se usó con otro contenido. Vuelva a abrir las versiones para reintentar.",
       MODELING_LIBRARY_DISABLED:
         "Esta familia no está permitida en el catálogo. Sus elementos existentes siguen disponibles.",
       IMPORT_ID_REUSED:

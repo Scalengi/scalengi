@@ -575,87 +575,85 @@ export const fr = {
     },
     versions: {
       validatorIntro:
-        "Une version attend votre décision. Ouvrez-la pour donner votre accord ou la renvoyer au brouillon.",
-      emptyValidator: "Aucune version n’attend votre décision.",
+        "Une proposition attend votre décision. Ouvrez-la pour donner votre accord ou la renvoyer.",
       blocked:
         "L’étape « {step} » n’a aucun valideur actif ({who}) : le gestionnaire du catalogue doit corriger le circuit avant toute soumission.",
       blockedUnknown:
         "Une étape du circuit n’a aucun valideur actif : le gestionnaire du catalogue doit corriger le circuit avant toute soumission.",
-      noPublished:
-        "Aucune version n’est publiée : les lecteurs ne voient plus ce schéma.",
-      openArchived: "Ouvrir la version {number} pour la republier",
-      unchanged: "Aucun changement depuis la version {number}.",
-      waitingFor: "Étape « {step} » en attente de : {names}.",
-      rejectedUnchanged:
-        "Cette version a été renvoyée au brouillon. La soumettre telle quelle redemande la même décision : enregistrez plutôt une nouvelle version après vos modifications.",
+      waitingFor: "L’étape « {step} » attend : {names}.",
       decided: "Votre décision est enregistrée.",
-      lifecycle: "Brouillon → En révision → Validé → Publié → Archivé",
-      explanation:
-        "Une version conserve le schéma et sa fiche au moment de son enregistrement. Vous pouvez continuer à travailler sans modifier cette copie.",
       count: {
-        zero: "0 version enregistrée",
-        one: "{count} version enregistrée",
-        other: "{count} versions enregistrées",
+        zero: "0 version en vigueur à ce jour",
+        one: "{count} version en vigueur à ce jour",
+        other: "{count} versions en vigueur à ce jour",
       },
-      capturing: "Enregistrement…",
-      capture: "Enregistrer une version",
       waitPending:
-        "Attendez l’enregistrement de vos modifications avant de créer une version.",
+        "Attendez que vos modifications soient enregistrées avant de soumettre ou de publier.",
       empty:
-        "Aucune version enregistrée. Le schéma courant reste votre brouillon de travail.",
+        "Ce schéma n’a jamais été publié. Les lecteurs ne le voient pas encore.",
       number: "Version {number}",
-      status: {
-        draft: "Brouillon",
-        review: "En révision",
-        approved: "Validé",
-        published: "Publié",
-        archived: "Archivé",
-      },
-      outdated: "Le travail courant a changé",
+      inForce: "En vigueur",
+      former: "Ancienne version",
+      period: "En vigueur du {from} au {to}",
+      since: "En vigueur depuis le {from}",
+      publishedBy: "publiée par {name}",
       open: "Consulter la version {number}",
       consult: "Consulter",
       pages: "Pages des versions",
       previous: "Précédent",
       page: "Page {page} sur {total}",
       next: "Suivant",
-      back: "Retour à la liste",
-      savedOn: "Enregistrée le {date} · Consultation en lecture seule",
-      outdatedDetail:
-        "Le schéma ou sa fiche a changé depuis cette capture. Enregistrez une nouvelle version pour soumettre, valider ou publier le travail courant. Cette copie reste conservée.",
+      back: "Retour",
+      savedOn: "En vigueur à partir du {date} · Vue en lecture seule",
       steps: "Étapes de validation",
       step: {
-        rejected: "Refusée",
         approved: "Accord donné",
         waiting: "En attente d’un accord",
         upcoming: "À venir",
       },
       hideDiagram: "Masquer le schéma",
       showDiagram: "Afficher le schéma de cette version",
-      restore: "Restaurer cette version",
-      reason: "Motif du retour ou de l’archivage",
-      reasonHint: "Obligatoire pour renvoyer au brouillon ou archiver.",
+      restore: "Restaurer cette version dans le brouillon",
+      reason: "Motif du renvoi",
+      reasonHint: "Obligatoire pour renvoyer la proposition.",
       actions: {
-        submit: "Soumettre en révision",
+        submit: "Soumettre à validation",
         approve: "Valider la version",
-        reject: "Renvoyer au brouillon",
+        reject: "Renvoyer",
         publish: "Publier",
-        archive: "Archiver",
         approveStep: "Donner l’accord de l’étape « {step} »",
-        republish: "Republier la version {number}",
-        withdraw: "Retirer de la révision",
+        withdraw: "Retirer de la validation",
       },
-      history: "Historique",
+      history: "Versions en vigueur",
       events: {
         capture: "Version enregistrée",
-        submit: "Soumission en révision",
+        submit: "Soumise à validation",
         approve: "Version validée",
-        reject: "Retour au brouillon",
-        publish: "Publication",
-        archive: "Archivage",
-        supersede: "Publication remplacée",
+        reject: "Renvoyée",
+        publish: "Publiée",
+        archive: "Archivée",
+        supersede: "N’est plus en vigueur",
         supersededBy: "Remplacée par la version {number}",
         stageApproved: "Accord de l’étape « {step} »",
-        withdraw: "Retirée de la révision",
+        withdraw: "Retirée de la validation",
+        title: "Historique",
+        automatic: "Publiée automatiquement après le dernier accord",
+        upgraded: "Validation clôturée par la mise à jour 1.1",
+      },
+      draft: {
+        title: "Brouillon",
+        state: {
+          in_progress: "En cours",
+          in_approval: "En validation",
+        },
+        inApproval:
+          "La proposition est en validation. Vous pouvez continuer à modifier : vos changements restent dans le brouillon et ne font pas partie de cette proposition.",
+        changed: "Le brouillon contient des changements pas encore publiés.",
+        neverPublished: "Le brouillon n’a jamais été publié.",
+        unchanged: "Le brouillon est identique à la version en vigueur.",
+        refused: "Renvoyée par {name} le {date} : {reason}",
+        review: "Examiner la proposition",
+        openProposal: "Ouvrir la proposition",
       },
       readOnlyDiagram: "Schéma de la version en lecture seule",
       details: "Détails de la version",
@@ -798,6 +796,7 @@ export const fr = {
       collaboration: "Collaboration",
     },
     sync: {
+      saving: "Enregistrement…",
       denied: "Accès retiré",
       reconnecting: "Reconnexion…",
       viewing: "Visualisation",
@@ -2782,22 +2781,30 @@ export const fr = {
         "Une personne ou fonction historique n’est plus disponible.",
       CATEGORY_UNAVAILABLE:
         "La catégorie historique n’est plus disponible dans ce catalogue.",
+      VERSION_UNCHANGED:
+        "Le brouillon est identique à la version en vigueur : il n’y a rien de nouveau à soumettre ou à publier.",
+      VERSION_CAPTURE_CONFLICT:
+        "Le schéma ou sa fiche a changé pendant le figeage du brouillon. Actualisez et réessayez.",
+      VERSION_REQUEST_REUSED:
+        "Cette demande a déjà servi avec un autre contenu. Rouvrez les versions pour réessayer.",
+      DRAFT_UNCHANGED:
+        "Le brouillon est identique à la version en vigueur : il n’y a rien de nouveau à soumettre ou à publier.",
+      DRAFT_IN_APPROVAL:
+        "Le brouillon est déjà en validation. Retirez la proposition avant de soumettre ou de publier à nouveau.",
+      DRAFT_NOT_IN_APPROVAL:
+        "Aucune proposition n’attend plus de décision. Actualisez pour voir le brouillon.",
+      DRAFT_STATE_CONFLICT:
+        "La proposition a changé ailleurs. Actualisez pour voir son nouvel état.",
+      VALIDATION_DISABLED:
+        "Ce catalogue n’a pas de circuit de validation : un gestionnaire publie le brouillon.",
+      VALIDATION_REQUIRED:
+        "Ce catalogue a un circuit de validation : soumettez le brouillon à validation.",
       PUBLISHED_VERSION_ONLY:
         "Vous lisez la version publiée de ce schéma : cette action porte sur le travail en cours.",
       PROCESS_HAS_VERSIONS:
         "Ce schéma garde des versions enregistrées : il ne peut pas être supprimé. Archivez-le plutôt.",
-      VERSION_UNCHANGED:
-        "Aucun changement depuis la dernière version : il n’y a rien de nouveau à enregistrer.",
-      VERSION_OUTDATED:
-        "Le travail courant a changé depuis cette capture. Enregistrez une nouvelle version avant de poursuivre.",
-      VERSION_CAPTURE_CONFLICT:
-        "Le schéma ou sa fiche a changé pendant l’enregistrement de la version. Actualisez puis réessayez.",
       VERSION_STATE_CONFLICT:
         "L’état de cette version a changé ailleurs. Actualisez pour consulter son nouvel état.",
-      VERSION_TRANSITION_INVALID:
-        "Cette action n’est pas disponible dans l’état actuel de la version.",
-      VERSION_REQUEST_REUSED:
-        "Cette demande d’enregistrement a déjà été utilisée avec un autre contenu. Rouvrez les versions pour réessayer.",
       MODELING_LIBRARY_DISABLED:
         "Cette famille n’est pas autorisée dans le catalogue. Vos éléments existants restent disponibles.",
       IMPORT_ID_REUSED:

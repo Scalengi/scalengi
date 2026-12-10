@@ -1097,7 +1097,7 @@ export function Editor({
           : state.pending.length
             ? {
                 tone: "busy",
-                label: t("modeling.versions.capturing"),
+                label: t("modeling.sync.saving"),
                 visible: false,
               }
             : { tone: "ok", label: t("modeling.sync.saved"), visible: false };

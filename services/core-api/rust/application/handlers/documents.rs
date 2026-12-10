@@ -46,9 +46,6 @@ pub(super) async fn execute(
             )
             .await
         }
-        Operation::ReviewProgress => {
-            documents::review_progress(tx, a, target.id()?, target.child()?).await
-        }
         Operation::PublicShares => documents::public_shares(tx, a, target.id()?).await,
         Operation::CreatePublicShare => {
             documents::create_public_share(tx, a, target.id()?, &input("publicShareInput")?).await
@@ -141,32 +138,28 @@ pub(super) async fn execute(
             }
             Ok(result)
         }
-        Operation::ProcessVersions => {
-            documents::versions(tx, a, target.id()?, &p.input("listSearchInput", q)?, p).await
+        Operation::ProcessDraft => documents::draft(tx, a, target.id()?, p).await,
+        Operation::ProcessHistory => {
+            documents::history(tx, a, target.id()?, &p.input("listSearchInput", q)?, p).await
         }
         Operation::ProcessVersion => {
             documents::version(tx, a, target.id()?, target.child()?, p).await
         }
-        Operation::CaptureProcessVersion => {
-            documents::capture_version(
-                tx,
-                a,
-                target.id()?,
-                &input("processVersionCaptureInput")?,
-                p,
-            )
-            .await
+        Operation::SubmitProcessDraft
+        | Operation::PublishProcessDraft
+        | Operation::WithdrawProcessDraft => {
+            let action = match operation {
+                Operation::SubmitProcessDraft => "submit",
+                Operation::PublishProcessDraft => "publish",
+                _ => "withdraw",
+            };
+            documents::draft_action(tx, a, target.id()?, action, &input("processDraftInput")?, p)
+                .await
         }
-        Operation::TransitionProcessVersion => {
-            documents::transition_version(
-                tx,
-                a,
-                target.id()?,
-                target.child()?,
-                &input("processVersionTransitionInput")?,
-                p,
-            )
-            .await
+        Operation::DecideProcessDraft => {
+            let decision = input("processDraftDecisionInput")?;
+            let action = protocol_action(&decision)?;
+            documents::draft_action(tx, a, target.id()?, action, &decision, p).await
         }
         Operation::ProcessContext => {
             let process = target.id()?;
@@ -409,4 +402,13 @@ async fn import_hierarchy(
         catalog::record_import(tx, a, first, value, &fingerprint).await?;
     }
     Ok(json!({"categories":created_categories,"diagrams":diagrams,"documents":imported}))
+}
+
+/// The decision of a validator: approve or reject.
+fn protocol_action(decision: &serde_json::Value) -> crate::error::Result<&'static str> {
+    match decision["action"].as_str() {
+        Some("approve") => Ok("approve"),
+        Some("reject") => Ok("reject"),
+        _ => Err(crate::error::Error::invalid()),
+    }
 }

@@ -189,7 +189,7 @@ try {
   await expect(exportButton(actions)).toBeEnabled();
   await actions.getByRole("button", { name: "Versions", exact: true }).click();
   await expect(
-    asMember.page.getByRole("button", { name: /^Enregistrer une version/ }),
+    asMember.page.getByRole("region", { name: "Brouillon", exact: true }),
   ).toBeVisible();
   await expect(
     asMember.page.getByText(
@@ -221,7 +221,7 @@ try {
     actions.getByRole("button", { name: "Versions", exact: true }),
   ).toHaveCount(0);
   await expect(
-    asViewer.page.getByRole("button", { name: /^Enregistrer une version/ }),
+    asViewer.page.getByRole("button", { name: "Publier", exact: true }),
   ).toHaveCount(0);
   await asViewer.page.screenshot({
     path: resolve(captures, "lecteur-versions.png"),

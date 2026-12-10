@@ -1,15 +1,10 @@
 import { validateDocument } from "@scalengi/modeling/core";
-import type {
-  ProcessVersion,
-  ProcessVersionAction,
-  ProcessVersionSummary,
-} from "@scalengi/contracts";
+import type { ProcessDraft, ProcessVersion } from "@scalengi/contracts";
 import {
-  idResponseSchema,
   okSchema,
+  processDraftSchema,
+  processHistorySchema,
   processVersionSchema,
-  processVersionsSchema,
-  reviewProgressSchema,
   validationConfigSchema,
 } from "@scalengi/contracts";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -26,6 +21,13 @@ import { registry } from "./registry.js";
 import { RestoreVersion } from "./RestoreVersion.js";
 import { ValidationCircuit } from "./ValidationCircuit.js";
 
+type Blocked = { step: string; who: string }[];
+
+/**
+ * The draft of the diagram and the versions that were in force (ADR 0043). The draft is
+ * the current document: authors submit it for approval, or a manager publishes it when the
+ * catalog has no approval workflow. The last approval publishes the submitted revision.
+ */
 export function ProcessVersions({
   api,
   id,
@@ -50,17 +52,27 @@ export function ProcessVersions({
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<string | null>(null);
   const [decided, setDecided] = useState(false);
-  const captureId = useRef<string | null>(null);
+  const requestId = useRef<string | null>(null);
   const load = useCallback(
-    (signal: AbortSignal) => {
-      // These heads make an external edit refresh the copy's "changed since capture" warning.
+    async (signal: AbortSignal) => {
+      // These heads refresh whether the draft differs from the version in force.
       void revision;
       void metadataVersion;
-      return api.request(
-        `/api/v1/processes/${id}/versions?page=${page}&limit=10`,
-        processVersionsSchema,
+      const draft = await api.request(
+        `/api/v1/processes/${id}/draft`,
+        processDraftSchema,
         { signal },
       );
+      // A validator without writing rights reads only the proposal.
+      const history =
+        draft.editable || draft.manageable
+          ? await api.request(
+              `/api/v1/processes/${id}/history?page=${page}&limit=10`,
+              processHistorySchema,
+              { signal },
+            )
+          : null;
+      return { draft, history };
     },
     [api, id, page, revision, metadataVersion],
   );
@@ -76,66 +88,17 @@ export function ProcessVersions({
     [api, id],
   );
   const circuit = useResource(loadCircuit);
-  const mutation = useMutation(reload);
+  const mutation = useMutation(() => {
+    requestId.current = null;
+    reload();
+  });
   if (state.status === "loading" || circuit.state.status === "loading")
     return <Loading />;
   if (circuit.state.status === "error")
     return <ErrorNotice error={circuit.state.error} retry={circuit.reload} />;
   const config = circuit.state.data;
-  if (state.status === "error")
-    return <ErrorNotice error={state.error} retry={reload} />;
-  const data = state.data;
-  // A step nobody can decide blocks submission; say which one and who.
-  const names = new Map(
-    [...config.subjects.members, ...config.subjects.roles].map((s) => [
-      s.id,
-      s.name,
-    ]),
-  );
-  const blocked = config.enabled
-    ? [...new Set(config.unavailable.map((u) => u.stage))].map((stage) => ({
-        step: config.steps[stage]?.name ?? String(stage + 1),
-        who: config.unavailable
-          .filter((u) => u.stage === stage)
-          .map((u) => names.get(u.subjectId) ?? "?")
-          .join(", "),
-      }))
-    : [];
-  // The last version already holds the work in progress.
-  const latest = page === 1 ? data.versions[0] : undefined;
-  const unchanged = latest !== undefined && !latest.outdated;
-  // A designated validator reads only what waits for them.
-  const validatorOnly = !data.editable && !data.manageable;
-  // An archived published version leaves readers without a version.
-  const republish =
-    data.manageable && !data.publishedVersionId
-      ? data.versions.find((v) => v.status === "archived")
-      : undefined;
-  if (selected)
-    return (
-      <VersionDetails
-        api={api}
-        processId={id}
-        id={selected}
-        sessionId={sessionId}
-        onRestored={onRestored}
-        editable={data.editable && !readOnly && can("process.versions")}
-        manageable={data.manageable && !readOnly}
-        circuit={config.enabled}
-        blocked={blocked}
-        onBack={() => {
-          setSelected(null);
-          reload();
-        }}
-        onDecided={() => {
-          // A validator reads the version only while it waits for them.
-          setDecided(true);
-          setSelected(null);
-        }}
-      />
-    );
-  // A validator without history rights: the decided version is no longer theirs to read.
-  if (decided && !data.editable && !data.manageable)
+  // A validator whose decision closed their step no longer reads the draft.
+  if (decided && state.status === "error")
     return (
       <div className="process-versions">
         <p className="notice" role="status">
@@ -144,6 +107,83 @@ export function ProcessVersions({
         <ValidationCircuit config={config} />
       </div>
     );
+  if (state.status === "error")
+    return <ErrorNotice error={state.error} retry={reload} />;
+  const { draft, history } = state.data;
+  // A step nobody can decide blocks submission; say which one and who.
+  const names = new Map(
+    [...config.subjects.members, ...config.subjects.roles].map((s) => [
+      s.id,
+      s.name,
+    ]),
+  );
+  const blocked: Blocked = config.enabled
+    ? [...new Set(config.unavailable.map((u) => u.stage))].map((stage) => ({
+        step: config.steps[stage]?.name ?? String(stage + 1),
+        who: config.unavailable
+          .filter((u) => u.stage === stage)
+          .map((u) => names.get(u.subjectId) ?? "?")
+          .join(", "),
+      }))
+    : [];
+  const validatorOnly = !draft.editable && !draft.manageable;
+  const act = (action: "submit" | "publish" | "withdraw") =>
+    void mutation.run(() => {
+      requestId.current ??= crypto.randomUUID();
+      const path = {
+        submit: `/api/v1/processes/${id}/draft/submit`,
+        publish: `/api/v1/processes/${id}/draft/publish`,
+        withdraw: `/api/v1/processes/${id}/draft/withdraw`,
+      }[action];
+      return api.request(path, okSchema, {
+        method: "POST",
+        body: {
+          ...(action === "withdraw"
+            ? { stateVersion: draft.proposal?.stateVersion }
+            : { requestId: requestId.current }),
+        },
+      });
+    });
+  if (selected)
+    return (
+      <VersionDetails
+        api={api}
+        processId={id}
+        id={selected}
+        sessionId={sessionId}
+        onRestored={onRestored}
+        draft={draft.proposal?.id === selected ? draft : null}
+        editable={draft.editable && !readOnly && can("process.versions")}
+        onBack={() => {
+          setSelected(null);
+          reload();
+        }}
+        onDecided={() => {
+          // A validator reads the proposal only while it waits for them.
+          setDecided(true);
+          setSelected(null);
+          // A validator only reads the draft while it waits for them.
+          if (!validatorOnly) reload();
+        }}
+      />
+    );
+  if (decided && validatorOnly)
+    return (
+      <div className="process-versions">
+        <p className="notice" role="status">
+          {t("modeling.versions.decided")}
+        </p>
+        <ValidationCircuit config={config} />
+      </div>
+    );
+  const progress = draft.progress;
+  const waitingFor =
+    progress && progress.steps[progress.stage]
+      ? progress.steps[progress.stage]!.validators.map(
+          (v) => progress.names[v.subjectId] ?? "?",
+        )
+      : [];
+  const writable = !readOnly && !pending;
   return (
     <div className="process-versions">
       {decided && (
@@ -152,173 +192,220 @@ export function ProcessVersions({
         </p>
       )}
       <ValidationCircuit config={config} />
-      {validatorOnly ? (
-        <p>{t("modeling.versions.validatorIntro")}</p>
-      ) : (
-        <>
-          <p className="muted">{t("modeling.versions.lifecycle")}</p>
-          {!can("process.versions") && (
-            <p className="muted" role="note">
-              {t("access.denied.versions")}
-            </p>
-          )}
-          <p>{t("modeling.versions.explanation")}</p>
-        </>
-      )}
-      {blocked.length > 0 && !validatorOnly && (
-        <p className="notice" role="note">
-          {blocked.map((b) => t("modeling.versions.blocked", b)).join(" ")}
-        </p>
-      )}
-      {republish && (
-        <p className="notice" role="note">
-          {t("modeling.versions.noPublished", { number: republish.number })}{" "}
-          <Button onClick={() => setSelected(republish.id)}>
-            {t("modeling.versions.openArchived", {
-              number: republish.number,
-            })}
-          </Button>
-        </p>
-      )}
-      <div className="panel-heading">
-        <span>{t("modeling.versions.count", { count: data.total })}</span>
-        {data.editable && !readOnly && (
-          <Button
-            className="primary"
-            disabled={mutation.busy || pending || unchanged}
-            onClick={() =>
-              void mutation.run(async () => {
-                captureId.current ??= crypto.randomUUID();
-                const created = await api.request(
-                  `/api/v1/processes/${id}/versions`,
-                  idResponseSchema,
-                  {
-                    method: "POST",
-                    body: {
-                      requestId: captureId.current,
-                      processVersion: data.processVersion,
-                      documentRevision: data.documentRevision,
-                      responsibilityRevision: data.responsibilityRevision,
-                      linkRevision: data.linkRevision,
-                    },
-                  },
-                );
-                captureId.current = null;
-                setSelected(created.id);
-              })
-            }
-          >
-            {mutation.busy
-              ? t("modeling.versions.capturing")
-              : t("modeling.versions.capture")}
-          </Button>
-        )}
-      </div>
-      {pending && <p role="status">{t("modeling.versions.waitPending")}</p>}
-      {unchanged && data.editable && !readOnly && !pending && (
+      {!validatorOnly && !can("process.versions") && (
         <p className="muted" role="note">
-          {t("modeling.versions.unchanged", { number: latest.number })}
+          {t("access.denied.versions")}
         </p>
       )}
-      {mutation.error != null && <ErrorNotice error={mutation.error} />}
-      {!data.total && (
-        <p className="notice">
-          {t(
-            validatorOnly
-              ? "modeling.versions.emptyValidator"
-              : "modeling.versions.empty",
-          )}
-        </p>
-      )}
-      <ol className="version-list">
-        {data.versions.map((version) => (
-          <li key={version.id}>
-            <div>
-              <strong>
-                {t("modeling.versions.number", { number: version.number })}
-              </strong>{" "}
-              <span className="badge">
-                {t(`modeling.versions.status.${version.status}`)}
-              </span>
-              <p>{version.name}</p>
-              <small>
-                {formatDate(version.createdAt, {
-                  dateStyle: "short",
-                  timeStyle: "medium",
-                })}
-                {version.outdated && ` · ${t("modeling.versions.outdated")}`}
-              </small>
-            </div>
-            <Button
-              aria-label={t("modeling.versions.open", {
-                number: version.number,
-              })}
-              onClick={() => setSelected(version.id)}
-            >
-              {t("modeling.versions.consult")}
-            </Button>
-          </li>
-        ))}
-      </ol>
-      {data.total > data.limit && (
-        <nav className="form-actions" aria-label={t("modeling.versions.pages")}>
-          <Button disabled={page <= 1} onClick={() => setPage(page - 1)}>
-            {t("modeling.versions.previous")}
-          </Button>
-          <span>
-            {t("modeling.versions.page", {
-              page,
-              total: Math.ceil(data.total / data.limit),
-            })}
+      <section aria-label={t("modeling.versions.draft.title")}>
+        <div className="panel-heading">
+          <h3>{t("modeling.versions.draft.title")}</h3>
+          <span className="badge">
+            {t(`modeling.versions.draft.state.${draft.state}`)}
           </span>
-          <Button
-            disabled={page * data.limit >= data.total}
-            onClick={() => setPage(page + 1)}
+        </div>
+        {validatorOnly ? (
+          <p>{t("modeling.versions.validatorIntro")}</p>
+        ) : (
+          <p className="muted">
+            {draft.state === "in_approval"
+              ? t("modeling.versions.draft.inApproval")
+              : draft.changed
+                ? draft.published
+                  ? t("modeling.versions.draft.changed")
+                  : t("modeling.versions.draft.neverPublished")
+                : t("modeling.versions.draft.unchanged")}
+          </p>
+        )}
+        {draft.refusal && (
+          <p className="notice" role="note">
+            {t("modeling.versions.draft.refused", {
+              name: draft.refusal.actorName ?? "?",
+              date: formatDate(draft.refusal.createdAt, {
+                dateStyle: "short",
+                timeStyle: "short",
+              }),
+              reason: draft.refusal.reason,
+            })}
+          </p>
+        )}
+        {progress && progress.steps.length > 0 && (
+          <ol
+            className="version-events"
+            aria-label={t("modeling.versions.steps")}
           >
-            {t("modeling.versions.next")}
-          </Button>
-        </nav>
+            {progress.steps.map((step, index) => (
+              <li
+                key={index}
+                aria-current={progress.stage === index ? "step" : undefined}
+              >
+                {step.name} ·{" "}
+                {index < progress.stage
+                  ? t("modeling.versions.step.approved")
+                  : index === progress.stage
+                    ? t("modeling.versions.step.waiting")
+                    : t("modeling.versions.step.upcoming")}
+              </li>
+            ))}
+          </ol>
+        )}
+        {waitingFor.length > 0 && (
+          <p className="muted" role="status">
+            {t("modeling.versions.waitingFor", {
+              step: progress!.steps[progress!.stage]!.name,
+              names: waitingFor.join(", "),
+            })}
+          </p>
+        )}
+        {draft.canSubmit && blocked.length > 0 && (
+          <p className="notice" role="note">
+            {blocked.map((b) => t("modeling.versions.blocked", b)).join(" ")}
+          </p>
+        )}
+        {pending && draft.state === "in_progress" && !readOnly && (
+          <p role="status">{t("modeling.versions.waitPending")}</p>
+        )}
+        <div className="form-actions">
+          {draft.proposal && (
+            <Button
+              className={progress?.canDecide ? "primary" : undefined}
+              onClick={() => setSelected(draft.proposal!.id)}
+            >
+              {progress?.canDecide
+                ? t("modeling.versions.draft.review")
+                : t("modeling.versions.draft.openProposal")}
+            </Button>
+          )}
+          {draft.canSubmit && !readOnly && (
+            <Button
+              className="primary"
+              disabled={mutation.busy || !writable || blocked.length > 0}
+              onClick={() => act("submit")}
+            >
+              {t("modeling.versions.actions.submit")}
+            </Button>
+          )}
+          {draft.canPublish && !readOnly && (
+            <Button
+              className="primary"
+              disabled={mutation.busy || !writable}
+              onClick={() => act("publish")}
+            >
+              {t("modeling.versions.actions.publish")}
+            </Button>
+          )}
+          {draft.canWithdraw && !readOnly && (
+            <Button disabled={mutation.busy} onClick={() => act("withdraw")}>
+              {t("modeling.versions.actions.withdraw")}
+            </Button>
+          )}
+        </div>
+        {mutation.error != null &&
+          (mutation.error instanceof ApiError &&
+          mutation.error.code === "VALIDATOR_UNAVAILABLE" ? (
+            <p role="alert" className="notice error">
+              {blocked.length
+                ? blocked
+                    .map((b) => t("modeling.versions.blocked", b))
+                    .join(" ")
+                : t("modeling.versions.blockedUnknown")}
+            </p>
+          ) : (
+            <ErrorNotice error={mutation.error} retry={reload} />
+          ))}
+      </section>
+      {history && (
+        <section aria-label={t("modeling.versions.history")}>
+          <div className="panel-heading">
+            <h3>{t("modeling.versions.history")}</h3>
+            <span>
+              {t("modeling.versions.count", { count: history.total })}
+            </span>
+          </div>
+          {!history.total && (
+            <p className="notice">{t("modeling.versions.empty")}</p>
+          )}
+          <ol className="version-list">
+            {history.versions.map((version) => (
+              <li key={version.id}>
+                <div>
+                  <strong>
+                    {t("modeling.versions.number", { number: version.number })}
+                  </strong>{" "}
+                  {version.supersededAt === null && (
+                    <span className="badge">
+                      {t("modeling.versions.inForce")}
+                    </span>
+                  )}
+                  <p>{version.name}</p>
+                  <small>
+                    {version.supersededAt
+                      ? t("modeling.versions.period", {
+                          from: formatDate(version.publishedAt ?? "", {
+                            dateStyle: "short",
+                          }),
+                          to: formatDate(version.supersededAt, {
+                            dateStyle: "short",
+                          }),
+                        })
+                      : t("modeling.versions.since", {
+                          from: formatDate(version.publishedAt ?? "", {
+                            dateStyle: "short",
+                            timeStyle: "short",
+                          }),
+                        })}
+                    {version.publishedByName &&
+                      ` · ${t("modeling.versions.publishedBy", { name: version.publishedByName })}`}
+                  </small>
+                </div>
+                <Button
+                  aria-label={t("modeling.versions.open", {
+                    number: version.number,
+                  })}
+                  onClick={() => setSelected(version.id)}
+                >
+                  {t("modeling.versions.consult")}
+                </Button>
+              </li>
+            ))}
+          </ol>
+          {history.total > history.limit && (
+            <nav
+              className="form-actions"
+              aria-label={t("modeling.versions.pages")}
+            >
+              <Button disabled={page <= 1} onClick={() => setPage(page - 1)}>
+                {t("modeling.versions.previous")}
+              </Button>
+              <span>
+                {t("modeling.versions.page", {
+                  page,
+                  total: Math.ceil(history.total / history.limit),
+                })}
+              </span>
+              <Button
+                disabled={page * history.limit >= history.total}
+                onClick={() => setPage(page + 1)}
+              >
+                {t("modeling.versions.next")}
+              </Button>
+            </nav>
+          )}
+        </section>
       )}
     </div>
   );
 }
 /**
- * With a circuit, writers submit and the last approval publishes;
- * without one, a manager publishes. A review is about a frozen copy, so it stays
- * decidable when the work changed since. Gérer may republish an archived version.
+ * One frozen copy: a version that was in force, or the proposal in approval. Its
+ * validators approve or refuse it here; authors may restore a version into the draft.
  */
-function allowed(
-  version: ProcessVersionSummary,
-  editable: boolean,
-  manageable: boolean,
-  canDecide: boolean,
-  circuit: boolean,
-): ProcessVersionAction[] {
-  const result: ProcessVersionAction[] = [];
-  if (circuit && editable && version.status === "draft" && !version.outdated)
-    result.push("submit");
-  if (canDecide && version.status === "review")
-    result.push("approve", "reject");
-  if (
-    manageable &&
-    (version.status === "approved" ||
-      version.status === "archived" ||
-      (!circuit && version.status === "draft"))
-  )
-    result.push("publish");
-  // Gérer takes a version out of review without deciding it.
-  if (manageable && version.status === "review") result.push("withdraw");
-  if (manageable && version.status !== "archived") result.push("archive");
-  return result;
-}
 function VersionDetails({
   api,
   processId,
   id,
+  draft,
   editable,
-  manageable,
-  circuit,
-  blocked,
   onBack,
   onDecided,
   sessionId,
@@ -327,10 +414,9 @@ function VersionDetails({
   api: ApiClient;
   processId: string;
   id: string;
+  /** The draft, when this copy is its proposal in approval. */
+  draft: ProcessDraft | null;
   editable: boolean;
-  manageable: boolean;
-  circuit: boolean;
-  blocked: { step: string; who: string }[];
   onBack: () => void;
   onDecided: () => void;
   sessionId: string | null;
@@ -341,63 +427,41 @@ function VersionDetails({
   const [restoring, setRestoring] = useState(false);
   const [preview, setPreview] = useState(false);
   const load = useCallback(
-    async (signal: AbortSignal) => {
-      const [version, review] = await Promise.all([
-        api.request(
-          `/api/v1/processes/${processId}/versions/${id}`,
-          processVersionSchema,
-          { signal },
-        ),
-        api.request(
-          `/api/v1/processes/${processId}/versions/${id}/review`,
-          reviewProgressSchema,
-          { signal },
-        ),
-      ]);
-      return { ...version, review };
-    },
+    (signal: AbortSignal) =>
+      api.request(
+        `/api/v1/processes/${processId}/history/${id}`,
+        processVersionSchema,
+        { signal },
+      ),
     [api, processId, id],
   );
   const { state, reload } = useResource(load, true);
-  useEffect(() => {
-    const timer = setInterval(reload, 5000);
-    return () => clearInterval(timer);
-  }, [reload]);
-  const decision = useRef(false);
   const mutation = useMutation(() => {
     setReason("");
-    if (decision.current && !editable && !manageable) onDecided();
-    else reload();
+    onDecided();
   });
   if (state.status === "loading") return <Loading />;
   if (state.status === "error")
     return <ErrorNotice error={state.error} retry={reload} />;
-  const { version, metadata, snapshot, events, responsibilities, review } =
-    state.data;
-  const nameOf = (id: string) => review.names[id] ?? null;
-  // Who the current step waits for.
-  const waitingFor =
-    version.status === "review" && review.steps[review.stage]
-      ? review.steps[review.stage]!.validators.map(
-          (v) => nameOf(v.subjectId) ?? "?",
-        )
-      : [];
-  // An approval agrees to one step; only the last one validates the version.
+  const { version, metadata, snapshot, events, responsibilities } = state.data;
+  const progress = draft?.progress ?? null;
+  const canDecide = progress?.canDecide === true;
+  // An approval agrees to one step; only the last one publishes.
   const lastStep =
-    review.steps.length === 0 || review.stage + 1 >= review.steps.length;
-  // A rejected copy sent again unchanged.
-  const rejected =
-    version.status === "draft" && events.some((e) => e.action === "reject");
-  const unavailable =
-    mutation.error instanceof ApiError &&
-    mutation.error.code === "VALIDATOR_UNAVAILABLE";
-  const available = allowed(
-    version,
-    editable,
-    manageable,
-    state.data.review.canDecide,
-    circuit,
-  );
+    !progress ||
+    progress.steps.length === 0 ||
+    progress.stage + 1 >= progress.steps.length;
+  const decide = (action: "approve" | "reject") =>
+    void mutation.run(() =>
+      api.request(`/api/v1/processes/${processId}/draft/decisions`, okSchema, {
+        method: "POST",
+        body: {
+          action,
+          stateVersion: version.stateVersion,
+          reason: reason.trim(),
+        },
+      }),
+    );
   return (
     <div className="process-versions">
       <Button onClick={onBack}>{t("modeling.versions.back")}</Button>
@@ -407,57 +471,22 @@ function VersionDetails({
           {metadata.name}
         </h3>
         <span className="badge">
-          {t(`modeling.versions.status.${version.status}`)}
+          {draft
+            ? t("modeling.versions.draft.state.in_approval")
+            : version.supersededAt === null
+              ? t("modeling.versions.inForce")
+              : t("modeling.versions.former")}
         </span>
       </div>
       <p className="muted">
         {t("modeling.versions.savedOn", {
-          date: formatDate(version.createdAt, {
+          date: formatDate(version.publishedAt ?? version.createdAt, {
             dateStyle: "short",
             timeStyle: "medium",
           }),
         })}
       </p>
-      {version.outdated && (
-        <p className="notice">{t("modeling.versions.outdatedDetail")}</p>
-      )}
       {metadata.description && <p>{metadata.description}</p>}
-      {waitingFor.length > 0 && (
-        <p className="muted" role="status">
-          {t("modeling.versions.waitingFor", {
-            step: review.steps[review.stage]!.name,
-            names: waitingFor.join(", "),
-          })}
-        </p>
-      )}
-      {!!state.data.review.steps.length && (
-        <ol
-          className="version-events"
-          aria-label={t("modeling.versions.steps")}
-        >
-          {state.data.review.steps.map((step, index) => (
-            <li
-              key={index}
-              aria-current={
-                version.status === "review" && state.data.review.stage === index
-                  ? "step"
-                  : undefined
-              }
-            >
-              {step.name} ·{" "}
-              {state.data.review.decisions.find((d) => d.stage === index)
-                ?.action === "reject"
-                ? t("modeling.versions.step.rejected")
-                : index < state.data.review.stage
-                  ? t("modeling.versions.step.approved")
-                  : index === state.data.review.stage &&
-                      version.status === "review"
-                    ? t("modeling.versions.step.waiting")
-                    : t("modeling.versions.step.upcoming")}
-            </li>
-          ))}
-        </ol>
-      )}
       <Button aria-expanded={preview} onClick={() => setPreview(!preview)}>
         {preview
           ? t("modeling.versions.hideDiagram")
@@ -471,16 +500,15 @@ function VersionDetails({
           responsibilities={responsibilities}
         />
       )}
-      {editable && (
+      {editable && !draft && (
         <Button
-          disabled={mutation.busy}
           aria-expanded={restoring}
           onClick={() => setRestoring(!restoring)}
         >
           {t("modeling.versions.restore")}
         </Button>
       )}
-      {restoring && editable && (
+      {restoring && editable && !draft && (
         <RestoreVersion
           api={api}
           processId={processId}
@@ -490,119 +518,74 @@ function VersionDetails({
           onCancel={() => setRestoring(false)}
         />
       )}
-      {!restoring && rejected && available.includes("submit") && (
-        <p className="notice" role="note">
-          {t("modeling.versions.rejectedUnchanged")}
-        </p>
-      )}
-      {!restoring &&
-        available.includes("submit") &&
-        blocked.map((b) => (
-          <p className="notice" role="note" key={b.step}>
-            {t("modeling.versions.blocked", b)}
-          </p>
-        ))}
-      {!restoring && !!available.length && (
+      {canDecide && (
         <>
-          {available.some((a) => a === "reject" || a === "archive") && (
-            <Field
-              label={t("modeling.versions.reason")}
-              hint={t("modeling.versions.reasonHint")}
-            >
-              <textarea
-                value={reason}
-                maxLength={2000}
-                onChange={(e) => setReason(e.target.value)}
-              />
-            </Field>
-          )}
+          <Field
+            label={t("modeling.versions.reason")}
+            hint={t("modeling.versions.reasonHint")}
+          >
+            <textarea
+              value={reason}
+              maxLength={2000}
+              onChange={(e) => setReason(e.target.value)}
+            />
+          </Field>
           <div className="form-actions">
-            {available.map((action) => (
-              <Button
-                key={action}
-                className={
-                  ["approve", "publish"].includes(action)
-                    ? "primary"
-                    : undefined
-                }
-                disabled={
-                  mutation.busy ||
-                  (action === "submit" && blocked.length > 0) ||
-                  (["reject", "archive"].includes(action) && !reason.trim())
-                }
-                onClick={() => {
-                  decision.current =
-                    action === "approve" || action === "reject";
-                  void mutation.run(() =>
-                    api.request(
-                      `/api/v1/processes/${processId}/versions/${id}/transitions`,
-                      okSchema,
-                      {
-                        method: "POST",
-                        body: {
-                          action,
-                          stateVersion: version.stateVersion,
-                          reason: reason.trim(),
-                        },
-                      },
-                    ),
-                  );
-                }}
-              >
-                {action === "approve" && !lastStep
-                  ? t("modeling.versions.actions.approveStep", {
-                      step: review.steps[review.stage]?.name ?? "",
-                    })
-                  : action === "publish" && version.status === "archived"
-                    ? t("modeling.versions.actions.republish", {
-                        number: version.number,
-                      })
-                    : t(`modeling.versions.actions.${action}`)}
-              </Button>
-            ))}
+            <Button
+              className="primary"
+              disabled={mutation.busy}
+              onClick={() => decide("approve")}
+            >
+              {!lastStep
+                ? t("modeling.versions.actions.approveStep", {
+                    step: progress!.steps[progress!.stage]?.name ?? "",
+                  })
+                : t("modeling.versions.actions.approve")}
+            </Button>
+            <Button
+              disabled={mutation.busy || !reason.trim()}
+              onClick={() => decide("reject")}
+            >
+              {t("modeling.versions.actions.reject")}
+            </Button>
           </div>
         </>
       )}
-      {mutation.error != null &&
-        (unavailable ? (
-          <p role="alert" className="notice error">
-            {blocked.length
-              ? blocked.map((b) => t("modeling.versions.blocked", b)).join(" ")
-              : t("modeling.versions.blockedUnknown")}
-          </p>
-        ) : (
-          <ErrorNotice error={mutation.error} retry={reload} />
-        ))}
-      <h3>{t("modeling.versions.history")}</h3>
+      {mutation.error != null && (
+        <ErrorNotice error={mutation.error} retry={reload} />
+      )}
+      <h3>{t("modeling.versions.events.title")}</h3>
       <ol className="version-events">
-        {events.map((event) => (
-          <li key={event.sequence}>
-            <strong>
-              {event.action === "approve" && event.toStatus === "review"
-                ? t("modeling.versions.events.stageApproved", {
-                    step:
-                      (event.stage !== null &&
-                        review.steps[event.stage]?.name) ||
-                      String((event.stage ?? 0) + 1),
-                  })
-                : t(`modeling.versions.events.${event.action}`)}
-            </strong>{" "}
-            ·{" "}
-            {formatDate(event.createdAt, {
-              dateStyle: "short",
-              timeStyle: "medium",
-            })}
-            {event.actorName && (
-              <>
-                {" · "}
-                <span>{event.actorName}</span>
-              </>
-            )}
-            {event.reason && (
-              <p>{eventReason(event.action, event.reason, t)}</p>
-            )}
-          </li>
-        ))}
+        {events
+          .filter((event) => event.action !== "capture")
+          .map((event) => (
+            <li key={event.sequence}>
+              <strong>
+                {event.action === "approve" && event.toStatus === "review"
+                  ? t("modeling.versions.events.stageApproved", {
+                      step:
+                        (event.stage !== null &&
+                          progress?.steps[event.stage]?.name) ||
+                        String((event.stage ?? 0) + 1),
+                    })
+                  : t(`modeling.versions.events.${event.action}`)}
+              </strong>{" "}
+              ·{" "}
+              {formatDate(event.createdAt, {
+                dateStyle: "short",
+                timeStyle: "medium",
+              })}
+              {event.actorName && (
+                <>
+                  {" · "}
+                  <span>{event.actorName}</span>
+                </>
+              )}
+              {event.reason && (
+                <p>{eventReason(event.action, event.reason, t)}</p>
+              )}
+            </li>
+          ))}
       </ol>
     </div>
   );
@@ -718,7 +701,16 @@ function eventReason(
 ) {
   const superseded =
     action === "supersede" && /^Superseded by version (\d+)$/.exec(reason);
-  return superseded
-    ? t("modeling.versions.events.supersededBy", { number: superseded[1]! })
-    : reason;
+  if (superseded)
+    return t("modeling.versions.events.supersededBy", {
+      number: superseded[1]!,
+    });
+  if (
+    reason === "Published automatically after the last approval" ||
+    reason === "Publication automatique après le dernier accord"
+  )
+    return t("modeling.versions.events.automatic");
+  if (reason === "Closed by the upgrade to Scalengi 1.1")
+    return t("modeling.versions.events.upgraded");
+  return reason;
 }

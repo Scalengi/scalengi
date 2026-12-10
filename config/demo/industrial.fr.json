@@ -1745,10 +1745,6 @@
       {
        "action": "describe",
        "text": "De la détection d’un défaut à la clôture de l’action corrective, avec analyse des causes."
-      },
-      {
-       "action": "capture",
-       "text": ""
       }
      ]
     },
@@ -2038,16 +2034,7 @@
        "replies": []
       }
      ],
-     "versions": [
-      {
-       "action": "capture",
-       "text": ""
-      },
-      {
-       "action": "archive",
-       "text": "Remplacée par le nouveau circuit d’achat avec appel d’offres."
-      }
-     ]
+     "versions": []
     },
     {
      "ref": "bpmn/Recruter un opérateur",

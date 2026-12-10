@@ -229,11 +229,7 @@ try {
     .getByText("1. Revue métier", { exact: false })
     .waitFor();
   await page
-    .getByRole("button", { name: "Enregistrer une version", exact: true })
-    .click();
-  await page.getByRole("heading", { name: /Version 1 ·/ }).waitFor();
-  await page
-    .getByRole("button", { name: "Soumettre en révision", exact: true })
+    .getByRole("button", { name: "Soumettre à validation", exact: true })
     .click();
   await page
     .getByText("Revue métier · En attente d’un accord", { exact: false })
@@ -244,9 +240,16 @@ try {
     animations: "disabled",
   });
   await page
+    .getByRole("button", { name: "Examiner la proposition", exact: true })
+    .click();
+  await page
     .getByRole("button", { name: "Valider la version", exact: true })
     .click();
-  await page.getByText("Publié", { exact: true }).waitFor();
+  await page
+    .getByText("Le brouillon est identique à la version en vigueur.", {
+      exact: true,
+    })
+    .waitFor();
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Partager", exact: true }).click();
   await page.getByRole("tab", { name: "Lien public", exact: true }).click();

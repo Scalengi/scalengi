@@ -11,6 +11,7 @@ const LOCK: i64 = 72641401;
 const CORE_SOURCES: &[&str] = &[
     include_str!("../../../../db/migrations/001-baseline.sql"),
     include_str!("../../../../db/migrations/002-patch-1-0-1.sql"),
+    include_str!("../../../../db/migrations/003-single-draft.sql"),
 ];
 
 #[derive(Debug, Deserialize)]
