@@ -233,7 +233,16 @@ pub(crate) async fn install(
     for (process, steps) in histories {
         history(tx, actor, protocol, process, &steps).await?;
     }
-    publish_all(tx, actor, protocol, &diagrams, circuit_catalog, &functions).await?;
+    publish_all(
+        tx,
+        actor,
+        protocol,
+        &diagrams,
+        circuit_catalog,
+        &functions,
+        &data["approval"],
+    )
+    .await?;
     auth::audit_quiet(tx, false).await?;
     let counts = db::one(
         tx,
@@ -331,6 +340,7 @@ async fn publish_all(
     diagrams: &[(uuid::Uuid, uuid::Uuid, bool)],
     circuit_catalog: Option<uuid::Uuid>,
     functions: &HashMap<String, Value>,
+    approval: &Value,
 ) -> Result<()> {
     for (_, process, _) in diagrams {
         let published = db::one(
@@ -348,7 +358,7 @@ async fn publish_all(
         let workflow = uuid::Uuid::new_v4();
         let input = protocol.input(
             "catalogValidationInput",
-            json!({"revision":0,"defaultWorkflowId":workflow,"workflows":[{"id":workflow,"name":"Qualité","steps":[{"name":"Qualité","validators":[{"subjectType":"role","subjectId":quality},{"subjectType":"user","subjectId":actor.user}]}],"authorCanValidate":true,"multiStepValidator":false}],"categories":[]}),
+            json!({"revision":0,"defaultWorkflowId":workflow,"workflows":[{"id":workflow,"name":approval["workflow"],"steps":[{"name":approval["step"],"validators":[{"subjectType":"role","subjectId":quality},{"subjectType":"user","subjectId":actor.user}]}],"authorCanValidate":true,"multiStepValidator":false}],"categories":[]}),
         )?;
         documents::save_catalog_validation(tx, actor, catalog_id, &input).await?;
         if let Some((_, process, _)) = diagrams

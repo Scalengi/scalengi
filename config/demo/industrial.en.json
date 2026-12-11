@@ -2,6 +2,10 @@
  "key": "industrial",
  "version": 1,
  "organization": "Thermalis Industries",
+ "approval": {
+  "workflow": "Quality review",
+  "step": "Quality"
+ },
  "accessRoles": [
   {
    "name": "Category contributor",

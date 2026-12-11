@@ -5,6 +5,11 @@
 const T = (fr, en, es) => [fr, en, es];
 
 /** Custom access roles, next to the system roles Administrateur, Membre and Lecteur. */
+/** The approval workflow of the reference catalogue: its name and its one step. */
+export const approval = {
+  workflow: T("Revue qualité", "Quality review", "Revisión de calidad"),
+  step: T("Qualité", "Quality", "Calidad"),
+};
 export const accessRoles = [
   {
     name: T(
