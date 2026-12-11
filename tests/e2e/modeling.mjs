@@ -1329,6 +1329,18 @@ try {
       exact: true,
     })
     .waitFor();
+  // The change list names the record field and no shape, since only the record changed.
+  await page
+    .getByRole("button", { name: "Voir les changements", exact: true })
+    .click();
+  const changeList = page.getByRole("region", {
+    name: "Changements du brouillon",
+  });
+  await changeList.getByText("Fiche modifiée : description.").waitFor();
+  assert.equal(await changeList.locator("li").count(), 0);
+  await page
+    .getByRole("button", { name: "Masquer les changements", exact: true })
+    .click();
   try {
     for (const action of [
       "Soumettre à validation",

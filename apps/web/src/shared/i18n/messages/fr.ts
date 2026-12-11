@@ -573,6 +573,61 @@ export const fr = {
       expires: "Expire le {date}",
       revoke: "Révoquer le lien",
     },
+    changes: {
+      title: "Changements du brouillon",
+      show: "Voir les changements",
+      hide: "Masquer les changements",
+      none: "Aucun changement depuis la version en vigueur.",
+      count: {
+        added: {
+          zero: "Aucun ajout",
+          one: "{count} ajout",
+          other: "{count} ajouts",
+        },
+        removed: {
+          zero: "aucune suppression",
+          one: "{count} suppression",
+          other: "{count} suppressions",
+        },
+        changed: {
+          zero: "aucune modification",
+          one: "{count} modification",
+          other: "{count} modifications",
+        },
+        layout: {
+          zero: "aucun déplacement",
+          one: "{count} déplacement",
+          other: "{count} déplacements",
+        },
+      },
+      record: "Fiche modifiée : {fields}.",
+      field: {
+        name: "nom",
+        description: "description",
+        categoryId: "catégorie",
+      },
+      added: { node: "Forme ajoutée : {name}", edge: "Lien ajouté : {name}" },
+      removed: {
+        node: "Forme supprimée : {name}",
+        edge: "Lien supprimé : {name}",
+      },
+      changed: "{name} : {what}",
+      layoutOnly: "{name} : déplacé ou redimensionné, sans changement de sens",
+      aspect: {
+        label: "renommé (avant : « {before} »)",
+        type: "type changé",
+        ends: "extrémités changées",
+        properties: "propriétés changées",
+        parent: "déplacé dans un autre conteneur",
+        responsibilities: "responsabilités changées",
+        links: "liens changés",
+      },
+      emptyLabel: "sans nom",
+      unnamedShape: "Forme sans nom",
+      unnamedLink: "Lien sans nom",
+      pages: "Pages des changements",
+      page: "Page {page} sur {pages}",
+    },
     versions: {
       validatorIntro:
         "Une proposition attend votre décision. Ouvrez-la pour donner votre accord ou la renvoyer.",

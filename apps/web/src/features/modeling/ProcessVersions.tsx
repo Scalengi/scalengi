@@ -14,6 +14,7 @@ import { useCan } from "../../shared/access.js";
 import { useI18n } from "../../shared/i18n/public.js";
 import { Button, ErrorNotice, Field, Loading } from "../../shared/ui.js";
 import { useMutation, useResource } from "../../shared/use-resource.js";
+import { DraftChanges } from "./DraftChanges.js";
 import { ElementLinks } from "./ElementLinks.js";
 import { raciCells, raciIndex, raciTypes } from "./raci.js";
 import { ReadOnlyDiagram } from "./ReadOnlyDiagram.js";
@@ -52,6 +53,7 @@ export function ProcessVersions({
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<string | null>(null);
   const [decided, setDecided] = useState(false);
+  const [showChanges, setShowChanges] = useState(false);
   const requestId = useRef<string | null>(null);
   const load = useCallback(
     async (signal: AbortSignal) => {
@@ -216,6 +218,26 @@ export function ProcessVersions({
                   : t("modeling.versions.draft.neverPublished")
                 : t("modeling.versions.draft.unchanged")}
           </p>
+        )}
+        {!validatorOnly && draft.changed && (
+          <>
+            <Button
+              aria-expanded={showChanges}
+              onClick={() => setShowChanges(!showChanges)}
+            >
+              {showChanges
+                ? t("modeling.changes.hide")
+                : t("modeling.changes.show")}
+            </Button>
+            {showChanges && (
+              <DraftChanges
+                api={api}
+                id={id}
+                revision={revision}
+                metadataVersion={metadataVersion}
+              />
+            )}
+          </>
         )}
         {draft.refusal && (
           <p className="notice" role="note">

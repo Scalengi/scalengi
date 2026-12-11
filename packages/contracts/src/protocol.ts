@@ -190,6 +190,8 @@ export function publicJsonSchemas() {
         processDraftInput: versions.processDraftInputSchema,
         processDraftDecisionInput: versions.processDraftDecisionInputSchema,
         processDraft: versions.processDraftSchema,
+        processChanges: versions.processChangesSchema,
+        processChangesQueryInput: versions.processChangesQueryInputSchema,
         processHistory: versions.processHistorySchema,
         processVersion: versions.processVersionSchema,
         collaborationJoin: collaboration.collaborationJoinSchema,

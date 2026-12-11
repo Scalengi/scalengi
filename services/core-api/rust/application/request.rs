@@ -104,6 +104,7 @@ pub(crate) enum Operation {
     WithdrawProcessDraft,
     DecideProcessDraft,
     ProcessHistory,
+    ProcessChanges,
     ProcessVersion,
     ProcessContext,
     ProcessSubjects,
@@ -342,6 +343,7 @@ impl Operation {
                 | Self::RestoreProcessVersionPreview
                 | Self::ProcessDraft
                 | Self::ProcessHistory
+                | Self::ProcessChanges
                 | Self::ProcessVersion
                 | Self::ProcessContext
                 | Self::ProcessSubjects

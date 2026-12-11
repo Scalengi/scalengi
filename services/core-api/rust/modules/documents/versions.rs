@@ -454,16 +454,22 @@ async fn refusal(tx: &mut Tx, a: &Actor, process: Uuid) -> Result<Value> {
 }
 /// The draft of a diagram: its state, the proposal in approval and what the actor may do.
 /// Readers only ever see the published version.
-pub(crate) async fn draft(tx: &mut Tx, a: &Actor, process: Uuid, p: &Protocol) -> Result<Value> {
+/// Authors, managers and the validators of the open proposal read the draft; readers
+/// only ever see the published version.
+pub(super) async fn draft_access(tx: &mut Tx, a: &Actor, process: Uuid) -> Result<Option<Value>> {
     let open = proposal(tx, a, process).await?;
     let open_id = open.as_ref().map(|v| auth::uuid(&v["id"])).transpose()?;
     match super::reviews::history_access(tx, a, process, open_id).await {
-        Ok(()) => {}
+        Ok(()) => Ok(open),
         Err(e) if e.kind == crate::error::Kind::Forbidden => {
-            return Err(Error::new(403, "PUBLISHED_VERSION_ONLY"));
+            Err(Error::new(403, "PUBLISHED_VERSION_ONLY"))
         }
-        Err(e) => return Err(e),
+        Err(e) => Err(e),
     }
+}
+pub(crate) async fn draft(tx: &mut Tx, a: &Actor, process: Uuid, p: &Protocol) -> Result<Value> {
+    let open = draft_access(tx, a, process).await?;
+    let open_id = open.as_ref().map(|v| auth::uuid(&v["id"])).transpose()?;
     let context = catalog::process_context(tx, a, process, p).await?;
     let editable = context["editable"] == true && a.can("process.versions");
     let manageable = a.can("process.versions") && catalog::manages(tx, a, process).await?;

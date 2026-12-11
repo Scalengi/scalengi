@@ -4,8 +4,10 @@ import { randomUUID } from "node:crypto";
 import {
   addNode,
   connectNodes,
+  moveNode,
   moveNodeLabel,
   placeLinkLabel,
+  removeNode,
   renameNode,
   applyTransaction,
   createTransaction,
@@ -19,6 +21,7 @@ import { createRegistryFromLibraries } from "@scalengi/modeling/core";
 import { createApp } from "../rust-app.js";
 import { createDatabase } from "../support/database.js";
 import {
+  processChangesSchema,
   processDraftSchema,
   processHistorySchema,
   processVersionSchema,
@@ -721,6 +724,134 @@ it("paginates the history without full snapshots, rejects mixed process/version 
   }
   expect((await readVersion(id, first.id)).version.status).toBe("archived");
 });
+async function readChanges(id: string, actor = owner, query = "") {
+  const response = await request(actor, `/processes/${id}/changes${query}`);
+  expect(response.statusCode, response.body).toBe(200);
+  return processChangesSchema.parse(response.json());
+}
+it("lists what the draft changes by element, splits meaning from layout and keeps readers out", async () => {
+  const id = await createProcessFixture();
+  let current = await snapshot(id);
+  let document = current.document;
+  for (const [x, label] of [
+    [0, "Saisir"],
+    [200, "Vérifier"],
+    [400, "Livrer"],
+  ] as const)
+    document = addNode(document, registry, "core:activity", { x, y: 0 }, label);
+  const [a, b, c] = document.nodes.map((n) => n.id) as [string, string, string];
+  document = connectNodes(document, a, b);
+  expect(
+    (await post(id, tx(current.document, document, current.revision)))
+      .statusCode,
+  ).toBe(200);
+  // Before a first publication everything is new.
+  const first = await readChanges(id);
+  expect(first.base).toBeNull();
+  expect(first.summary).toEqual({
+    added: 4,
+    removed: 0,
+    changed: 0,
+    layout: 0,
+  });
+  await captureVersion(id);
+  expect((await readChanges(id)).total).toBe(0);
+
+  current = await snapshot(id);
+  document = moveNode(current.document, a, { x: 30, y: 40 });
+  document = renameNode(document, b, "Contrôler");
+  document = removeNode(document, c);
+  document = addNode(
+    document,
+    registry,
+    "core:activity",
+    { x: 600, y: 0 },
+    "Facturer",
+  );
+  expect(
+    (await post(id, tx(current.document, document, current.revision)))
+      .statusCode,
+  ).toBe(200);
+  expect(
+    (
+      await request(
+        owner,
+        `/processes/${id}/document/elements/${b}/responsibilities`,
+        "PUT",
+        {
+          revision: 0,
+          assignments: [
+            { type: "executor", subjectType: "user", subjectId: owner.user.id },
+          ],
+        },
+      )
+    ).statusCode,
+  ).toBe(200);
+  const changes = await readChanges(id);
+  expect(changes.summary).toEqual({
+    added: 1,
+    removed: 1,
+    changed: 1,
+    layout: 1,
+  });
+  expect(
+    changes.changes.map((x) => [x.label, x.change, x.aspects, x.layoutOnly]),
+  ).toEqual([
+    ["Livrer", "removed", [], false],
+    ["Facturer", "added", [], false],
+    ["Contrôler", "changed", ["label", "responsibilities"], false],
+    ["Saisir", "changed", ["layout"], true],
+  ]);
+  expect(changes.changes[2]!.labelBefore).toBe("Vérifier");
+  const paged = await readChanges(id, owner, "?page=2&limit=3");
+  expect(paged.changes.map((x) => x.label)).toEqual(["Saisir"]);
+  expect(paged.total).toBe(4);
+  expect(
+    (await request(owner, `/processes/${id}/changes?limit=500`)).statusCode,
+  ).toBe(400);
+  // Readers of the catalog only see the version in force; other organizations see nothing.
+  const denied = await request(reader, `/processes/${id}/changes`);
+  expect(denied.statusCode).toBe(403);
+  expect(denied.json().error).toBe("PUBLISHED_VERSION_ONLY");
+  expect(
+    (
+      await request(
+        outsider,
+        `/processes/${id}/changes`,
+        "GET",
+        undefined,
+        foreign,
+      )
+    ).statusCode,
+  ).toBe(404);
+});
+it("compares a 500-element diagram in one bounded page", async () => {
+  const id = await createProcessFixture();
+  await captureVersion(id);
+  let current = await snapshot(id);
+  for (let batch = 0; batch < 5; batch += 1) {
+    let document = current.document;
+    for (let i = 0; i < 100; i += 1)
+      document = addNode(
+        document,
+        registry,
+        "core:activity",
+        { x: (i % 20) * 160, y: (batch * 5 + Math.floor(i / 20)) * 100 },
+        `Étape ${batch * 100 + i}`,
+      );
+    expect(
+      (await post(id, tx(current.document, document, current.revision)))
+        .statusCode,
+    ).toBe(200);
+    current = await snapshot(id);
+  }
+  const started = performance.now();
+  const changes = await readChanges(id, owner, "?limit=100");
+  const elapsed = performance.now() - started;
+  expect(changes.total).toBe(500);
+  expect(changes.changes).toHaveLength(100);
+  expect(elapsed).toBeLessThan(2000);
+}, 60000);
 it("rejects draft actions without CSRF and refuses unbounded histories", async () => {
   const id = await createProcessFixture(owner, await circuitCatalog());
   const response = await app.inject({

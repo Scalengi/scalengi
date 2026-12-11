@@ -554,6 +554,58 @@ export const en: Messages = {
       expires: "Expires on {date}",
       revoke: "Revoke the link",
     },
+    changes: {
+      title: "Draft changes",
+      show: "See the changes",
+      hide: "Hide the changes",
+      none: "No change since the version in force.",
+      count: {
+        added: {
+          zero: "No addition",
+          one: "{count} addition",
+          other: "{count} additions",
+        },
+        removed: {
+          zero: "no removal",
+          one: "{count} removal",
+          other: "{count} removals",
+        },
+        changed: {
+          zero: "no change",
+          one: "{count} change",
+          other: "{count} changes",
+        },
+        layout: {
+          zero: "no move",
+          one: "{count} move",
+          other: "{count} moves",
+        },
+      },
+      record: "Record changed: {fields}.",
+      field: {
+        name: "name",
+        description: "description",
+        categoryId: "category",
+      },
+      added: { node: "Shape added: {name}", edge: "Link added: {name}" },
+      removed: { node: "Shape removed: {name}", edge: "Link removed: {name}" },
+      changed: "{name}: {what}",
+      layoutOnly: "{name}: moved or resized, meaning unchanged",
+      aspect: {
+        label: "renamed (was “{before}”)",
+        type: "type changed",
+        ends: "ends changed",
+        properties: "properties changed",
+        parent: "moved into another container",
+        responsibilities: "responsibilities changed",
+        links: "links changed",
+      },
+      emptyLabel: "no name",
+      unnamedShape: "Unnamed shape",
+      unnamedLink: "Unnamed link",
+      pages: "Pages of changes",
+      page: "Page {page} of {pages}",
+    },
     versions: {
       validatorIntro:
         "A proposal awaits your decision. Open it to approve it or send it back.",

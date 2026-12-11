@@ -361,6 +361,7 @@ pub(super) async fn dispatch(
         | Operation::RestoreProcessVersion
         | Operation::ProcessDraft
         | Operation::ProcessHistory
+        | Operation::ProcessChanges
         | Operation::ProcessVersion
         | Operation::SubmitProcessDraft
         | Operation::PublishProcessDraft

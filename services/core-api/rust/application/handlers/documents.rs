@@ -139,6 +139,16 @@ pub(super) async fn execute(
             Ok(result)
         }
         Operation::ProcessDraft => documents::draft(tx, a, target.id()?, p).await,
+        Operation::ProcessChanges => {
+            documents::changes(
+                tx,
+                a,
+                target.id()?,
+                &p.input("processChangesQueryInput", q)?,
+                p,
+            )
+            .await
+        }
         Operation::ProcessHistory => {
             documents::history(tx, a, target.id()?, &p.input("listSearchInput", q)?, p).await
         }

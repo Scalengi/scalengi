@@ -842,6 +842,15 @@
   },
   {
     "method": "get",
+    "path": "/api/v1/processes/{id}/changes",
+    "operation": "ProcessChanges",
+    "response": "processChanges",
+    "public": false,
+    "kind": "workspace",
+    "input": null
+  },
+  {
+    "method": "get",
     "path": "/api/v1/processes/{id}/history/{child}",
     "operation": "ProcessVersion",
     "response": "processVersion",

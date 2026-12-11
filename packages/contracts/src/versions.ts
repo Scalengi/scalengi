@@ -90,6 +90,53 @@ export const processDraftSchema = z.strictObject({
   responsibilityRevision: revision.default(0),
   linkRevision: revision.default(0),
 });
+/** A page of the changes between the version in force and the draft. */
+export const processChangesQueryInputSchema = z.strictObject({
+  page: z.coerce.number().int().min(1).max(10000).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+export const processChangeAspectSchema = z.enum([
+  "label",
+  "type",
+  "ends",
+  "properties",
+  "parent",
+  "responsibilities",
+  "links",
+  "layout",
+]);
+export const processChangesSchema = z.strictObject({
+  /** The version in force compared with; none before a first publication. */
+  base: z
+    .strictObject({ id: idSchema, number: z.number().int().min(1) })
+    .nullable(),
+  /** Record fields that differ from the version in force. */
+  record: z.array(z.enum(["name", "description", "categoryId"])).max(3),
+  summary: z.strictObject({
+    added: z.number().int().min(0),
+    removed: z.number().int().min(0),
+    changed: z.number().int().min(0),
+    layout: z.number().int().min(0),
+  }),
+  changes: z
+    .array(
+      z.strictObject({
+        elementId: z.string().max(200),
+        kind: z.enum(["node", "edge"]),
+        change: z.enum(["added", "removed", "changed"]),
+        shapeId: z.string().max(200).nullable(),
+        label: z.string().max(10000).nullable(),
+        labelBefore: z.string().max(10000).nullable(),
+        aspects: z.array(processChangeAspectSchema).max(8),
+        layoutOnly: z.boolean(),
+      }),
+    )
+    .max(100),
+  total: z.number().int().min(0),
+  page: z.number().int().min(1),
+  limit: z.number().int().min(1).max(100),
+});
+export type ProcessChanges = z.infer<typeof processChangesSchema>;
 export type ProcessDraft = z.infer<typeof processDraftSchema>;
 export type ProcessHistory = z.infer<typeof processHistorySchema>;
 export const processVersionMetadataSchema = processInputSchema.extend({

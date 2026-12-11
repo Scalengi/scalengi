@@ -573,6 +573,61 @@ export const es: Messages = {
       expires: "Caduca el {date}",
       revoke: "Revocar el enlace",
     },
+    changes: {
+      title: "Cambios del borrador",
+      show: "Ver los cambios",
+      hide: "Ocultar los cambios",
+      none: "Ningún cambio desde la versión vigente.",
+      count: {
+        added: {
+          zero: "Ninguna adición",
+          one: "{count} adición",
+          other: "{count} adiciones",
+        },
+        removed: {
+          zero: "ninguna eliminación",
+          one: "{count} eliminación",
+          other: "{count} eliminaciones",
+        },
+        changed: {
+          zero: "ninguna modificación",
+          one: "{count} modificación",
+          other: "{count} modificaciones",
+        },
+        layout: {
+          zero: "ningún desplazamiento",
+          one: "{count} desplazamiento",
+          other: "{count} desplazamientos",
+        },
+      },
+      record: "Ficha modificada: {fields}.",
+      field: {
+        name: "nombre",
+        description: "descripción",
+        categoryId: "categoría",
+      },
+      added: { node: "Forma añadida: {name}", edge: "Enlace añadido: {name}" },
+      removed: {
+        node: "Forma eliminada: {name}",
+        edge: "Enlace eliminado: {name}",
+      },
+      changed: "{name}: {what}",
+      layoutOnly: "{name}: movido o redimensionado, sin cambio de sentido",
+      aspect: {
+        label: "renombrado (antes: «{before}»)",
+        type: "tipo cambiado",
+        ends: "extremos cambiados",
+        properties: "propiedades cambiadas",
+        parent: "movido a otro contenedor",
+        responsibilities: "responsabilidades cambiadas",
+        links: "enlaces cambiados",
+      },
+      emptyLabel: "sin nombre",
+      unnamedShape: "Forma sin nombre",
+      unnamedLink: "Enlace sin nombre",
+      pages: "Páginas de cambios",
+      page: "Página {page} de {pages}",
+    },
     versions: {
       validatorIntro:
         "Una propuesta espera su decisión. Ábrala para dar su conformidad o devolverla.",
