@@ -100,6 +100,8 @@ export const reviewProgressSchema = z.strictObject({
     .default(null),
   /** Steps open at once: the stage counts the approved steps. */
   parallel: z.boolean().default(false),
+  /** The step the reader's decision would be about, when they may decide. */
+  decidingStage: z.number().int().min(0).max(15).nullable().default(null),
   decisions: z
     .array(
       z.strictObject({
@@ -108,6 +110,8 @@ export const reviewProgressSchema = z.strictObject({
         action: z.enum(["approve", "reject"]),
         reason: z.string().max(2000),
         createdAt: z.string(),
+        /** Decided by an administrator in place of the step's validators. */
+        asAdministrator: z.boolean().default(false),
       }),
     )
     .max(16),

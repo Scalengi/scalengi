@@ -783,6 +783,7 @@ export const es: Messages = {
       title: "Circuito de validación",
       titleParallel: "Circuito de validación, etapas en paralelo",
       approvedBy: "{name}, {date}",
+      approvedByAdministrator: "{name}, como administrador, {date}",
       state: {
         approved: "aprobado",
         current: "en espera",
@@ -806,6 +807,9 @@ export const es: Messages = {
       multiAllowed: "Una misma persona puede validar varias etapas.",
     },
     raci: {
+      add: "Añadir un {role} a «{name}»",
+      choose: "Elegir…",
+      noneLeft: "No hay otra opción",
       changed:
         "El diagrama ha cambiado. Espere a que se sincronice y vuelva a exportar.",
       height: "Altura de la tabla RACI",
@@ -2537,6 +2541,8 @@ export const es: Messages = {
         authorCanValidate: "El autor puede validar",
         multiStepValidator: "Un validador en varias etapas",
         parallel: "Etapas en paralelo",
+        asAdministrator: "Como administrador",
+        aliases: "Alias",
         workflows: "Circuitos",
         reminderDays: "Recordatorio (días)",
         categories: "Categorías",
@@ -2743,6 +2749,9 @@ export const es: Messages = {
       noFunctionMatch: "Ninguna función coincide.",
     },
     functions: {
+      aliases: "Alias",
+      aliasesHint:
+        "Otros nombres de la función (sigla, nombre corto, nombre anterior), separados por comas. El primero aparece en la matriz RACI. Cinco como máximo.",
       count: { one: "{count} función", other: "{count} funciones" },
       title: "Funciones de negocio",
       create: "Crear una función",

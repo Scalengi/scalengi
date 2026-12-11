@@ -45,10 +45,15 @@ export function ApprovalChain({
             ? "current"
             : "upcoming";
       const approvedBy = decision
-        ? t("modeling.chain.approvedBy", {
-            name: progress.names[decision.actorId] ?? "?",
-            date: formatDate(decision.createdAt, { dateStyle: "short" }),
-          })
+        ? t(
+            decision.asAdministrator
+              ? "modeling.chain.approvedByAdministrator"
+              : "modeling.chain.approvedBy",
+            {
+              name: progress.names[decision.actorId] ?? "?",
+              date: formatDate(decision.createdAt, { dateStyle: "short" }),
+            },
+          )
         : null;
       const who =
         approvedBy ??

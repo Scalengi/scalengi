@@ -784,6 +784,7 @@ export const fr = {
       title: "Circuit de validation",
       titleParallel: "Circuit de validation, étapes en parallèle",
       approvedBy: "{name}, {date}",
+      approvedByAdministrator: "{name}, en tant qu’administrateur, {date}",
       state: {
         approved: "accord donné",
         current: "en attente",
@@ -807,6 +808,9 @@ export const fr = {
       multiAllowed: "Une même personne peut valider plusieurs étapes.",
     },
     raci: {
+      add: "Ajouter un {role} à « {name} »",
+      choose: "Choisir…",
+      noneLeft: "Aucun autre choix",
       changed:
         "Le schéma a changé. Attendez sa synchronisation puis relancez l’export.",
       height: "Hauteur du tableau RACI",
@@ -2544,6 +2548,8 @@ export const fr = {
         authorCanValidate: "L’auteur peut valider",
         multiStepValidator: "Un valideur sur plusieurs étapes",
         parallel: "Étapes en parallèle",
+        asAdministrator: "En tant qu’administrateur",
+        aliases: "Alias",
         workflows: "Circuits",
         reminderDays: "Relance (jours)",
         categories: "Catégories",
@@ -2751,6 +2757,9 @@ export const fr = {
       noFunctionMatch: "Aucune fonction ne correspond.",
     },
     functions: {
+      aliases: "Alias",
+      aliasesHint:
+        "D’autres noms de la fonction (sigle, nom court, ancien nom), séparés par des virgules. Le premier s’affiche dans le RACI. Cinq au plus.",
       count: { one: "{count} fonction", other: "{count} fonctions" },
       title: "Fonctions métier",
       create: "Créer une fonction",

@@ -765,6 +765,7 @@ export const en: Messages = {
       title: "Approval workflow",
       titleParallel: "Approval workflow, steps in parallel",
       approvedBy: "{name}, {date}",
+      approvedByAdministrator: "{name}, as administrator, {date}",
       state: {
         approved: "approved",
         current: "waiting",
@@ -788,6 +789,9 @@ export const en: Messages = {
       multiAllowed: "One person may approve several steps.",
     },
     raci: {
+      add: "Add a {role} to “{name}”",
+      choose: "Choose…",
+      noneLeft: "No other choice",
       changed:
         "The diagram changed. Wait for it to synchronize, then export again.",
       height: "RACI table height",
@@ -2501,6 +2505,8 @@ export const en: Messages = {
         authorCanValidate: "Author may approve",
         multiStepValidator: "One approver on several steps",
         parallel: "Steps in parallel",
+        asAdministrator: "As administrator",
+        aliases: "Aliases",
         workflows: "Workflows",
         reminderDays: "Reminder (days)",
         categories: "Categories",
@@ -2705,6 +2711,9 @@ export const en: Messages = {
       noFunctionMatch: "No function matches.",
     },
     functions: {
+      aliases: "Aliases",
+      aliasesHint:
+        "Other names of the function (acronym, short or former name), separated by commas. The first one shows in the RACI matrix. Five at most.",
       count: { one: "{count} function", other: "{count} functions" },
       title: "Business functions",
       create: "Create a function",

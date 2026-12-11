@@ -344,7 +344,11 @@ async function readVersion(id: string, versionId: string, actor = owner) {
     `/processes/${id}/history/${versionId}`,
   );
   expect(response.statusCode, response.body).toBe(200);
-  return processVersionSchema.parse(response.json());
+  const version = processVersionSchema.parse(response.json());
+  // The contract leaves the snapshot open; these tests read its document.
+  return version as typeof version & {
+    snapshot: { document: DiagramDocument };
+  };
 }
 /** A catalogue with its validation circuit on. */
 async function circuitCatalog(
@@ -747,7 +751,11 @@ it("lists what the draft changes by element, splits meaning from layout and keep
     [400, "Livrer"],
   ] as const)
     document = addNode(document, registry, "core:activity", { x, y: 0 }, label);
-  const [a, b, c] = document.nodes.map((n) => n.id) as [string, string, string];
+  const [a, b, c] = document.nodes.map((n: { id: string }) => n.id) as [
+    string,
+    string,
+    string,
+  ];
   document = connectNodes(document, a, b);
   expect(
     (await post(id, tx(current.document, document, current.revision)))

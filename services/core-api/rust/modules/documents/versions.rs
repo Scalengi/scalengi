@@ -171,6 +171,8 @@ struct Transition<'a> {
     reason: &'a str,
     /// The step an approval agreed to.
     stage: Option<i64>,
+    /// The decision was taken by an administrator in place of the step's validators.
+    as_administrator: bool,
 }
 async fn event(
     tx: &mut Tx,
@@ -222,6 +224,9 @@ async fn event(
     }
     if let Some(stage) = transition.stage {
         detail["stage"] = json!(stage + 1);
+    }
+    if transition.as_administrator {
+        detail["asAdministrator"] = json!(true);
     }
     auth::audit_detail(tx, a, &code, process, None, detail).await
 }
@@ -372,6 +377,7 @@ async fn capture(
             to: "draft",
             reason: "",
             stage: None,
+            as_administrator: false,
         },
     )
     .await?;
@@ -732,6 +738,7 @@ pub(crate) async fn follow_draft(
             to: "draft",
             reason: "",
             stage: None,
+            as_administrator: false,
         },
     )
     .await?;
@@ -748,6 +755,7 @@ pub(crate) async fn follow_draft(
             to: "review",
             reason: "",
             stage: None,
+            as_administrator: false,
         },
     )
     .await?;
@@ -838,6 +846,7 @@ async fn act(
                         to: "review",
                         reason: "",
                         stage: None,
+                        as_administrator: false,
                     },
                 )
                 .await?;
@@ -857,6 +866,7 @@ async fn act(
                         to: "published",
                         reason: "",
                         stage: None,
+                        as_administrator: false,
                     },
                 )
                 .await?;
@@ -904,11 +914,12 @@ async fn act(
                         to: "draft",
                         reason,
                         stage: None,
+                        as_administrator: false,
                     },
                 )
                 .await?;
             } else {
-                let (stage, last) =
+                let (stage, last, as_administrator) =
                     super::reviews::decide(tx, a, process, version, action, reason).await?;
                 let to = match action {
                     "reject" => "draft",
@@ -927,6 +938,7 @@ async fn act(
                         to,
                         reason,
                         stage,
+                        as_administrator,
                     },
                 )
                 .await?;
@@ -956,6 +968,7 @@ async fn act(
                             to: "published",
                             reason: "Published automatically after the last approval",
                             stage: None,
+                            as_administrator: false,
                         },
                     )
                     .await?;
@@ -1002,6 +1015,7 @@ async fn supersede_published(
                 to: "archived",
                 reason: &format!("Superseded by version {}", row["number"]),
                 stage: None,
+                as_administrator: false,
             },
         )
         .await?;
@@ -1048,6 +1062,7 @@ pub(crate) async fn drop_draft(tx: &mut Tx, a: &Actor, process: Uuid, p: &Protoc
                 to: "draft",
                 reason: "",
                 stage: None,
+                as_administrator: false,
             },
         )
         .await?;

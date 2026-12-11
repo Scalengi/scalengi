@@ -43,7 +43,8 @@ export function ProposalReview({
   const progress = draft.progress;
   const proposal = draft.proposal;
   if (!progress || !proposal) return null;
-  const step = progress.steps[progress.stage];
+  // In parallel, the step decided is not always the first one still open.
+  const step = progress.steps[progress.decidingStage ?? progress.stage];
   const last = progress.stage + 1 >= progress.steps.length;
   const decide = (action: "approve" | "reject") =>
     void mutation.run(() =>

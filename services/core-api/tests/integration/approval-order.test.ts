@@ -277,8 +277,24 @@ it("a validator sees why they may not decide a second step", async () => {
     canDecide: true,
     asAdministrator: true,
   });
+  const decided = (await progress(id, owner)).decisions;
   expect((await decide(id, "approve", owner)).statusCode).toBe(200);
   expect(await status(id)).toContain("published");
+  // The validator's agreement and the administrator's decision stay apart.
+  expect(decided).toMatchObject([
+    { stage: 0, actorId: first.user.id, asAdministrator: false },
+  ]);
+  const audited = (
+    await admin.query(
+      "SELECT details FROM audit_events WHERE org_id=$1 AND resource_id=$2 \
+       AND action IN ('process.version.stage_approved','process.version.approve') \
+       ORDER BY id",
+      [organization, id],
+    )
+  ).rows.map((r: { details: Record<string, unknown> }) => r.details);
+  expect(audited).toHaveLength(2);
+  expect(audited[0]!["asAdministrator"]).toBeUndefined();
+  expect(audited[1]).toMatchObject({ stage: 2, asAdministrator: true });
 });
 
 it("an administrator decides any step, without the proposal waiting for them", async () => {
@@ -296,7 +312,12 @@ it("an administrator decides any step, without the proposal waiting for them", a
   expect((await decide(id, "approve", owner)).statusCode).toBe(200);
   const detail = (await ok(owner, `/processes/${id}/draft`)).progress;
   expect(detail.decisions).toMatchObject([
-    { stage: 0, actorId: owner.user.id, action: "approve" },
+    {
+      stage: 0,
+      actorId: owner.user.id,
+      action: "approve",
+      asAdministrator: true,
+    },
   ]);
   expect((await decide(id, "approve", owner)).statusCode).toBe(200);
   expect(await status(id)).toContain("published");
@@ -321,6 +342,8 @@ it("a parallel workflow opens every step at once", async () => {
     expect(await progress(id, user)).toMatchObject({
       canDecide: true,
       parallel: true,
+      // Each validator decides their own step, not the first one still open.
+      decidingStage: [first, second, third].indexOf(user),
     });
   }
   // Any order: the second step first, then the first; each decides their own step.
@@ -331,6 +354,7 @@ it("a parallel workflow opens every step at once", async () => {
   expect(await status(id)).not.toContain("published");
   const midway = await progress(id, third);
   expect(midway.stage).toBe(2);
+  expect(midway.decidingStage).toBe(2);
   expect(
     midway.decisions.map((d: { stage: number }) => d.stage).sort(),
   ).toEqual([0, 1]);
@@ -356,4 +380,57 @@ it("a rejection in parallel sends the proposal back", async () => {
   ).toBe(200);
   expect((await ok(owner, `/processes/${id}/draft`)).state).toBe("in_progress");
   expect((await ok(first, "/overview")).pendingCount).toBe(0);
+});
+
+it("a function's aliases find it, stay unique, and show in the RACI matrix", async () => {
+  const dsi = (
+    await ok(owner, "/roles", "POST", {
+      name: "Direction des systèmes d'information",
+      aliases: [" DSI ", "dsi", "Informatique"],
+    })
+  ).id as string;
+  const listed = (await ok(owner, "/roles")).roles.find(
+    (r: { id: string }) => r.id === dsi,
+  );
+  // Trimmed, without repeats.
+  expect(listed.aliases).toEqual(["DSI", "Informatique"]);
+  const found = await ok(owner, "/roles/search?search=dsi&page=1&limit=20");
+  expect(found.roles.map((r: { id: string }) => r.id)).toEqual([dsi]);
+  // Another function may not take its name or alias.
+  const taken = await request(owner, "/roles", "POST", {
+    name: "Systèmes",
+    aliases: ["Informatique"],
+  });
+  expect(taken.statusCode).toBe(409);
+  expect(taken.json().error).toBe("ROLE_ALIAS_TAKEN");
+  // A save without aliases keeps them; an empty list removes them.
+  await ok(owner, `/roles/${dsi}`, "PUT", {
+    name: "Direction des systèmes d'information",
+  });
+  expect(
+    (await ok(owner, "/roles")).roles.find((r: { id: string }) => r.id === dsi)
+      .aliases,
+  ).toEqual(["DSI", "Informatique"]);
+  const id = await entry("Équiper");
+  const element = await draw(id, "Commander le poste");
+  const path = `/processes/${id}/document/elements/${element}/responsibilities`;
+  const current = await ok(owner, path);
+  await ok(owner, path, "PUT", {
+    revision: current.revision,
+    assignments: [{ type: "executor", subjectType: "role", subjectId: dsi }],
+  });
+  const matrix = await ok(owner, `/processes/${id}/responsibility-matrix`);
+  expect(matrix.assignments).toMatchObject([
+    {
+      elementId: element,
+      label: "Direction des systèmes d'information",
+      alias: "DSI",
+    },
+  ]);
+  await ok(owner, `/roles/${dsi}`, "PUT", {
+    name: "Direction des systèmes d'information",
+    aliases: [],
+  });
+  const plain = await ok(owner, `/processes/${id}/responsibility-matrix`);
+  expect(plain.assignments[0].alias).toBeUndefined();
 });

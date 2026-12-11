@@ -613,10 +613,16 @@ async fn target(
     let Some(&first) = open.first() else {
         return Ok(Err("REVIEW_VALIDATOR_REQUIRED"));
     };
+    let steps = row["steps"].as_array().ok_or_else(Error::internal)?;
     if override_rules && a.role != auth::Role::Member {
+        // An administrator named on an open step decides that one, else the first.
+        for &stage in &open {
+            if answers_for(tx, a, row, &steps[stage]).await? {
+                return Ok(Ok(stage));
+            }
+        }
         return Ok(Ok(first));
     }
-    let steps = row["steps"].as_array().ok_or_else(Error::internal)?;
     let mut chosen = None;
     for stage in open {
         if answers_for(tx, a, row, &steps[stage]).await? {
@@ -788,24 +794,31 @@ pub(super) async fn decide(
     version: Uuid,
     action: &str,
     reason: &str,
-) -> Result<(Option<i64>, bool)> {
+) -> Result<(Option<i64>, bool, bool)> {
     let Some(row) = current(tx, a, process, version).await? else {
-        return Ok((None, true));
+        return Ok((None, true, false));
     };
     let steps = row["steps"].as_array().ok_or_else(Error::internal)?;
     if steps.is_empty() {
-        return Ok((None, true));
+        return Ok((None, true, false));
     }
     authorize(tx, a, process, version).await?;
-    let stage = target(tx, a, process, version, &row, true)
-        .await?
-        .map_err(|code| Error::new(403, code))? as i64;
+    // As a validator when the rules allow it, otherwise as an administrator.
+    let (stage, as_administrator) = match target(tx, a, process, version, &row, false).await? {
+        Ok(stage) => (stage as i64, false),
+        Err(_) => (
+            target(tx, a, process, version, &row, true)
+                .await?
+                .map_err(|code| Error::new(403, code))? as i64,
+            true,
+        ),
+    };
     let round = row["round"].as_i64().ok_or_else(Error::internal)?;
     db::execute(
         tx,
         "INSERT INTO process_review_decisions(org_id,process_id,version_id,round,stage,\
-         actor_id,action,reason) \
-         VALUES($1,$2,$3,$4,$5,$6,$7,$8)",
+         actor_id,action,reason,as_administrator) \
+         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)",
         &[
             id(a.org),
             id(process),
@@ -815,6 +828,7 @@ pub(super) async fn decide(
             id(a.user),
             db::text(action),
             db::text(reason),
+            Param::Bool(as_administrator),
         ],
     )
     .await?;
@@ -830,7 +844,11 @@ pub(super) async fn decide(
         )
         .await?;
     }
-    Ok((Some(stage), approved >= steps.len() as i64))
+    Ok((
+        Some(stage),
+        approved >= steps.len() as i64,
+        as_administrator,
+    ))
 }
 pub(crate) async fn progress(
     tx: &mut Tx,
@@ -870,13 +888,20 @@ pub(crate) async fn progress(
             can_manage(tx, a, process).await?
         };
     let as_administrator = can && matches!(strict, Some(Err(_)));
+    // The step the reader's decision would be about (in parallel, not always the stage).
+    let deciding = if can && frozen {
+        target(tx, a, process, version, &row, true).await?.ok()
+    } else {
+        None
+    };
     let blocked = match strict {
         Some(Err(code)) if code != "REVIEW_VALIDATOR_REQUIRED" => json!(code),
         _ => Value::Null,
     };
     let decisions = db::rows(
         tx,
-        "SELECT stage,actor_id AS \"actorId\",action,reason,created_at AS \"createdAt\" \
+        "SELECT stage,actor_id AS \"actorId\",action,reason,created_at AS \"createdAt\",\
+         as_administrator AS \"asAdministrator\" \
          FROM process_review_decisions \
          WHERE org_id=$1 AND process_id=$2 AND version_id=$3 AND round=$4 \
          ORDER BY stage",
@@ -898,7 +923,7 @@ pub(crate) async fn progress(
     }
     let names = org::labels(tx, a, users, roles).await?;
     Ok(
-        json!({"round":row["round"],"stage":row["stage"],"steps":row["steps"],"canDecide":can,"asAdministrator":as_administrator,"refusal":blocked,"parallel":row["parallel"]==true,"decisions":decisions,"names":names,"contributors":row["contributors"]}),
+        json!({"round":row["round"],"stage":row["stage"],"steps":row["steps"],"canDecide":can,"asAdministrator":as_administrator,"decidingStage":deciding,"refusal":blocked,"parallel":row["parallel"]==true,"decisions":decisions,"names":names,"contributors":row["contributors"]}),
     )
 }
 

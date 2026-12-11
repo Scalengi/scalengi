@@ -45,6 +45,11 @@
       "version": "009",
       "file": "009-parallel-approval.sql",
       "sha256": "adfc38bbaeddeadfed890eaafea2a862a47ad8c00f2896f07372d122b164923e"
+    },
+    {
+      "version": "010",
+      "file": "010-function-aliases.sql",
+      "sha256": "86df4607305404e24aea6af3803ff7488e9023a1907d1a9134dc2992c6047d30"
     }
   ],
   "moved": [

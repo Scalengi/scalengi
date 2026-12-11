@@ -6357,6 +6357,10 @@
                   "type": "string",
                   "maxLength": 120
                 },
+                "alias": {
+                  "type": "string",
+                  "maxLength": 60
+                },
                 "elementId": {
                   "type": "string",
                   "minLength": 1,
@@ -8216,6 +8220,10 @@
                   "type": "string",
                   "maxLength": 120
                 },
+                "alias": {
+                  "type": "string",
+                  "maxLength": 60
+                },
                 "elementId": {
                   "type": "string",
                   "minLength": 1,
@@ -8274,6 +8282,10 @@
                 "label": {
                   "type": "string",
                   "maxLength": 120
+                },
+                "alias": {
+                  "type": "string",
+                  "maxLength": 60
                 },
                 "elementId": {
                   "type": "string",
@@ -8360,6 +8372,10 @@
                 "label": {
                   "type": "string",
                   "maxLength": 120
+                },
+                "alias": {
+                  "type": "string",
+                  "maxLength": 60
                 },
                 "elementId": {
                   "type": "string",
@@ -8772,6 +8788,19 @@
                     "default": false,
                     "type": "boolean"
                   },
+                  "decidingStage": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 15
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "decisions": {
                     "maxItems": 16,
                     "type": "array",
@@ -8801,6 +8830,10 @@
                         },
                         "createdAt": {
                           "type": "string"
+                        },
+                        "asAdministrator": {
+                          "default": false,
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -8808,7 +8841,8 @@
                         "actorId",
                         "action",
                         "reason",
-                        "createdAt"
+                        "createdAt",
+                        "asAdministrator"
                       ],
                       "additionalProperties": false
                     }
@@ -8842,6 +8876,7 @@
                   "asAdministrator",
                   "refusal",
                   "parallel",
+                  "decidingStage",
                   "decisions",
                   "names",
                   "contributors"
@@ -9780,6 +9815,10 @@
                 "label": {
                   "type": "string",
                   "maxLength": 120
+                },
+                "alias": {
+                  "type": "string",
+                  "maxLength": 60
                 },
                 "elementId": {
                   "type": "string",
@@ -15043,11 +15082,21 @@
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 120
+                },
+                "aliases": {
+                  "default": [],
+                  "maxItems": 5,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 60
+                  }
                 }
               },
               "required": [
                 "id",
-                "name"
+                "name",
+                "aliases"
               ],
               "additionalProperties": false
             }
@@ -15931,6 +15980,15 @@
                     }
                   ]
                 },
+                "aliases": {
+                  "maxItems": 5,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60
+                  }
+                },
                 "id": {
                   "type": "string",
                   "format": "uuid",
@@ -16584,6 +16642,15 @@
                     }
                   ]
                 },
+                "aliases": {
+                  "maxItems": 5,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60
+                  }
+                },
                 "id": {
                   "type": "string",
                   "format": "uuid",
@@ -16750,6 +16817,15 @@
                 "type": "null"
               }
             ]
+          },
+          "aliases": {
+            "maxItems": 5,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            }
           }
         },
         "required": [

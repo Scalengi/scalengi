@@ -336,7 +336,10 @@ try {
   );
   // Historical compact responsibility UI, shared with future resource adapters.
   const functionId = (
-    await request("/roles", "POST", { name: "Qualité de recette" })
+    await request("/roles", "POST", {
+      name: "Qualité de recette",
+      aliases: ["QR"],
+    })
   ).id;
   await page
     .getByRole("button", { name: "Ajouter une responsabilité", exact: true })
@@ -499,7 +502,12 @@ try {
     exact: true,
   });
   await matrix.getByRole("table").waitFor();
-  assert.equal(await matrix.locator(".raci-avatar").count(), 2);
+  // Names, not initials: a function shows its alias.
+  assert.equal(await matrix.locator(".raci-name").count(), 2);
+  assert.deepEqual(
+    (await matrix.locator(".raci-name").allTextContents()).sort(),
+    ["Atelier Modeling", "QR"],
+  );
   assert.equal(
     await matrix
       .locator(".raci-heading")
@@ -508,10 +516,10 @@ try {
   );
   assert.equal(
     await matrix
-      .locator(".raci-avatar")
+      .locator(".raci-name")
       .first()
-      .evaluate((e) => e.getBoundingClientRect().width),
-    28,
+      .evaluate((e) => getComputedStyle(e).textOverflow),
+    "ellipsis",
   );
   assert.equal(
     await matrix.evaluate((e) => getComputedStyle(e).animationDuration),
@@ -551,6 +559,8 @@ try {
   assert.ok(csv.includes("Atelier Modeling (Utilisateur)"));
   assert.ok(csv.includes("Qualité de recette (Fonction)"));
   await matrix.getByRole("rowheader").getByRole("button").first().click();
+  // The element is selected on the canvas too, and brought into view.
+  await page.locator(".react-flow__node.selected").first().waitFor();
   const businessInspector = page.getByRole("complementary", {
     name: /Responsabilités de/,
   });
@@ -579,7 +589,7 @@ try {
   await page
     .getByRole("option", { name: "AT Atelier Modeling", exact: true })
     .click();
-  await matrix.locator(".raci-avatar").nth(2).waitFor();
+  await matrix.locator(".raci-name").nth(2).waitFor();
   await businessInspector
     .getByRole("button", {
       name: "Retirer Informé : Atelier Modeling",
@@ -587,7 +597,28 @@ try {
     })
     .click();
   await page.waitForFunction(
-    () => document.querySelectorAll("#process-raci .raci-avatar").length === 2,
+    () => document.querySelectorAll("#process-raci .raci-name").length === 2,
+  );
+  // In edit mode a cell adds a function or a person straight from the matrix.
+  await matrix
+    .getByRole("button", { name: /^Ajouter un Consulté à/ })
+    .first()
+    .click();
+  const cellEditor = matrix.getByRole("dialog", { name: "Consulté" });
+  await cellEditor
+    .getByRole("combobox", { name: /^Fonction/ })
+    .selectOption({ label: "Qualité de recette (QR)" });
+  await page.waitForFunction(
+    () => document.querySelectorAll("#process-raci .raci-name").length === 3,
+  );
+  await businessInspector
+    .getByRole("button", {
+      name: "Retirer Consulté : Qualité de recette",
+      exact: true,
+    })
+    .click();
+  await page.waitForFunction(
+    () => document.querySelectorAll("#process-raci .raci-name").length === 2,
   );
   await page
     .getByRole("button", { name: "Fermer les responsabilités de l’élément" })
@@ -1491,7 +1522,7 @@ try {
   });
   assert.deepEqual(errors, [], "Browser errors including CSP violations");
   console.log(
-    "Browser parity smoke passed: host edition/visualization modes, guarded switches, mode-specific menus, read-only details without leases, rights downgrade and explicit return to editing, mobile details overlay, bottom RACI panel, both entry points, keyboard resize, 44 px header, 28 px avatars, CSV, synchronized business inspector, shared responsibility UI, keyboard/user/function selection, 20 px avatars, 34 px rows, 10/11 px text, 200 ms animation, dashboard filters, editor return, drag-and-drop, commit, reopen with stable ID, live collaboration between two accounts, Core restart, cursor/preview/fenced locks, expiry/reconnect/revocation, desktop/dark/mobile and immutable process version lifecycle, native preview, rejection, replacement and reader revocation.",
+    "Browser parity smoke passed: host edition/visualization modes, guarded switches, mode-specific menus, read-only details without leases, rights downgrade and explicit return to editing, mobile details overlay, bottom RACI panel, both entry points, keyboard resize, 44 px header, names with aliases, CSV, synchronized business inspector, shared responsibility UI, keyboard/user/function selection, 20 px avatars, 34 px rows, 10/11 px text, 200 ms animation, dashboard filters, editor return, drag-and-drop, commit, reopen with stable ID, live collaboration between two accounts, Core restart, cursor/preview/fenced locks, expiry/reconnect/revocation, desktop/dark/mobile and immutable process version lifecycle, native preview, rejection, replacement and reader revocation.",
   );
 } finally {
   if (browser) await browser.close();

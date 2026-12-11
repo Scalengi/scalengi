@@ -4,27 +4,33 @@ All notable changes to Scalengi are recorded here. Versions follow [Semantic Ver
 
 ## Unreleased
 
-### Changes
+### Added
 
-- **One draft and a published version.** A diagram no longer has saved versions to capture by hand. Its current document is the draft. Without an approval workflow, a manager publishes it. With one, an author submits it, and the last approval publishes exactly the revision that was submitted. The draft stays editable during approval. Its actions live in the validation menu (see below); the versions in force are listed in the side panel, where a version opens its comparison with the published one.
-- **Changes.** Authors and managers can list what the draft changes compared with the version in force: shapes and links added, removed or changed, with renamed labels, responsibilities and links. A shape that was only moved or resized is listed apart, as a layout change. API: `GET /processes/{id}/changes`.
-- **Published version first.** Everyone opens a diagram on its published version, authors included. Authors and the validators of an open proposal see a one-line banner with who changed the draft last, Compare and Edit the draft. Public links and links between diagrams keep showing the published version.
-- **Compare side by side.** Compare splits the canvas in two, in the page: the published version on the left, read-only and labelled, and the draft, the proposal or an earlier version on the right. Removed elements are outlined on the left, added ones on the right, changed ones on both. The right panel lists the changes; a click centres both sides on the element. Narrow screens switch sides with tabs. API: `GET /processes/{id}/changes?version=` compares an earlier version in force.
-- **Editing during approval.** The draft stays editable while it is in approval. A change of meaning (label, type, connection, property, responsibility, link, name, description or category) replaces the proposal and starts the approval again at the first step, notifying it; a plain move or resize changes nothing in the approval. Without the author-may-approve option, those who changed the meaning cannot approve and the backup validator takes the step. Migration 004 adds the contributors of a round.
-- **Review the proposal.** When a proposal waits for them, validators see a dot on the validation stamp; the menu opens the review: the approval workflow on one line (one bubble per step, with who approved it or who it waits for; the full text on hover), the comparison side by side, the reason and Send back or Approve, above the list of changes. A decision names the proposal it is about: if the proposal was replaced meanwhile, it is refused, the review stays open on the new proposal and says so. Validators who only read see the proposal and the version in force it is compared with, not the draft or the history. Readers see none of it.
-- **Named approval workflows.** A catalogue can hold several named workflows, each with one to three steps, designated and backup validators, and the two separation options. One of them is the catalogue's default, or none. In the Categories tab, each category follows the default, uses another workflow or has no approval. The advanced options and the reminder delay are gone. API: `GET|PUT /catalogs/{id}/validation` now carries `defaultWorkflowId`, `workflows` and `categories`. Migration 005 turns each existing circuit into a workflow.
-- **Simpler version rights.** Submitting and withdrawing follow the right to edit the diagram, publishing without a workflow follows Manage, and approving follows the designation in the workflow. The former "Manage versions" right is now "Restore a version" and only covers putting an earlier version back into the draft. The Edit level no longer includes it; existing roles keep their rights.
-- **Published and draft, plainly.** « Actif » is now « Publié ». Without an approval workflow, reading and editing share one document. Under a workflow, one badge at the top left says what the canvas shows (published, draft or in approval) and switches between the published version and the draft in reading mode. Fixed: a diagram could no longer open after editing its draft and coming back.
-- **Restore without a workflow.** A manager restoring a version publishes it at once; the versions table says which version it came from. Someone who edits without managing puts the content back, and a manager publishes it. The restore window says which of these happens.
-- **Comparison.** Changed shapes are framed and labelled inside the canvas, at the scale of the diagram; the changes are listed in a compact table (change, element).
-- **Delete a version.** Administrators delete an old version from the history, from its comparison; it stays in the audit log.
-- **Archived diagrams.** Archiving drops the draft and withdraws a proposal in approval; an archived diagram is read only, takes no decision, and only managers bring it back to Published. Its deletion, when allowed, sits next to « Remettre en publié »; it offers no draft, comparison or edit mode.
-- **Versions table.** The versions are listed in a compact table; an earlier version opens its comparison, where it can be restored with a reason, and the version in force opens the comparison with the draft.
-- **Draft only when it differs.** « Draft in progress » shows only when the content differs from the version in force (diagram, responsibilities, links or record), not after a write that left it as it was, such as archiving and bringing back.
-- **Validation menu.** A stamp button, in reading and edit modes, opens a compact menu above the toolbar: the workflow chain as numbered bubbles (validators in a tooltip) and icon buttons to submit, compare and list all versions. Restoring a version under a workflow submits it for approval at once; during approval the restored content becomes the proposal. Comparing the draft with the published version offers no action: it is only a comparison.
-- **Collaboration.** Presence (who edits, their cursors and selections) shows only in edit mode; someone reading is neither shown nor counted, with or without a workflow. Remote cursors follow more smoothly: updates are sent and relayed sooner.
-- **API.** `GET|POST /processes/{id}/versions`, `…/versions/{version}/transitions` and `…/versions/{version}/review` are removed. Their replacements are `GET /processes/{id}/draft`, `POST …/draft/submit|publish|withdraw|decisions` and `GET /processes/{id}/history[/{version}]`. Restore and frozen links move under `/history/{version}`. See ADR 0043.
-- **Upgrade.** Migration 003 keeps the published and superseded versions as the history. Reviews still open in 1.0 are closed, and their diagrams start with a draft in progress. Migration 008 leaves out of the "awaiting your decision" lists the validators who changed the proposal's meaning, as the server already refused their decision.
+- **One draft, one published version.** Everyone opens a diagram on its published version; authors edit one draft, and publishing (or the last approval) makes it the version in force.
+- **Compare side by side.** The published version on the left, the draft, the proposal or an earlier version on the right, with the list of changes.
+- **Named approval workflows.** Several workflows per catalogue, one to three steps each, a default and a choice per category; steps can run in series or in parallel.
+- **Decide as an administrator.** An administrator can decide any step in place of its validators; the history and the audit log say so.
+- **Review panel.** Validators see a dot when a decision waits for them, review the proposal side by side and approve or send it back; a refusal says why.
+- **Aliases for functions.** Up to five other names per function, found by search; the RACI matrix shows the first one.
+- **RACI matrix you can fill in.** Names instead of initials, a click selects the element on the canvas and brings it into view, and in edit mode a cell adds a function or a person.
+
+### Improved
+
+- The draft stays editable during approval; a change of meaning restarts the approval at the first step.
+- Simpler version rights: submit follows Edit, publish follows Manage, approve follows the workflow.
+- Archived diagrams are read only; a manager brings them back to Published.
+- Presence and cursors show only in edit mode, and follow more smoothly.
+
+### Fixed
+
+- A diagram could no longer open after editing its draft and coming back.
+- « Draft in progress » no longer shows when the content is the same as the version in force.
+- The validators who changed the proposal no longer see it in their « to approve » list.
+
+### Upgrade
+
+- Migrations 003 to 010 run on their own. Reviews still open in 1.0 are closed and their diagrams start with a draft.
+- API: the `/versions` routes are replaced by `/draft` and `/history` (ADR 0043). Details in the API reference.
 
 ## 1.0.1 — 2026-12-10
 

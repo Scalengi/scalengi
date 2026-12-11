@@ -568,6 +568,8 @@ export function Editor({
   const draft =
     draftResource.state.status === "ready" ? draftResource.state.data : null;
   const reviewable = draft?.progress?.canDecide === true;
+  // The orange mark is for the people a step names, not for every administrator.
+  const awaitsMe = reviewable && draft?.progress?.asAdministrator !== true;
   /** The validation menu, above the toolbar in both modes (owner review 2026-12-11). */
   const [validationOpen, setValidationOpen] = useState(false);
   /** Comparing reads: from edit mode it goes back to reading first. */
@@ -1358,9 +1360,9 @@ export function Editor({
         ((context.circuit || draft.proposal) &&
         context.process.status !== "archived" ? (
           <TooltipButton
-            className={`is-toggle${reviewable ? " modeling-review-trigger" : ""}`}
+            className={`is-toggle${awaitsMe ? " modeling-review-trigger" : ""}`}
             aria-label={
-              reviewable
+              awaitsMe
                 ? `${t("modeling.approvalMenu.open")} · ${t("modeling.approvalMenu.awaits")}`
                 : t("modeling.approvalMenu.open")
             }
@@ -2092,9 +2094,17 @@ export function Editor({
               onHeightChange={setRaciHeight}
               onInspect={(elementId) => {
                 setPanel(null);
+                // Selected on the canvas and brought into view, properties open.
+                selection.current = [elementId];
+                setSelected([elementId]);
+                connection.publishPresence({ selectedElementIds: [elementId] });
                 setInspectedElement(elementId);
+                focusElement(elementId);
               }}
               onClose={closeRaci}
+              editable={mode.editing}
+              responsibilityMode={context.responsibilityMode}
+              onSaved={refreshResponsibilities}
             />
           </Suspense>
         )}
