@@ -75,6 +75,7 @@ In progress ──submit──▶ In approval ──last approval──▶ Publi
 - The reminder delay is removed: no reminder was ever sent.
 - The single draft is shared. Edit opens the same draft for everyone, live; nobody creates a second one, and a change during approval updates that draft and restarts the round. The draft is shown only once it differs from the version in force.
 - Submitting and withdrawing follow the right to edit the diagram; publishing without a workflow follows Manage; deciding follows the designation in the workflow, not an access role right. The former « Manage versions » right (`process.versions`, key unchanged) now only covers restoring an earlier version into the draft. It belongs to Manage by default; existing roles keep what they had.
+- « Actif » and « Publié » are one status: the status `active` is labelled « Publié ». Without an approval workflow there is a single document: everyone reads what writers edit, and versions are only history (migration 006 makes readers see the current name and description too). Under a workflow, the diagram shows one badge at the top left, « Publié · n°N », « Brouillon » or « En validation », which writers use in reading mode to switch between the published version and the draft; editing always works on the draft. The browser keeps separate checkpoints for the published version and the draft.
 
 ### API
 

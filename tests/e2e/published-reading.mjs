@@ -151,6 +151,28 @@ try {
   await request(`/processes/${entry}/draft/publish`, "POST", {
     requestId: randomUUID(),
   });
+  // Without an approval workflow reading and writing share one document: the
+  // published version is read apart only under a workflow.
+  const circuit = await request(`/catalogs/${catalog}/validation`);
+  await request(`/catalogs/${catalog}/validation`, "PUT", {
+    revision: circuit.revision,
+    defaultWorkflowId: "00000000-0000-4000-8000-0000000000a1",
+    workflows: [
+      {
+        id: "00000000-0000-4000-8000-0000000000a1",
+        name: "Circuit",
+        steps: [
+          {
+            name: "Qualité",
+            validators: [{ subjectType: "user", subjectId: owner.user.id }],
+          },
+        ],
+        authorCanValidate: true,
+        multiStepValidator: false,
+      },
+    ],
+    categories: [],
+  });
   await draw(entry, "Contrôle en préparation");
   await rename(entry, { name: "Expédier (refonte)" });
   await request(`/catalogs/${catalog}/processes`, "POST", {
@@ -189,9 +211,7 @@ try {
   const page = await open(reader);
   await page.goto(`${origin}/#modeling/${entry}?mode=edit`);
   await page.getByRole("heading", { name: "Expédier", exact: true }).waitFor();
-  await expect(
-    page.getByText("Version publiée n°1", { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByText("Publié · n°1", { exact: true })).toBeVisible();
   await expect(page.getByText("Préparer la commande").first()).toBeVisible();
   await expect(page.getByText("Contrôle en préparation")).toHaveCount(0);
   const download = page.getByRole("button", { name: "Exporter", exact: true });
@@ -214,9 +234,7 @@ try {
   await writer
     .getByRole("heading", { name: "Expédier (refonte)", exact: true })
     .waitFor();
-  await expect(
-    writer.getByText("Version publiée n°1", { exact: true }),
-  ).toBeVisible();
+  await expect(writer.getByText("Brouillon", { exact: true })).toBeVisible();
   await expect(
     writer.getByText("Contrôle en préparation").first(),
   ).toBeVisible();
@@ -292,6 +310,17 @@ try {
     .getByRole("button", { name: "Fermer la comparaison", exact: true })
     .click();
   await expect(published).toHaveCount(0);
+  // The badge reads the draft without editing it, then the published version again.
+  const picker = landing.getByRole("combobox", { name: "Version affichée" });
+  await picker.selectOption("draft");
+  await expect(
+    landing.getByText("Contrôle en préparation").first(),
+  ).toBeVisible();
+  await expect(
+    landing.getByRole("button", { name: "Mode visualisation", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await picker.selectOption("published");
+  await expect(landing.getByText("Contrôle en préparation")).toHaveCount(0);
   await banner
     .getByRole("button", { name: "Modifier le brouillon", exact: true })
     .click();
@@ -310,6 +339,17 @@ try {
     }),
   ).toHaveCount(0);
 
+  // Leaving after an edit and coming back opens the published version again.
+  await landing.goto(`${origin}/#processes?catalogId=${catalog}`);
+  await landing
+    .getByText("Expédier (refonte)", { exact: true })
+    .first()
+    .waitFor();
+  await landing.goto(`${origin}/#modeling/${entry}`);
+  await expect(
+    landing.getByRole("combobox", { name: "Version affichée" }),
+  ).toHaveValue("published");
+  await expect(landing.getByText("Contrôle en préparation")).toHaveCount(0);
   assert.deepEqual(errors, []);
   console.log("Published reading browser checks passed");
 } finally {

@@ -67,8 +67,12 @@ export function Modeling({
   cameFrom?: { processId: string; elementId: string } | undefined;
 }) {
   // Everyone lands on the published version; writers open the draft to edit it (ADR 0043).
-  const [draftOf, setDraftOf] = useState<string | null>(null);
-  const draft = edit || draftOf === id;
+  // A writer can also read the draft without editing it (the version picker).
+  const [draftOf, setDraftOf] = useState<{ id: string; edit: boolean } | null>(
+    null,
+  );
+  const draft = edit || draftOf?.id === id;
+  const editing = edit || (draftOf?.id === id && draftOf.edit);
   const reading = useMemo(() => api.readingPublished(), [api]);
   const shown = draft ? api : reading;
   const load = useCallback(
@@ -105,7 +109,10 @@ export function Modeling({
         <Editor
           key={api.userId + ":" + api.organizationId + ":" + id + ":" + draft}
           api={shown}
-          onOpenDraft={() => setDraftOf(id)}
+          onOpenDraft={() => setDraftOf({ id, edit: true })}
+          onShow={(next) =>
+            setDraftOf(next === "draft" ? { id, edit: false } : null)
+          }
           session={state.data.session}
           storageKey={state.data.key}
           initialContext={state.data.context}
@@ -116,7 +123,7 @@ export function Modeling({
           {...(onFavoriteShapeIdsChange ? { onFavoriteShapeIdsChange } : {})}
           initialElement={focusElement}
           initialPresentation={present}
-          initialEdit={draft}
+          initialEdit={editing}
           {...(arrival ? { arrival } : {})}
           cameFromRoute={cameFrom}
           surface={route}

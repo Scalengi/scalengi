@@ -200,7 +200,7 @@ afterAll(async () => {
   await admin.end();
 });
 
-it("without a circuit: Brouillon hidden, Actif current, then the published version, frozen", async () => {
+it("without a circuit: Brouillon hidden, one shared document; under a circuit the published version, frozen", async () => {
   const id = await entry("Expédier");
   await draw(id, "Préparer");
   // Brouillon: hidden from the reader, in the list and on the diagram.
@@ -236,6 +236,27 @@ it("without a circuit: Brouillon hidden, Actif current, then the published versi
     status: "active",
     version: renamed.version,
   });
+  // Without a workflow, reading and writing share one document (owner review 2026-12-11).
+  const shared = await ok(reader, `/processes/${id}/context`);
+  expect(shared).toMatchObject({ reading: "current" });
+  expect(shared.process.name).toBe("Expédier (en cours)");
+  // Under a workflow, the reader keeps the published version.
+  const circuit = await ok(owner, `/catalogs/${catalog}/validation`);
+  await ok(
+    owner,
+    `/catalogs/${catalog}/validation`,
+    "PUT",
+    circuitBody({
+      revision: circuit.revision,
+      steps: [
+        {
+          name: "Qualité",
+          validators: [{ subjectType: "user", subjectId: validator.user.id }],
+        },
+      ],
+      authorCanValidate: true,
+    }),
+  );
   const read = await ok(reader, `/processes/${id}/context`);
   expect(read).toMatchObject({
     reading: "published",

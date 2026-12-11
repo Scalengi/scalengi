@@ -474,7 +474,7 @@ pub(crate) async fn draft(tx: &mut Tx, a: &Actor, process: Uuid, p: &Protocol) -
     // Submitting and withdrawing follow the right to edit; publishing without a
     // workflow follows Manage. Only restoring an earlier version has its own right.
     let editable = context["editable"] == true;
-    let manageable = catalog::manages(tx, a, process).await?;
+    let manageable = a.can("process.edit") && catalog::manages(tx, a, process).await?;
     let circuit = super::reviews::enabled(tx, a, process).await?;
     let published = in_force(tx, a, process).await?;
     let changed = differs(tx, a, process, published.as_ref()).await?;
@@ -823,7 +823,7 @@ async fn act(
             let version = auth::uuid(&row["id"])?;
             if action == "withdraw" {
                 let (_, editable) = catalog::process_access(tx, a, process, false).await?;
-                let manages = catalog::manages(tx, a, process).await?;
+                let manages = a.can("process.edit") && catalog::manages(tx, a, process).await?;
                 if !editable && !manages {
                     return Err(Error::new(403, "FORBIDDEN"));
                 }

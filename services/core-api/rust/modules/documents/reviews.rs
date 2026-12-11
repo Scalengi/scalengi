@@ -817,7 +817,8 @@ pub(crate) async fn history_access(
     version: Option<Uuid>,
 ) -> Result<()> {
     let (_, editable) = catalog::process_access(tx, a, process, false).await?;
-    if editable || catalog::manages(tx, a, process).await? {
+    // A resource grant never exceeds the access role (D4): Manage needs the edit permission.
+    if editable || (a.can("process.edit") && catalog::manages(tx, a, process).await?) {
         return Ok(());
     }
     if let Some(version) = version {

@@ -445,9 +445,9 @@ export const en: Messages = {
       nothing: "The file holds no element to import.",
     },
     reading: {
-      published: "Published version {number}",
-      review: "Version {number} to review",
-      publishedAt: "Published on {date}",
+      publishedShort: "Published · #{number}",
+      inApproval: "In approval",
+      shown: "Version shown",
     },
     public: {
       unavailable: "This public link is unavailable, expired or revoked.",
@@ -861,7 +861,7 @@ export const en: Messages = {
   labels: {
     status: {
       draft: "Draft",
-      active: "Active",
+      active: "Published",
       review: "In review",
       archived: "Archived",
     },
@@ -1292,7 +1292,7 @@ export const en: Messages = {
   dashboard: {
     kpi: {
       pending: "To validate",
-      active: "Active diagrams",
+      active: "Published diagrams",
       drafts: "Drafts",
       review: "In review",
       modified: "Changed (7 days)",

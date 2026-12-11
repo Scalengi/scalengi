@@ -290,7 +290,9 @@ try {
     .click();
   const status = authorPage.getByRole("combobox", { name: /^Statut/ });
   await status.waitFor();
-  assert.deepEqual(await status.locator("option").allTextContents(), ["Actif"]);
+  assert.deepEqual(await status.locator("option").allTextContents(), [
+    "Publié",
+  ]);
   await expect(
     authorPage.getByText(
       /Le circuit de validation du catalogue fixe le statut/,

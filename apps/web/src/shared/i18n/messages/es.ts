@@ -458,9 +458,9 @@ export const es: Messages = {
       nothing: "El archivo no contiene ningún elemento que importar.",
     },
     reading: {
-      published: "Versión publicada n.º {number}",
-      review: "Versión {number} por validar",
-      publishedAt: "Publicada el {date}",
+      publishedShort: "Publicado · n.º {number}",
+      inApproval: "En validación",
+      shown: "Versión mostrada",
     },
     public: {
       unavailable:
@@ -884,7 +884,7 @@ export const es: Messages = {
   labels: {
     status: {
       draft: "Borrador",
-      active: "Activo",
+      active: "Publicado",
       review: "En revisión",
       archived: "Archivado",
     },
@@ -1319,7 +1319,7 @@ export const es: Messages = {
   dashboard: {
     kpi: {
       pending: "Por validar",
-      active: "Diagramas activos",
+      active: "Diagramas publicados",
       drafts: "Borradores",
       review: "En revisión",
       modified: "Modificados (7 días)",

@@ -95,6 +95,7 @@ import { AnchoredPopover } from "../../shared/AnchoredPopover.js";
 import { Loading } from "../../shared/ui.js";
 import type { CanvasBadge } from "./canvas-badges.js";
 import { DraftBanner } from "./DraftBanner.js";
+import { VersionPicker, type ShownVersion } from "./VersionPicker.js";
 import {
   CompareCanvas,
   CompareChanges,
@@ -169,6 +170,7 @@ export function Editor({
   cameFromRoute,
   surface: routeSurface,
   onOpenDraft,
+  onShow,
 }: {
   api: ApiClient;
   session: DiagramSession;
@@ -193,6 +195,8 @@ export function Editor({
   surface?: RefObject<HTMLElement | null>;
   /** Leaves the published version for the draft, in edit mode (ADR 0043). */
   onOpenDraft?: () => void;
+  /** Reads the published version or the draft, in reading mode. */
+  onShow?: (next: ShownVersion) => void;
 }) {
   const surface = useRef<HTMLElement>(null);
   const [compact, setCompact] = useState(
@@ -216,7 +220,7 @@ export function Editor({
   // Role ceiling (ADR 0032): `editable` and `manageable` already include it server-side;
   // export and versions are explained here, the API still checks every write.
   const can = useCan();
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const canExport = can("process.export");
   const [focused, setFocused] = useState<string | null>(null);
   const [viewportRequest, setViewportRequest] =
@@ -1462,25 +1466,35 @@ export function Editor({
                   )}
                   {context.process.name}
                 </h1>
-                <span className={`badge status-${context.process.status}`}>
-                  {t(statusLabels[context.process.status])}
-                </span>
-                {context.published && (
-                  <span
-                    className="badge publication"
-                    data-changed={context.changed || undefined}
-                    title={t("modeling.reading.publishedAt", {
-                      date: new Date(
-                        context.published.publishedAt,
-                      ).toLocaleDateString(locale),
-                    })}
-                  >
-                    {t(
-                      context.published.status === "review"
-                        ? "modeling.reading.review"
-                        : "modeling.reading.published",
-                      { number: context.published.number },
-                    )}
+                {context.circuit && context.process.status !== "archived" ? (
+                  <VersionPicker
+                    shown={
+                      context.reading === "published" &&
+                      context.published?.status === "published"
+                        ? "published"
+                        : "draft"
+                    }
+                    published={
+                      context.published?.status === "published"
+                        ? context.published.number
+                        : null
+                    }
+                    inApproval={
+                      draft?.state === "in_approval" ||
+                      context.published?.status === "review"
+                    }
+                    onShow={
+                      onShow &&
+                      context.level !== "view" &&
+                      !mode.editing &&
+                      !state.pending.length
+                        ? onShow
+                        : undefined
+                    }
+                  />
+                ) : (
+                  <span className={`badge status-${context.process.status}`}>
+                    {t(statusLabels[context.process.status])}
                   </span>
                 )}
                 {!denied && (

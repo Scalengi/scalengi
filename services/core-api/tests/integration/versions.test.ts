@@ -845,13 +845,36 @@ function readingPublished(user: IdentitySession, path: string) {
   });
 }
 it("writers land on the published version in reading mode and open the draft to edit", async () => {
-  const { id, elementId } = await populated();
+  // Published before the workflow is turned on: the published version is read apart
+  // only under a workflow (without one, reading and writing share one document).
+  const c = (
+    await request(owner, "/catalogs", "POST", {
+      name: `Lecture ${randomUUID().slice(0, 8)}`,
+    })
+  ).json().id as string;
+  await request(owner, `/catalogs/${c}/permissions`, "POST", {
+    userId: reader.user.id,
+    permission: "view",
+  });
+  const { id, elementId } = await populated(c);
   // Without a published version, reading mode shows the draft as before.
   let context = (
     await readingPublished(owner, `/processes/${id}/context`)
   ).json();
   expect(context).toMatchObject({ reading: "current", editable: true });
   await captureVersion(id);
+  const saved = await request(
+    owner,
+    `/catalogs/${c}/validation`,
+    "PUT",
+    circuitBody({
+      ...circuitInput([
+        { name: "Validation", validators: [user(owner)], backups: [] },
+      ]),
+      revision: 0,
+    }),
+  );
+  expect(saved.statusCode, saved.body).toBe(200);
   const current = await snapshot(id);
   const renamed = renameNode(current.document, elementId, "Brouillon renommé");
   expect(

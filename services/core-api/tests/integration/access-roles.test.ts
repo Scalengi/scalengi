@@ -300,7 +300,7 @@ it("caps resource grants with the viewer role (D4)", async () => {
   expect(
     (await request(viewer, "/catalogs", "POST", { name: "Non" })).statusCode,
   ).toBe(403);
-  // Version flags follow `process.versions`, independently of editing and sharing.
+  // Version flags follow the edit right; `process.versions` only restores (owner review 2026-12-11).
   const versionFlags = async (user: IdentitySession) => {
     const body = (await request(user, `/processes/${process}/draft`)).json();
     return { editable: body.editable, manageable: body.manageable };
@@ -315,7 +315,7 @@ it("caps resource grants with the viewer role (D4)", async () => {
   });
   const editor = (
     await request(owner, "/access-roles", "POST", {
-      name: "Éditeur sans versions",
+      name: "Éditeur sans restauration",
       permissions: ["process.read", "process.edit", "process.share"],
     })
   ).json().id as string;
@@ -328,8 +328,8 @@ it("caps resource grants with the viewer role (D4)", async () => {
     (await request(member, `/processes/${process}/context`)).json().editable,
   ).toBe(true);
   expect(await versionFlags(member)).toEqual({
-    editable: false,
-    manageable: false,
+    editable: true,
+    manageable: true,
   });
   await request(owner, `/members/${member.user.id}`, "PUT", {
     role: "member",

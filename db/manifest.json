@@ -25,6 +25,11 @@
       "version": "005",
       "file": "005-validation-workflows.sql",
       "sha256": "29aac25b497b17a1bf4ea06e93e10c43580b9fb6243430a0071c0bcbb10a8435"
+    },
+    {
+      "version": "006",
+      "file": "006-one-document-without-workflow.sql",
+      "sha256": "5df3c92dae6a2a10ff75701a8febc9c825eacc7a47987650dcd4bc2ddb9c653a"
     }
   ],
   "moved": [

@@ -459,9 +459,9 @@ export const fr = {
       nothing: "Le fichier ne contient aucun élément à importer.",
     },
     reading: {
-      published: "Version publiée n°{number}",
-      review: "Version {number} à valider",
-      publishedAt: "Publiée le {date}",
+      publishedShort: "Publié · n°{number}",
+      inApproval: "En validation",
+      shown: "Version affichée",
     },
     public: {
       unavailable: "Ce lien public est indisponible, expiré ou révoqué.",
@@ -885,7 +885,7 @@ export const fr = {
   labels: {
     status: {
       draft: "Brouillon",
-      active: "Actif",
+      active: "Publié",
       review: "En révision",
       archived: "Archivé",
     },
@@ -1323,7 +1323,7 @@ export const fr = {
   dashboard: {
     kpi: {
       pending: "À valider",
-      active: "Schémas actifs",
+      active: "Schémas publiés",
       drafts: "Brouillons",
       review: "En révision",
       modified: "Modifiés (7 jours)",
