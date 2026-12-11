@@ -87,9 +87,20 @@ export function ProcessVersions({
       id: "number",
       header: t("modeling.versions.column.number"),
       accessorFn: (v) => v.number,
-      cell: ({ row }) =>
-        t("modeling.versions.short", { number: row.original.number }),
-      size: 60,
+      cell: ({ row }) => (
+        <>
+          {t("modeling.versions.short", { number: row.original.number })}
+          {row.original.restoredFrom != null && (
+            <small className="versions-restored-from">
+              {" "}
+              {t("modeling.versions.restoredFrom", {
+                number: row.original.restoredFrom,
+              })}
+            </small>
+          )}
+        </>
+      ),
+      size: 110,
       meta: { filter: false },
     },
     {
@@ -175,7 +186,9 @@ export function RestoreFromComparison({
   sessionId,
   circuit,
   inApproval,
+  removable,
   onRestored,
+  onRemoved,
 }: {
   api: ApiClient;
   processId: string;
@@ -185,11 +198,16 @@ export function RestoreFromComparison({
   circuit: boolean;
   /** A proposal already waits: the restored draft restarts its round by itself. */
   inApproval: boolean;
+  /** An administrator may delete a version no longer in force. */
+  removable: boolean;
   onRestored: (revision: number) => void;
+  onRemoved: () => void;
 }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const [confirming, setConfirming] = useState(false);
+  const removal = useMutation(onRemoved);
   const label = circuit
     ? t("modeling.versions.restoreSubmit")
     : t("modeling.versions.restoreDirect");
@@ -198,6 +216,35 @@ export function RestoreFromComparison({
       <Button className="primary" onClick={() => setOpen(true)}>
         {label}
       </Button>
+      {removable && !confirming && (
+        <Button className="danger" onClick={() => setConfirming(true)}>
+          {t("modeling.versions.remove")}
+        </Button>
+      )}
+      {confirming && (
+        <p className="notice versions-remove-confirm" role="alert">
+          {t("modeling.versions.removeConfirm", { number })}{" "}
+          <Button
+            className="danger"
+            disabled={removal.busy}
+            onClick={() =>
+              void removal.run(() =>
+                api.request(
+                  `/api/v1/processes/${processId}/history/${versionId}`,
+                  okSchema,
+                  { method: "DELETE" },
+                ),
+              )
+            }
+          >
+            {t("modeling.versions.remove")}
+          </Button>{" "}
+          <Button onClick={() => setConfirming(false)}>
+            {t("common.cancel")}
+          </Button>
+        </p>
+      )}
+      {removal.error != null && <ErrorNotice error={removal.error} />}
       {open && (
         <Modal
           title={t("modeling.versions.restoreTitle", { number })}

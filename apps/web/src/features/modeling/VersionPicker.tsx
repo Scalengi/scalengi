@@ -24,10 +24,8 @@ export function VersionPicker({
 }) {
   const { t } = useI18n();
   const labels: Record<ShownVersion, string> = {
-    published:
-      published === null
-        ? t("labels.status.active")
-        : t("modeling.reading.publishedShort", { number: published }),
+    // Just the state, as a tag: the number lives in the versions table.
+    published: t("labels.status.active"),
     draft: inApproval
       ? t("modeling.reading.inApproval")
       : t("labels.status.draft"),

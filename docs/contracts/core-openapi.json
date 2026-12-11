@@ -8589,6 +8589,19 @@
                       "null"
                     ]
                   },
+                  "restoredFrom": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "outdated": {
                     "default": false,
                     "type": "boolean"
@@ -8609,6 +8622,7 @@
                   "updatedAt",
                   "publishedAt",
                   "supersededAt",
+                  "restoredFrom",
                   "outdated"
                 ],
                 "additionalProperties": false
@@ -8933,6 +8947,19 @@
                       "null"
                     ]
                   },
+                  "restoredFrom": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "outdated": {
                     "default": false,
                     "type": "boolean"
@@ -8953,6 +8980,7 @@
                   "updatedAt",
                   "publishedAt",
                   "supersededAt",
+                  "restoredFrom",
                   "outdated"
                 ],
                 "additionalProperties": false
@@ -9327,6 +9355,19 @@
                     "null"
                   ]
                 },
+                "restoredFrom": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 1000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "outdated": {
                   "default": false,
                   "type": "boolean"
@@ -9367,6 +9408,7 @@
                 "updatedAt",
                 "publishedAt",
                 "supersededAt",
+                "restoredFrom",
                 "outdated",
                 "publishedBy",
                 "publishedByName"
@@ -9481,6 +9523,19 @@
                   "null"
                 ]
               },
+              "restoredFrom": {
+                "default": null,
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "outdated": {
                 "default": false,
                 "type": "boolean"
@@ -9501,6 +9556,7 @@
               "updatedAt",
               "publishedAt",
               "supersededAt",
+              "restoredFrom",
               "outdated"
             ],
             "additionalProperties": false
@@ -25452,6 +25508,97 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/processVersion"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "removeProcessVersion",
+        "summary": "Remove a version from the history (administrators)",
+        "tags": [
+          "Versions"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "child",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Validated response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ok"
                 }
               }
             }

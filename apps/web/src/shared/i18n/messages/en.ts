@@ -445,7 +445,6 @@ export const en: Messages = {
       nothing: "The file holds no element to import.",
     },
     reading: {
-      publishedShort: "Published · #{number}",
       inApproval: "In approval",
       shown: "Version shown",
     },
@@ -631,6 +630,10 @@ export const en: Messages = {
     },
     versions: {
       compare: "Compare",
+      remove: "Delete this version",
+      removeConfirm:
+        "Delete version #{number} from the history? It stays in the audit log.",
+      restoredFrom: "from #{number}",
       column: {
         number: "No.",
         from: "From",
@@ -2231,6 +2234,7 @@ export const en: Messages = {
             revise: "Proposal replaced after a change of meaning",
             supersede: "Version superseded",
             restored: "Version restored",
+            removed: "Version deleted",
             publish: "Version published",
             archive: "Version archived",
             stage_approved: "Approval step agreed",
@@ -2782,6 +2786,10 @@ export const en: Messages = {
       BRANDING_IMAGE_TOO_LARGE: "This image is too large.",
       RESPONSIBILITY_SUBJECT_TYPE_DISABLED:
         "The organization no longer offers this kind of responsible. Choose another one.",
+      VERSION_IN_FORCE:
+        "Neither the version in force nor a proposal in approval can be removed.",
+      VERSION_SHARED:
+        "A public link shows this version: revoke it before removing the version.",
       RESTORE_CONFLICT:
         "The current work changed. Refresh the preview before restoring.",
       RESTORE_EDITOR_BUSY:

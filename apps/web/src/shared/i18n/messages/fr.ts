@@ -459,7 +459,6 @@ export const fr = {
       nothing: "Le fichier ne contient aucun élément à importer.",
     },
     reading: {
-      publishedShort: "Publié · n°{number}",
       inApproval: "En validation",
       shown: "Version affichée",
     },
@@ -652,6 +651,10 @@ export const fr = {
     },
     versions: {
       compare: "Comparer",
+      remove: "Supprimer cette version",
+      removeConfirm:
+        "Supprimer la version n°{number} de l’historique ? Elle reste dans le journal d’audit.",
+      restoredFrom: "depuis n°{number}",
       column: {
         number: "N°",
         from: "Du",
@@ -2277,6 +2280,7 @@ export const fr = {
             revise: "Proposition remplacée après un changement de sens",
             supersede: "Version remplacée",
             restored: "Version restaurée",
+            removed: "Version supprimée",
             publish: "Version publiée",
             archive: "Version archivée",
             stage_approved: "Étape de validation approuvée",
@@ -2832,6 +2836,10 @@ export const fr = {
       BRANDING_IMAGE_TOO_LARGE: "Cette image est trop lourde.",
       RESPONSIBILITY_SUBJECT_TYPE_DISABLED:
         "Ce type de responsable n’est plus proposé par l’organisation. Choisissez-en un autre.",
+      VERSION_IN_FORCE:
+        "On ne retire ni la version en vigueur ni une proposition en validation.",
+      VERSION_SHARED:
+        "Un lien public montre cette version : révoquez-le avant de la retirer.",
       RESTORE_CONFLICT:
         "Le travail courant a changé. Actualisez l’aperçu avant de restaurer.",
       RESTORE_EDITOR_BUSY:

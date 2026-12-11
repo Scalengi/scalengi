@@ -368,9 +368,10 @@ try {
   );
   const restored = await request(`/processes/${processId}/document`);
   assert.deepEqual(restored.document, document);
-  // The backup kept by the restore is internal: the history lists the versions in force.
+  // Without a workflow the restore is published at once; the backup stays internal.
   const versions = await request(`/processes/${processId}/history`);
-  assert.equal(versions.total, 1);
+  assert.equal(versions.total, 2);
+  assert.equal(versions.versions[0].restoredFrom, versions.versions[1].number);
   const copy = await request(`/processes/${processId}/history/${version.id}`);
   assert.equal(copy.snapshot.document.nodes[0].label, "Début P1");
   const frozen = await request(

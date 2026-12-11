@@ -913,6 +913,15 @@
     "kind": "workspace"
   },
   {
+    "path": "/api/v1/processes/{id}/history/{child}",
+    "method": "delete",
+    "operation": "RemoveProcessVersion",
+    "response": "ok",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
     "path": "/api/v1/processes/{id}/document/elements/{element}/links",
     "method": "get",
     "operation": "ElementLinks",

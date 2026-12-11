@@ -89,7 +89,7 @@ import type { ApiClient } from "../../shared/api.js";
 import { ApiError } from "../../shared/api.js";
 import { HostSlot, PackageMount } from "../../shared/package-ui.js";
 import { TooltipButton } from "../../shared/TooltipButton.js";
-import { useCan } from "../../shared/access.js";
+import { useAdministrator, useCan } from "../../shared/access.js";
 import { useI18n } from "../../shared/i18n/public.js";
 import { AnchoredPopover } from "../../shared/AnchoredPopover.js";
 import { Loading } from "../../shared/ui.js";
@@ -227,6 +227,7 @@ export function Editor({
   // Role ceiling (ADR 0032): `editable` and `manageable` already include it server-side;
   // export and versions are explained here, the API still checks every write.
   const can = useCan();
+  const administrator = useAdministrator();
   const { t } = useI18n();
   const canExport = can("process.export");
   const [focused, setFocused] = useState<string | null>(null);
@@ -947,6 +948,15 @@ export function Editor({
                           sessionId={live.sessionId}
                           circuit={context.circuit}
                           inApproval={draft.state === "in_approval"}
+                          removable={
+                            administrator &&
+                            comparing.kind === "version" &&
+                            context.published?.id !== comparing.id
+                          }
+                          onRemoved={() => {
+                            setComparing(null);
+                            setPanel("versions");
+                          }}
                           onRestored={(revision) => {
                             setComparing(null);
                             setRestoreTarget(revision);

@@ -1662,6 +1662,74 @@ it("lists a readable parent placed after 200 hidden links (rights before LIMIT, 
   expect(response.body).not.toContain(hiddenProcess);
   expect(response.body).not.toContain("A privé");
 }, 20000);
+it("without a workflow a restore is published at once and names its source; administrators remove older versions", async () => {
+  const c = (
+    await request(owner, "/catalogs", "POST", {
+      name: `Sans circuit ${randomUUID().slice(0, 8)}`,
+    })
+  ).json().id as string;
+  await request(owner, `/catalogs/${c}/permissions`, "POST", {
+    userId: reader.user.id,
+    permission: "edit",
+  });
+  const { id, elementId } = await populated(c);
+  const first = await captureVersion(id);
+  const current = await snapshot(id);
+  expect(
+    (
+      await post(
+        id,
+        tx(
+          current.document,
+          renameNode(current.document, elementId, "Deuxième"),
+          current.revision,
+        ),
+      )
+    ).statusCode,
+  ).toBe(200);
+  const second = await captureVersion(id);
+  const restored = await request(
+    owner,
+    `/processes/${id}/history/${first.id}/restore`,
+    "POST",
+    await restorationInput(
+      id,
+      first.id,
+      editors.get(owner.user.id + organization + `/processes/${id}/document`)!
+        .id,
+    ),
+  );
+  expect(restored.statusCode, restored.body).toBe(200);
+  let history = processHistorySchema.parse(
+    (await request(owner, `/processes/${id}/history`)).json(),
+  );
+  expect(
+    history.versions.map((v) => [v.number, v.status, v.restoredFrom]),
+  ).toEqual([
+    // Number 3 is the internal backup taken before the restore.
+    [4, "published", 1],
+    [2, "archived", null],
+    [1, "archived", null],
+  ]);
+  expect((await snapshot(id)).document.nodes[0].label).toBe("Historique");
+  // Only administrators remove a version, never the one in force.
+  const path = (v: string) => `/processes/${id}/history/${v}`;
+  expect((await request(reader, path(second.id), "DELETE")).statusCode).toBe(
+    403,
+  );
+  const inForce = history.versions[0]!.id;
+  expect((await request(owner, path(inForce), "DELETE")).statusCode).toBe(409);
+  const removed = await request(owner, path(second.id), "DELETE");
+  expect(removed.statusCode, removed.body).toBe(200);
+  history = processHistorySchema.parse(
+    (await request(owner, `/processes/${id}/history`)).json(),
+  );
+  expect(history.versions.map((v) => v.number)).toEqual([4, 1]);
+  expect(history.total).toBe(2);
+  expect((await request(owner, path(second.id), "DELETE")).statusCode).toBe(
+    404,
+  );
+});
 it("restores graph, metadata, responsibilities and links atomically with a backup, native peer replay and an idempotent receipt", async () => {
   const { id, elementId } = await populated();
   const linkPath = `/processes/${id}/document/elements/${elementId}/links`;
@@ -1750,8 +1818,13 @@ it("restores graph, metadata, responsibilities and links atomically with a backu
   expect(backup.published_at).toBeNull();
   const afterCopy = await readVersion(id, copy.id);
   expect(afterCopy.snapshot).toEqual(immutable.snapshot);
-  expect(afterCopy.events).toEqual(immutable.events);
-  expect(afterCopy.version.status).toBe(immutable.version.status);
+  // Without a workflow the restore is published at once: the copy is superseded,
+  // its earlier history unchanged.
+  expect(afterCopy.events.slice(0, immutable.events.length)).toEqual(
+    immutable.events,
+  );
+  expect(afterCopy.events.at(-1)?.action).toBe("supersede");
+  expect(afterCopy.version.status).toBe("archived");
   const journal = (
     await request(
       owner,

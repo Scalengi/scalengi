@@ -144,6 +144,9 @@ pub(super) async fn execute(
             }
             Ok(result)
         }
+        Operation::RemoveProcessVersion => {
+            documents::remove_version(tx, a, target.id()?, target.child()?).await
+        }
         Operation::ProcessDraft => documents::draft(tx, a, target.id()?, p).await,
         Operation::ProcessChanges => {
             documents::changes(

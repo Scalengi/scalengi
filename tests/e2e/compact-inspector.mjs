@@ -479,8 +479,11 @@ try {
         ).label,
     )
     .toBe("Activité");
-  // The restore keeps an internal backup; the history lists the versions in force.
-  assert.equal((await request(`/processes/${process}/history`)).total, 1);
+  // Without a workflow the restore is published at once and names its source; the
+  // internal backup is not listed.
+  const history = await request(`/processes/${process}/history`);
+  assert.equal(history.total, 2);
+  assert.equal(history.versions[0].restoredFrom, 1);
   const readContext = await browser.newContext({
     viewport: { width: 1440, height: 900 },
     reducedMotion: "reduce",

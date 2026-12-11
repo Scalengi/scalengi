@@ -560,7 +560,7 @@ pub(crate) async fn history(
         db::Statement::new("").push("SELECT ").push(SUMMARY).push(
             " \
              FROM process_versions \
-             WHERE org_id=$1 AND process_id=$2 AND published_at IS NOT NULL \
+             WHERE org_id=$1 AND process_id=$2 AND published_at IS NOT NULL AND removed_at IS NULL \
              AND strpos(lower(metadata->>'name'),lower($3))>0 \
              ORDER BY published_at DESC,number DESC \
              LIMIT $4 \
@@ -573,9 +573,20 @@ pub(crate) async fn history(
         tx,
         "SELECT count(*)::int AS total \
          FROM process_versions \
-         WHERE org_id=$1 AND process_id=$2 AND published_at IS NOT NULL \
+         WHERE org_id=$1 AND process_id=$2 AND published_at IS NOT NULL AND removed_at IS NULL \
          AND strpos(lower(metadata->>'name'),lower($3))>0",
         &params[..3],
+    )
+    .await?;
+    // The version each restored one came from.
+    let sources = db::rows(
+        tx,
+        "SELECT v.id::text AS version,r.number \
+         FROM process_versions v \
+         JOIN process_versions r ON r.org_id=v.org_id AND r.process_id=v.process_id \
+         AND r.id=v.restored_from \
+         WHERE v.org_id=$1 AND v.process_id=$2",
+        &params[..2],
     )
     .await?;
     // Who published each version.
@@ -597,6 +608,10 @@ pub(crate) async fn history(
     let (metadata, revision, responsibilities) = heads(tx, a, process).await?;
     for version in &mut versions {
         *version = with_outdated(version.take(), &metadata, &revision, &responsibilities);
+        version["restoredFrom"] = sources
+            .iter()
+            .find(|r| r["version"] == version["id"])
+            .map_or(Value::Null, |r| r["number"].clone());
         let author = authors.iter().find(|r| r["version"] == version["id"]);
         version["publishedBy"] = author.map_or(Value::Null, |r| r["actorId"].clone());
         version["publishedByName"] = author
@@ -1018,4 +1033,92 @@ pub(crate) async fn drop_draft(tx: &mut Tx, a: &Actor, process: Uuid, p: &Protoc
     }
     super::restores::replace_content(tx, a, process, &current, &copy, p).await?;
     Ok(())
+}
+
+/// Without a workflow, a restored version is published at once (owner review
+/// 2026-12-11) and the new version in force names the one it came from. A restorer
+/// who may not publish leaves it in the single document, published at the next publish.
+pub(super) async fn publish_restored(
+    tx: &mut Tx,
+    a: &Actor,
+    process: Uuid,
+    source: Uuid,
+    p: &Protocol,
+) -> Result<()> {
+    if super::reviews::enabled(tx, a, process).await?
+        || !(a.can("process.edit") && catalog::manages(tx, a, process).await?)
+    {
+        return Ok(());
+    }
+    let published = in_force(tx, a, process).await?;
+    if !differs(tx, a, process, published.as_ref()).await? {
+        return Ok(());
+    }
+    act(
+        tx,
+        a,
+        process,
+        "publish",
+        &json!({"requestId":Uuid::new_v4(),"reason":""}),
+        p,
+        true,
+    )
+    .await?;
+    db::execute(
+        tx,
+        "UPDATE process_versions SET restored_from=$3 \
+         WHERE org_id=$1 AND process_id=$2 AND status='published'",
+        &[id(a.org), id(process), id(source)],
+    )
+    .await?;
+    Ok(())
+}
+/// An administrator removes a version from the history. The version in force and a
+/// proposal stay; a version a public link shows stays too. The row is kept for the
+/// audit trail.
+pub(crate) async fn remove_version(
+    tx: &mut Tx,
+    a: &Actor,
+    process: Uuid,
+    version: Uuid,
+) -> Result<Value> {
+    catalog::process_access(tx, a, process, false).await?;
+    if a.role == auth::Role::Member {
+        return Err(Error::new(403, "FORBIDDEN"));
+    }
+    let row = db::one(
+        tx,
+        "SELECT number,status,published_at IS NOT NULL AS listed,removed_at IS NOT NULL AS removed,\
+         EXISTS(SELECT 1 FROM process_public_shares s WHERE s.org_id=v.org_id \
+         AND s.process_id=v.process_id AND s.version_id=v.id) AS shared \
+         FROM process_versions v WHERE org_id=$1 AND process_id=$2 AND id=$3 FOR UPDATE",
+        &[id(a.org), id(process), id(version)],
+    )
+    .await?;
+    if row["removed"] == true || row["listed"] != true {
+        return Err(Error::new(404, "NOT_FOUND"));
+    }
+    if ["published", "review"].contains(&string(&row, "status")?) {
+        return Err(Error::new(409, "VERSION_IN_FORCE"));
+    }
+    if row["shared"] == true {
+        return Err(Error::new(409, "VERSION_SHARED"));
+    }
+    db::execute(
+        tx,
+        "UPDATE process_versions SET removed_at=now(),removed_by=$4 \
+         WHERE org_id=$1 AND process_id=$2 AND id=$3",
+        &[id(a.org), id(process), id(version), id(a.user)],
+    )
+    .await?;
+    auth::audit_detail(
+        tx,
+        a,
+        "process.version.removed",
+        process,
+        None,
+        json!({"version":row["number"],"versionId":version.to_string()}),
+    )
+    .await?;
+    Ok(json!({"ok":true}))
 }

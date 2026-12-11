@@ -458,7 +458,6 @@ export const es: Messages = {
       nothing: "El archivo no contiene ningún elemento que importar.",
     },
     reading: {
-      publishedShort: "Publicado · n.º {number}",
       inApproval: "En validación",
       shown: "Versión mostrada",
     },
@@ -652,6 +651,10 @@ export const es: Messages = {
     },
     versions: {
       compare: "Comparar",
+      remove: "Eliminar esta versión",
+      removeConfirm:
+        "¿Eliminar la versión n.º {number} del historial? Se conserva en el registro de auditoría.",
+      restoredFrom: "desde n.º {number}",
       column: {
         number: "N.º",
         from: "Desde",
@@ -2270,6 +2273,7 @@ export const es: Messages = {
             revise: "Propuesta reemplazada tras un cambio de sentido",
             supersede: "Versión sustituida",
             restored: "Versión restaurada",
+            removed: "Versión eliminada",
             publish: "Versión publicada",
             archive: "Versión archivada",
             stage_approved: "Etapa de validación aprobada",
@@ -2822,6 +2826,10 @@ export const es: Messages = {
       BRANDING_IMAGE_TOO_LARGE: "Esta imagen es demasiado pesada.",
       RESPONSIBILITY_SUBJECT_TYPE_DISABLED:
         "La organización ya no ofrece este tipo de responsable. Elija otro.",
+      VERSION_IN_FORCE:
+        "No se puede quitar la versión vigente ni una propuesta en validación.",
+      VERSION_SHARED:
+        "Un enlace público muestra esta versión: revóquelo antes de quitarla.",
       RESTORE_CONFLICT:
         "El trabajo actual cambió. Actualice la vista previa antes de restaurar.",
       RESTORE_EDITOR_BUSY:

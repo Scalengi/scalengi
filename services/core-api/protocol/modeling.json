@@ -8460,6 +8460,13 @@
                 "updatedAt": { "type": "string" },
                 "publishedAt": { "default": null, "type": ["string", "null"] },
                 "supersededAt": { "default": null, "type": ["string", "null"] },
+                "restoredFrom": {
+                  "default": null,
+                  "anyOf": [
+                    { "type": "integer", "minimum": 1, "maximum": 1000 },
+                    { "type": "null" }
+                  ]
+                },
                 "outdated": { "default": false, "type": "boolean" }
               },
               "required": [
@@ -8477,6 +8484,7 @@
                 "updatedAt",
                 "publishedAt",
                 "supersededAt",
+                "restoredFrom",
                 "outdated"
               ],
               "additionalProperties": false
@@ -8707,6 +8715,13 @@
                 "updatedAt": { "type": "string" },
                 "publishedAt": { "default": null, "type": ["string", "null"] },
                 "supersededAt": { "default": null, "type": ["string", "null"] },
+                "restoredFrom": {
+                  "default": null,
+                  "anyOf": [
+                    { "type": "integer", "minimum": 1, "maximum": 1000 },
+                    { "type": "null" }
+                  ]
+                },
                 "outdated": { "default": false, "type": "boolean" }
               },
               "required": [
@@ -8724,6 +8739,7 @@
                 "updatedAt",
                 "publishedAt",
                 "supersededAt",
+                "restoredFrom",
                 "outdated"
               ],
               "additionalProperties": false
@@ -9010,6 +9026,13 @@
               "updatedAt": { "type": "string" },
               "publishedAt": { "default": null, "type": ["string", "null"] },
               "supersededAt": { "default": null, "type": ["string", "null"] },
+              "restoredFrom": {
+                "default": null,
+                "anyOf": [
+                  { "type": "integer", "minimum": 1, "maximum": 1000 },
+                  { "type": "null" }
+                ]
+              },
               "outdated": { "default": false, "type": "boolean" },
               "publishedBy": {
                 "default": null,
@@ -9039,6 +9062,7 @@
               "updatedAt",
               "publishedAt",
               "supersededAt",
+              "restoredFrom",
               "outdated",
               "publishedBy",
               "publishedByName"
@@ -9107,6 +9131,13 @@
             "updatedAt": { "type": "string" },
             "publishedAt": { "default": null, "type": ["string", "null"] },
             "supersededAt": { "default": null, "type": ["string", "null"] },
+            "restoredFrom": {
+              "default": null,
+              "anyOf": [
+                { "type": "integer", "minimum": 1, "maximum": 1000 },
+                { "type": "null" }
+              ]
+            },
             "outdated": { "default": false, "type": "boolean" }
           },
           "required": [
@@ -9124,6 +9155,7 @@
             "updatedAt",
             "publishedAt",
             "supersededAt",
+            "restoredFrom",
             "outdated"
           ],
           "additionalProperties": false

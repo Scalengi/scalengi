@@ -14,7 +14,7 @@ pub(crate) use super::shares::{
     create as create_public_share, list as public_shares, public_read,
     revoke as revoke_public_share,
 };
-pub(crate) use super::versions::{drop_draft, follow_draft};
+pub(crate) use super::versions::{drop_draft, follow_draft, remove_version};
 
 pub(crate) use super::links::version_element_links;
 pub(crate) use super::links::{

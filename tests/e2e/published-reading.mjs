@@ -211,7 +211,7 @@ try {
   const page = await open(reader);
   await page.goto(`${origin}/#modeling/${entry}?mode=edit`);
   await page.getByRole("heading", { name: "Expédier", exact: true }).waitFor();
-  await expect(page.getByText("Publié · n°1", { exact: true })).toBeVisible();
+  await expect(page.getByText("Publié", { exact: true })).toBeVisible();
   await expect(page.getByText("Préparer la commande").first()).toBeVisible();
   await expect(page.getByText("Contrôle en préparation")).toHaveCount(0);
   const download = page.getByRole("button", { name: "Exporter", exact: true });

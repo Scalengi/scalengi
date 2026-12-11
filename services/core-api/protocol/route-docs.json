@@ -516,6 +516,11 @@
       "tag": "Versions",
       "summary": "Restore a version into the draft"
     },
+    "RemoveProcessVersion": {
+      "operationId": "removeProcessVersion",
+      "tag": "Versions",
+      "summary": "Remove a version from the history (administrators)"
+    },
     "ElementLinks": {
       "operationId": "getElementLinks",
       "tag": "Links",

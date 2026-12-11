@@ -8,4 +8,5 @@ INSERT INTO schema_migration_checksums VALUES ('003', '106863bbb404cf23874240b2c
 INSERT INTO schema_migration_checksums VALUES ('004', 'adbb9a2dd3ec0128bb8fea36051aa14bd853747b884091fd884b6f3d86195024');
 INSERT INTO schema_migration_checksums VALUES ('005', '29aac25b497b17a1bf4ea06e93e10c43580b9fb6243430a0071c0bcbb10a8435');
 INSERT INTO schema_migration_checksums VALUES ('006', '5df3c92dae6a2a10ff75701a8febc9c825eacc7a47987650dcd4bc2ddb9c653a');
+INSERT INTO schema_migration_checksums VALUES ('007', 'a3df5cca699359b60b8a50bb511ad1d6dd9c1992513bc82b64e60408c5755a63');
 COMMIT;

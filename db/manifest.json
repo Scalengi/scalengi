@@ -30,6 +30,11 @@
       "version": "006",
       "file": "006-one-document-without-workflow.sql",
       "sha256": "5df3c92dae6a2a10ff75701a8febc9c825eacc7a47987650dcd4bc2ddb9c653a"
+    },
+    {
+      "version": "007",
+      "file": "007-version-restore-and-removal.sql",
+      "sha256": "a3df5cca699359b60b8a50bb511ad1d6dd9c1992513bc82b64e60408c5755a63"
     }
   ],
   "moved": [

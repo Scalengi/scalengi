@@ -98,6 +98,7 @@ pub(crate) enum Operation {
     LinkSources,
     RestoreProcessVersionPreview,
     RestoreProcessVersion,
+    RemoveProcessVersion,
     ProcessDraft,
     SubmitProcessDraft,
     PublishProcessDraft,

@@ -47,6 +47,8 @@ export const processVersionSummarySchema = z.strictObject({
   /** In force from, and until; a copy never in force has neither. */
   publishedAt: z.string().nullable().default(null),
   supersededAt: z.string().nullable().default(null),
+  /** The number of the version this one was restored from. */
+  restoredFrom: z.number().int().min(1).max(1000).nullable().default(null),
   outdated: z.boolean().default(false),
 });
 /** The versions that were in force, newest first. */

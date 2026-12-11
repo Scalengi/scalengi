@@ -243,6 +243,7 @@ pub(crate) async fn restore_version(
         &[id(a.org), id(process), id(version)],
     )
     .await?;
+    super::versions::publish_restored(tx, a, process, version, p).await?;
     auth::audit_detail(
         tx,
         a,
