@@ -10,6 +10,7 @@ import { FixtureIdentityError } from "../../services/core-api/tests/support/iden
 import {
   addNode,
   addPartition,
+  connectNodes,
   createRegistryFromLibraries,
   createTransaction,
   transactionElementIds,
@@ -332,6 +333,108 @@ try {
   await page.reload();
   await expect(page.locator(".react-flow__edge")).toHaveCount(1);
   await expect(page.locator('.modeling-page > [role="alert"]')).toHaveCount(0);
+  // Automatic layout, next to the library choice: one saved change that keeps every
+  // element and link, and one undo brings the diagram back.
+  const untidy = (
+    await request(`/catalogs/${catalog}/processes`, "POST", {
+      name: "À mettre en forme",
+    })
+  ).id;
+  const empty = await request(`/processes/${untidy}/document`);
+  let scattered = empty.document;
+  for (const [shape, x, y, label] of [
+    ["bpmn:end-event", 80, 60, "Livré"],
+    ["bpmn:start-event", 620, 420, "Commande"],
+    ["bpmn:task", 300, 300, "Préparer"],
+    ["bpmn:task", 90, 380, "Expédier"],
+  ])
+    scattered = addNode(scattered, registry, shape, { x, y }, label);
+  const [last, first, prepare, ship] = scattered.nodes.map((node) => node.id);
+  for (const [from, to] of [
+    [first, prepare],
+    [prepare, ship],
+    [ship, last],
+  ])
+    scattered = connectNodes(scattered, from, to);
+  await request(`/processes/${untidy}/document/transactions`, "POST", {
+    sessionId: (
+      await request(`/processes/${untidy}/document/live/sessions`, "POST", {})
+    ).sessionId,
+    locks: [],
+    transaction: createTransaction(empty.document, scattered, {
+      id: randomUUID(),
+      baseRevision: empty.revision,
+    }),
+  });
+  await page.goto(origin + `/#modeling/${untidy}?mode=edit`);
+  await expect(page.locator(".react-flow__edge")).toHaveCount(3);
+  const content = async () => {
+    const { document } = await request(`/processes/${untidy}/document`);
+    return {
+      x: (id) => document.nodes.find((node) => node.id === id).position.x,
+      ids: [...document.nodes, ...document.edges].map((e) => e.id).sort(),
+      places: JSON.stringify(
+        document.nodes
+          .map((n) => [n.id, n.position, n.size])
+          .sort((a, b) => a[0].localeCompare(b[0])),
+      ),
+    };
+  };
+  const before = await content();
+  const paletteButton = page.getByRole("button", {
+    name: "Mettre en forme",
+    exact: true,
+  });
+  if (!(await paletteButton.isVisible()))
+    await page
+      .getByRole("button", { name: "Bibliothèque", exact: true })
+      .first()
+      .click();
+  await paletteButton.click();
+  await page
+    .getByRole("menuitem", { name: "De gauche à droite", exact: true })
+    .click();
+  await expect
+    .poll(async () => (await content()).places)
+    .not.toBe(before.places);
+  const tidy = await content();
+  assert.deepEqual(tidy.ids, before.ids);
+  const order = [first, prepare, ship, last].map((id) => tidy.x(id));
+  assert.deepEqual(
+    order,
+    [...order].sort((a, b) => a - b),
+    "The flow reads from left to right",
+  );
+  await page.waitForTimeout(600);
+  await page.screenshot({
+    path: resolve(captures, "mise-en-forme.png"),
+    animations: "disabled",
+  });
+  await page.locator(".react-flow__node").first().click();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(async () => (await content()).places).toBe(before.places);
+  // A diagram that breaks BPMN rules (its end event has an outgoing link) is
+  // tidied too: guidance is optional, so such diagrams exist.
+  await page.goto(origin + `/#modeling/${process}?mode=edit`);
+  await page.locator(`.react-flow__node[data-id="${end}"]`).waitFor();
+  const loose = async () =>
+    JSON.stringify(
+      (await request(`/processes/${process}/document`)).document.nodes.map(
+        (node) => [node.id, node.position, node.size],
+      ),
+    );
+  const untouched = await loose();
+  if (!(await paletteButton.isVisible()))
+    await page
+      .getByRole("button", { name: "Bibliothèque", exact: true })
+      .first()
+      .click();
+  await paletteButton.click();
+  await page
+    .getByRole("menuitem", { name: "De haut en bas", exact: true })
+    .click();
+  await expect.poll(loose).not.toBe(untouched);
+  await expect(page.locator('.modeling-page > [role="alert"]')).toHaveCount(0);
   const readerContext = await browser.newContext();
   await readerContext.addCookies([
     { name: "scalengi_session", value: users[1].user.id, url: origin },
@@ -348,7 +451,7 @@ try {
   await readerContext.close();
   assert.deepEqual(errors, []);
   console.log(
-    "BPMN lane/guidance browser passed: pointer and keyboard resize, preview leases, no reconnection, persistence, admin setting, short bottom hint without layout shift, free links and reader restriction.",
+    "BPMN lane/guidance browser passed: pointer and keyboard resize, preview leases, no reconnection, persistence, admin setting, short bottom hint without layout shift, free links, automatic layout with undo and reader restriction.",
   );
 } finally {
   await browser?.close();
