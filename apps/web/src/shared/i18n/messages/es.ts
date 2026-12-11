@@ -583,9 +583,9 @@ export const es: Messages = {
       waitingFor: "La etapa «{step}» espera a: {names}.",
       decided: "Su decisión está registrada.",
       count: {
-        zero: "0 versiones vigentes hasta ahora",
-        one: "{count} versión vigente hasta ahora",
-        other: "{count} versiones vigentes hasta ahora",
+        zero: "Ninguna versión",
+        one: "{count} versión",
+        other: "{count} versiones",
       },
       waitPending:
         "Espere a que se guarden sus cambios antes de enviar o publicar.",

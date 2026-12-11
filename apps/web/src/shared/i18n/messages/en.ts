@@ -564,9 +564,9 @@ export const en: Messages = {
       waitingFor: "Step “{step}” is waiting for: {names}.",
       decided: "Your decision is recorded.",
       count: {
-        zero: "0 versions in force so far",
-        one: "{count} version in force so far",
-        other: "{count} versions in force so far",
+        zero: "No version",
+        one: "{count} version",
+        other: "{count} versions",
       },
       waitPending:
         "Wait until your changes are saved before submitting or publishing.",

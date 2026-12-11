@@ -583,9 +583,9 @@ export const fr = {
       waitingFor: "L’étape « {step} » attend : {names}.",
       decided: "Votre décision est enregistrée.",
       count: {
-        zero: "0 version en vigueur à ce jour",
-        one: "{count} version en vigueur à ce jour",
-        other: "{count} versions en vigueur à ce jour",
+        zero: "Aucune version",
+        one: "{count} version",
+        other: "{count} versions",
       },
       waitPending:
         "Attendez que vos modifications soient enregistrées avant de soumettre ou de publier.",
