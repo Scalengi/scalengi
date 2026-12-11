@@ -124,8 +124,8 @@ export const fr = {
       export: { label: "Exporter", hint: "PNG, SVG, BPMN et autres formats" },
       share: { label: "Partager", hint: "Accès d’un schéma et lien public" },
       versions: {
-        label: "Gérer les versions",
-        hint: "Capturer, faire évoluer, valider et restaurer",
+        label: "Restaurer une version",
+        hint: "Remettre une version antérieure dans le brouillon",
       },
       comment: { label: "Commenter", hint: "Feedbacks et commentaires" },
     },
@@ -913,51 +913,36 @@ export const fr = {
   catalog: {
     validation: {
       intro:
-        "Le circuit de validation s’applique à tous les schémas du catalogue. Désactivé, un gestionnaire publie les versions et le statut des fiches reste manuel.",
-      enable: "Activer le circuit de validation",
-      enabledHint:
-        "Seul le circuit publie : le dernier accord publie la version. Le statut des fiches suit leurs versions ; archiver demande Gérer.",
-      disabledHint:
-        "Désactivé par défaut. Les gestionnaires publient les versions ; le statut des fiches se choisit à la main.",
+        "Chaque schéma suit le circuit par défaut, sauf si sa catégorie en choisit un autre.",
+      default: "Circuit par défaut",
+      noValidation: "Aucune validation",
+      workflowName: "Nom du circuit",
+      workflowOf: "Circuit {name}",
+      newWorkflow: "Circuit {number}",
+      addWorkflow: "Ajouter un circuit",
+      removeWorkflow: "Supprimer le circuit {name}",
+      usedBy: "Catégories : {names}",
       stepName: "Nom de l’étape {number}",
       validators: "Valideurs de l’étape {number}",
       defaultName: "Étape {number}",
       addStep: "Ajouter une étape",
       removeStep: "Retirer l’étape {number}",
-      separation: "Séparation des tâches",
+      backupsOf: "Secours de l’étape {name}",
       authorCanValidate: "L’auteur peut valider sa propre version",
-      authorCanValidateHint:
-        "Décoché : ni l’auteur de la version ni la personne qui l’a soumise ne la valident.",
       multiStepValidator: "Une même personne peut valider plusieurs étapes",
-      multiStepValidatorHint:
-        "Décoché : une personne ne décide qu’une étape par soumission.",
       warningsTitle: "Valideurs sans accès en lecture",
       warning:
         "{name} n’a pas Voir sur ce catalogue : il ne pourra pas lire ce qu’il valide.",
       warningCategory:
         "{name} n’a pas Voir sur la catégorie {category} : il ne pourra pas lire ce qu’il valide.",
-      advanced: "Options avancées",
-      advancedIntro:
-        "Pour les grandes équipes. Toutes sont désactivées par défaut.",
-      backupsTitle: "Valideurs de secours",
-      backupsHint:
-        "Ils décident d’une étape seulement quand aucun valideur désigné n’est actif.",
-      backupsOf: "Secours de l’étape {name}",
-      reminder: "Relance après (jours)",
-      reminderHint:
-        "Vide : pas de relance. Les valideurs reçoivent un rappel après ce nombre de jours sans décision.",
-      categoriesTitle: "Circuit par catégorie",
-      categoriesHint:
-        "Une catégorie peut remplacer le circuit du catalogue par le sien, avec les mêmes règles.",
-      noCategory: "Ce catalogue n’a pas de catégorie.",
-      categoryOwn: "Circuit propre à {name}",
-      categoryOwnHint:
-        "Les schémas de cette catégorie suivent ce circuit au lieu de celui du catalogue.",
+      category: "Validation de {name}",
+      followDefault: "Circuit par défaut ({name})",
       search: "Rechercher une personne ou une fonction",
       searchOf: "Rechercher · {label}",
       noMatch: "Aucun résultat.",
       none: "Personne n’est choisi. Tapez un nom pour chercher.",
-      incomplete: "Chaque étape doit avoir un nom et au moins un valideur.",
+      incomplete:
+        "Chaque circuit doit avoir un nom, et chaque étape un nom et au moins un valideur.",
     },
     icons: {
       List: "Liste",
@@ -2516,6 +2501,7 @@ export const fr = {
         enabled: "Activé",
         authorCanValidate: "L’auteur peut valider",
         multiStepValidator: "Un valideur sur plusieurs étapes",
+        workflows: "Circuits",
         reminderDays: "Relance (jours)",
         categories: "Catégories",
         version: "Version",

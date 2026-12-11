@@ -208,16 +208,21 @@ try {
   const circuit = await request(`/processes/${id}/context`);
   await request(`/catalogs/${circuit.process.catalogId}/validation`, "PUT", {
     revision: 0,
-    enabled: true,
-    steps: [
+    defaultWorkflowId: "00000000-0000-4000-8000-0000000000a1",
+    workflows: [
       {
-        name: "Revue métier",
-        validators: [{ subjectType: "user", subjectId: actor.user.id }],
+        id: "00000000-0000-4000-8000-0000000000a1",
+        name: "Circuit",
+        steps: [
+          {
+            name: "Revue métier",
+            validators: [{ subjectType: "user", subjectId: actor.user.id }],
+          },
+        ],
+        authorCanValidate: true,
+        multiStepValidator: true,
       },
     ],
-    authorCanValidate: true,
-    multiStepValidator: true,
-    reminderDays: null,
     categories: [],
   });
   // Versions sit in the reading bar.
@@ -340,6 +345,7 @@ try {
       "process_reviews",
       "category_validation",
       "catalog_validation",
+      "validation_workflows",
       "process_version_restores",
       "modeling_process_links",
       "modeling_link_heads",

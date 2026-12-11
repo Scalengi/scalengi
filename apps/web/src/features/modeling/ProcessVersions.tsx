@@ -121,7 +121,8 @@ export function ProcessVersions({
     });
   const inApproval = draft.state === "in_approval";
   const hasDraft = draft.changed || inApproval || !draft.published;
-  const canAct = can("process.versions") && !pending;
+  // The server says who may submit, publish or withdraw; only restoring has its own right.
+  const canAct = !pending;
   const date = (at: string) =>
     formatDate(at, { dateStyle: "short", timeStyle: "short" });
   return (
@@ -198,10 +199,7 @@ export function ProcessVersions({
             </Button>
           )}
           {draft.canWithdraw && (
-            <Button
-              disabled={mutation.busy || !can("process.versions")}
-              onClick={() => act("withdraw")}
-            >
+            <Button disabled={mutation.busy} onClick={() => act("withdraw")}>
               {t("modeling.versions.actions.withdraw")}
             </Button>
           )}

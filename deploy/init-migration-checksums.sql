@@ -6,4 +6,5 @@ INSERT INTO schema_migration_checksums VALUES ('001', '156994ea6e082de5c4b13a79a
 INSERT INTO schema_migration_checksums VALUES ('002', '40fe5656b2a85b49eea80c2669b6ac1f7f2a9cb4c3a1872b5671b056ca2ccd5b');
 INSERT INTO schema_migration_checksums VALUES ('003', '106863bbb404cf23874240b2c7badd6a7d72ef60ba4cf0da13b8d04aad6d33c3');
 INSERT INTO schema_migration_checksums VALUES ('004', 'adbb9a2dd3ec0128bb8fea36051aa14bd853747b884091fd884b6f3d86195024');
+INSERT INTO schema_migration_checksums VALUES ('005', '29aac25b497b17a1bf4ea06e93e10c43580b9fb6243430a0071c0bcbb10a8435');
 COMMIT;

@@ -68,6 +68,14 @@ In progress ──submit──▶ In approval ──last approval──▶ Publi
 - A validator whose decision is awaited gets a Review the proposal button in the same toolbar: the approval workflow as one bubble per step, then the comparison, the reason, Send back and Approve.
 - The organization always comes from the session. Every query filters by rights before paging, as everywhere else.
 
+### Approval workflows and rights (owner review, 11 December 2026)
+
+- A catalogue holds named workflows (one to three steps each, with designated and backup validators and the two separation options). One of them may be the catalogue's default; with none, the catalogue has no approval. In the Categories tab, each category follows the default, picks another workflow of the catalogue, or has none. Migration 005 adds `validation_workflows`, `catalog_validation.default_workflow_id` and `category_validation.workflow_id`; a missing category row means "follow the default", a row without a workflow means "none".
+- `GET|PUT /catalogs/{id}/validation` carries `defaultWorkflowId`, `workflows` and `categories` (`{categoryId, workflowId|null}`). Workflow ids are chosen by the client; an id of another catalogue is refused with `409 VALIDATION_WORKFLOW_CONFLICT`. A workflow taken out of the list is deleted; rounds in progress keep their frozen steps.
+- The reminder delay is removed: no reminder was ever sent.
+- The single draft is shared. Edit opens the same draft for everyone, live; nobody creates a second one, and a change during approval updates that draft and restarts the round. The draft is shown only once it differs from the version in force.
+- Submitting and withdrawing follow the right to edit the diagram; publishing without a workflow follows Manage; deciding follows the designation in the workflow, not an access role right. The former « Manage versions » right (`process.versions`, key unchanged) now only covers restoring an earlier version into the draft. It belongs to Manage by default; existing roles keep what they had.
+
 ### API
 
 - Removed: `GET|POST /processes/{id}/versions`, `GET /processes/{id}/versions/{version}`, `POST …/versions/{version}/transitions` and `POST …/versions/{version}/review`.

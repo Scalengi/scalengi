@@ -345,9 +345,10 @@ async fn publish_all(
         }
     }
     if let (Some(catalog_id), Some(quality)) = (circuit_catalog, functions.get("quality-manager")) {
+        let workflow = uuid::Uuid::new_v4();
         let input = protocol.input(
             "catalogValidationInput",
-            json!({"revision":0,"enabled":true,"steps":[{"name":"Qualité","validators":[{"subjectType":"role","subjectId":quality},{"subjectType":"user","subjectId":actor.user}]}],"authorCanValidate":true,"reminderDays":null,"categories":[]}),
+            json!({"revision":0,"defaultWorkflowId":workflow,"workflows":[{"id":workflow,"name":"Qualité","steps":[{"name":"Qualité","validators":[{"subjectType":"role","subjectId":quality},{"subjectType":"user","subjectId":actor.user}]}],"authorCanValidate":true,"multiStepValidator":false}],"categories":[]}),
         )?;
         documents::save_catalog_validation(tx, actor, catalog_id, &input).await?;
         if let Some((_, process, _)) = diagrams

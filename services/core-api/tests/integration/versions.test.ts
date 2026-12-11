@@ -28,6 +28,7 @@ import {
 } from "@scalengi/contracts";
 import type { IdentitySession } from "@scalengi/contracts";
 import { FixtureIdentityError } from "../support/identity.js";
+import { circuitBody } from "../support/validation.js";
 const registry = createRegistryFromLibraries(bundledLibraries);
 const url = process.env["TEST_DATABASE_URL"],
   adminUrl = process.env["TEST_ADMIN_DATABASE_URL"];
@@ -230,6 +231,7 @@ afterAll(async () => {
     "process_reviews",
     "category_validation",
     "catalog_validation",
+    "validation_workflows",
     "process_version_restores",
     "modeling_process_links",
     "inventory_relations",
@@ -365,10 +367,15 @@ async function circuitCatalog(
       })
     ).statusCode,
   ).toBe(200);
-  const saved = await request(owner, `/catalogs/${c}/validation`, "PUT", {
-    ...circuitInput(steps, options),
-    revision: 0,
-  });
+  const saved = await request(
+    owner,
+    `/catalogs/${c}/validation`,
+    "PUT",
+    circuitBody({
+      ...circuitInput(steps, options),
+      revision: 0,
+    }),
+  );
   expect(saved.statusCode, saved.body).toBe(200);
   return c;
 }
@@ -381,7 +388,6 @@ function circuitInput(
     steps,
     authorCanValidate: options.authorCanValidate ?? true,
     multiStepValidator: options.multiStepValidator ?? true,
-    reminderDays: null,
     categories: [],
   };
 }
@@ -1944,18 +1950,28 @@ it("copies a sequential circuit, lets any assigned reader decide, and prevents g
   const configPath = `/catalogs/${c}/validation`;
   expect(
     (
-      await request(reader, configPath, "PUT", {
-        ...circuitInput(steps),
-        revision: 1,
-      })
+      await request(
+        reader,
+        configPath,
+        "PUT",
+        circuitBody({
+          ...circuitInput(steps),
+          revision: 1,
+        }),
+      )
     ).statusCode,
   ).toBe(403);
   expect(
     (
-      await request(owner, configPath, "PUT", {
-        ...circuitInput(steps),
-        revision: 0,
-      })
+      await request(
+        owner,
+        configPath,
+        "PUT",
+        circuitBody({
+          ...circuitInput(steps),
+          revision: 0,
+        }),
+      )
     ).statusCode,
   ).toBe(409);
   expect(
@@ -1965,11 +1981,16 @@ it("copies a sequential circuit, lets any assigned reader decide, and prevents g
   // Later config edits do not mutate a submitted circuit.
   expect(
     (
-      await request(owner, configPath, "PUT", {
-        ...circuitInput([]),
-        enabled: false,
-        revision: 1,
-      })
+      await request(
+        owner,
+        configPath,
+        "PUT",
+        circuitBody({
+          ...circuitInput([]),
+          enabled: false,
+          revision: 1,
+        }),
+      )
     ).statusCode,
   ).toBe(200);
   const first = await readDraft(id, reader);
@@ -2053,10 +2074,15 @@ it("resolves current role membership, records rejection, and restarts from the f
   ];
   expect(
     (
-      await request(owner, `/catalogs/${c}/validation`, "PUT", {
-        ...circuitInput(removed),
-        revision: 1,
-      })
+      await request(
+        owner,
+        `/catalogs/${c}/validation`,
+        "PUT",
+        circuitBody({
+          ...circuitInput(removed),
+          revision: 1,
+        }),
+      )
     ).statusCode,
   ).toBe(409);
 });

@@ -148,28 +148,42 @@ try {
     .getByRole("navigation")
     .getByRole("button", { name: "Validation", exact: true })
     .click();
-  const enable = panel.getByRole("checkbox", {
-    name: /Activer le circuit de validation/,
+  // No workflow at first: adding one makes it the default.
+  const fallback = panel.getByRole("combobox", {
+    name: "Circuit par défaut",
+    exact: true,
   });
-  await expect(enable).not.toBeChecked();
-  await enable.check();
-  await panel.getByLabel("Nom de l’étape 1", { exact: true }).fill("Qualité");
+  await expect(fallback).toHaveValue("");
   await panel
+    .getByRole("button", { name: "Ajouter un circuit", exact: true })
+    .click();
+  await expect(
+    panel.getByRole("region", { name: "Circuit Circuit 1", exact: true }),
+  ).toBeVisible();
+  // Its label follows the name typed below.
+  const workflow = panel.locator("section.validation-workflow").first();
+  await workflow.getByLabel("Nom du circuit", { exact: true }).fill("Qualité");
+  await workflow
+    .getByLabel("Nom de l’étape 1", { exact: true })
+    .fill("Qualité");
+  await workflow
     .getByRole("searchbox", { name: "Rechercher · Valideurs de l’étape 1" })
     .fill("Valérie");
-  await panel.getByRole("checkbox", { name: "Valérie Valideuse" }).check();
+  await workflow.getByRole("checkbox", { name: "Valérie Valideuse" }).check();
+  await expect(fallback.locator("option:checked")).toHaveText("Qualité");
   await shot(page, "circuit-catalogue");
   await panel.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await expect
     .poll(
-      async () => (await request(`/catalogs/${catalog}/validation`)).enabled,
+      async () =>
+        (await request(`/catalogs/${catalog}/validation`)).defaultWorkflowId,
     )
-    .toBe(true);
+    .not.toBeNull();
   const saved = await request(`/catalogs/${catalog}/validation`);
-  assert.deepEqual(saved.steps[0].validators, [
+  assert.deepEqual(saved.workflows[0].steps[0].validators, [
     { subjectType: "user", subjectId: validator.user.id },
   ]);
-  assert.equal(saved.authorCanValidate, false);
+  assert.equal(saved.workflows[0].authorCanValidate, false);
 
   // The category offers Voir, Créer and Modifier; the author gets Créer.
   await panel

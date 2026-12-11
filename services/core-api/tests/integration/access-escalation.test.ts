@@ -8,6 +8,7 @@ import type { IdentitySession } from "@scalengi/contracts";
 import { createApp } from "../rust-app.js";
 import { createDatabase } from "../support/database.js";
 import { FixtureIdentityError } from "../support/identity.js";
+import { circuitBody } from "../support/validation.js";
 const url = process.env["TEST_DATABASE_URL"];
 const adminUrl = process.env["TEST_ADMIN_DATABASE_URL"];
 if (!url || !adminUrl)
@@ -395,7 +396,7 @@ it("a reader sees neither history nor directory", async () => {
         owner,
         `/catalogs/${context.process.catalogId}/validation`,
         "PUT",
-        {
+        circuitBody({
           revision: 0,
           enabled: true,
           steps: [
@@ -406,9 +407,8 @@ it("a reader sees neither history nor directory", async () => {
           ],
           authorCanValidate: false,
           multiStepValidator: false,
-          reminderDays: null,
           categories: [],
-        },
+        }),
       )
     ).statusCode,
   ).toBe(200);
@@ -445,7 +445,7 @@ it("a reader sees neither history nor directory", async () => {
         owner,
         `/catalogs/${context.process.catalogId}/validation`,
         "PUT",
-        {
+        circuitBody({
           revision: 1,
           enabled: true,
           steps: [
@@ -456,9 +456,8 @@ it("a reader sees neither history nor directory", async () => {
           ],
           authorCanValidate: false,
           multiStepValidator: false,
-          reminderDays: null,
           categories: [],
-        },
+        }),
       )
     ).statusCode,
   ).toBe(200);

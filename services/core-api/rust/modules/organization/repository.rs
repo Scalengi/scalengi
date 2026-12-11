@@ -329,9 +329,7 @@ const FUNCTION_GRANTS_BEYOND_ACTOR: &str = "WITH mine AS (SELECT role_id FROM ro
                                             FROM mine)) AND (h.permission='edit' \
                                             OR g.permission='view')))
  +(SELECT count(*) \
-                                            FROM (SELECT v.catalog_id, v.steps FROM catalog_validation v WHERE v.org_id=$1 \
-                                            UNION ALL SELECT k.catalog_id, v.steps FROM category_validation v \
-                                            JOIN categories k ON k.org_id=v.org_id AND k.id=v.category_id WHERE v.org_id=$1 \
+                                            FROM (SELECT w.catalog_id, w.steps FROM validation_workflows w WHERE w.org_id=$1 \
                                             UNION ALL SELECT p.catalog_id, r.steps FROM process_reviews r \
                                             JOIN processes p ON p.org_id=r.org_id AND p.id=r.process_id \
                                             JOIN process_versions x ON x.org_id=r.org_id AND x.id=r.version_id \
@@ -942,8 +940,7 @@ pub(crate) async fn delete_role(tx: &mut Tx, a: &Actor, target: Uuid) -> Result<
          (SELECT count(*)::int FROM modeling_responsibilities \
          WHERE org_id=$1 AND role_id=$2) AS responsibilities,\
          (SELECT count(*)::int \
-         FROM (SELECT steps FROM catalog_validation WHERE org_id=$1 \
-         UNION ALL SELECT steps FROM category_validation \
+         FROM (SELECT steps FROM validation_workflows \
          WHERE org_id=$1) c, jsonb_array_elements(c.steps) step, \
          jsonb_array_elements(coalesce(step->'validators',\
          '[]')||coalesce(step->'backups','[]')) subject \

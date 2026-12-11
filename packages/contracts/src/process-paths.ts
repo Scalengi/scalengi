@@ -22,32 +22,29 @@ const separationSchema = {
   authorCanValidate: z.boolean().default(false),
   multiStepValidator: z.boolean().default(false),
 };
-export const categoryValidationSchema = z.strictObject({
-  categoryId: idSchema,
+/** A named workflow of a catalogue: one to three steps. Its id is chosen by the client. */
+export const validationWorkflowSchema = z.strictObject({
+  id: idSchema,
+  name: z.string().trim().min(1).max(120),
   steps: z.array(validationStepSchema).min(1).max(3),
   ...separationSchema,
 });
-/** One circuit per catalogue, off by default; a category may replace it (advanced). */
-export const catalogValidationInputSchema = z
-  .strictObject({
-    revision: z.number().int().min(0).max(1000000),
-    enabled: z.boolean(),
-    steps: z.array(validationStepSchema).max(3),
-    ...separationSchema,
-    reminderDays: z.number().int().min(1).max(60).nullable().default(null),
-    categories: z.array(categoryValidationSchema).max(500).default([]),
-  })
-  .refine((v) => !v.enabled || v.steps.length > 0, {
-    message: "An enabled circuit needs a step",
-    path: ["steps"],
-  });
+/** A category's choice: another workflow of the catalogue, or none (null). */
+export const categoryValidationSchema = z.strictObject({
+  categoryId: idSchema,
+  workflowId: idSchema.nullable(),
+});
+/** Named workflows per catalogue; the default applies unless a category chose. */
+export const catalogValidationInputSchema = z.strictObject({
+  revision: z.number().int().min(0).max(1000000),
+  defaultWorkflowId: idSchema.nullable(),
+  workflows: z.array(validationWorkflowSchema).max(20),
+  categories: z.array(categoryValidationSchema).max(500).default([]),
+});
 export const catalogValidationSchema = z.strictObject({
   revision: z.number().int().min(0).max(1000000),
-  enabled: z.boolean(),
-  steps: z.array(validationStepSchema).max(3),
-  authorCanValidate: z.boolean(),
-  multiStepValidator: z.boolean(),
-  reminderDays: z.number().int().min(1).max(60).nullable(),
+  defaultWorkflowId: idSchema.nullable(),
+  workflows: z.array(validationWorkflowSchema).max(20),
   categories: z.array(categoryValidationSchema).max(500),
   subjects: subjectDirectorySchema,
   /** Validators who cannot read the catalogue or the category they validate. */
@@ -66,6 +63,8 @@ export const catalogValidationSchema = z.strictObject({
 export const validationConfigSchema = z.strictObject({
   enabled: z.boolean(),
   source: z.enum(["catalog", "category", "none"]),
+  /** The workflow's name; null without one. */
+  name: z.string().nullable().default(null),
   steps: z.array(validationStepSchema).max(3),
   authorCanValidate: z.boolean(),
   multiStepValidator: z.boolean(),

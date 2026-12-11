@@ -6921,6 +6921,7 @@
       "properties": {
         "enabled": { "type": "boolean" },
         "source": { "type": "string", "enum": ["catalog", "category", "none"] },
+        "name": { "default": null, "type": ["string", "null"] },
         "steps": {
           "maxItems": 3,
           "type": "array",
@@ -7040,6 +7041,7 @@
       "required": [
         "enabled",
         "source",
+        "name",
         "steps",
         "authorCanValidate",
         "multiStepValidator",
@@ -7053,80 +7055,28 @@
       "type": "object",
       "properties": {
         "revision": { "type": "integer", "minimum": 0, "maximum": 1000000 },
-        "enabled": { "type": "boolean" },
-        "steps": {
-          "maxItems": 3,
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "name": { "type": "string", "minLength": 1, "maxLength": 120 },
-              "validators": {
-                "minItems": 1,
-                "maxItems": 32,
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "subjectType": {
-                      "type": "string",
-                      "enum": ["user", "role"]
-                    },
-                    "subjectId": {
-                      "type": "string",
-                      "format": "uuid",
-                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                    }
-                  },
-                  "required": ["subjectType", "subjectId"],
-                  "additionalProperties": false
-                }
-              },
-              "backups": {
-                "default": [],
-                "maxItems": 32,
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "subjectType": {
-                      "type": "string",
-                      "enum": ["user", "role"]
-                    },
-                    "subjectId": {
-                      "type": "string",
-                      "format": "uuid",
-                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                    }
-                  },
-                  "required": ["subjectType", "subjectId"],
-                  "additionalProperties": false
-                }
-              }
-            },
-            "required": ["name", "validators", "backups"],
-            "additionalProperties": false
-          }
-        },
-        "authorCanValidate": { "type": "boolean" },
-        "multiStepValidator": { "type": "boolean" },
-        "reminderDays": {
+        "defaultWorkflowId": {
           "anyOf": [
-            { "type": "integer", "minimum": 1, "maximum": 60 },
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
             { "type": "null" }
           ]
         },
-        "categories": {
-          "maxItems": 500,
+        "workflows": {
+          "maxItems": 20,
           "type": "array",
           "items": {
             "type": "object",
             "properties": {
-              "categoryId": {
+              "id": {
                 "type": "string",
                 "format": "uuid",
                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
               },
+              "name": { "type": "string", "minLength": 1, "maxLength": 120 },
               "steps": {
                 "minItems": 1,
                 "maxItems": 3,
@@ -7190,11 +7140,38 @@
               "multiStepValidator": { "default": false, "type": "boolean" }
             },
             "required": [
-              "categoryId",
+              "id",
+              "name",
               "steps",
               "authorCanValidate",
               "multiStepValidator"
             ],
+            "additionalProperties": false
+          }
+        },
+        "categories": {
+          "maxItems": 500,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "categoryId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "workflowId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  { "type": "null" }
+                ]
+              }
+            },
+            "required": ["categoryId", "workflowId"],
             "additionalProperties": false
           }
         },
@@ -7270,11 +7247,8 @@
       },
       "required": [
         "revision",
-        "enabled",
-        "steps",
-        "authorCanValidate",
-        "multiStepValidator",
-        "reminderDays",
+        "defaultWorkflowId",
+        "workflows",
         "categories",
         "subjects",
         "warnings"
@@ -7286,82 +7260,28 @@
       "type": "object",
       "properties": {
         "revision": { "type": "integer", "minimum": 0, "maximum": 1000000 },
-        "enabled": { "type": "boolean" },
-        "steps": {
-          "maxItems": 3,
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "name": { "type": "string", "minLength": 1, "maxLength": 120 },
-              "validators": {
-                "minItems": 1,
-                "maxItems": 32,
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "subjectType": {
-                      "type": "string",
-                      "enum": ["user", "role"]
-                    },
-                    "subjectId": {
-                      "type": "string",
-                      "format": "uuid",
-                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                    }
-                  },
-                  "required": ["subjectType", "subjectId"],
-                  "additionalProperties": false
-                }
-              },
-              "backups": {
-                "default": [],
-                "maxItems": 32,
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "subjectType": {
-                      "type": "string",
-                      "enum": ["user", "role"]
-                    },
-                    "subjectId": {
-                      "type": "string",
-                      "format": "uuid",
-                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                    }
-                  },
-                  "required": ["subjectType", "subjectId"],
-                  "additionalProperties": false
-                }
-              }
-            },
-            "required": ["name", "validators"],
-            "additionalProperties": false
-          }
-        },
-        "authorCanValidate": { "default": false, "type": "boolean" },
-        "multiStepValidator": { "default": false, "type": "boolean" },
-        "reminderDays": {
-          "default": null,
+        "defaultWorkflowId": {
           "anyOf": [
-            { "type": "integer", "minimum": 1, "maximum": 60 },
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
             { "type": "null" }
           ]
         },
-        "categories": {
-          "default": [],
-          "maxItems": 500,
+        "workflows": {
+          "maxItems": 20,
           "type": "array",
           "items": {
             "type": "object",
             "properties": {
-              "categoryId": {
+              "id": {
                 "type": "string",
                 "format": "uuid",
                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
               },
+              "name": { "type": "string", "minLength": 1, "maxLength": 120 },
               "steps": {
                 "minItems": 1,
                 "maxItems": 3,
@@ -7424,12 +7344,39 @@
               "authorCanValidate": { "default": false, "type": "boolean" },
               "multiStepValidator": { "default": false, "type": "boolean" }
             },
-            "required": ["categoryId", "steps"],
+            "required": ["id", "name", "steps"],
+            "additionalProperties": false
+          }
+        },
+        "categories": {
+          "default": [],
+          "maxItems": 500,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "categoryId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "workflowId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  { "type": "null" }
+                ]
+              }
+            },
+            "required": ["categoryId", "workflowId"],
             "additionalProperties": false
           }
         }
       },
-      "required": ["revision", "enabled", "steps"],
+      "required": ["revision", "defaultWorkflowId", "workflows"],
       "additionalProperties": false
     },
     "publicShares": {

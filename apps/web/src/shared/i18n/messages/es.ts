@@ -124,8 +124,8 @@ export const es: Messages = {
         hint: "Acceso a un diagrama y enlace público",
       },
       versions: {
-        label: "Gestionar versiones",
-        hint: "Capturar, avanzar, validar y restaurar",
+        label: "Restaurar una versión",
+        hint: "Devolver una versión anterior al borrador",
       },
       comment: { label: "Comentar", hint: "Feedbacks y comentarios" },
     },
@@ -912,51 +912,36 @@ export const es: Messages = {
   catalog: {
     validation: {
       intro:
-        "El circuito de validación se aplica a todos los esquemas del catálogo. Desactivado, un gestor publica las versiones y el estado de las fichas sigue siendo manual.",
-      enable: "Activar el circuito de validación",
-      enabledHint:
-        "Solo el circuito publica: la última aprobación publica la versión. El estado de las fichas sigue sus versiones; archivar requiere Gestionar.",
-      disabledHint:
-        "Desactivado por defecto. Los gestores publican las versiones; el estado de las fichas se elige a mano.",
+        "Cada esquema sigue el circuito por defecto, salvo si su categoría elige otro.",
+      default: "Circuito por defecto",
+      noValidation: "Sin validación",
+      workflowName: "Nombre del circuito",
+      workflowOf: "Circuito {name}",
+      newWorkflow: "Circuito {number}",
+      addWorkflow: "Añadir un circuito",
+      removeWorkflow: "Eliminar el circuito {name}",
+      usedBy: "Categorías: {names}",
       stepName: "Nombre de la etapa {number}",
       validators: "Validadores de la etapa {number}",
       defaultName: "Etapa {number}",
       addStep: "Añadir una etapa",
       removeStep: "Quitar la etapa {number}",
-      separation: "Separación de funciones",
+      backupsOf: "Suplentes de la etapa {name}",
       authorCanValidate: "El autor puede validar su propia versión",
-      authorCanValidateHint:
-        "Sin marcar: ni el autor de la versión ni quien la envió la validan.",
       multiStepValidator: "Una misma persona puede validar varias etapas",
-      multiStepValidatorHint:
-        "Sin marcar: una persona decide una sola etapa por envío.",
       warningsTitle: "Validadores sin acceso de lectura",
       warning:
         "{name} no tiene Ver en este catálogo: no podrá leer lo que valida.",
       warningCategory:
         "{name} no tiene Ver en la categoría {category}: no podrá leer lo que valida.",
-      advanced: "Opciones avanzadas",
-      advancedIntro:
-        "Para equipos grandes. Todas están desactivadas por defecto.",
-      backupsTitle: "Validadores suplentes",
-      backupsHint:
-        "Deciden una etapa solo cuando ningún validador designado está activo.",
-      backupsOf: "Suplentes de la etapa {name}",
-      reminder: "Recordatorio tras (días)",
-      reminderHint:
-        "Vacío: sin recordatorio. Los validadores reciben un aviso tras ese número de días sin decisión.",
-      categoriesTitle: "Circuito por categoría",
-      categoriesHint:
-        "Una categoría puede sustituir el circuito del catálogo por el suyo, con las mismas reglas.",
-      noCategory: "Este catálogo no tiene categorías.",
-      categoryOwn: "Circuito propio de {name}",
-      categoryOwnHint:
-        "Los esquemas de esta categoría siguen este circuito en lugar del del catálogo.",
+      category: "Validación de {name}",
+      followDefault: "Circuito por defecto ({name})",
       search: "Buscar una persona o una función",
       searchOf: "Buscar · {label}",
       noMatch: "Sin resultados.",
       none: "Nadie elegido. Escriba un nombre para buscar.",
-      incomplete: "Cada etapa necesita un nombre y al menos un validador.",
+      incomplete:
+        "Cada circuito necesita un nombre, y cada etapa un nombre y al menos un validador.",
     },
     icons: {
       List: "Lista",
@@ -2509,6 +2494,7 @@ export const es: Messages = {
         enabled: "Activado",
         authorCanValidate: "El autor puede validar",
         multiStepValidator: "Un validador en varias etapas",
+        workflows: "Circuitos",
         reminderDays: "Recordatorio (días)",
         categories: "Categorías",
         version: "Versión",

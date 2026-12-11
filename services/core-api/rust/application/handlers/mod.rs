@@ -35,7 +35,8 @@ pub(super) fn ceiling(operation: &Operation) -> Option<&'static str> {
         // The people who manage members revoke a leaked token.
         Operation::OrganizationOdataTokens | Operation::RevokeMemberOdataToken => "members.manage",
         // A designated validator decides whatever their access role: the draft actions
-        // check process.versions for every other action themselves.
+        // check the right to edit for every other action themselves; restoring an
+        // earlier version is the one action with its own right.
         Operation::RestoreProcessVersion => "process.versions",
         Operation::CreatePublicShare | Operation::RevokePublicShare => "process.share",
         Operation::CreateCatalog => "catalog.create",

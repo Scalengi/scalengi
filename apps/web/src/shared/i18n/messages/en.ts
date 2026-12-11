@@ -118,8 +118,8 @@ export const en: Messages = {
       export: { label: "Export", hint: "PNG, SVG, BPMN and other formats" },
       share: { label: "Share", hint: "Diagram access and public link" },
       versions: {
-        label: "Manage versions",
-        hint: "Capture, advance, approve and restore",
+        label: "Restore a version",
+        hint: "Put an earlier version back into the draft",
       },
       comment: { label: "Comment", hint: "Feedback and comments" },
     },
@@ -889,50 +889,36 @@ export const en: Messages = {
   catalog: {
     validation: {
       intro:
-        "The approval workflow applies to every diagram in the catalog. When it is off, a manager publishes versions and entry statuses stay manual.",
-      enable: "Turn on the approval workflow",
-      enabledHint:
-        "Only the workflow publishes: the last approval publishes the version. Entry statuses follow their versions; archiving needs Manage.",
-      disabledHint:
-        "Off by default. Managers publish versions; entry statuses are set by hand.",
+        "Every diagram follows the default workflow, unless its category chooses another.",
+      default: "Default workflow",
+      noValidation: "No approval",
+      workflowName: "Workflow name",
+      workflowOf: "Workflow {name}",
+      newWorkflow: "Workflow {number}",
+      addWorkflow: "Add a workflow",
+      removeWorkflow: "Delete workflow {name}",
+      usedBy: "Categories: {names}",
       stepName: "Name of step {number}",
       validators: "Approvers of step {number}",
       defaultName: "Step {number}",
       addStep: "Add a step",
       removeStep: "Remove step {number}",
-      separation: "Separation of duties",
+      backupsOf: "Backups for step {name}",
       authorCanValidate: "The author may approve their own version",
-      authorCanValidateHint:
-        "Unticked: neither the author of the version nor the person who submitted it approves it.",
       multiStepValidator: "One person may approve several steps",
-      multiStepValidatorHint:
-        "Unticked: a person decides only one step per submission.",
       warningsTitle: "Approvers without read access",
       warning:
         "{name} cannot view this catalog and will not be able to read what they approve.",
       warningCategory:
         "{name} cannot view the {category} category and will not be able to read what they approve.",
-      advanced: "Advanced options",
-      advancedIntro: "For large teams. All are off by default.",
-      backupsTitle: "Backup approvers",
-      backupsHint:
-        "They decide a step only when no designated approver is active.",
-      backupsOf: "Backups for step {name}",
-      reminder: "Reminder after (days)",
-      reminderHint:
-        "Empty: no reminder. Approvers get a reminder after this many days without a decision.",
-      categoriesTitle: "Workflow per category",
-      categoriesHint:
-        "A category may replace the catalog workflow with its own, under the same rules.",
-      noCategory: "This catalog has no category.",
-      categoryOwn: "Own workflow for {name}",
-      categoryOwnHint:
-        "Diagrams in this category follow this workflow instead of the catalog one.",
+      category: "Approval for {name}",
+      followDefault: "Default workflow ({name})",
       search: "Search for a person or a function",
       searchOf: "Search · {label}",
       noMatch: "No results.",
       none: "Nobody chosen yet. Type a name to search.",
-      incomplete: "Every step needs a name and at least one approver.",
+      incomplete:
+        "Every workflow needs a name, and every step a name and at least one approver.",
     },
     icons: {
       List: "List",
@@ -2469,6 +2455,7 @@ export const en: Messages = {
         enabled: "Enabled",
         authorCanValidate: "Author may approve",
         multiStepValidator: "One approver on several steps",
+        workflows: "Workflows",
         reminderDays: "Reminder (days)",
         categories: "Categories",
         version: "Version",

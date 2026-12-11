@@ -1,5 +1,5 @@
-//! Validation circuits: one circuit per catalogue, off by
-//! default, that a category may replace. A submitted version freezes the circuit in a review
+//! Validation workflows: named per catalogue, one of them the default, off by
+//! default; a category may follow it, use another or have none. A submitted version freezes the circuit in a review
 //! round; any current validator of a step decides it, the last approval publishes.
 use crate::{
     error::{Error, Result},
@@ -20,52 +20,50 @@ use uuid::Uuid;
 struct Circuit {
     enabled: bool,
     source: &'static str,
+    name: Value,
     steps: Value,
     author_can_validate: bool,
     multi_step_validator: bool,
 }
 async fn circuit(tx: &mut Tx, a: &Actor, process: Uuid) -> Result<Circuit> {
+    // The category's choice when it made one (a workflow, or none), else the default.
     let row = db::one(
         tx,
-        "SELECT v.enabled,v.steps,v.author_can_validate AS author,\
-         v.multi_step_validator AS multi,k.steps AS \"categorySteps\",\
-         k.author_can_validate AS \"categoryAuthor\",\
-         k.multi_step_validator AS \"categoryMulti\" \
+        "SELECT w.steps,w.author_can_validate AS author,\
+         w.multi_step_validator AS multi,w.name,k.category_id IS NOT NULL AS \"fromCategory\" \
          FROM processes p \
          LEFT JOIN catalog_validation v ON v.org_id=p.org_id \
          AND v.catalog_id=p.catalog_id \
          LEFT JOIN category_validation k ON k.org_id=p.org_id \
          AND k.category_id=p.category_id \
+         LEFT JOIN validation_workflows w ON w.org_id=p.org_id \
+         AND w.id=CASE WHEN k.category_id IS NOT NULL THEN k.workflow_id \
+         ELSE v.default_workflow_id END \
          WHERE p.org_id=$1 AND p.id=$2",
         &[id(a.org), id(process)],
     )
     .await?;
-    if row["enabled"] != true {
+    if !row["steps"].is_array() {
         return Ok(Circuit {
             enabled: false,
             source: "none",
+            name: Value::Null,
             steps: json!([]),
             author_can_validate: false,
             multi_step_validator: false,
         });
     }
-    // A category circuit replaces the catalogue's (advanced option).
-    Ok(if row["categorySteps"].is_array() {
-        Circuit {
-            enabled: true,
-            source: "category",
-            steps: row["categorySteps"].clone(),
-            author_can_validate: row["categoryAuthor"] == true,
-            multi_step_validator: row["categoryMulti"] == true,
-        }
-    } else {
-        Circuit {
-            enabled: true,
-            source: "catalog",
-            steps: row["steps"].clone(),
-            author_can_validate: row["author"] == true,
-            multi_step_validator: row["multi"] == true,
-        }
+    Ok(Circuit {
+        enabled: true,
+        source: if row["fromCategory"] == true {
+            "category"
+        } else {
+            "catalog"
+        },
+        name: row["name"].clone(),
+        steps: row["steps"].clone(),
+        author_can_validate: row["author"] == true,
+        multi_step_validator: row["multi"] == true,
     })
 }
 /// Whether the diagram's catalogue has its validation circuit on.
@@ -179,6 +177,7 @@ pub(crate) async fn config(tx: &mut Tx, a: &Actor, process: Uuid) -> Result<Valu
     Ok(json!({
         "enabled": c.enabled,
         "source": c.source,
+        "name": c.name,
         "steps": c.steps,
         "authorCanValidate": c.author_can_validate,
         "multiStepValidator": c.multi_step_validator,
@@ -239,14 +238,13 @@ async fn warnings(
         })
         .collect())
 }
-/// The circuit of a catalogue and its categories, for those who manage the catalogue.
+/// The workflows of a catalogue, its default and the categories' choices, for those who
+/// manage the catalogue.
 pub(crate) async fn catalog_config(tx: &mut Tx, a: &Actor, catalog: Uuid) -> Result<Value> {
     catalog::access(tx, a, catalog, Level::Manage).await?;
-    let mut result = db::rows(
+    let head = db::rows(
         tx,
-        "SELECT revision,enabled,steps,author_can_validate AS \"authorCanValidate\",\
-         multi_step_validator AS \"multiStepValidator\",\
-         reminder_days AS \"reminderDays\" \
+        "SELECT revision,default_workflow_id AS \"defaultWorkflowId\" \
          FROM catalog_validation \
          WHERE org_id=$1 AND catalog_id=$2",
         &[id(a.org), id(catalog)],
@@ -254,14 +252,20 @@ pub(crate) async fn catalog_config(tx: &mut Tx, a: &Actor, catalog: Uuid) -> Res
     .await?
     .into_iter()
     .next()
-    .unwrap_or_else(|| {
-        json!({"revision":0,"enabled":false,"steps":[],"authorCanValidate":false,"multiStepValidator":false,"reminderDays":null})
-    });
+    .unwrap_or_else(|| json!({"revision":0,"defaultWorkflowId":null}));
+    let workflows = db::rows(
+        tx,
+        "SELECT id,name,steps,author_can_validate AS \"authorCanValidate\",\
+         multi_step_validator AS \"multiStepValidator\" \
+         FROM validation_workflows \
+         WHERE org_id=$1 AND catalog_id=$2 \
+         ORDER BY position,name",
+        &[id(a.org), id(catalog)],
+    )
+    .await?;
     let categories = db::rows(
         tx,
-        "SELECT v.category_id AS \"categoryId\",v.steps,\
-         v.author_can_validate AS \"authorCanValidate\",\
-         v.multi_step_validator AS \"multiStepValidator\" \
+        "SELECT v.category_id AS \"categoryId\",v.workflow_id AS \"workflowId\" \
          FROM category_validation v \
          JOIN categories k ON k.org_id=v.org_id AND k.id=v.category_id \
          WHERE v.org_id=$1 AND k.catalog_id=$2 \
@@ -269,15 +273,33 @@ pub(crate) async fn catalog_config(tx: &mut Tx, a: &Actor, catalog: Uuid) -> Res
         &[id(a.org), id(catalog)],
     )
     .await?;
-    let mut found = warnings(tx, a, catalog, &result["steps"], None).await?;
-    for category in &categories {
-        let category_id = auth::uuid(&category["categoryId"])?;
-        found.extend(warnings(tx, a, catalog, &category["steps"], Some(category_id)).await?);
+    // A workflow used only by categories is checked against those categories.
+    let mut found = Vec::new();
+    for workflow in &workflows {
+        let users = categories
+            .iter()
+            .filter(|c| c["workflowId"] == workflow["id"])
+            .collect::<Vec<_>>();
+        if users.is_empty() || head["defaultWorkflowId"] == workflow["id"] {
+            found.extend(warnings(tx, a, catalog, &workflow["steps"], None).await?);
+        } else {
+            for category in users {
+                let category_id = auth::uuid(&category["categoryId"])?;
+                found
+                    .extend(warnings(tx, a, catalog, &workflow["steps"], Some(category_id)).await?);
+            }
+        }
     }
-    result["categories"] = json!(categories);
-    result["subjects"] = org::directory(tx, a).await?;
-    result["warnings"] = json!(found);
-    Ok(result)
+    let mut seen = HashSet::new();
+    found.retain(|w| seen.insert((w["subjectId"].to_string(), w["categoryId"].to_string())));
+    Ok(json!({
+        "revision": head["revision"],
+        "defaultWorkflowId": head["defaultWorkflowId"],
+        "workflows": workflows,
+        "categories": categories,
+        "subjects": org::directory(tx, a).await?,
+        "warnings": found,
+    }))
 }
 pub(crate) async fn save_catalog_config(
     tx: &mut Tx,
@@ -301,69 +323,103 @@ pub(crate) async fn save_catalog_config(
     if revision != input["revision"] {
         return Err(Error::new(409, "VALIDATION_CONFIG_CONFLICT"));
     }
-    if input["enabled"] == true && input["steps"].as_array().is_none_or(Vec::is_empty) {
+    let workflows = input["workflows"].as_array().ok_or_else(Error::invalid)?;
+    if workflows.len() > 20 {
         return Err(Error::invalid());
     }
-    validate_subjects(tx, a, &input["steps"]).await?;
-    let categories = input["categories"].as_array().ok_or_else(Error::invalid)?;
-    let mut ids = HashSet::new();
-    for category in categories {
-        let category_id = auth::uuid(&category["categoryId"])?;
-        if !ids.insert(category_id) {
+    let mut known = HashSet::new();
+    for workflow in workflows {
+        let workflow_id = auth::uuid(&workflow["id"])?;
+        let name = string(workflow, "name")?.trim();
+        if !known.insert(workflow_id) || name.is_empty() || name.chars().count() > 120 {
             return Err(Error::invalid());
         }
-        let known = db::rows(
+        if workflow["steps"]
+            .as_array()
+            .is_none_or(|s| s.is_empty() || s.len() > 3)
+        {
+            return Err(Error::invalid());
+        }
+        validate_subjects(tx, a, &workflow["steps"]).await?;
+    }
+    // A workflow id of another catalogue is refused: ids are chosen by the client.
+    let elsewhere = db::one(
+        tx,
+        "SELECT EXISTS(SELECT 1 FROM validation_workflows \
+         WHERE org_id=$1 AND catalog_id<>$2 AND id=ANY($3::text[]::uuid[])) AS taken",
+        &[
+            id(a.org),
+            id(catalog),
+            Param::Texts(known.iter().map(Uuid::to_string).collect()),
+        ],
+    )
+    .await?;
+    if elsewhere["taken"] == true {
+        return Err(Error::new(409, "VALIDATION_WORKFLOW_CONFLICT"));
+    }
+    let listed = |value: &Value| -> Result<Option<Uuid>> {
+        if value.is_null() {
+            return Ok(None);
+        }
+        let workflow = auth::uuid(value)?;
+        if known.contains(&workflow) {
+            Ok(Some(workflow))
+        } else {
+            Err(Error::invalid())
+        }
+    };
+    let default = listed(&input["defaultWorkflowId"])?;
+    let categories = input["categories"].as_array().ok_or_else(Error::invalid)?;
+    let mut chosen = HashSet::new();
+    for category in categories {
+        let category_id = auth::uuid(&category["categoryId"])?;
+        if !chosen.insert(category_id) {
+            return Err(Error::invalid());
+        }
+        listed(&category["workflowId"])?;
+        let exists = db::rows(
             tx,
             "SELECT id FROM categories WHERE org_id=$1 AND catalog_id=$2 AND id=$3",
             &[id(a.org), id(catalog), id(category_id)],
         )
         .await?;
-        if known.is_empty() {
+        if exists.is_empty() {
             return Err(Error::new(409, "CATEGORY_NOT_FOUND"));
         }
-        validate_subjects(tx, a, &category["steps"]).await?;
     }
-    db::execute(
-        tx,
-        "INSERT INTO catalog_validation(org_id,catalog_id,enabled,steps,\
-         author_can_validate,multi_step_validator,reminder_days,revision) \
-         VALUES($1,$2,$3,$4,$5,$6,$7::text::int,1) \
-         ON CONFLICT(org_id,catalog_id) \
-         DO UPDATE SET enabled=EXCLUDED.enabled,steps=EXCLUDED.steps,\
-         author_can_validate=EXCLUDED.author_can_validate,\
-         multi_step_validator=EXCLUDED.multi_step_validator,\
-         reminder_days=EXCLUDED.reminder_days,revision=catalog_validation.revision+1",
-        &[
-            id(a.org),
-            id(catalog),
-            Param::Bool(input["enabled"] == true),
-            param_json(&input["steps"]),
-            Param::Bool(input["authorCanValidate"] == true),
-            Param::Bool(input["multiStepValidator"] == true),
-            // One parameter type whatever the value: the prepared statement is cached.
-            Param::Text(input["reminderDays"].as_i64().map(|days| days.to_string())),
-        ],
-    )
-    .await?;
-    // With a circuit, entry statuses follow the versions. A grouping entry without a
-    // diagram has no version to publish: it keeps its status, so readers still see it.
-    if input["enabled"] == true {
+    for (position, workflow) in workflows.iter().enumerate() {
         db::execute(
             tx,
-            "UPDATE processes p \
-             SET status=CASE WHEN NOT EXISTS(SELECT 1 FROM modeling_documents d \
-             WHERE d.org_id=p.org_id AND d.id=p.id) THEN p.status WHEN EXISTS(SELECT 1 \
-             FROM process_versions v \
-             WHERE v.org_id=p.org_id AND v.process_id=p.id \
-             AND v.status='review') THEN 'review' WHEN EXISTS(SELECT 1 \
-             FROM process_versions v \
-             WHERE v.org_id=p.org_id AND v.process_id=p.id \
-             AND v.status='published') THEN 'active' ELSE 'draft' END \
-             WHERE p.org_id=$1 AND p.catalog_id=$2 AND p.status<>'archived'",
-            &[id(a.org), id(catalog)],
+            "INSERT INTO validation_workflows(org_id,id,catalog_id,name,steps,\
+             author_can_validate,multi_step_validator,position) \
+             VALUES($1,$2,$3,$4,$5,$6,$7,$8::text::int) \
+             ON CONFLICT(org_id,id) DO UPDATE SET name=EXCLUDED.name,steps=EXCLUDED.steps,\
+             author_can_validate=EXCLUDED.author_can_validate,\
+             multi_step_validator=EXCLUDED.multi_step_validator,position=EXCLUDED.position",
+            &[
+                id(a.org),
+                optional_id(&workflow["id"])?,
+                id(catalog),
+                Param::Text(Some(string(workflow, "name")?.trim().to_owned())),
+                param_json(&workflow["steps"]),
+                Param::Bool(workflow["authorCanValidate"] == true),
+                Param::Bool(workflow["multiStepValidator"] == true),
+                // One parameter type whatever the value: the prepared statement is cached.
+                Param::Text(Some(position.to_string())),
+            ],
         )
         .await?;
     }
+    db::execute(
+        tx,
+        "INSERT INTO catalog_validation(org_id,catalog_id,default_workflow_id,revision) \
+         VALUES($1,$2,$3,1) \
+         ON CONFLICT(org_id,catalog_id) \
+         DO UPDATE SET default_workflow_id=EXCLUDED.default_workflow_id,\
+         revision=catalog_validation.revision+1",
+        &[id(a.org), id(catalog), Param::Id(default)],
+    )
+    .await?;
     db::execute(
         tx,
         "DELETE FROM category_validation v USING categories k \
@@ -375,20 +431,54 @@ pub(crate) async fn save_catalog_config(
     for category in categories {
         db::execute(
             tx,
-            "INSERT INTO category_validation(org_id,category_id,steps,author_can_validate,\
-             multi_step_validator) \
-             VALUES($1,$2,$3,$4,$5)",
+            "INSERT INTO category_validation(org_id,category_id,workflow_id) VALUES($1,$2,$3)",
             &[
                 id(a.org),
                 optional_id(&category["categoryId"])?,
-                param_json(&category["steps"]),
-                Param::Bool(category["authorCanValidate"] == true),
-                Param::Bool(category["multiStepValidator"] == true),
+                optional_id(&category["workflowId"])?,
             ],
         )
         .await?;
     }
-    // The steps and their validators, by name, as the circuit reads.
+    // Workflows taken out of the list go; rounds in progress keep their frozen steps.
+    db::execute(
+        tx,
+        "DELETE FROM validation_workflows \
+         WHERE org_id=$1 AND catalog_id=$2 AND NOT (id=ANY($3::text[]::uuid[]))",
+        &[
+            id(a.org),
+            id(catalog),
+            Param::Texts(known.iter().map(Uuid::to_string).collect()),
+        ],
+    )
+    .await?;
+    // Under a workflow, entry statuses follow the versions. A grouping entry without a
+    // diagram has no version to publish: it keeps its status, so readers still see it.
+    db::execute(
+        tx,
+        "UPDATE processes p \
+         SET status=CASE WHEN NOT EXISTS(SELECT 1 FROM modeling_documents d \
+         WHERE d.org_id=p.org_id AND d.id=p.id) THEN p.status WHEN EXISTS(SELECT 1 \
+         FROM process_versions v \
+         WHERE v.org_id=p.org_id AND v.process_id=p.id \
+         AND v.status='review') THEN 'review' WHEN EXISTS(SELECT 1 \
+         FROM process_versions v \
+         WHERE v.org_id=p.org_id AND v.process_id=p.id \
+         AND v.status='published') THEN 'active' ELSE 'draft' END \
+         WHERE p.org_id=$1 AND p.catalog_id=$2 AND p.status<>'archived' \
+         AND coalesce((SELECT k.workflow_id IS NOT NULL FROM category_validation k \
+         WHERE k.org_id=p.org_id AND k.category_id=p.category_id),\
+         (SELECT c.default_workflow_id IS NOT NULL FROM catalog_validation c \
+         WHERE c.org_id=p.org_id AND c.catalog_id=p.catalog_id),false)",
+        &[id(a.org), id(catalog)],
+    )
+    .await?;
+    let default_steps = workflows
+        .iter()
+        .find(|w| default.is_some_and(|d| auth::uuid(&w["id"]).is_ok_and(|w| w == d)))
+        .map(|w| w["steps"].clone())
+        .unwrap_or(json!([]));
+    // The default workflow's steps and their validators, by name, as the circuit reads.
     let circuit = db::one(
         tx,
         "SELECT string_agg(format('%s. %s : %s',s.n,s.step->>'name',\
@@ -398,7 +488,7 @@ pub(crate) async fn save_catalog_config(
          ' ; ' ORDER BY s.n) AS circuit \
          FROM jsonb_array_elements(coalesce($2::jsonb,\
          '[]'::jsonb)) WITH ORDINALITY s(step,n)",
-        &[id(a.org), param_json(&input["steps"])],
+        &[id(a.org), param_json(&default_steps)],
     )
     .await?;
     auth::audit_detail(
@@ -407,7 +497,7 @@ pub(crate) async fn save_catalog_config(
         "catalog.validation.configured",
         catalog,
         None,
-        json!({"enabled":input["enabled"],"steps":input["steps"].as_array().map_or(0, Vec::len),"circuit":circuit["circuit"],"authorCanValidate":input["authorCanValidate"] == true,"multiStepValidator":input["multiStepValidator"] == true,"reminderDays":input["reminderDays"],"categories":categories.len()}),
+        json!({"enabled":default.is_some(),"steps":default_steps.as_array().map_or(0, Vec::len),"circuit":circuit["circuit"],"workflows":workflows.len(),"categories":categories.len()}),
     )
     .await?;
     catalog_config(tx, a, catalog).await
@@ -608,7 +698,7 @@ pub(super) async fn authorize(tx: &mut Tx, a: &Actor, process: Uuid, version: Uu
             return Err(Error::new(403, code));
         }
     } else {
-        catalog::manage_process(tx, a, process, "process.versions").await?;
+        catalog::manage_process(tx, a, process, "process.edit").await?;
     }
     Ok(())
 }
@@ -727,7 +817,7 @@ pub(crate) async fn history_access(
     version: Option<Uuid>,
 ) -> Result<()> {
     let (_, editable) = catalog::process_access(tx, a, process, false).await?;
-    if editable || (a.can("process.versions") && catalog::manages(tx, a, process).await?) {
+    if editable || catalog::manages(tx, a, process).await? {
         return Ok(());
     }
     if let Some(version) = version {
@@ -780,7 +870,7 @@ pub(crate) async fn pending_for(tx: &mut Tx, a: &Actor, process: Uuid) -> Result
     Ok(pending)
 }
 async fn can_manage(tx: &mut Tx, a: &Actor, process: Uuid) -> Result<bool> {
-    match catalog::manage_process(tx, a, process, "process.versions").await {
+    match catalog::manage_process(tx, a, process, "process.edit").await {
         Ok(()) => Ok(true),
         Err(e) if e.kind == crate::error::Kind::Forbidden => Ok(false),
         Err(e) => Err(e),

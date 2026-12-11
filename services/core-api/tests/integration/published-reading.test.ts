@@ -18,6 +18,7 @@ import type { IdentitySession } from "@scalengi/contracts";
 import { createApp } from "../rust-app.js";
 import { createDatabase } from "../support/database.js";
 import { FixtureIdentityError } from "../support/identity.js";
+import { circuitBody } from "../support/validation.js";
 const registry = createRegistryFromLibraries(bundledLibraries);
 const url = process.env["TEST_DATABASE_URL"];
 const adminUrl = process.env["TEST_ADMIN_DATABASE_URL"];
@@ -308,20 +309,24 @@ it("without a circuit: Brouillon hidden, Actif current, then the published versi
 
 it("with a circuit: never published is hidden, the validator reads the version to decide", async () => {
   const circuit = await ok(owner, `/catalogs/${catalog}/validation`);
-  await ok(owner, `/catalogs/${catalog}/validation`, "PUT", {
-    revision: circuit.revision,
-    enabled: true,
-    steps: [
-      {
-        name: "Qualité",
-        validators: [{ subjectType: "user", subjectId: validator.user.id }],
-      },
-    ],
-    authorCanValidate: true,
-    multiStepValidator: false,
-    reminderDays: null,
-    categories: [],
-  });
+  await ok(
+    owner,
+    `/catalogs/${catalog}/validation`,
+    "PUT",
+    circuitBody({
+      revision: circuit.revision,
+      enabled: true,
+      steps: [
+        {
+          name: "Qualité",
+          validators: [{ subjectType: "user", subjectId: validator.user.id }],
+        },
+      ],
+      authorCanValidate: true,
+      multiStepValidator: false,
+      categories: [],
+    }),
+  );
   const id = await entry("Contrôler");
   await draw(id, "Mesurer");
   for (const user of [reader, validator])
@@ -421,20 +426,24 @@ it("with a circuit: a grouping level stays readable, a review in progress stays 
   expect(await seen(reader)).toContainEqual([group, "active"]);
   // Saving the circuit again keeps it so.
   const circuit = await ok(owner, `/catalogs/${catalog}/validation`);
-  await ok(owner, `/catalogs/${catalog}/validation`, "PUT", {
-    revision: circuit.revision,
-    enabled: true,
-    steps: [
-      {
-        name: "Qualité",
-        validators: [{ subjectType: "user", subjectId: validator.user.id }],
-      },
-    ],
-    authorCanValidate: true,
-    multiStepValidator: false,
-    reminderDays: null,
-    categories: [],
-  });
+  await ok(
+    owner,
+    `/catalogs/${catalog}/validation`,
+    "PUT",
+    circuitBody({
+      revision: circuit.revision,
+      enabled: true,
+      steps: [
+        {
+          name: "Qualité",
+          validators: [{ subjectType: "user", subjectId: validator.user.id }],
+        },
+      ],
+      authorCanValidate: true,
+      multiStepValidator: false,
+      categories: [],
+    }),
+  );
   expect(await seen(reader)).toContainEqual([group, "active"]);
   // Its children are under it; a child's category follows the parent, and says so.
   const child = await entry("Classer", { parentId: group });

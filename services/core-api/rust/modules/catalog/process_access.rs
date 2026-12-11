@@ -52,7 +52,10 @@ pub(crate) async fn allowed_status(
     let row = db::one(
         tx,
         "SELECT p.status,p.owner_id AS \"ownerId\",\
-         coalesce(v.enabled,false) AND EXISTS(SELECT 1 FROM modeling_documents d \
+         coalesce((SELECT k.workflow_id IS NOT NULL FROM category_validation k \
+         WHERE k.org_id=p.org_id AND k.category_id=p.category_id),\
+         v.default_workflow_id IS NOT NULL,false) AND EXISTS(SELECT 1 \
+         FROM modeling_documents d \
          WHERE d.org_id=p.org_id AND d.id=p.id) AS circuit,\
          CASE WHEN EXISTS(SELECT 1 FROM process_versions x \
          WHERE x.org_id=p.org_id AND x.process_id=p.id \

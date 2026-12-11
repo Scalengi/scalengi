@@ -19,6 +19,7 @@ import {
 } from "@scalengi/contracts";
 import type { IdentitySession } from "@scalengi/contracts";
 import { FixtureIdentityError } from "../support/identity.js";
+import { circuitBody } from "../support/validation.js";
 const registry = createRegistryFromLibraries(bundledLibraries);
 const url = process.env["TEST_DATABASE_URL"],
   adminUrl = process.env["TEST_ADMIN_DATABASE_URL"];
@@ -223,6 +224,7 @@ afterAll(async () => {
     "process_review_decisions",
     "process_reviews",
     "catalog_validation",
+    "validation_workflows",
     "process_version_events",
     "process_versions",
     "audit_events",
@@ -426,20 +428,24 @@ it("captures immutable responsibilities and moves the proposal after assignment 
   ).json().id as string;
   expect(
     (
-      await request(owner, `/catalogs/${circuitCatalog}/validation`, "PUT", {
-        revision: 0,
-        enabled: true,
-        steps: [
-          {
-            name: "Validation",
-            validators: [{ subjectType: "user", subjectId: owner.user.id }],
-          },
-        ],
-        authorCanValidate: true,
-        multiStepValidator: true,
-        reminderDays: null,
-        categories: [],
-      })
+      await request(
+        owner,
+        `/catalogs/${circuitCatalog}/validation`,
+        "PUT",
+        circuitBody({
+          revision: 0,
+          enabled: true,
+          steps: [
+            {
+              name: "Validation",
+              validators: [{ subjectType: "user", subjectId: owner.user.id }],
+            },
+          ],
+          authorCanValidate: true,
+          multiStepValidator: true,
+          categories: [],
+        }),
+      )
     ).statusCode,
   ).toBe(200);
   const { process, element } = await objectFixture(circuitCatalog);

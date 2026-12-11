@@ -9,6 +9,7 @@ import type { IdentitySession } from "@scalengi/contracts";
 import { createApp } from "../rust-app.js";
 import { createDatabase } from "../support/database.js";
 import { FixtureIdentityError } from "../support/identity.js";
+import { circuitBody } from "../support/validation.js";
 const url = process.env["TEST_DATABASE_URL"];
 const adminUrl = process.env["TEST_ADMIN_DATABASE_URL"];
 if (!url || !adminUrl)
@@ -297,20 +298,24 @@ it("records what changed in a catalogue", async () => {
 
 it("records the circuit and the version, round and step of each decision", async () => {
   const circuit = (await ok(owner, `/catalogs/${catalog}/validation`)).revision;
-  await ok(owner, `/catalogs/${catalog}/validation`, "PUT", {
-    revision: circuit,
-    enabled: true,
-    steps: [
-      {
-        name: "Qualité",
-        validators: [{ subjectType: "user", subjectId: validator.user.id }],
-      },
-    ],
-    authorCanValidate: false,
-    multiStepValidator: false,
-    reminderDays: null,
-    categories: [],
-  });
+  await ok(
+    owner,
+    `/catalogs/${catalog}/validation`,
+    "PUT",
+    circuitBody({
+      revision: circuit,
+      enabled: true,
+      steps: [
+        {
+          name: "Qualité",
+          validators: [{ subjectType: "user", subjectId: validator.user.id }],
+        },
+      ],
+      authorCanValidate: false,
+      multiStepValidator: false,
+      categories: [],
+    }),
+  );
   expect(await last("catalog.validation.configured", catalog)).toMatchObject({
     enabled: true,
     steps: 1,

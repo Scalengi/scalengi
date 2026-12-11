@@ -1,23 +1,26 @@
 import { useCallback, useMemo, useState } from "react";
+import type { ReactNode } from "react";
 import { catalogValidationSchema } from "@scalengi/contracts";
 import type { CatalogDetail } from "@scalengi/contracts";
 import type { ApiClient } from "../../shared/api.js";
 import { useMutation, useResource } from "../../shared/use-resource.js";
+import { Plus, Trash2 } from "lucide-react";
 import { Button, ErrorNotice, Field, Form, Loading } from "../../shared/ui.js";
 import { useI18n } from "../../shared/i18n/public.js";
 
 type Config = ReturnType<typeof catalogValidationSchema.parse>;
-type Step = Config["steps"][number];
+type Workflow = Config["workflows"][number];
+type Step = Workflow["steps"][number];
 type Subject = Step["validators"][number];
 type Directory = Config["subjects"];
-type CategoryCircuit = Config["categories"][number];
+type Value = Pick<Config, "defaultWorkflowId" | "workflows" | "categories">;
+
+const path = (catalog: string) => `/api/v1/catalogs/${catalog}/validation`;
 
 /**
- * One validation circuit for the whole catalogue, off by default.
- * One to three steps, each held by people or functions; one decision closes a step.
- * Separation of duties is on unless the options below allow it. Advanced options for
- * large teams: a category may replace the circuit, backups decide when nobody else can,
- * and a reminder goes out after some days without a decision.
+ * Named validation workflows of a catalogue, none by default. One of them may be the
+ * default; a category follows it, picks another or has none (chosen in its row).
+ * Each workflow has one to three steps; one decision closes a step.
  */
 export function CatalogValidation({
   api,
@@ -26,21 +29,21 @@ export function CatalogValidation({
   api: ApiClient;
   detail: CatalogDetail;
 }) {
-  const path = `/api/v1/catalogs/${detail.catalog.id}/validation`;
   const load = useCallback(
     (signal: AbortSignal) =>
-      api.request(path, catalogValidationSchema, { signal }),
-    [api, path],
+      api.request(path(detail.catalog.id), catalogValidationSchema, {
+        signal,
+      }),
+    [api, detail.catalog.id],
   );
   const { state, reload } = useResource(load);
   if (state.status === "loading") return <Loading />;
   if (state.status === "error")
     return <ErrorNotice error={state.error} retry={reload} />;
   return (
-    <CircuitForm
+    <WorkflowsForm
       key={state.data.revision}
       api={api}
-      path={path}
       detail={detail}
       config={state.data}
       onSaved={reload}
@@ -48,27 +51,22 @@ export function CatalogValidation({
   );
 }
 
-function CircuitForm({
+function WorkflowsForm({
   api,
-  path,
   detail,
   config,
   onSaved,
 }: {
   api: ApiClient;
-  path: string;
   detail: CatalogDetail;
   config: Config;
   onSaved: () => void;
 }) {
   const { t } = useI18n();
-  const initial = useMemo(
+  const initial = useMemo<Value>(
     () => ({
-      enabled: config.enabled,
-      steps: config.steps,
-      authorCanValidate: config.authorCanValidate,
-      multiStepValidator: config.multiStepValidator,
-      reminderDays: config.reminderDays,
+      defaultWorkflowId: config.defaultWorkflowId,
+      workflows: config.workflows,
       categories: config.categories,
     }),
     [config],
@@ -76,17 +74,47 @@ function CircuitForm({
   const [value, setValue] = useState(initial);
   const mutation = useMutation(onSaved);
   const dirty = JSON.stringify(value) !== JSON.stringify(initial);
-  const set = (changes: Partial<typeof value>) =>
-    setValue((current) => ({ ...current, ...changes }));
-  const complete = (steps: Step[]) =>
-    steps.every((s) => s.name.trim() && s.validators.length > 0);
-  const valid =
-    (!value.enabled || (value.steps.length > 0 && complete(value.steps))) &&
-    value.categories.every((c) => c.steps.length > 0 && complete(c.steps));
-  const advanced =
-    value.reminderDays !== null ||
-    value.categories.length > 0 ||
-    value.steps.some((s) => s.backups.length > 0);
+  const valid = value.workflows.every(
+    (w) =>
+      w.name.trim() &&
+      w.steps.length > 0 &&
+      w.steps.every((s) => s.name.trim() && s.validators.length > 0),
+  );
+  const change = (id: string, next: Partial<Workflow>) =>
+    setValue((v) => ({
+      ...v,
+      workflows: v.workflows.map((w) => (w.id === id ? { ...w, ...next } : w)),
+    }));
+  const add = () =>
+    setValue((v) => {
+      const workflow: Workflow = {
+        id: crypto.randomUUID(),
+        name: t("catalog.validation.newWorkflow", {
+          number: v.workflows.length + 1,
+        }),
+        steps: [newStep(t("catalog.validation.defaultName", { number: 1 }))],
+        authorCanValidate: false,
+        multiStepValidator: false,
+      };
+      return {
+        ...v,
+        // The first workflow becomes the default: adding one turns validation on.
+        defaultWorkflowId: v.workflows.length
+          ? v.defaultWorkflowId
+          : workflow.id,
+        workflows: [...v.workflows, workflow],
+      };
+    });
+  // Categories that used a deleted workflow follow the default again.
+  const remove = (id: string) =>
+    setValue((v) => ({
+      defaultWorkflowId:
+        v.defaultWorkflowId === id ? null : v.defaultWorkflowId,
+      workflows: v.workflows.filter((w) => w.id !== id),
+      categories: v.categories.filter((c) => c.workflowId !== id),
+    }));
+  const categoryName = (id: string | null) =>
+    detail.categories.find((c) => c.id === id)?.name ?? "";
   return (
     <Form
       busy={mutation.busy}
@@ -100,7 +128,7 @@ function CircuitForm({
         e.preventDefault();
         if (!valid) return;
         void mutation.run(() =>
-          api.request(path, catalogValidationSchema, {
+          api.request(path(detail.catalog.id), catalogValidationSchema, {
             method: "PUT",
             body: { revision: config.revision, ...value },
           }),
@@ -108,203 +136,114 @@ function CircuitForm({
       }}
     >
       <p className="muted">{t("catalog.validation.intro")}</p>
-      <label className="level-preset">
-        <input
-          type="checkbox"
-          checked={value.enabled}
+      <Field label={t("catalog.validation.default")}>
+        <select
+          value={value.defaultWorkflowId ?? ""}
           onChange={(e) =>
-            set({
-              enabled: e.target.checked,
-              steps:
-                e.target.checked && !value.steps.length
-                  ? [
-                      newStep(
-                        t("catalog.validation.defaultName", { number: 1 }),
-                      ),
-                    ]
-                  : value.steps,
-            })
+            setValue((v) => ({
+              ...v,
+              defaultWorkflowId: e.target.value || null,
+            }))
           }
-        />
-        <span>
-          <strong>{t("catalog.validation.enable")}</strong>
-          <small>
-            {t(
-              value.enabled
-                ? "catalog.validation.enabledHint"
-                : "catalog.validation.disabledHint",
-            )}
-          </small>
-        </span>
-      </label>
-      {value.enabled && (
-        <>
-          <StepsEditor
-            steps={value.steps}
-            directory={config.subjects}
-            backups={false}
-            onChange={(steps) => set({ steps })}
-          />
-          <fieldset className="level-presets">
-            <legend>{t("catalog.validation.separation")}</legend>
-            <Option
-              checked={value.authorCanValidate}
-              onChange={(authorCanValidate) => set({ authorCanValidate })}
-              label={t("catalog.validation.authorCanValidate")}
-              hint={t("catalog.validation.authorCanValidateHint")}
-            />
-            <Option
-              checked={value.multiStepValidator}
-              onChange={(multiStepValidator) => set({ multiStepValidator })}
-              label={t("catalog.validation.multiStepValidator")}
-              hint={t("catalog.validation.multiStepValidatorHint")}
-            />
-          </fieldset>
-          {config.warnings.length > 0 && (
-            <div className="notice" role="status">
-              <strong>{t("catalog.validation.warningsTitle")}</strong>
-              <ul>
-                {config.warnings.map((w) => (
-                  <li key={`${w.categoryId ?? ""}:${w.subjectId}`}>
-                    {t(
-                      w.categoryId
-                        ? "catalog.validation.warningCategory"
-                        : "catalog.validation.warning",
-                      {
-                        name:
-                          w.subjectType === "role"
-                            ? t("catalog.settings.functionNamed", {
-                                name: w.name,
-                              })
-                            : w.name,
-                        category:
-                          detail.categories.find((c) => c.id === w.categoryId)
-                            ?.name ?? "",
-                      },
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          <details className="validation-advanced" open={advanced}>
-            <summary>{t("catalog.validation.advanced")}</summary>
-            <p className="muted">{t("catalog.validation.advancedIntro")}</p>
-            <h4>{t("catalog.validation.backupsTitle")}</h4>
-            <p className="muted">{t("catalog.validation.backupsHint")}</p>
-            {value.steps.map((step, index) => (
-              <SubjectPicker
-                key={index}
-                label={t("catalog.validation.backupsOf", {
-                  name: step.name || String(index + 1),
-                })}
-                chosen={step.backups}
-                directory={config.subjects}
-                onChange={(backups) =>
-                  set({
-                    steps: value.steps.map((s, i) =>
-                      i === index ? { ...s, backups } : s,
-                    ),
-                  })
-                }
-              />
-            ))}
-            <Field
-              label={t("catalog.validation.reminder")}
-              hint={t("catalog.validation.reminderHint")}
-            >
-              <input
-                type="number"
-                min={1}
-                max={60}
-                value={value.reminderDays ?? ""}
-                onChange={(e) =>
-                  set({
-                    reminderDays:
-                      e.target.value === ""
-                        ? null
-                        : Math.min(60, Math.max(1, Number(e.target.value))),
-                  })
-                }
-              />
-            </Field>
-            <h4>{t("catalog.validation.categoriesTitle")}</h4>
-            <p className="muted">{t("catalog.validation.categoriesHint")}</p>
-            {detail.categories.length === 0 && (
-              <p className="muted">{t("catalog.validation.noCategory")}</p>
-            )}
-            {detail.categories.map((category) => {
-              const own = value.categories.find(
-                (c) => c.categoryId === category.id,
-              );
-              const replace = (next: CategoryCircuit | null) =>
-                set({
-                  categories: [
-                    ...value.categories.filter(
-                      (c) => c.categoryId !== category.id,
-                    ),
-                    ...(next ? [next] : []),
-                  ],
-                });
-              return (
-                <div className="validation-category" key={category.id}>
-                  <Option
-                    checked={own !== undefined}
-                    onChange={(checked) =>
-                      replace(
-                        checked
-                          ? {
-                              categoryId: category.id,
-                              steps: [
-                                newStep(
-                                  t("catalog.validation.defaultName", {
-                                    number: 1,
-                                  }),
-                                ),
-                              ],
-                              authorCanValidate: false,
-                              multiStepValidator: false,
-                            }
-                          : null,
-                      )
-                    }
-                    label={t("catalog.validation.categoryOwn", {
-                      name: category.name,
-                    })}
-                    hint={t("catalog.validation.categoryOwnHint")}
-                  />
-                  {own && (
-                    <>
-                      <StepsEditor
-                        steps={own.steps}
-                        directory={config.subjects}
-                        backups
-                        onChange={(steps) => replace({ ...own, steps })}
-                      />
-                      <fieldset className="level-presets">
-                        <legend>{t("catalog.validation.separation")}</legend>
-                        <Option
-                          checked={own.authorCanValidate}
-                          onChange={(authorCanValidate) =>
-                            replace({ ...own, authorCanValidate })
-                          }
-                          label={t("catalog.validation.authorCanValidate")}
-                        />
-                        <Option
-                          checked={own.multiStepValidator}
-                          onChange={(multiStepValidator) =>
-                            replace({ ...own, multiStepValidator })
-                          }
-                          label={t("catalog.validation.multiStepValidator")}
-                        />
-                      </fieldset>
-                    </>
-                  )}
-                </div>
-              );
+        >
+          <option value="">{t("catalog.validation.noValidation")}</option>
+          {value.workflows.map((w) => (
+            <option key={w.id} value={w.id}>
+              {w.name}
+            </option>
+          ))}
+        </select>
+      </Field>
+      {value.workflows.map((workflow) => {
+        const users = value.categories
+          .filter((c) => c.workflowId === workflow.id)
+          .map((c) => categoryName(c.categoryId))
+          .filter(Boolean);
+        return (
+          <section
+            key={workflow.id}
+            className="validation-workflow"
+            aria-label={t("catalog.validation.workflowOf", {
+              name: workflow.name,
             })}
-          </details>
-        </>
+          >
+            <div className="validation-workflow-head">
+              <Field label={t("catalog.validation.workflowName")}>
+                <input
+                  value={workflow.name}
+                  maxLength={120}
+                  onChange={(e) =>
+                    change(workflow.id, { name: e.target.value })
+                  }
+                />
+              </Field>
+              <Button
+                className="ghost"
+                onClick={() => remove(workflow.id)}
+                aria-label={t("catalog.validation.removeWorkflow", {
+                  name: workflow.name,
+                })}
+              >
+                <Trash2 size={14} aria-hidden="true" />
+              </Button>
+            </div>
+            {users.length > 0 && (
+              <small className="muted">
+                {t("catalog.validation.usedBy", { names: users.join(", ") })}
+              </small>
+            )}
+            <StepsEditor
+              steps={workflow.steps}
+              directory={config.subjects}
+              onChange={(steps) => change(workflow.id, { steps })}
+            />
+            <Option
+              checked={workflow.authorCanValidate}
+              onChange={(authorCanValidate) =>
+                change(workflow.id, { authorCanValidate })
+              }
+              label={t("catalog.validation.authorCanValidate")}
+            />
+            <Option
+              checked={workflow.multiStepValidator}
+              onChange={(multiStepValidator) =>
+                change(workflow.id, { multiStepValidator })
+              }
+              label={t("catalog.validation.multiStepValidator")}
+            />
+          </section>
+        );
+      })}
+      {value.workflows.length < 20 && (
+        <div>
+          <Button onClick={add}>
+            <Plus size={14} aria-hidden="true" />{" "}
+            {t("catalog.validation.addWorkflow")}
+          </Button>
+        </div>
+      )}
+      {config.warnings.length > 0 && (
+        <div className="notice" role="status">
+          <strong>{t("catalog.validation.warningsTitle")}</strong>
+          <ul>
+            {config.warnings.map((w) => (
+              <li key={`${w.categoryId ?? ""}:${w.subjectId}`}>
+                {t(
+                  w.categoryId
+                    ? "catalog.validation.warningCategory"
+                    : "catalog.validation.warning",
+                  {
+                    name:
+                      w.subjectType === "role"
+                        ? t("catalog.settings.functionNamed", { name: w.name })
+                        : w.name,
+                    category: categoryName(w.categoryId),
+                  },
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       {!valid && dirty && (
         <p className="muted" role="status">
@@ -312,6 +251,107 @@ function CircuitForm({
         </p>
       )}
     </Form>
+  );
+}
+
+/**
+ * A category's workflow, chosen in its row of the Categories tab: the default, another
+ * workflow of the catalogue, or none. Saved at once.
+ */
+export function useCategoryWorkflows(api: ApiClient, catalog: string) {
+  const load = useCallback(
+    (signal: AbortSignal) =>
+      api.request(path(catalog), catalogValidationSchema, { signal }),
+    [api, catalog],
+  );
+  const { state, reload } = useResource(load);
+  const mutation = useMutation(reload);
+  const choose = (categoryId: string, choice: string) => {
+    if (state.status !== "ready") return;
+    const config = state.data;
+    const others = config.categories.filter((c) => c.categoryId !== categoryId);
+    void mutation.run(() =>
+      api.request(path(catalog), catalogValidationSchema, {
+        method: "PUT",
+        body: {
+          revision: config.revision,
+          defaultWorkflowId: config.defaultWorkflowId,
+          workflows: config.workflows,
+          categories:
+            choice === "default"
+              ? others
+              : [
+                  ...others,
+                  { categoryId, workflowId: choice === "none" ? null : choice },
+                ],
+        },
+      }),
+    );
+  };
+  return {
+    config: state.status === "ready" ? state.data : null,
+    busy: mutation.busy,
+    error: mutation.error,
+    choose,
+  };
+}
+
+/** Loads the workflows once for the rows it renders, only where it is mounted. */
+export function WithCategoryWorkflows({
+  api,
+  catalog,
+  children,
+}: {
+  api: ApiClient;
+  catalog: string;
+  children: (workflows: ReturnType<typeof useCategoryWorkflows>) => ReactNode;
+}) {
+  const workflows = useCategoryWorkflows(api, catalog);
+  return (
+    <>
+      {workflows.error !== null && <ErrorNotice error={workflows.error} />}
+      {children(workflows)}
+    </>
+  );
+}
+
+export function CategoryWorkflow({
+  name,
+  categoryId,
+  workflows,
+}: {
+  name: string;
+  categoryId: string;
+  workflows: ReturnType<typeof useCategoryWorkflows>;
+}) {
+  const { t } = useI18n();
+  const config = workflows.config;
+  if (!config || config.workflows.length === 0) return null;
+  const own = config.categories.find((c) => c.categoryId === categoryId);
+  const current = !own ? "default" : (own.workflowId ?? "none");
+  const fallback = config.workflows.find(
+    (w) => w.id === config.defaultWorkflowId,
+  );
+  return (
+    <select
+      className="category-workflow"
+      aria-label={t("catalog.validation.category", { name })}
+      value={current}
+      disabled={workflows.busy}
+      onChange={(e) => workflows.choose(categoryId, e.target.value)}
+    >
+      <option value="default">
+        {t("catalog.validation.followDefault", {
+          name: fallback?.name ?? t("catalog.validation.noValidation"),
+        })}
+      </option>
+      {config.workflows.map((w) => (
+        <option key={w.id} value={w.id}>
+          {w.name}
+        </option>
+      ))}
+      <option value="none">{t("catalog.validation.noValidation")}</option>
+    </select>
   );
 }
 
@@ -348,12 +388,10 @@ function Option({
 function StepsEditor({
   steps,
   directory,
-  backups,
   onChange,
 }: {
   steps: Step[];
   directory: Directory;
-  backups: boolean;
   onChange: (steps: Step[]) => void;
 }) {
   const { t } = useI18n();
@@ -378,16 +416,14 @@ function StepsEditor({
             directory={directory}
             onChange={(validators) => change(index, { validators })}
           />
-          {backups && (
-            <SubjectPicker
-              label={t("catalog.validation.backupsOf", {
-                name: step.name || String(index + 1),
-              })}
-              chosen={step.backups}
-              directory={directory}
-              onChange={(next) => change(index, { backups: next })}
-            />
-          )}
+          <SubjectPicker
+            label={t("catalog.validation.backupsOf", {
+              name: step.name || String(index + 1),
+            })}
+            chosen={step.backups}
+            directory={directory}
+            onChange={(next) => change(index, { backups: next })}
+          />
           {steps.length > 1 && (
             <Button
               className="ghost"

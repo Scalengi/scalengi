@@ -131,16 +131,21 @@ try {
   const circuit = await request(`/catalogs/${catalog}/validation`);
   await request(`/catalogs/${catalog}/validation`, "PUT", {
     revision: circuit.revision,
-    enabled: true,
-    steps: [
+    defaultWorkflowId: "00000000-0000-4000-8000-0000000000a1",
+    workflows: [
       {
-        name: "Qualité",
-        validators: [{ subjectType: "user", subjectId: validator.user.id }],
+        id: "00000000-0000-4000-8000-0000000000a1",
+        name: "Circuit",
+        steps: [
+          {
+            name: "Qualité",
+            validators: [{ subjectType: "user", subjectId: validator.user.id }],
+          },
+        ],
+        authorCanValidate: false,
+        multiStepValidator: false,
       },
     ],
-    authorCanValidate: false,
-    multiStepValidator: false,
-    reminderDays: null,
     categories: [],
   });
   const entry = (

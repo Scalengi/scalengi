@@ -18,6 +18,7 @@ import type { IdentitySession } from "@scalengi/contracts";
 import { createApp } from "../rust-app.js";
 import { createDatabase } from "../support/database.js";
 import { FixtureIdentityError } from "../support/identity.js";
+import { circuitBody } from "../support/validation.js";
 const registry = createRegistryFromLibraries(bundledLibraries);
 const url = process.env["TEST_DATABASE_URL"];
 const adminUrl = process.env["TEST_ADMIN_DATABASE_URL"];
@@ -202,24 +203,28 @@ beforeAll(async () => {
     });
   }
   const circuit = await ok(owner, `/catalogs/${catalog}/validation`);
-  await ok(owner, `/catalogs/${catalog}/validation`, "PUT", {
-    revision: circuit.revision,
-    enabled: true,
-    steps: [
-      {
-        name: "Qualité",
-        validators: [{ subjectType: "user", subjectId: first.user.id }],
-      },
-      {
-        name: "Direction",
-        validators: [{ subjectType: "user", subjectId: second.user.id }],
-      },
-    ],
-    authorCanValidate: false,
-    multiStepValidator: false,
-    reminderDays: null,
-    categories: [],
-  });
+  await ok(
+    owner,
+    `/catalogs/${catalog}/validation`,
+    "PUT",
+    circuitBody({
+      revision: circuit.revision,
+      enabled: true,
+      steps: [
+        {
+          name: "Qualité",
+          validators: [{ subjectType: "user", subjectId: first.user.id }],
+        },
+        {
+          name: "Direction",
+          validators: [{ subjectType: "user", subjectId: second.user.id }],
+        },
+      ],
+      authorCanValidate: false,
+      multiStepValidator: false,
+      categories: [],
+    }),
+  );
 });
 afterAll(async () => {
   await app.close();

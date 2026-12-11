@@ -471,8 +471,10 @@ pub(crate) async fn draft(tx: &mut Tx, a: &Actor, process: Uuid, p: &Protocol) -
     let open = draft_access(tx, a, process).await?;
     let open_id = open.as_ref().map(|v| auth::uuid(&v["id"])).transpose()?;
     let context = catalog::process_context(tx, a, process, p).await?;
-    let editable = context["editable"] == true && a.can("process.versions");
-    let manageable = a.can("process.versions") && catalog::manages(tx, a, process).await?;
+    // Submitting and withdrawing follow the right to edit; publishing without a
+    // workflow follows Manage. Only restoring an earlier version has its own right.
+    let editable = context["editable"] == true;
+    let manageable = catalog::manages(tx, a, process).await?;
     let circuit = super::reviews::enabled(tx, a, process).await?;
     let published = in_force(tx, a, process).await?;
     let changed = differs(tx, a, process, published.as_ref()).await?;
@@ -754,15 +756,12 @@ async fn act(
     match action {
         "submit" | "publish" => {
             if action == "submit" {
-                if !a.can("process.versions") {
-                    return Err(Error::new(403, "FORBIDDEN"));
-                }
                 catalog::process_access(tx, a, process, true).await?;
                 if !circuit {
                     return Err(Error::new(409, "VALIDATION_DISABLED"));
                 }
             } else {
-                catalog::manage_process(tx, a, process, "process.versions").await?;
+                catalog::manage_process(tx, a, process, "process.edit").await?;
                 if circuit {
                     return Err(Error::new(409, "VALIDATION_REQUIRED"));
                 }
@@ -824,8 +823,8 @@ async fn act(
             let version = auth::uuid(&row["id"])?;
             if action == "withdraw" {
                 let (_, editable) = catalog::process_access(tx, a, process, false).await?;
-                let manages = a.can("process.versions") && catalog::manages(tx, a, process).await?;
-                if !(editable && a.can("process.versions")) && !manages {
+                let manages = catalog::manages(tx, a, process).await?;
+                if !editable && !manages {
                     return Err(Error::new(403, "FORBIDDEN"));
                 }
             } else {

@@ -1160,16 +1160,21 @@ try {
   // Submitting needs the catalogue's circuit; the last approval publishes.
   await request(`/catalogs/${catalog}/validation`, "PUT", {
     revision: 0,
-    enabled: true,
-    steps: [
+    defaultWorkflowId: "00000000-0000-4000-8000-0000000000a1",
+    workflows: [
       {
-        name: "Revue",
-        validators: [{ subjectType: "user", subjectId: session.user.id }],
+        id: "00000000-0000-4000-8000-0000000000a1",
+        name: "Circuit",
+        steps: [
+          {
+            name: "Revue",
+            validators: [{ subjectType: "user", subjectId: session.user.id }],
+          },
+        ],
+        authorCanValidate: true,
+        multiStepValidator: true,
       },
     ],
-    authorCanValidate: true,
-    multiStepValidator: true,
-    reminderDays: null,
     categories: [],
   });
   // Versions live in the reading bar; the validator decides in its own panel.

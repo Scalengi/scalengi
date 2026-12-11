@@ -8,6 +8,7 @@ import type { IdentitySession } from "@scalengi/contracts";
 import { createApp } from "../rust-app.js";
 import { createDatabase } from "../support/database.js";
 import { FixtureIdentityError } from "../support/identity.js";
+import { circuitBody } from "../support/validation.js";
 const url = process.env["TEST_DATABASE_URL"];
 const adminUrl = process.env["TEST_ADMIN_DATABASE_URL"];
 if (!url || !adminUrl)
@@ -107,16 +108,20 @@ async function saveCircuit(
   const current = (
     await request(owner, `/catalogs/${target}/validation`)
   ).json();
-  return request(actor, `/catalogs/${target}/validation`, "PUT", {
-    revision: current.revision,
-    enabled: true,
-    steps: [],
-    authorCanValidate: false,
-    multiStepValidator: false,
-    reminderDays: null,
-    categories: [],
-    ...input,
-  });
+  return request(
+    actor,
+    `/catalogs/${target}/validation`,
+    "PUT",
+    circuitBody({
+      revision: current.revision,
+      enabled: true,
+      steps: [],
+      authorCanValidate: false,
+      multiStepValidator: false,
+      categories: [],
+      ...input,
+    }),
+  );
 }
 async function entry(user: IdentitySession, name: string, cat = catalog) {
   const response = await request(user, `/catalogs/${cat}/processes`, "POST", {
@@ -645,4 +650,123 @@ it("lists the same readable diagrams as the per-diagram check", async () => {
     [organization],
   );
   expect(compared.rows[0].n).toBeGreaterThan(0);
+});
+
+it("named workflows: a default for the catalogue, and each category follows it, picks another or has none", async () => {
+  const target = (
+    await request(owner, "/catalogs", "POST", { name: "Circuits nommés" })
+  ).json().id as string;
+  const category = async (name: string) =>
+    (
+      await request(owner, `/catalogs/${target}/categories`, "POST", {
+        name,
+        description: "",
+      })
+    ).json().id as string;
+  const [usine, achats, libre] = [
+    await category("Usine"),
+    await category("Achats"),
+    await category("Libre"),
+  ];
+  const diagram = async (name: string, categoryId: string | null) => {
+    const response = await request(
+      owner,
+      `/catalogs/${target}/processes`,
+      "POST",
+      { name, categoryId },
+    );
+    expect(response.statusCode, response.body).toBe(200);
+    return response.json().id as string;
+  };
+  const inUsine = await diagram("Assembler", usine);
+  const inAchats = await diagram("Commander", achats);
+  const inLibre = await diagram("Ranger", libre);
+  const outside = await diagram("Accueillir", null);
+  const circuitOf = async (id: string) =>
+    (await request(owner, `/processes/${id}/validation`)).json() as {
+      enabled: boolean;
+      source: string;
+      name: string | null;
+    };
+  const workflow = (name: string) => ({
+    id: randomUUID(),
+    name,
+    steps: [{ name, validators: [subject(second)], backups: [] }],
+    authorCanValidate: false,
+    multiStepValidator: false,
+  });
+  const qualite = workflow("Qualité");
+  const direction = workflow("Direction");
+  const save = async (revision: number, body: Record<string, unknown>) =>
+    request(owner, `/catalogs/${target}/validation`, "PUT", {
+      revision,
+      defaultWorkflowId: null,
+      workflows: [qualite, direction],
+      categories: [],
+      ...body,
+    });
+  // Without a default, only the category that chose a workflow has one.
+  const first = await save(0, {
+    categories: [{ categoryId: usine, workflowId: direction.id }],
+  });
+  expect(first.statusCode, first.body).toBe(200);
+  expect(first.json()).toMatchObject({
+    defaultWorkflowId: null,
+    workflows: [{ name: "Qualité" }, { name: "Direction" }],
+  });
+  expect(await circuitOf(inUsine)).toMatchObject({
+    enabled: true,
+    source: "category",
+    name: "Direction",
+  });
+  expect(await circuitOf(outside)).toMatchObject({ enabled: false });
+  // With a default, a category may still have none.
+  const second_ = await save(1, {
+    defaultWorkflowId: qualite.id,
+    categories: [
+      { categoryId: usine, workflowId: direction.id },
+      { categoryId: achats, workflowId: null },
+    ],
+  });
+  expect(second_.statusCode, second_.body).toBe(200);
+  expect(await circuitOf(inLibre)).toMatchObject({
+    enabled: true,
+    source: "catalog",
+    name: "Qualité",
+  });
+  expect(await circuitOf(outside)).toMatchObject({ name: "Qualité" });
+  expect(await circuitOf(inAchats)).toMatchObject({ enabled: false });
+  expect(await circuitOf(inUsine)).toMatchObject({ name: "Direction" });
+  // A default or a category choice outside the list, or an id of another catalogue,
+  // is refused.
+  expect((await save(2, { defaultWorkflowId: randomUUID() })).statusCode).toBe(
+    400,
+  );
+  expect(
+    (
+      await save(2, {
+        categories: [{ categoryId: usine, workflowId: randomUUID() }],
+      })
+    ).statusCode,
+  ).toBe(400);
+  const foreign = (
+    await request(owner, `/catalogs/${catalog}/validation`)
+  ).json() as { revision: number; workflows: { id: string }[] };
+  const taken = await request(owner, `/catalogs/${catalog}/validation`, "PUT", {
+    revision: foreign.revision,
+    defaultWorkflowId: null,
+    workflows: [{ ...qualite }],
+    categories: [],
+  });
+  expect(taken.statusCode).toBe(409);
+  expect(taken.json().error).toBe("VALIDATION_WORKFLOW_CONFLICT");
+  // A workflow taken out of the list goes; categories that used it must be changed too.
+  const removed = await save(2, {
+    workflows: [qualite],
+    defaultWorkflowId: qualite.id,
+    categories: [],
+  });
+  expect(removed.statusCode, removed.body).toBe(200);
+  expect(removed.json().workflows).toHaveLength(1);
+  expect(await circuitOf(inUsine)).toMatchObject({ name: "Qualité" });
 });

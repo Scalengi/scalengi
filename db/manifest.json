@@ -20,6 +20,11 @@
       "version": "004",
       "file": "004-approval-follows-draft.sql",
       "sha256": "adbb9a2dd3ec0128bb8fea36051aa14bd853747b884091fd884b6f3d86195024"
+    },
+    {
+      "version": "005",
+      "file": "005-validation-workflows.sql",
+      "sha256": "29aac25b497b17a1bf4ea06e93e10c43580b9fb6243430a0071c0bcbb10a8435"
     }
   ],
   "moved": [
