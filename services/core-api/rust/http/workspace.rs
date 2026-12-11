@@ -77,6 +77,9 @@ pub async fn handle(
             .unwrap_or_default(),
         method: method.clone(),
         route: pattern.chars().take(200).collect(),
+        published_reading: headers
+            .get("x-scalengi-reading")
+            .is_some_and(|value| value.as_bytes() == b"published"),
     };
     let identity = s.identity.as_ref().ok_or_else(Error::internal)?;
     let session = identity.session(raw_cookie(&headers)).await?;

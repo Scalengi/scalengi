@@ -1,5 +1,6 @@
 //! What each person reads of a diagram. Writers (Gérer, Modifier,
-//! Créer on their own entry) read the work in progress. A person who only reads (Voir)
+//! Créer on their own entry) read the work in progress, unless the page shows the
+//! published version (reading mode): then they read the published copy like a reader. A person who only reads (Voir)
 //! reads the published version, frozen, when there is one; without a circuit and without a
 //! published version, the work in progress of an Actif or À revoir entry; a designated
 //! validator without a published version reads the version they have to decide.
@@ -39,8 +40,19 @@ pub(crate) async fn published(tx: &mut Tx, a: &Actor, process: Uuid) -> Result<O
     .into_iter()
     .next())
 }
+/// Whether this request comes from a page that shows the published version.
+fn published_reading() -> bool {
+    db::ORIGIN
+        .try_with(|origin| origin.published_reading)
+        .unwrap_or(false)
+}
 pub(crate) async fn reading(tx: &mut Tx, a: &Actor, process: Uuid) -> Result<Reading> {
     if catalog::process_level(tx, a, process).await? != "view" {
+        if published_reading()
+            && let Some(copy) = published(tx, a, process).await?
+        {
+            return Ok(Reading::Copy(copy));
+        }
         return Ok(Reading::Current);
     }
     if let Some(copy) = published(tx, a, process).await? {
@@ -76,7 +88,7 @@ pub(crate) async fn reading(tx: &mut Tx, a: &Actor, process: Uuid) -> Result<Rea
 /// Light: the live frames ask it every few seconds, without loading the copy.
 pub(crate) async fn reads_copy(tx: &mut Tx, a: &Actor, process: Uuid) -> Result<bool> {
     if catalog::process_level(tx, a, process).await? != "view" {
-        return Ok(false);
+        return Ok(published_reading() && published(tx, a, process).await?.is_some());
     }
     let row = db::one(
         tx,
@@ -113,7 +125,13 @@ pub(crate) async fn describe(
         Reading::Copy(copy) => {
             context["reading"] = json!("published");
             context["published"] = summary(&copy);
-            context["changed"] = json!(false);
+            // A writer reading the published version edits by opening the draft.
+            context["changed"] = if context["level"] != "view" {
+                context["editable"] = json!(false);
+                json!(super::versions::changed_since(tx, a, process, &copy).await?)
+            } else {
+                json!(false)
+            };
             for key in ["name", "description"] {
                 if let Some(value) = copy["metadata"].get(key) {
                     context["process"][key] = value.clone();

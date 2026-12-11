@@ -231,6 +231,48 @@ try {
   ).toBeVisible();
   await shot(writer, "auteur-travail-courant");
 
+  // Without mode=edit the writer lands on the published version, with the draft banner.
+  const landing = await open(owner);
+  await landing.goto(`${origin}/#modeling/${entry}`);
+  await landing
+    .getByRole("heading", { name: "Expédier", exact: true })
+    .waitFor();
+  const banner = landing.getByRole("region", {
+    name: "Brouillon en cours",
+    exact: true,
+  });
+  await expect(banner).toContainText("Vous lisez la version publiée n°1.");
+  await expect(banner).toContainText(
+    "Un brouillon contient des changements pas encore publiés.",
+  );
+  await expect(landing.getByText("Contrôle en préparation")).toHaveCount(0);
+  await shot(landing, "auteur-version-publiee-bandeau");
+  await banner
+    .getByRole("button", { name: "Voir les changements", exact: true })
+    .click();
+  const changeList = landing.getByRole("region", {
+    name: "Changements du brouillon",
+  });
+  await changeList
+    .getByText("Forme ajoutée : Contrôle en préparation", { exact: true })
+    .waitFor();
+  await expect(changeList).toContainText("Fiche modifiée : nom.");
+  // Closing the Versions panel brings the banner back.
+  await landing
+    .getByRole("toolbar", { name: "Actions du schéma", exact: true })
+    .getByRole("button", { name: "Versions", exact: true })
+    .click();
+  await banner
+    .getByRole("button", { name: "Modifier le brouillon", exact: true })
+    .click();
+  await landing
+    .getByRole("heading", { name: "Expédier (refonte)", exact: true })
+    .waitFor();
+  await expect(
+    landing.getByText("Contrôle en préparation").first(),
+  ).toBeVisible();
+  await expect(banner).toHaveCount(0);
+
   assert.deepEqual(errors, []);
   console.log("Published reading browser checks passed");
 } finally {

@@ -825,6 +825,71 @@ it("lists what the draft changes by element, splits meaning from layout and keep
     ).statusCode,
   ).toBe(404);
 });
+/** A request from a page that shows the published version (reading mode). */
+function readingPublished(user: IdentitySession, path: string) {
+  return app.inject({
+    url: "/api/v1" + path,
+    method: "GET",
+    headers: {
+      cookie: `scalengi_session=${user.user.id}`,
+      origin,
+      "x-csrf-token": user.csrfToken,
+      "x-organization-id": organization,
+      "x-scalengi-reading": "published",
+    },
+  });
+}
+it("writers land on the published version in reading mode and open the draft to edit", async () => {
+  const { id, elementId } = await populated();
+  // Without a published version, reading mode shows the draft as before.
+  let context = (
+    await readingPublished(owner, `/processes/${id}/context`)
+  ).json();
+  expect(context).toMatchObject({ reading: "current", editable: true });
+  await captureVersion(id);
+  const current = await snapshot(id);
+  const renamed = renameNode(current.document, elementId, "Brouillon renommé");
+  expect(
+    (await post(id, tx(current.document, renamed, current.revision)))
+      .statusCode,
+  ).toBe(200);
+  context = (await readingPublished(owner, `/processes/${id}/context`)).json();
+  expect(context).toMatchObject({
+    reading: "published",
+    editable: false,
+    changed: true,
+    level: "manage",
+    published: { number: 1 },
+  });
+  const shown = (
+    await readingPublished(owner, `/processes/${id}/document`)
+  ).json();
+  expect(shown.editable).toBe(false);
+  expect(shown.document.nodes[0].label).toBe("Historique");
+  // The draft and its changes still answer, and say who changed it last.
+  const draft = processDraftSchema.parse(
+    (await readingPublished(owner, `/processes/${id}/draft`)).json(),
+  );
+  expect(draft.changed).toBe(true);
+  expect(draft.lastEdit?.actorName).toBe("modeler");
+  expect(
+    (await readingPublished(owner, `/processes/${id}/changes`)).json().total,
+  ).toBe(1);
+  // Without the header the same writer edits the draft.
+  expect((await snapshot(id)).document.nodes[0].label).toBe(
+    "Brouillon renommé",
+  );
+  expect(
+    (await request(owner, `/processes/${id}/context`)).json(),
+  ).toMatchObject({
+    reading: "current",
+    editable: true,
+  });
+  // A reader gets no banner data: the draft is refused.
+  expect(
+    (await readingPublished(reader, `/processes/${id}/draft`)).statusCode,
+  ).toBe(403);
+});
 it("compares a 500-element diagram in one bounded page", async () => {
   const id = await createProcessFixture();
   await captureVersion(id);

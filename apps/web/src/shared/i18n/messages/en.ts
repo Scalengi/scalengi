@@ -554,6 +554,16 @@ export const en: Messages = {
       expires: "Expires on {date}",
       revoke: "Revoke the link",
     },
+    banner: {
+      title: "Draft in progress",
+      reading: "You are reading published version {number}.",
+      changed: "A draft has changes not published yet.",
+      unchanged: "The draft is the same as this version.",
+      inApproval: "A proposal is in approval.",
+      inApprovalStep: "A proposal is in approval, step “{step}”.",
+      lastEdit: "Last changed by {name} on {date}.",
+      edit: "Edit the draft",
+    },
     changes: {
       title: "Draft changes",
       show: "See the changes",

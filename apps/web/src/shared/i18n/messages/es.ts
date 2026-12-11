@@ -573,6 +573,16 @@ export const es: Messages = {
       expires: "Caduca el {date}",
       revoke: "Revocar el enlace",
     },
+    banner: {
+      title: "Borrador en curso",
+      reading: "Está leyendo la versión publicada n.º {number}.",
+      changed: "Un borrador tiene cambios aún no publicados.",
+      unchanged: "El borrador es idéntico a esta versión.",
+      inApproval: "Una propuesta está en validación.",
+      inApprovalStep: "Una propuesta está en validación, paso «{step}».",
+      lastEdit: "Última modificación de {name} el {date}.",
+      edit: "Editar el borrador",
+    },
     changes: {
       title: "Cambios del borrador",
       show: "Ver los cambios",

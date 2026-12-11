@@ -81,6 +81,11 @@ export const processDraftSchema = z.strictObject({
       createdAt: z.string(),
     })
     .nullable(),
+  /** The last change to the drawing: who and when. */
+  lastEdit: z
+    .strictObject({ actorName: z.string().nullable(), at: z.string() })
+    .nullable()
+    .default(null),
   published: processVersionSummarySchema.nullable(),
   canSubmit: z.boolean(),
   canPublish: z.boolean(),

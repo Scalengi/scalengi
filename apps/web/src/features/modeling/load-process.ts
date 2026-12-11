@@ -21,7 +21,7 @@ export async function loadProcess(
 }
 export type LoadedProcess = Awaited<ReturnType<typeof loadProcess>>;
 const key = (api: ApiClient, id: string) =>
-  `${api.organizationId}:${api.userId}:${id}`;
+  `${api.organizationId}:${api.userId}:${id}:${api.publishedReading}`;
 /** Starts loading a linked diagram before navigating to it. */
 export const prefetchProcess = (api: ApiClient, id: string) =>
   prefetch(key(api, id), () => loadProcess(api, id));

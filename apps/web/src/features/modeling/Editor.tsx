@@ -93,6 +93,7 @@ import { useI18n } from "../../shared/i18n/public.js";
 import { AnchoredPopover } from "../../shared/AnchoredPopover.js";
 import { Loading } from "../../shared/ui.js";
 import type { CanvasBadge } from "./canvas-badges.js";
+import { DraftBanner } from "./DraftBanner.js";
 import { ElementLinks, type ParentLink } from "./ElementLinks.js";
 import { processLinkSourcesSchema } from "@scalengi/contracts";
 import { useResource } from "../../shared/use-resource.js";
@@ -158,6 +159,7 @@ export function Editor({
   arrival = "arrive",
   cameFromRoute,
   surface: routeSurface,
+  onOpenDraft,
 }: {
   api: ApiClient;
   session: DiagramSession;
@@ -180,6 +182,8 @@ export function Editor({
   cameFromRoute?: { processId: string; elementId: string } | undefined;
   /** Element that outlives this editor (the route): fullscreen stays on it. */
   surface?: RefObject<HTMLElement | null>;
+  /** Leaves the published version for the draft, in edit mode (ADR 0043). */
+  onOpenDraft?: () => void;
 }) {
   const surface = useRef<HTMLElement>(null);
   const [compact, setCompact] = useState(
@@ -281,8 +285,15 @@ export function Editor({
   }, [state.pending.length]);
   const selection = useRef<readonly string[]>([]);
   const [selected, setSelected] = useState<readonly string[]>([]);
+  // A writer reading the published version edits by opening the draft.
+  const draftBehind =
+    context.reading === "published" &&
+    context.level !== "view" &&
+    onOpenDraft !== undefined;
+  const [changesRequested, setChangesRequested] = useState(false);
   const mode = workspaceModePolicy(requestedMode, {
-    editable: context.editable && (!live.connected || live.editable),
+    editable:
+      draftBehind || (context.editable && (!live.connected || live.editable)),
     manageable: context.manageable,
     connected: live.connected && restoreTarget === null,
     denied,
@@ -525,6 +536,10 @@ export function Editor({
       !mode.canChooseEdit
     )
       return;
+    if (draftBehind) {
+      if (next === "edit") onOpenDraft();
+      return;
+    }
     connection.setEditing(next === "edit");
     setInspectedElement(null);
     setSelected([]);
@@ -670,7 +685,7 @@ export function Editor({
       setEntering({ label: link.label });
       // Loaded during the dive; a cover fades in over its last part, so the
       // route switch underneath is never seen.
-      prefetchProcess(api, link.targetId);
+      prefetchProcess(api.readingPublished(), link.targetId);
       sceneTransition.begin();
       // The camera dives into the object, then the next diagram takes over.
       if (from) setFocused(from);
@@ -687,7 +702,7 @@ export function Editor({
         location.hash = `#modeling/${processId}?organizationId=${api.organizationId}&returnTo=${encodeURIComponent(returnTo)}&present=1&via=up&element=${encodeURIComponent(elementId)}`;
       };
       setEntering({ label: parent.source.processName, up: true });
-      prefetchProcess(api, processId);
+      prefetchProcess(api.readingPublished(), processId);
       sceneTransition.begin();
       focusElement(null, "rise", go);
     },
@@ -741,8 +756,10 @@ export function Editor({
   useEffect(() => {
     // The single diagram "Next" would enter is fetched ahead, so the entry is instant.
     const only = presentationDiagrams.length === 1 && presentationDiagrams[0];
-    if (presenting && only) prefetchProcess(api, only.targetId);
-    if (presenting && cameFrom) prefetchProcess(api, cameFrom.source.processId);
+    if (presenting && only)
+      prefetchProcess(api.readingPublished(), only.targetId);
+    if (presenting && cameFrom)
+      prefetchProcess(api.readingPublished(), cameFrom.source.processId);
   }, [presenting, presentationDiagrams, cameFrom, api]);
   const exitPresentation = useCallback(() => {
     fullscreen.exit();
@@ -846,6 +863,7 @@ export function Editor({
                     revision={state.revision}
                     metadataVersion={context.process.version}
                     pending={state.pending.length > 0}
+                    showChangesOnOpen={changesRequested}
                   />
                 </Suspense>
               </div>
@@ -1373,6 +1391,25 @@ export function Editor({
                     : t("modeling.editor.connecting")}
                 </span>
               </div>
+              {context.reading === "published" &&
+                context.published?.status === "published" &&
+                (context.level !== "view" || context.history) &&
+                panel !== "versions" &&
+                !presenting && (
+                  <DraftBanner
+                    api={api}
+                    id={context.process.id}
+                    number={context.published.number}
+                    canEdit={draftBehind}
+                    onShowChanges={() => {
+                      setActivity(null);
+                      setInspectedElement(null);
+                      setChangesRequested(true);
+                      setPanel("versions");
+                    }}
+                    onEdit={() => onOpenDraft?.()}
+                  />
+                )}
             </div>
             <div
               className="modeling-actions"
@@ -1416,6 +1453,7 @@ export function Editor({
                   onClick={() => {
                     setActivity(null);
                     setInspectedElement(null);
+                    setChangesRequested(false);
                     setPanel(panel === "versions" ? null : "versions");
                   }}
                 >

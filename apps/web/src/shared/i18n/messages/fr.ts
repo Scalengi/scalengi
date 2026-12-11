@@ -573,6 +573,16 @@ export const fr = {
       expires: "Expire le {date}",
       revoke: "Révoquer le lien",
     },
+    banner: {
+      title: "Brouillon en cours",
+      reading: "Vous lisez la version publiée n°{number}.",
+      changed: "Un brouillon contient des changements pas encore publiés.",
+      unchanged: "Le brouillon est identique à cette version.",
+      inApproval: "Une proposition est en validation.",
+      inApprovalStep: "Une proposition est en validation, étape « {step} ».",
+      lastEdit: "Dernière modification par {name} le {date}.",
+      edit: "Modifier le brouillon",
+    },
     changes: {
       title: "Changements du brouillon",
       show: "Voir les changements",

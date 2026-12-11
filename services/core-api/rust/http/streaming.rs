@@ -40,8 +40,14 @@ pub async fn open(
         .clone()
         .try_acquire_owned()
         .map_err(|_| Error::new(429, "COLLABORATION_CAPACITY"))?;
+    let published_reading = headers
+        .get("x-scalengi-reading")
+        .is_some_and(|value| value.as_bytes() == b"published");
     let mut subscription = state.service()?.subscribe(room).await?;
-    let initial = state.service()?.frame(&session, room, after).await?;
+    let initial = state
+        .service()?
+        .frame(&session, room, after, published_reading)
+        .await?;
     let (sender, receiver) = tokio::sync::mpsc::channel(4);
     let mut response =
         Sse::new(ReceiverStream::<std::result::Result<Event, Infallible>>::new(receiver))
@@ -106,7 +112,10 @@ pub async fn open(
                         .await?;
                     validated = std::time::Instant::now();
                 }
-                let value = state.service()?.frame(&current, room, after).await?;
+                let value = state
+                    .service()?
+                    .frame(&current, room, after, published_reading)
+                    .await?;
                 Result::<_>::Ok(value)
             }
             .await;

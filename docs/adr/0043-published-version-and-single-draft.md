@@ -57,6 +57,7 @@ In progress ──submit──▶ In approval ──last approval──▶ Publi
 
 - Readers (View) see only the published version. A never-published diagram stays hidden from them, as in 1.0. The draft, its state and the comparison answer `403 PUBLISHED_VERSION_ONLY`.
 - Authors (Edit, Manage) and the validators of the open round see the draft, its state, the progress and the comparison.
+- Everyone opens a diagram on its published version, when there is one. For authors, the page asks for it with the request header `X-Scalengi-Reading: published`: the server then answers them as a reader (frozen copy, read-only, no live work). Edit opens the draft without the header. The header only narrows what a request reads; it never grants a right.
 - Public links, diagram links and presentation mode keep pointing at the published version.
 - The organization always comes from the session. Every query filters by rights before paging, as everywhere else.
 

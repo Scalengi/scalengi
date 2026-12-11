@@ -532,7 +532,29 @@ impl Workspace {
     ) -> Result<crate::infrastructure::collaboration::Subscription> {
         self.temporary.subscribe(room).await
     }
-    pub async fn frame(&self, session: &Session, room: EditorContext, after: u64) -> Result<Value> {
+    /// One live frame. `published_reading`: the page shows the published version, so a
+    /// writer follows no work in progress either.
+    pub async fn frame(
+        &self,
+        session: &Session,
+        room: EditorContext,
+        after: u64,
+        published_reading: bool,
+    ) -> Result<Value> {
+        let origin = crate::context::Origin {
+            published_reading,
+            ..Default::default()
+        };
+        db::ORIGIN
+            .scope(origin, self.frame_scoped(session, room, after))
+            .await
+    }
+    async fn frame_scoped(
+        &self,
+        session: &Session,
+        room: EditorContext,
+        after: u64,
+    ) -> Result<Value> {
         let (mut tx, actor) = auth::scoped(&self.pool, session, room.organization, false).await?;
         let mut value = collaboration::frame(
             &mut tx,

@@ -37,6 +37,7 @@ export function ProcessVersions({
   pending,
   readOnly = false,
   sessionId = null,
+  showChangesOnOpen = false,
   onRestored,
 }: {
   api: ApiClient;
@@ -46,6 +47,8 @@ export function ProcessVersions({
   pending: boolean;
   readOnly?: boolean;
   sessionId?: string | null;
+  /** Opened from See the changes: the list starts open. */
+  showChangesOnOpen?: boolean;
   onRestored: (revision: number) => void;
 }) {
   const can = useCan();
@@ -53,7 +56,7 @@ export function ProcessVersions({
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<string | null>(null);
   const [decided, setDecided] = useState(false);
-  const [showChanges, setShowChanges] = useState(false);
+  const [showChanges, setShowChanges] = useState(showChangesOnOpen);
   const requestId = useRef<string | null>(null);
   const load = useCallback(
     async (signal: AbortSignal) => {

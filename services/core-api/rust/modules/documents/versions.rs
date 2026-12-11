@@ -490,6 +490,30 @@ pub(crate) async fn draft(tx: &mut Tx, a: &Actor, process: Uuid, p: &Protocol) -
     } else {
         Value::Null
     };
+    // Who last changed the drawing, for the banner of the published version.
+    let last_edit = match db::rows(
+        tx,
+        "SELECT actor_id AS \"actorId\",created_at AS \"at\" \
+         FROM modeling_commits \
+         WHERE org_id=$1 AND document_id=$2 \
+         ORDER BY revision DESC \
+         LIMIT 1",
+        &[id(a.org), id(process)],
+    )
+    .await?
+    .into_iter()
+    .next()
+    {
+        Some(row) => {
+            let actor = auth::uuid(&row["actorId"])?;
+            let name = org::labels(tx, a, vec![actor], vec![])
+                .await?
+                .remove(&actor.to_string())
+                .unwrap_or(Value::Null);
+            json!({"actorName": name, "at": row["at"]})
+        }
+        None => Value::Null,
+    };
     Ok(json!({
         "state": if open.is_some() { "in_approval" } else { "in_progress" },
         "circuit": circuit,
@@ -499,6 +523,7 @@ pub(crate) async fn draft(tx: &mut Tx, a: &Actor, process: Uuid, p: &Protocol) -
         "proposal": open,
         "progress": progress,
         "refusal": refused,
+        "lastEdit": last_edit,
         "published": published,
         "canSubmit": circuit && open.is_none() && editable && changed,
         "canPublish": !circuit && open.is_none() && manageable && changed,

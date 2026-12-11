@@ -1494,3 +1494,27 @@
     gap: 6px;
   }
 }
+@scope ([data-scalengi-ui]) to ([data-scalengi-package]) {
+  /* Above the published version: where the draft stands (ADR 0043). */
+  .modeling-draft-banner {
+    pointer-events: auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    max-width: 100%;
+    box-sizing: border-box;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 8px 10px;
+    background: color-mix(in srgb, var(--surface) 92%, transparent);
+    font-size: 13px;
+  }
+  .modeling-draft-banner p {
+    margin: 0;
+    flex: 1 1 260px;
+  }
+  .modeling-draft-banner .form-actions {
+    margin: 0;
+  }
+}

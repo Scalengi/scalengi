@@ -43,13 +43,29 @@ export class ApiClient {
     public readonly organizationId: string | null = null,
     public readonly userId = "",
     private readonly onUnauthorized?: () => void,
+    /** The page shows the published version: writers read it too (ADR 0043). */
+    public readonly publishedReading = false,
   ) {}
+  /** The same client for a page that shows the published version. */
+  readingPublished() {
+    return new ApiClient(
+      this.csrf,
+      this.organizationId,
+      this.userId,
+      this.onUnauthorized,
+      true,
+    );
+  }
+  private get readingHeader(): Record<string, string> {
+    return this.publishedReading ? { "x-scalengi-reading": "published" } : {};
+  }
   async stream(path: string, signal: AbortSignal) {
     const response = await fetch(path, {
       credentials: "same-origin",
       signal,
       headers: {
         accept: "text/event-stream",
+        ...this.readingHeader,
         ...(this.organizationId
           ? { "x-organization-id": this.organizationId }
           : {}),
@@ -101,6 +117,7 @@ export class ApiClient {
           ? {}
           : { "content-type": "application/json" }),
         ...(this.csrf ? { "x-csrf-token": this.csrf } : {}),
+        ...this.readingHeader,
         ...(this.organizationId
           ? { "x-organization-id": this.organizationId }
           : {}),

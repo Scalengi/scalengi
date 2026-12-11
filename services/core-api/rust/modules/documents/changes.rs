@@ -302,7 +302,8 @@ pub(crate) async fn changes(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Side, compare, record_changes};
+    use serde_json::{Value, json};
 
     fn node(id: &str, label: &str, x: i64) -> Value {
         json!({"id":id,"shapeId":"core:activity","label":label,"position":{"x":x,"y":0},
