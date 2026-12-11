@@ -909,9 +909,14 @@ export function Editor({
     // activePolicy reads the latest contributions through a ref.
     [mode.mode, activity, presenting, steps, focusPresentation],
   );
-  const peers = live.participants.filter(
-    (peer) => peer.sessionId !== live.sessionId,
-  );
+  // Presence is for editing: reading shows nobody, and only those editing show.
+  const editors = mode.editing
+    ? live.participants.filter(
+        (peer) =>
+          peer.sessionId === live.sessionId || peer.presence.editing !== false,
+      )
+    : [];
+  const peers = editors.filter((peer) => peer.sessionId !== live.sessionId);
   const inspectedNode = state.document.nodes.find(
     (node) => node.id === inspectedElement,
   );
@@ -1619,12 +1624,12 @@ export function Editor({
                     })}
                   </span>
                 </span>
-                {live.participants.length > 1 && (
+                {editors.length > 1 && (
                   <div
                     className="modeling-participants"
                     aria-label={t("modeling.editor.participants")}
                   >
-                    {live.participants.slice(0, 4).map((peer) => (
+                    {editors.slice(0, 4).map((peer) => (
                       <span
                         key={peer.sessionId}
                         title={
@@ -1642,9 +1647,9 @@ export function Editor({
                         {initials(peer.name)}
                       </span>
                     ))}
-                    {live.participants.length > 4 && (
+                    {editors.length > 4 && (
                       <span className="modeling-participants-more">
-                        +{live.participants.length - 4}
+                        +{editors.length - 4}
                       </span>
                     )}
                   </div>
@@ -1655,7 +1660,7 @@ export function Editor({
                 >
                   {live.connected
                     ? t("modeling.editor.connected", {
-                        count: live.participants.length,
+                        count: Math.max(editors.length, 1),
                       })
                     : t("modeling.editor.connecting")}
                 </span>

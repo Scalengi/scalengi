@@ -16,6 +16,8 @@ const point = z.strictObject({
 export const localPresenceSchema = z.strictObject({
   cursor: point.optional(),
   selectedElementIds: ids,
+  /** In edit mode. Others show a participant only while they edit. */
+  editing: z.boolean().optional(),
 });
 export const interactionSchema = z.strictObject({
   protocolVersion: z.literal(1),

@@ -96,7 +96,7 @@ pub async fn open(
             last_encoded = encoded;
             tokio::select! {
                 _ = subscription.changed() => {
-                    tokio::select! { _ = sender.closed() => break, _ = shutdown.changed() => break, _ = tokio::time::sleep(Duration::from_millis(80)) => {} }
+                    tokio::select! { _ = sender.closed() => break, _ = shutdown.changed() => break, _ = tokio::time::sleep(Duration::from_millis(30)) => {} }
                 },
                 _ = sender.closed() => break,
                 _ = shutdown.changed() => break,

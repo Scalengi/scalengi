@@ -9513,7 +9513,8 @@
               "maxItems": 1000,
               "type": "array",
               "items": { "type": "string", "minLength": 1, "maxLength": 120 }
-            }
+            },
+            "editing": { "type": "boolean" }
           },
           "required": ["selectedElementIds"],
           "additionalProperties": false
@@ -9656,7 +9657,8 @@
                       "minLength": 1,
                       "maxLength": 120
                     }
-                  }
+                  },
+                  "editing": { "type": "boolean" }
                 },
                 "required": ["selectedElementIds"],
                 "additionalProperties": false
@@ -9851,7 +9853,8 @@
                       "minLength": 1,
                       "maxLength": 120
                     }
-                  }
+                  },
+                  "editing": { "type": "boolean" }
                 },
                 "required": ["selectedElementIds"],
                 "additionalProperties": false
