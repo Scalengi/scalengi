@@ -167,6 +167,7 @@ export class ModelingConnection {
   };
   publishPresence = (presence: LocalPresence) => {
     this.presence = presence;
+    if (!this.editing) return;
     this.dirty = true;
     this.scheduleMessage();
   };
@@ -198,7 +199,8 @@ export class ModelingConnection {
         if (this.stopped || generation !== this.generation) return;
         this.handleMessageError(error);
       });
-    }, 80);
+      // Short enough for a fluid remote cursor; one request at a time still.
+    }, 30);
   }
   private async resume(signal: AbortSignal) {
     const resume = await this.api.request(
@@ -370,12 +372,16 @@ export class ModelingConnection {
     const known = new Set(
       [...confirmed.nodes, ...confirmed.edges].map((e) => e.id),
     );
-    const presence = {
-      ...this.presence,
-      selectedElementIds: [...this.presence.selectedElementIds].filter((id) =>
-        known.has(id),
-      ),
-    };
+    // Reading shares nothing: no cursor, no selection, not listed as editing.
+    const presence = this.editing
+      ? {
+          ...this.presence,
+          editing: true,
+          selectedElementIds: [...this.presence.selectedElementIds].filter(
+            (id) => known.has(id),
+          ),
+        }
+      : { selectedElementIds: [], editing: false };
     const interaction = this.interaction;
     const lockIds =
       this.editing && this.state.editable

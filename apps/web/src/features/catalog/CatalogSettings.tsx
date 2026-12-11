@@ -27,7 +27,11 @@ import { useOrganizationModules } from "../../shared/modules.js";
 import { CatalogInventories } from "./CatalogInventories.js";
 import { CategoryAccess } from "./CategoryAccess.js";
 import { CeilingNote } from "./ceiling.js";
-import { CatalogValidation } from "./CatalogValidation.js";
+import {
+  CatalogValidation,
+  CategoryWorkflow,
+  WithCategoryWorkflows,
+} from "./CatalogValidation.js";
 import { confirmLeave, useUnsavedScope } from "../../shared/unsaved-changes.js";
 const ImportHierarchy = lazy(() =>
   import("../modeling/public.js").then((module) => ({
@@ -202,167 +206,179 @@ export function CatalogSettings({
         />
       )}
       {tab === "categories" && (
-        <>
-          <p className="muted">{t("catalog.settings.rowsOrder")}</p>
-          <ul className="resource-list">
-            {detail.categories.map((c, index) => (
-              <li key={c.id} className="row">
-                <span className="order-buttons">
-                  <Button
-                    className="ghost"
-                    aria-label={t("catalog.settings.moveUp", { name: c.name })}
-                    disabled={index === 0 || mutation.busy}
-                    onClick={() => void move(index, -1)}
-                  >
-                    <ArrowUp size={14} />
-                  </Button>
-                  <Button
-                    className="ghost"
-                    aria-label={t("catalog.settings.moveDown", {
-                      name: c.name,
-                    })}
-                    disabled={
-                      index === detail.categories.length - 1 || mutation.busy
-                    }
-                    onClick={() => void move(index, 1)}
-                  >
-                    <ArrowDown size={14} />
-                  </Button>
-                </span>
-                <div>
-                  <strong>{c.name}</strong>
-                  <small>
-                    {t("catalog.processCount", { count: c.processCount })} ·{" "}
-                    {c.description}
-                  </small>
-                </div>
-                <span className="row-actions">
-                  <Button
-                    className="ghost icon-button"
-                    aria-label={t("catalog.settings.categoryAccessOf", {
-                      name: c.name,
-                    })}
-                    title={t("catalog.settings.categoryAccess")}
-                    aria-pressed={access === c.id}
-                    onClick={() => {
-                      setEdit(null);
-                      setAccess(c.id);
-                    }}
-                  >
-                    <KeyRound size={14} />
-                  </Button>
-                  <Button
-                    className="ghost icon-button"
-                    aria-label={t("catalog.settings.editCategoryOf", {
-                      name: c.name,
-                    })}
-                    title={t("catalog.settings.edit")}
-                    onClick={() => {
-                      setAccess(null);
-                      setEdit(c);
-                    }}
-                  >
-                    <Pencil size={14} />
-                  </Button>
-                  <Button
-                    className="ghost icon-button"
-                    aria-label={t("catalog.settings.deleteCategoryOf", {
-                      name: c.name,
-                    })}
-                    title={t("catalog.settings.delete")}
-                    onClick={() =>
+        <WithCategoryWorkflows api={api} catalog={detail.catalog.id}>
+          {(workflows) => (
+            <>
+              <p className="muted">{t("catalog.settings.rowsOrder")}</p>
+              <ul className="resource-list">
+                {detail.categories.map((c, index) => (
+                  <li key={c.id} className="row">
+                    <span className="order-buttons">
+                      <Button
+                        className="ghost"
+                        aria-label={t("catalog.settings.moveUp", {
+                          name: c.name,
+                        })}
+                        disabled={index === 0 || mutation.busy}
+                        onClick={() => void move(index, -1)}
+                      >
+                        <ArrowUp size={14} />
+                      </Button>
+                      <Button
+                        className="ghost"
+                        aria-label={t("catalog.settings.moveDown", {
+                          name: c.name,
+                        })}
+                        disabled={
+                          index === detail.categories.length - 1 ||
+                          mutation.busy
+                        }
+                        onClick={() => void move(index, 1)}
+                      >
+                        <ArrowDown size={14} />
+                      </Button>
+                    </span>
+                    <div>
+                      <strong>{c.name}</strong>
+                      <small>
+                        {t("catalog.processCount", { count: c.processCount })} ·{" "}
+                        {c.description}
+                      </small>
+                    </div>
+                    <span className="row-actions">
+                      <CategoryWorkflow
+                        name={c.name}
+                        categoryId={c.id}
+                        workflows={workflows}
+                      />
+                      <Button
+                        className="ghost icon-button"
+                        aria-label={t("catalog.settings.categoryAccessOf", {
+                          name: c.name,
+                        })}
+                        title={t("catalog.settings.categoryAccess")}
+                        aria-pressed={access === c.id}
+                        onClick={() => {
+                          setEdit(null);
+                          setAccess(c.id);
+                        }}
+                      >
+                        <KeyRound size={14} />
+                      </Button>
+                      <Button
+                        className="ghost icon-button"
+                        aria-label={t("catalog.settings.editCategoryOf", {
+                          name: c.name,
+                        })}
+                        title={t("catalog.settings.edit")}
+                        onClick={() => {
+                          setAccess(null);
+                          setEdit(c);
+                        }}
+                      >
+                        <Pencil size={14} />
+                      </Button>
+                      <Button
+                        className="ghost icon-button"
+                        aria-label={t("catalog.settings.deleteCategoryOf", {
+                          name: c.name,
+                        })}
+                        title={t("catalog.settings.delete")}
+                        onClick={() =>
+                          setDeletion({
+                            path: `${base}/categories/${c.id}`,
+                            label: c.name,
+                          })
+                        }
+                      >
+                        <Trash2 size={14} />
+                      </Button>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              {accessed ? (
+                directory.state.status === "ready" ? (
+                  <CategoryAccess
+                    api={api}
+                    detail={detail}
+                    category={accessed}
+                    directory={directory.state.data}
+                    onRevoke={(path, label, grant) =>
                       setDeletion({
-                        path: `${base}/categories/${c.id}`,
-                        label: c.name,
+                        path,
+                        label,
+                        revoke: {
+                          self: grant.userId === userId,
+                          manager: grant.permission === "manage",
+                        },
                       })
                     }
-                  >
-                    <Trash2 size={14} />
-                  </Button>
-                </span>
-              </li>
-            ))}
-          </ul>
-          {accessed ? (
-            directory.state.status === "ready" ? (
-              <CategoryAccess
-                api={api}
-                detail={detail}
-                category={accessed}
-                directory={directory.state.data}
-                onRevoke={(path, label, grant) =>
-                  setDeletion({
-                    path,
-                    label,
-                    revoke: {
-                      self: grant.userId === userId,
-                      manager: grant.permission === "manage",
-                    },
-                  })
-                }
-                onClose={() => setAccess(null)}
-                onSaved={onSaved}
-              />
-            ) : directory.state.status === "error" ? (
-              <ErrorNotice
-                error={directory.state.error}
-                retry={directory.reload}
-              />
-            ) : (
-              <Loading />
-            )
-          ) : (
-            <Form
-              key={edit?.id ?? "new"}
-              guard
-              busy={mutation.busy}
-              error={mutation.error}
-              label={
-                edit
-                  ? t("catalog.settings.editCategory")
-                  : t("catalog.settings.addCategory")
-              }
-              onSubmit={(e) => {
-                e.preventDefault();
-                const form = e.currentTarget;
-                void mutation.run(() =>
-                  api.request(
-                    `${base}/categories${edit ? `/${edit.id}` : ""}`,
-                    idResponseSchema,
-                    {
-                      method: edit ? "PUT" : "POST",
-                      body: {
-                        name: text(form, "name"),
-                        description: text(form, "description"),
-                      },
-                    },
-                  ),
-                );
-              }}
-            >
-              <Field label={t("catalog.settings.categoryName")}>
-                <input
-                  name="name"
-                  defaultValue={edit?.name}
-                  required
-                  maxLength={120}
-                />
-              </Field>
-              <Field label={t("catalog.form.descriptionLabel")}>
-                <textarea
-                  name="description"
-                  defaultValue={edit?.description}
-                  maxLength={4000}
-                />
-              </Field>
-              {edit && (
-                <Button onClick={() => setEdit(null)}>
-                  {t("catalog.settings.newCategory")}
-                </Button>
+                    onClose={() => setAccess(null)}
+                    onSaved={onSaved}
+                  />
+                ) : directory.state.status === "error" ? (
+                  <ErrorNotice
+                    error={directory.state.error}
+                    retry={directory.reload}
+                  />
+                ) : (
+                  <Loading />
+                )
+              ) : (
+                <Form
+                  key={edit?.id ?? "new"}
+                  guard
+                  busy={mutation.busy}
+                  error={mutation.error}
+                  label={
+                    edit
+                      ? t("catalog.settings.editCategory")
+                      : t("catalog.settings.addCategory")
+                  }
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const form = e.currentTarget;
+                    void mutation.run(() =>
+                      api.request(
+                        `${base}/categories${edit ? `/${edit.id}` : ""}`,
+                        idResponseSchema,
+                        {
+                          method: edit ? "PUT" : "POST",
+                          body: {
+                            name: text(form, "name"),
+                            description: text(form, "description"),
+                          },
+                        },
+                      ),
+                    );
+                  }}
+                >
+                  <Field label={t("catalog.settings.categoryName")}>
+                    <input
+                      name="name"
+                      defaultValue={edit?.name}
+                      required
+                      maxLength={120}
+                    />
+                  </Field>
+                  <Field label={t("catalog.form.descriptionLabel")}>
+                    <textarea
+                      name="description"
+                      defaultValue={edit?.description}
+                      maxLength={4000}
+                    />
+                  </Field>
+                  {edit && (
+                    <Button onClick={() => setEdit(null)}>
+                      {t("catalog.settings.newCategory")}
+                    </Button>
+                  )}
+                </Form>
               )}
-            </Form>
+            </>
           )}
-        </>
+        </WithCategoryWorkflows>
       )}
       {tab === "validation" && <CatalogValidation api={api} detail={detail} />}
       {tab === "inventories" && inventoryModule && (

@@ -18,6 +18,7 @@ import type { IdentitySession } from "@scalengi/contracts";
 import { createApp } from "../rust-app.js";
 import { createDatabase } from "../support/database.js";
 import { FixtureIdentityError } from "../support/identity.js";
+import { circuitBody } from "../support/validation.js";
 const registry = createRegistryFromLibraries(bundledLibraries);
 const url = process.env["TEST_DATABASE_URL"];
 const adminUrl = process.env["TEST_ADMIN_DATABASE_URL"];
@@ -129,33 +130,23 @@ async function draw(id: string, label: string) {
   });
   return after.nodes.at(-1)!.id;
 }
-async function capture(id: string) {
-  const ctx = await ok(owner, `/processes/${id}/context`);
-  const snapshot = await ok(owner, `/processes/${id}/document`);
-  const heads = await ok(owner, `/processes/${id}/versions`);
+/** Submits the draft (with a circuit) or publishes it (without); returns the frozen copy. */
+async function freeze(id: string, action: "submit" | "publish") {
+  await ok(owner, `/processes/${id}/draft/${action}`, "POST", {
+    requestId: randomUUID(),
+  });
+  const draft = await ok(owner, `/processes/${id}/draft`);
   return (
-    await ok(owner, `/processes/${id}/versions`, "POST", {
-      requestId: randomUUID(),
-      responsibilityRevision: heads.responsibilityRevision,
-      linkRevision: heads.linkRevision,
-      processVersion: ctx.process.version,
-      documentRevision: snapshot.revision,
-    })
-  ).id as string;
+    action === "submit" ? draft.proposal.id : draft.published.id
+  ) as string;
 }
-async function transition(
-  id: string,
-  version: string,
-  action: string,
-  actor = owner,
-) {
-  const detail = await ok(owner, `/processes/${id}/versions/${version}`);
-  return request(
-    actor,
-    `/processes/${id}/versions/${version}/transitions`,
-    "POST",
-    { action, stateVersion: detail.version.stateVersion, reason: "" },
-  );
+async function decide(id: string, action: "approve" | "reject", actor = owner) {
+  const draft = await ok(owner, `/processes/${id}/draft`);
+  return request(actor, `/processes/${id}/draft/decisions`, "POST", {
+    action,
+    stateVersion: draft.proposal.stateVersion,
+    reason: "",
+  });
 }
 const labels = (snapshot: { document: { nodes: { label: string }[] } }) =>
   snapshot.document.nodes.map((n) => n.label);
@@ -209,7 +200,7 @@ afterAll(async () => {
   await admin.end();
 });
 
-it("without a circuit: Brouillon hidden, Actif current, then the published version, frozen", async () => {
+it("without a circuit: Brouillon hidden, one shared document; under a circuit the published version, frozen", async () => {
   const id = await entry("Expédier");
   await draw(id, "Préparer");
   // Brouillon: hidden from the reader, in the list and on the diagram.
@@ -235,8 +226,7 @@ it("without a circuit: Brouillon hidden, Actif current, then the published versi
     "Préparer",
   ]);
   // Published, then changed: the reader keeps the published version.
-  const version = await capture(id);
-  expect((await transition(id, version, "publish")).statusCode).toBe(200);
+  const version = await freeze(id, "publish");
   const added = await draw(id, "Brouillon de travail");
   const renamed = (await ok(owner, `/processes/${id}/context`)).process;
   await ok(owner, `/catalogs/${catalog}/processes/${id}`, "PUT", {
@@ -246,6 +236,27 @@ it("without a circuit: Brouillon hidden, Actif current, then the published versi
     status: "active",
     version: renamed.version,
   });
+  // Without a workflow, reading and writing share one document (owner review 2026-12-11).
+  const shared = await ok(reader, `/processes/${id}/context`);
+  expect(shared).toMatchObject({ reading: "current" });
+  expect(shared.process.name).toBe("Expédier (en cours)");
+  // Under a workflow, the reader keeps the published version.
+  const circuit = await ok(owner, `/catalogs/${catalog}/validation`);
+  await ok(
+    owner,
+    `/catalogs/${catalog}/validation`,
+    "PUT",
+    circuitBody({
+      revision: circuit.revision,
+      steps: [
+        {
+          name: "Qualité",
+          validators: [{ subjectType: "user", subjectId: validator.user.id }],
+        },
+      ],
+      authorCanValidate: true,
+    }),
+  );
   const read = await ok(reader, `/processes/${id}/context`);
   expect(read).toMatchObject({
     reading: "published",
@@ -319,30 +330,36 @@ it("without a circuit: Brouillon hidden, Actif current, then the published versi
 
 it("with a circuit: never published is hidden, the validator reads the version to decide", async () => {
   const circuit = await ok(owner, `/catalogs/${catalog}/validation`);
-  await ok(owner, `/catalogs/${catalog}/validation`, "PUT", {
-    revision: circuit.revision,
-    enabled: true,
-    steps: [
-      {
-        name: "Qualité",
-        validators: [{ subjectType: "user", subjectId: validator.user.id }],
-      },
-    ],
-    authorCanValidate: true,
-    multiStepValidator: false,
-    reminderDays: null,
-    categories: [],
-  });
+  await ok(
+    owner,
+    `/catalogs/${catalog}/validation`,
+    "PUT",
+    circuitBody({
+      revision: circuit.revision,
+      enabled: true,
+      steps: [
+        {
+          name: "Qualité",
+          validators: [{ subjectType: "user", subjectId: validator.user.id }],
+        },
+      ],
+      authorCanValidate: true,
+      multiStepValidator: false,
+      categories: [],
+    }),
+  );
   const id = await entry("Contrôler");
   await draw(id, "Mesurer");
   for (const user of [reader, validator])
     expect((await request(user, `/processes/${id}/context`)).statusCode).toBe(
       403,
     );
-  const version = await capture(id);
-  expect((await transition(id, version, "submit")).statusCode).toBe(200);
+  const submitted = await freeze(id, "submit");
+  // A change of meaning during approval moves the proposal to the new copy (ADR 0043).
   await draw(id, "Après soumission");
-  // The reader still sees nothing; the validator reads the submitted copy.
+  const version = (await ok(owner, `/processes/${id}/draft`)).proposal.id;
+  expect(version).not.toBe(submitted);
+  // The reader still sees nothing; the validator reads the proposal.
   expect((await request(reader, `/processes/${id}/context`)).statusCode).toBe(
     403,
   );
@@ -352,17 +369,17 @@ it("with a circuit: never published is hidden, the validator reads the version t
   });
   expect(labels(await ok(validator, `/processes/${id}/document`))).toEqual([
     "Mesurer",
+    "Après soumission",
   ]);
   // The last approval publishes: the reader now reads that version.
-  expect((await transition(id, version, "approve", validator)).statusCode).toBe(
-    200,
-  );
+  expect((await decide(id, "approve", validator)).statusCode).toBe(200);
   expect(await ok(reader, `/processes/${id}/context`)).toMatchObject({
     reading: "published",
     published: { id: version, status: "published" },
   });
   expect(labels(await ok(reader, `/processes/${id}/document`))).toEqual([
     "Mesurer",
+    "Après soumission",
   ]);
 });
 
@@ -399,9 +416,10 @@ it("the feed carries the publication, without the entries a reader cannot see", 
   ).value;
   expect(rows.map((r) => r.name).sort()).toEqual(["Contrôler", "Expédier"]);
   for (const row of rows) {
+    // Contrôler was published from its second copy: the proposal moved during approval.
     expect(row).toMatchObject({
       publicationStatus: "published",
-      publishedVersion: 1,
+      publishedVersion: row.name === "Contrôler" ? 2 : 1,
     });
     expect(Number.isNaN(Date.parse(row.publishedAt!))).toBe(false);
   }
@@ -429,20 +447,24 @@ it("with a circuit: a grouping level stays readable, a review in progress stays 
   expect(await seen(reader)).toContainEqual([group, "active"]);
   // Saving the circuit again keeps it so.
   const circuit = await ok(owner, `/catalogs/${catalog}/validation`);
-  await ok(owner, `/catalogs/${catalog}/validation`, "PUT", {
-    revision: circuit.revision,
-    enabled: true,
-    steps: [
-      {
-        name: "Qualité",
-        validators: [{ subjectType: "user", subjectId: validator.user.id }],
-      },
-    ],
-    authorCanValidate: true,
-    multiStepValidator: false,
-    reminderDays: null,
-    categories: [],
-  });
+  await ok(
+    owner,
+    `/catalogs/${catalog}/validation`,
+    "PUT",
+    circuitBody({
+      revision: circuit.revision,
+      enabled: true,
+      steps: [
+        {
+          name: "Qualité",
+          validators: [{ subjectType: "user", subjectId: validator.user.id }],
+        },
+      ],
+      authorCanValidate: true,
+      multiStepValidator: false,
+      categories: [],
+    }),
+  );
   expect(await seen(reader)).toContainEqual([group, "active"]);
   // Its children are under it; a child's category follows the parent, and says so.
   const child = await entry("Classer", { parentId: group });
@@ -471,14 +493,10 @@ it("with a circuit: a grouping level stays readable, a review in progress stays 
   // the review, a reader sees the published entry.
   const id = await entry("Vérifier");
   await draw(id, "Premier");
-  const first = await capture(id);
-  expect((await transition(id, first, "submit")).statusCode).toBe(200);
-  expect((await transition(id, first, "approve", validator)).statusCode).toBe(
-    200,
-  );
+  await freeze(id, "submit");
+  expect((await decide(id, "approve", validator)).statusCode).toBe(200);
   await draw(id, "Second");
-  const second = await capture(id);
-  expect((await transition(id, second, "submit")).statusCode).toBe(200);
+  await freeze(id, "submit");
   expect(await seen(owner)).toContainEqual([id, "review"]);
   expect(await seen(validator)).toContainEqual([id, "review"]);
   expect(await seen(reader)).toContainEqual([id, "active"]);

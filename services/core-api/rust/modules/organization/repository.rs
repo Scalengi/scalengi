@@ -205,7 +205,7 @@ pub(crate) async fn roles(tx: &mut Tx, a: &Actor) -> Result<Value> {
         return Err(Error::new(403, "FORBIDDEN"));
     }
     Ok(
-        json!({"roles":db::rows(tx,"SELECT id,name,parent_id AS \"parentId\" \
+        json!({"roles":db::rows(tx,"SELECT id,name,parent_id AS \"parentId\",aliases \
                                     FROM business_roles \
                                     WHERE org_id=$1 \
                                     ORDER BY name \
@@ -257,7 +257,9 @@ pub(crate) async fn role_page(tx: &mut Tx, a: &Actor, q: &Value) -> Result<Value
         return Err(Error::new(403, "FORBIDDEN"));
     }
     let mut params = vec![id(a.org), text(string(q, "search")?)];
-    let condition = "org_id=$1 AND ($2::text='' OR strpos(lower(name),lower($2))>0)";
+    // A function is found by its name or one of its aliases.
+    let condition = "org_id=$1 AND ($2::text='' OR strpos(lower(name||' '||\
+                     array_to_string(aliases,' ')),lower($2))>0)";
     let count = db::one(
         tx,
         db::Statement::new("")
@@ -272,7 +274,7 @@ pub(crate) async fn role_page(tx: &mut Tx, a: &Actor, q: &Value) -> Result<Value
     let roles = db::rows(
         tx,
         db::Statement::new("")
-            .push("SELECT id,name,parent_id AS \"parentId\" FROM business_roles WHERE ")
+            .push("SELECT id,name,parent_id AS \"parentId\",aliases FROM business_roles WHERE ")
             .push(condition)
             .push(" ORDER BY name,id LIMIT $3 OFFSET $4"),
         &params,
@@ -329,9 +331,7 @@ const FUNCTION_GRANTS_BEYOND_ACTOR: &str = "WITH mine AS (SELECT role_id FROM ro
                                             FROM mine)) AND (h.permission='edit' \
                                             OR g.permission='view')))
  +(SELECT count(*) \
-                                            FROM (SELECT v.catalog_id, v.steps FROM catalog_validation v WHERE v.org_id=$1 \
-                                            UNION ALL SELECT k.catalog_id, v.steps FROM category_validation v \
-                                            JOIN categories k ON k.org_id=v.org_id AND k.id=v.category_id WHERE v.org_id=$1 \
+                                            FROM (SELECT w.catalog_id, w.steps FROM validation_workflows w WHERE w.org_id=$1 \
                                             UNION ALL SELECT p.catalog_id, r.steps FROM process_reviews r \
                                             JOIN processes p ON p.org_id=r.org_id AND p.id=r.process_id \
                                             JOIN process_versions x ON x.org_id=r.org_id AND x.id=r.version_id \
@@ -878,8 +878,9 @@ pub(crate) async fn save_role(
         }
     }
     let dest = target.unwrap_or_else(Uuid::new_v4);
-    // Name and place in the tree, before and after.
-    const PLACE: &str = "SELECT r.name,p.name AS parent \
+    let aliases = aliases_to_save(tx, a, dest, input).await?;
+    // Name, aliases and place in the tree, before and after.
+    const PLACE: &str = "SELECT r.name,array_to_string(r.aliases,', ') AS aliases,p.name AS parent \
                          FROM business_roles r \
                          LEFT JOIN business_roles p ON p.org_id=r.org_id AND p.id=r.parent_id \
                          WHERE r.org_id=$1 AND r.id=$2";
@@ -895,7 +896,7 @@ pub(crate) async fn save_role(
         db::one(
             tx,
             "UPDATE business_roles \
-             SET name=$3,parent_id=$4 \
+             SET name=$3,parent_id=$4,aliases=CASE WHEN $6 THEN $5::text[] ELSE aliases END \
              WHERE org_id=$1 AND id=$2 \
              RETURNING id",
             &[
@@ -903,6 +904,8 @@ pub(crate) async fn save_role(
                 id(dest),
                 text(string(input, "name")?),
                 optional_id(&input["parentId"])?,
+                Param::Texts(aliases.clone().unwrap_or_default()),
+                Param::Bool(aliases.is_some()),
             ],
         )
         .await?;
@@ -910,12 +913,14 @@ pub(crate) async fn save_role(
         auth::capacity(tx, a, "business_roles", 500, None).await?;
         db::execute(
             tx,
-            "INSERT INTO business_roles(org_id,id,name,parent_id) VALUES($1,$2,$3,$4)",
+            "INSERT INTO business_roles(org_id,id,name,parent_id,aliases) \
+             VALUES($1,$2,$3,$4,$5::text[])",
             &[
                 id(a.org),
                 id(dest),
                 text(string(input, "name")?),
                 optional_id(&input["parentId"])?,
+                Param::Texts(aliases.clone().unwrap_or_default()),
             ],
         )
         .await?;
@@ -924,11 +929,63 @@ pub(crate) async fn save_role(
     let mut details = json!({"name":after["name"],"parent":after["parent"]});
     if before.is_null() {
         details["creation"] = json!(true);
+        if after["aliases"] != "" {
+            details["aliases"] = after["aliases"].clone();
+        }
     } else {
-        auth::audit_field_changes(&mut details, &["name", "parent"], &before, &after);
+        auth::audit_field_changes(
+            &mut details,
+            &["name", "aliases", "parent"],
+            &before,
+            &after,
+        );
     }
     auth::audit_detail(tx, a, "role.saved", dest, None, details).await?;
     Ok(json!({"id":dest}))
+}
+/// The aliases a save sets: absent keeps them (None), a list replaces them. Up to five,
+/// 1 to 60 characters each, distinct, and neither the name nor an alias of another
+/// function of the organization.
+async fn aliases_to_save(
+    tx: &mut Tx,
+    a: &Actor,
+    role: Uuid,
+    input: &Value,
+) -> Result<Option<Vec<String>>> {
+    let Some(list) = input.get("aliases").filter(|v| !v.is_null()) else {
+        return Ok(None);
+    };
+    let name = string(input, "name")?.trim().to_lowercase();
+    let mut aliases: Vec<String> = Vec::new();
+    for value in list.as_array().ok_or_else(Error::invalid)? {
+        let alias = value.as_str().ok_or_else(Error::invalid)?.trim().to_owned();
+        let count = alias.chars().count();
+        if count == 0 || count > 60 {
+            return Err(Error::invalid());
+        }
+        let lower = alias.to_lowercase();
+        if lower == name || aliases.iter().any(|a| a.to_lowercase() == lower) {
+            continue;
+        }
+        aliases.push(alias);
+    }
+    if aliases.len() > 5 {
+        return Err(Error::invalid());
+    }
+    let taken = db::one(
+        tx,
+        "SELECT EXISTS(SELECT 1 FROM business_roles r \
+         WHERE r.org_id=$1 AND r.id<>$2 AND EXISTS(SELECT 1 \
+         FROM unnest($3::text[]) w \
+         WHERE lower(w)=lower(r.name) OR lower(w)=ANY(SELECT lower(x) FROM unnest(r.aliases) x))) \
+         AS taken",
+        &[id(a.org), id(role), Param::Texts(aliases.clone())],
+    )
+    .await?;
+    if taken["taken"] == true {
+        return Err(Error::new(409, "ROLE_ALIAS_TAKEN"));
+    }
+    Ok(Some(aliases))
 }
 /// Deletes a business function. Its members lose it and the access granted through it
 /// goes (cascade); a function with sub-functions or named in a process's
@@ -942,8 +999,7 @@ pub(crate) async fn delete_role(tx: &mut Tx, a: &Actor, target: Uuid) -> Result<
          (SELECT count(*)::int FROM modeling_responsibilities \
          WHERE org_id=$1 AND role_id=$2) AS responsibilities,\
          (SELECT count(*)::int \
-         FROM (SELECT steps FROM catalog_validation WHERE org_id=$1 \
-         UNION ALL SELECT steps FROM category_validation \
+         FROM (SELECT steps FROM validation_workflows \
          WHERE org_id=$1) c, jsonb_array_elements(c.steps) step, \
          jsonb_array_elements(coalesce(step->'validators',\
          '[]')||coalesce(step->'backups','[]')) subject \
@@ -1002,6 +1058,40 @@ pub(crate) async fn catalog_roles(tx: &mut Tx, a: &Actor) -> Result<Vec<Uuid>> {
     .iter()
     .map(|v| uuid(&v["id"]))
     .collect()
+}
+/// The functions to choose from with their aliases, found by either.
+pub(crate) async fn roles_with_aliases(tx: &mut Tx, a: &Actor) -> Result<Vec<Value>> {
+    db::rows(
+        tx,
+        "SELECT id,name,aliases FROM business_roles WHERE org_id=$1 ORDER BY name LIMIT 500",
+        &[id(a.org)],
+    )
+    .await
+}
+/// The first alias of each function that has one, the short name the RACI matrix shows.
+pub(crate) async fn role_aliases(
+    tx: &mut Tx,
+    a: &Actor,
+    roles: Vec<Uuid>,
+) -> Result<std::collections::HashMap<String, Value>> {
+    if roles.is_empty() {
+        return Ok(Default::default());
+    }
+    Ok(db::rows(
+        tx,
+        "SELECT id,aliases[1] AS alias FROM business_roles \
+         WHERE org_id=$1 AND id=ANY($2::uuid[]) AND cardinality(aliases)>0",
+        &[id(a.org), Param::Ids(roles)],
+    )
+    .await?
+    .into_iter()
+    .map(|v| {
+        (
+            v["id"].as_str().unwrap_or("").to_owned(),
+            v["alias"].clone(),
+        )
+    })
+    .collect())
 }
 pub(crate) async fn directory(tx: &mut Tx, a: &Actor) -> Result<Value> {
     Ok(json!({"members":db::rows(tx,"SELECT a.id,a.name \

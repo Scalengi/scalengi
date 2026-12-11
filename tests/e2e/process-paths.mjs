@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { createRequire } from "node:module";
 import { mkdir } from "node:fs/promises";
-import { chromium } from "@playwright/test";
+import { chromium, expect } from "@playwright/test";
 import { createApp } from "../../services/core-api/tests/rust-app.ts";
 import { createDatabase } from "../../services/core-api/tests/support/database.ts";
 import { FixtureIdentityError } from "../../services/core-api/tests/support/identity.ts";
@@ -204,50 +204,61 @@ try {
   await page
     .getByRole("heading", { name: "Préparer la commande", exact: true })
     .waitFor();
-  await page.goto(sourceUrl);
-  await page.getByRole("button", { name: "Versions", exact: true }).click();
   // The circuit is the catalogue's, set in its settings.
   const circuit = await request(`/processes/${id}/context`);
   await request(`/catalogs/${circuit.process.catalogId}/validation`, "PUT", {
     revision: 0,
-    enabled: true,
-    steps: [
+    defaultWorkflowId: "00000000-0000-4000-8000-0000000000a1",
+    workflows: [
       {
-        name: "Revue métier",
-        validators: [{ subjectType: "user", subjectId: actor.user.id }],
+        id: "00000000-0000-4000-8000-0000000000a1",
+        name: "Circuit",
+        steps: [
+          {
+            name: "Revue métier",
+            validators: [{ subjectType: "user", subjectId: actor.user.id }],
+          },
+        ],
+        authorCanValidate: true,
+        multiStepValidator: true,
       },
     ],
-    authorCanValidate: true,
-    multiStepValidator: true,
-    reminderDays: null,
     categories: [],
   });
-  await page.reload();
-  await page.getByRole("button", { name: "Versions", exact: true }).click();
+  // Versions sit in the reading bar.
+  await page.goto(`${origin}/#modeling/${id}?mode=view`);
   await page
-    .getByRole("region", { name: "Circuit de validation", exact: true })
-    .getByText("1. Revue métier", { exact: false })
-    .waitFor();
-  await page
-    .getByRole("button", { name: "Enregistrer une version", exact: true })
+    .getByRole("button", { name: "Validation du schéma", exact: true })
     .click();
-  await page.getByRole("heading", { name: /Version 1 ·/ }).waitFor();
+  const chain = page.getByRole("list", {
+    name: "Circuit de validation",
+    exact: true,
+  });
+  await expect(chain.getByRole("listitem").first()).toContainText(
+    "Revue métier",
+  );
   await page
-    .getByRole("button", { name: "Soumettre en révision", exact: true })
+    .getByRole("button", { name: "Soumettre à validation", exact: true })
     .click();
-  await page
-    .getByText("Revue métier · En attente d’un accord", { exact: false })
-    .waitFor();
+  await expect(chain.locator("li[aria-current=step]")).toContainText(
+    "Revue métier",
+  );
   await page.screenshot({
     path: "reports/screenshots/process-paths-validation.png",
     fullPage: true,
     animations: "disabled",
   });
+  const reviewButton = page.getByRole("button", {
+    name: "Examiner la proposition",
+    exact: true,
+  });
+  await reviewButton.click();
   await page
+    .getByRole("complementary", { name: "Changements" })
     .getByRole("button", { name: "Valider la version", exact: true })
     .click();
-  await page.getByText("Publié", { exact: true }).waitFor();
-  await page.keyboard.press("Escape");
+  await expect(reviewButton).toHaveCount(0);
+  await page.goto(sourceUrl);
   await page.getByRole("button", { name: "Partager", exact: true }).click();
   await page.getByRole("tab", { name: "Lien public", exact: true }).click();
   await page
@@ -336,6 +347,7 @@ try {
       "process_reviews",
       "category_validation",
       "catalog_validation",
+      "validation_workflows",
       "process_version_restores",
       "modeling_process_links",
       "modeling_link_heads",

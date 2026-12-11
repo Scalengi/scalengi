@@ -77,7 +77,9 @@ export function functionRows(
   const query = fold(search.trim());
   const rows: FunctionRow[] = [];
   const matches = (node: FunctionNode): boolean =>
-    fold(node.role.name).includes(query) || node.children.some(matches);
+    [node.role.name, ...(node.role.aliases ?? [])].some((name) =>
+      fold(name).includes(query),
+    ) || node.children.some(matches);
   const walk = (list: readonly FunctionNode[], depth: number) => {
     for (const node of list) {
       if (query && !matches(node)) continue;

@@ -2,7 +2,7 @@ import {
   okSchema,
   publicShareCreatedSchema,
   publicSharesSchema,
-  processVersionsSchema,
+  processHistorySchema,
 } from "@scalengi/contracts";
 import { useCallback, useState } from "react";
 import type { ApiClient } from "../../shared/api.js";
@@ -24,12 +24,14 @@ export function PublicSharing({ api, id }: { api: ApiClient; id: string }) {
           { signal },
         ),
         api.request(
-          `/api/v1/processes/${id}/versions?page=1&limit=1`,
-          processVersionsSchema,
+          `/api/v1/processes/${id}/history?page=1&limit=1`,
+          processHistorySchema,
           { signal },
         ),
       ]);
-      return { ...shares, published: versions.publishedVersionId !== null };
+      // The newest version that was in force is the current one unless superseded.
+      const published = versions.versions[0]?.supersededAt === null;
+      return { ...shares, published };
     },
     [api, id],
   );

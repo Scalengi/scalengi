@@ -8,6 +8,7 @@ import type { IdentitySession } from "@scalengi/contracts";
 import { createApp } from "../rust-app.js";
 import { createDatabase } from "../support/database.js";
 import { FixtureIdentityError } from "../support/identity.js";
+import { circuitBody } from "../support/validation.js";
 const url = process.env["TEST_DATABASE_URL"];
 const adminUrl = process.env["TEST_ADMIN_DATABASE_URL"];
 if (!url || !adminUrl)
@@ -107,16 +108,20 @@ async function saveCircuit(
   const current = (
     await request(owner, `/catalogs/${target}/validation`)
   ).json();
-  return request(actor, `/catalogs/${target}/validation`, "PUT", {
-    revision: current.revision,
-    enabled: true,
-    steps: [],
-    authorCanValidate: false,
-    multiStepValidator: false,
-    reminderDays: null,
-    categories: [],
-    ...input,
-  });
+  return request(
+    actor,
+    `/catalogs/${target}/validation`,
+    "PUT",
+    circuitBody({
+      revision: current.revision,
+      enabled: true,
+      steps: [],
+      authorCanValidate: false,
+      multiStepValidator: false,
+      categories: [],
+      ...input,
+    }),
+  );
 }
 async function entry(user: IdentitySession, name: string, cat = catalog) {
   const response = await request(user, `/catalogs/${cat}/processes`, "POST", {
@@ -129,10 +134,9 @@ async function entry(user: IdentitySession, name: string, cat = catalog) {
 async function context(user: IdentitySession, id: string) {
   return (await request(user, `/processes/${id}/context`)).json();
 }
-/** Capturing again needs a change; the record is touched as a person would. */
+/** Submitting or publishing again needs a change; the record is touched as a person would. */
 async function changeIfCaptured(id: string) {
-  const versions = (await request(owner, `/processes/${id}/versions`)).json();
-  if (!versions.versions?.length || versions.versions[0].outdated) return;
+  if ((await request(owner, `/processes/${id}/draft`)).json().changed) return;
   const record = (await context(owner, id)).process;
   const response = await request(
     owner,
@@ -140,7 +144,9 @@ async function changeIfCaptured(id: string) {
     "PUT",
     {
       name: record.name,
-      description: `${record.description} `.slice(0, 2000),
+      description: record.description.endsWith(".")
+        ? record.description.slice(0, -1)
+        : `${record.description}.`.slice(0, 2000),
       categoryId: record.categoryId,
       status: record.status,
       version: record.version,
@@ -148,44 +154,42 @@ async function changeIfCaptured(id: string) {
   );
   expect(response.statusCode, response.body).toBe(200);
 }
-async function capture(id: string, actor: IdentitySession) {
-  await changeIfCaptured(id);
-  const ctx = await context(actor, id);
-  const snapshot = (await request(actor, `/processes/${id}/document`)).json();
-  const heads = (await request(actor, `/processes/${id}/versions`)).json();
-  const response = await request(actor, `/processes/${id}/versions`, "POST", {
-    requestId: randomUUID(),
-    responsibilityRevision: heads.responsibilityRevision,
-    linkRevision: heads.linkRevision,
-    processVersion: ctx.process.version,
-    documentRevision: snapshot.revision,
-  });
-  expect(response.statusCode, response.body).toBe(200);
-  return response.json().id as string;
-}
-async function transition(
+/** Submit, publish or withdraw the draft. */
+async function act(
   id: string,
-  version: string,
-  action: string,
+  action: "submit" | "publish" | "withdraw",
+  actor: IdentitySession,
+) {
+  if (action !== "withdraw") await changeIfCaptured(id);
+  const draft = (await request(owner, `/processes/${id}/draft`)).json();
+  return request(
+    actor,
+    `/processes/${id}/draft/${action}`,
+    "POST",
+    action === "withdraw"
+      ? { stateVersion: draft.proposal?.stateVersion }
+      : { requestId: randomUUID() },
+  );
+}
+async function proposal(id: string) {
+  return (await request(owner, `/processes/${id}/draft`)).json().proposal
+    .id as string;
+}
+async function decide(
+  id: string,
+  action: "approve" | "reject",
   actor: IdentitySession,
   reason = "",
 ) {
-  const detail = (
-    await request(owner, `/processes/${id}/versions/${version}`)
-  ).json();
-  return request(
-    actor,
-    `/processes/${id}/versions/${version}/transitions`,
-    "POST",
-    {
-      action,
-      stateVersion: detail.version.stateVersion,
-      reason,
-    },
-  );
+  const draft = (await request(owner, `/processes/${id}/draft`)).json();
+  return request(actor, `/processes/${id}/draft/decisions`, "POST", {
+    action,
+    stateVersion: draft.proposal?.stateVersion ?? 1,
+    reason,
+  });
 }
 async function status(id: string, version: string) {
-  return (await request(owner, `/processes/${id}/versions/${version}`)).json()
+  return (await request(owner, `/processes/${id}/history/${version}`)).json()
     .version.status as string;
 }
 async function update(
@@ -297,9 +301,8 @@ it("Créer works on one's own entries, Modifier on all, Gérer publishes", async
     200,
   );
   // Créer does not publish one's own entry.
-  const copy = await capture(own, author);
-  expect((await transition(own, copy, "publish", author)).statusCode).toBe(403);
-  expect((await transition(own, copy, "publish", owner)).statusCode).toBe(200);
+  expect((await act(own, "publish", author)).statusCode).toBe(403);
+  expect((await act(own, "publish", owner)).statusCode).toBe(200);
   // Someone else's entry: Créer reads it, Modifier edits it, only Gérer archives it.
   const theirs = await entry(owner, "Libérer les lots");
   // Someone else's Brouillon entry stays hidden from Créer.
@@ -331,8 +334,9 @@ it("Créer works on one's own entries, Modifier on all, Gérer publishes", async
 it("separation of duties, any role decides, the last approval publishes", async () => {
   const id = await entry(author, "Étalonner");
   // Off by default: no submission.
-  const off = await transition(id, await capture(id, author), "submit", author);
+  const off = await act(id, "submit", author);
   expect(off.statusCode).toBe(409);
+  expect(off.json().error).toBe("VALIDATION_DISABLED");
   expect(
     (
       await saveCircuit(catalog, {
@@ -353,28 +357,24 @@ it("separation of duties, any role decides, the last approval publishes", async 
   const circuit = (await request(author, `/processes/${id}/validation`)).json();
   expect(circuit).toMatchObject({ enabled: true, source: "catalog" });
   expect(circuit.unavailable).toEqual([]);
-  const version = await capture(id, author);
-  expect((await transition(id, version, "submit", author)).statusCode).toBe(
-    200,
-  );
+  expect((await act(id, "submit", author)).statusCode).toBe(200);
+  const version = await proposal(id);
   expect((await context(owner, id)).process.status).toBe("review");
   // A validator with the Lecteur role decides.
-  const first = await transition(id, version, "approve", validator);
+  const first = await decide(id, "approve", validator);
   expect(first.statusCode, first.body).toBe(200);
   // The author does not validate their own version.
-  const self = await transition(id, version, "approve", author);
+  const self = await decide(id, "approve", author);
   expect(self.statusCode).toBe(403);
   expect(self.json().error).toBe("REVIEW_AUTHOR_CANNOT_VALIDATE");
-  expect((await transition(id, version, "approve", second)).statusCode).toBe(
-    200,
-  );
+  expect((await decide(id, "approve", second)).statusCode).toBe(200);
   expect(await status(id, version)).toBe("published");
   const events = (
-    await request(owner, `/processes/${id}/versions/${version}`)
+    await request(owner, `/processes/${id}/history/${version}`)
   ).json().events as { action: string; reason: string }[];
   expect(events.at(-1)).toMatchObject({
     action: "publish",
-    reason: "Publication automatique après le dernier accord",
+    reason: "Published automatically after the last approval",
   });
   expect((await context(owner, id)).process.status).toBe("active");
   // With a circuit the status is derived; only Gérer archives.
@@ -394,27 +394,20 @@ it("separation of duties, any role decides, the last approval publishes", async 
       })
     ).statusCode,
   ).toBe(200);
-  const next = await capture(id, author);
-  expect((await transition(id, next, "submit", author)).statusCode).toBe(200);
-  expect((await transition(id, next, "approve", second)).statusCode).toBe(200);
-  const twice = await transition(id, next, "approve", second);
+  expect((await act(id, "submit", author)).statusCode).toBe(200);
+  expect((await decide(id, "approve", second)).statusCode).toBe(200);
+  const twice = await decide(id, "approve", second);
   expect(twice.statusCode).toBe(403);
   expect(twice.json().error).toBe("REVIEW_STAGE_ALREADY_DECIDED");
-  // One version in review at a time; a new submission replaces it.
-  const latest = await capture(id, author);
-  expect((await transition(id, latest, "submit", author)).statusCode).toBe(200);
-  expect(await status(id, next)).toBe("draft");
-  const replaced = (
-    await request(owner, `/processes/${id}/versions/${next}`)
-  ).json().events as { action: string; reason: string }[];
-  expect(replaced.at(-1)?.action).toBe("supersede");
-  // Gérer still republishes an earlier version.
-  expect(
-    (await transition(id, version, "archive", owner, "Retrait")).statusCode,
-  ).toBe(200);
-  expect((await transition(id, version, "publish", owner)).statusCode).toBe(
-    200,
-  );
+  // One proposal at a time: its author withdraws it before submitting again.
+  const again = await act(id, "submit", author);
+  expect(again.statusCode).toBe(409);
+  expect(again.json().error).toBe("DRAFT_IN_APPROVAL");
+  expect((await act(id, "withdraw", author)).statusCode).toBe(200);
+  expect((await act(id, "submit", author)).statusCode).toBe(200);
+  expect((await act(id, "withdraw", owner)).statusCode).toBe(200);
+  // The version in force stays the one the last approval published.
+  expect(await status(id, version)).toBe("published");
   expect(await saveCircuit(catalog, { enabled: false })).toMatchObject({
     statusCode: 200,
   });
@@ -439,8 +432,7 @@ it("a step nobody can decide blocks the submission, a backup unblocks it", async
   expect(
     (await request(owner, `/processes/${id}/validation`)).json().unavailable,
   ).toEqual([{ stage: 0, ...subject(absent) }]);
-  const version = await capture(id, owner);
-  const blocked = await transition(id, version, "submit", owner);
+  const blocked = await act(id, "submit", owner);
   expect(blocked.statusCode).toBe(409);
   expect(blocked.json().error).toBe("VALIDATOR_UNAVAILABLE");
   expect(
@@ -456,18 +448,17 @@ it("a step nobody can decide blocks the submission, a backup unblocks it", async
       })
     ).statusCode,
   ).toBe(200);
-  expect((await transition(id, version, "submit", owner)).statusCode).toBe(200);
-  expect((await transition(id, version, "approve", second)).statusCode).toBe(
-    200,
-  );
+  expect((await act(id, "submit", owner)).statusCode).toBe(200);
+  const version = await proposal(id);
+  expect((await decide(id, "approve", second)).statusCode).toBe(200);
   expect(await status(id, version)).toBe("published");
   await request(owner, `/members/${absent.user.id}/active`, "PUT", {
     active: true,
   });
   // With the designated validator back, the backup no longer decides.
-  const next = await capture(id, owner);
-  expect((await transition(id, next, "submit", owner)).statusCode).toBe(200);
-  expect((await transition(id, next, "approve", second)).statusCode).toBe(403);
+  expect((await act(id, "submit", owner)).statusCode).toBe(200);
+  expect((await decide(id, "approve", second)).statusCode).toBe(403);
+  expect((await act(id, "withdraw", owner)).statusCode).toBe(200);
   expect(await saveCircuit(catalog, { enabled: false })).toMatchObject({
     statusCode: 200,
   });
@@ -661,4 +652,123 @@ it("lists the same readable diagrams as the per-diagram check", async () => {
     [organization],
   );
   expect(compared.rows[0].n).toBeGreaterThan(0);
+});
+
+it("named workflows: a default for the catalogue, and each category follows it, picks another or has none", async () => {
+  const target = (
+    await request(owner, "/catalogs", "POST", { name: "Circuits nommés" })
+  ).json().id as string;
+  const category = async (name: string) =>
+    (
+      await request(owner, `/catalogs/${target}/categories`, "POST", {
+        name,
+        description: "",
+      })
+    ).json().id as string;
+  const [usine, achats, libre] = [
+    await category("Usine"),
+    await category("Achats"),
+    await category("Libre"),
+  ];
+  const diagram = async (name: string, categoryId: string | null) => {
+    const response = await request(
+      owner,
+      `/catalogs/${target}/processes`,
+      "POST",
+      { name, categoryId },
+    );
+    expect(response.statusCode, response.body).toBe(200);
+    return response.json().id as string;
+  };
+  const inUsine = await diagram("Assembler", usine);
+  const inAchats = await diagram("Commander", achats);
+  const inLibre = await diagram("Ranger", libre);
+  const outside = await diagram("Accueillir", null);
+  const circuitOf = async (id: string) =>
+    (await request(owner, `/processes/${id}/validation`)).json() as {
+      enabled: boolean;
+      source: string;
+      name: string | null;
+    };
+  const workflow = (name: string) => ({
+    id: randomUUID(),
+    name,
+    steps: [{ name, validators: [subject(second)], backups: [] }],
+    authorCanValidate: false,
+    multiStepValidator: false,
+  });
+  const qualite = workflow("Qualité");
+  const direction = workflow("Direction");
+  const save = async (revision: number, body: Record<string, unknown>) =>
+    request(owner, `/catalogs/${target}/validation`, "PUT", {
+      revision,
+      defaultWorkflowId: null,
+      workflows: [qualite, direction],
+      categories: [],
+      ...body,
+    });
+  // Without a default, only the category that chose a workflow has one.
+  const first = await save(0, {
+    categories: [{ categoryId: usine, workflowId: direction.id }],
+  });
+  expect(first.statusCode, first.body).toBe(200);
+  expect(first.json()).toMatchObject({
+    defaultWorkflowId: null,
+    workflows: [{ name: "Qualité" }, { name: "Direction" }],
+  });
+  expect(await circuitOf(inUsine)).toMatchObject({
+    enabled: true,
+    source: "category",
+    name: "Direction",
+  });
+  expect(await circuitOf(outside)).toMatchObject({ enabled: false });
+  // With a default, a category may still have none.
+  const second_ = await save(1, {
+    defaultWorkflowId: qualite.id,
+    categories: [
+      { categoryId: usine, workflowId: direction.id },
+      { categoryId: achats, workflowId: null },
+    ],
+  });
+  expect(second_.statusCode, second_.body).toBe(200);
+  expect(await circuitOf(inLibre)).toMatchObject({
+    enabled: true,
+    source: "catalog",
+    name: "Qualité",
+  });
+  expect(await circuitOf(outside)).toMatchObject({ name: "Qualité" });
+  expect(await circuitOf(inAchats)).toMatchObject({ enabled: false });
+  expect(await circuitOf(inUsine)).toMatchObject({ name: "Direction" });
+  // A default or a category choice outside the list, or an id of another catalogue,
+  // is refused.
+  expect((await save(2, { defaultWorkflowId: randomUUID() })).statusCode).toBe(
+    400,
+  );
+  expect(
+    (
+      await save(2, {
+        categories: [{ categoryId: usine, workflowId: randomUUID() }],
+      })
+    ).statusCode,
+  ).toBe(400);
+  const foreign = (
+    await request(owner, `/catalogs/${catalog}/validation`)
+  ).json() as { revision: number; workflows: { id: string }[] };
+  const taken = await request(owner, `/catalogs/${catalog}/validation`, "PUT", {
+    revision: foreign.revision,
+    defaultWorkflowId: null,
+    workflows: [{ ...qualite }],
+    categories: [],
+  });
+  expect(taken.statusCode).toBe(409);
+  expect(taken.json().error).toBe("VALIDATION_WORKFLOW_CONFLICT");
+  // A workflow taken out of the list goes; categories that used it must be changed too.
+  const removed = await save(2, {
+    workflows: [qualite],
+    defaultWorkflowId: qualite.id,
+    categories: [],
+  });
+  expect(removed.statusCode, removed.body).toBe(200);
+  expect(removed.json().workflows).toHaveLength(1);
+  expect(await circuitOf(inUsine)).toMatchObject({ name: "Qualité" });
 });

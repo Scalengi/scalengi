@@ -788,39 +788,75 @@
   },
   {
     "method": "get",
-    "path": "/api/v1/processes/{id}/versions",
-    "operation": "ProcessVersions",
-    "response": "processVersions",
+    "path": "/api/v1/processes/{id}/draft",
+    "operation": "ProcessDraft",
+    "response": "processDraft",
     "public": false,
     "kind": "workspace",
     "input": null
   },
   {
     "method": "post",
-    "path": "/api/v1/processes/{id}/versions",
-    "operation": "CaptureProcessVersion",
-    "response": "id",
-    "input": "processVersionCaptureInput",
+    "path": "/api/v1/processes/{id}/draft/submit",
+    "operation": "SubmitProcessDraft",
+    "response": "ok",
     "public": false,
-    "kind": "workspace"
+    "kind": "workspace",
+    "input": "processDraftInput"
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/processes/{id}/draft/publish",
+    "operation": "PublishProcessDraft",
+    "response": "ok",
+    "public": false,
+    "kind": "workspace",
+    "input": "processDraftInput"
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/processes/{id}/draft/withdraw",
+    "operation": "WithdrawProcessDraft",
+    "response": "ok",
+    "public": false,
+    "kind": "workspace",
+    "input": "processDraftInput"
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/processes/{id}/draft/decisions",
+    "operation": "DecideProcessDraft",
+    "response": "ok",
+    "public": false,
+    "kind": "workspace",
+    "input": "processDraftDecisionInput"
   },
   {
     "method": "get",
-    "path": "/api/v1/processes/{id}/versions/{child}",
+    "path": "/api/v1/processes/{id}/history",
+    "operation": "ProcessHistory",
+    "response": "processHistory",
+    "public": false,
+    "kind": "workspace",
+    "input": null
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/processes/{id}/changes",
+    "operation": "ProcessChanges",
+    "response": "processChanges",
+    "public": false,
+    "kind": "workspace",
+    "input": null
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/processes/{id}/history/{child}",
     "operation": "ProcessVersion",
     "response": "processVersion",
     "public": false,
     "kind": "workspace",
     "input": null
-  },
-  {
-    "method": "post",
-    "path": "/api/v1/processes/{id}/versions/{child}/transitions",
-    "operation": "TransitionProcessVersion",
-    "response": "ok",
-    "input": "processVersionTransitionInput",
-    "public": false,
-    "kind": "workspace"
   },
   {
     "method": "get",
@@ -859,7 +895,7 @@
     "kind": "workspace"
   },
   {
-    "path": "/api/v1/processes/{id}/versions/{child}/restore-preview",
+    "path": "/api/v1/processes/{id}/history/{child}/restore-preview",
     "method": "get",
     "operation": "RestoreProcessVersionPreview",
     "response": "processVersionRestorePreview",
@@ -868,11 +904,20 @@
     "kind": "workspace"
   },
   {
-    "path": "/api/v1/processes/{id}/versions/{child}/restore",
+    "path": "/api/v1/processes/{id}/history/{child}/restore",
     "method": "post",
     "operation": "RestoreProcessVersion",
     "response": "processVersionRestoreResult",
     "input": "processVersionRestoreInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/processes/{id}/history/{child}",
+    "method": "delete",
+    "operation": "RemoveProcessVersion",
+    "response": "ok",
+    "input": null,
     "public": false,
     "kind": "workspace"
   },
@@ -922,7 +967,7 @@
     "kind": "workspace"
   },
   {
-    "path": "/api/v1/processes/{id}/versions/{child}/elements/{element}/links",
+    "path": "/api/v1/processes/{id}/history/{child}/elements/{element}/links",
     "method": "get",
     "operation": "VersionElementLinks",
     "response": "processLinks",
@@ -944,15 +989,6 @@
     "method": "get",
     "operation": "ValidationConfig",
     "response": "validationConfig",
-    "input": null,
-    "public": false,
-    "kind": "workspace"
-  },
-  {
-    "path": "/api/v1/processes/{id}/versions/{child}/review",
-    "method": "get",
-    "operation": "ReviewProgress",
-    "response": "reviewProgress",
     "input": null,
     "public": false,
     "kind": "workspace"

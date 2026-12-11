@@ -45,4 +45,7 @@ pub struct Origin {
     pub user_agent: String,
     pub method: String,
     pub route: String,
+    /// The page shows the published version (reading mode, ADR 0043): writers then read
+    /// the frozen copy too. It only ever narrows what a request reads.
+    pub published_reading: bool,
 }

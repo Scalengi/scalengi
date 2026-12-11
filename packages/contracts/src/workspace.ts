@@ -423,6 +423,8 @@ export type AccessRole = z.infer<typeof accessRoleSchema>;
 export const businessRoleInputSchema = z.strictObject({
   name: nameSchema,
   parentId: idSchema.nullable().default(null),
+  /** Other names of the function (acronym, short or former name), up to five. */
+  aliases: z.array(z.string().trim().min(1).max(60)).max(5).optional(),
 });
 export const businessRoleSchema = businessRoleInputSchema.extend({
   id: idSchema,
@@ -648,7 +650,13 @@ export const permissionDirectorySchema = z.strictObject({
       ceiling: z.array(z.string().max(60)).max(10).optional(),
     }),
   ),
-  roles: z.array(z.strictObject({ id: idSchema, name: nameSchema })),
+  roles: z.array(
+    z.strictObject({
+      id: idSchema,
+      name: nameSchema,
+      aliases: z.array(z.string().max(60)).max(5).default([]),
+    }),
+  ),
 });
 
 export const processSearchInputSchema = z.strictObject({

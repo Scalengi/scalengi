@@ -1,724 +1,298 @@
-import { validateDocument } from "@scalengi/modeling/core";
-import type {
-  ProcessVersion,
-  ProcessVersionAction,
-  ProcessVersionSummary,
-} from "@scalengi/contracts";
-import {
-  idResponseSchema,
-  okSchema,
-  processVersionSchema,
-  processVersionsSchema,
-  reviewProgressSchema,
-  validationConfigSchema,
-} from "@scalengi/contracts";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { ProcessDraft, ProcessHistory } from "@scalengi/contracts";
+import { okSchema, processHistorySchema } from "@scalengi/contracts";
+import { useCallback, useEffect, useState } from "react";
 import { ApiError, type ApiClient } from "../../shared/api.js";
-import { ResponsibilityEditor } from "../../shared/responsibilities/public.js";
-import { useCan } from "../../shared/access.js";
+import {
+  DataTable,
+  type ColumnDef,
+} from "../../shared/data-table/DataTable.js";
 import { useI18n } from "../../shared/i18n/public.js";
-import { Button, ErrorNotice, Field, Loading } from "../../shared/ui.js";
-import { useMutation, useResource } from "../../shared/use-resource.js";
-import { ElementLinks } from "./ElementLinks.js";
-import { raciCells, raciIndex, raciTypes } from "./raci.js";
-import { ReadOnlyDiagram } from "./ReadOnlyDiagram.js";
-import { registry } from "./registry.js";
+import { Button, Empty, ErrorNotice, Modal } from "../../shared/ui.js";
+import { useMutation } from "../../shared/use-resource.js";
+import type { CompareTarget } from "./Comparison.js";
 import { RestoreVersion } from "./RestoreVersion.js";
-import { ValidationCircuit } from "./ValidationCircuit.js";
 
+type Version = ProcessHistory["versions"][number];
+
+/**
+ * The versions in force (ADR 0043) in a compact table: number and dates. Opening a
+ * row compares it; restoring is offered from that comparison.
+ */
 export function ProcessVersions({
   api,
   id,
+  draft,
   revision,
-  metadataVersion,
+  circuit,
   pending,
-  readOnly = false,
-  sessionId = null,
-  onRestored,
+  onChanged,
+  onCompare,
 }: {
   api: ApiClient;
   id: string;
+  draft: ProcessDraft;
   revision: number;
-  metadataVersion: number;
+  /** An approval workflow applies: versions are published through it. */
+  circuit: boolean;
+  /** Edits still being saved: publishing waits for them. */
   pending: boolean;
-  readOnly?: boolean;
-  sessionId?: string | null;
-  onRestored: (revision: number) => void;
+  /** After publishing: the draft is read again. */
+  onChanged: () => void;
+  onCompare: (target: CompareTarget) => void;
 }) {
-  const can = useCan();
   const { t, formatDate } = useI18n();
-  const [page, setPage] = useState(1);
-  const [selected, setSelected] = useState<string | null>(null);
-  const [decided, setDecided] = useState(false);
-  const captureId = useRef<string | null>(null);
-  const load = useCallback(
-    (signal: AbortSignal) => {
-      // These heads make an external edit refresh the copy's "changed since capture" warning.
-      void revision;
-      void metadataVersion;
-      return api.request(
-        `/api/v1/processes/${id}/versions?page=${page}&limit=10`,
-        processVersionsSchema,
-        { signal },
-      );
+  const [rows, setRows] = useState<Version[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<unknown>(null);
+  const [reload, setReload] = useState(0);
+  const validatorOnly = !draft.editable && !draft.manageable;
+  const page = useCallback(
+    async (number: number, signal?: AbortSignal) => {
+      setLoading(true);
+      try {
+        const data = await api.request(
+          `/api/v1/processes/${id}/history?page=${number}&limit=50`,
+          processHistorySchema,
+          signal ? { signal } : {},
+        );
+        setRows((current) =>
+          number === 1 ? data.versions : [...current, ...data.versions],
+        );
+        setTotal(data.total);
+        setError(null);
+      } catch (cause) {
+        if (!signal?.aborted) setError(cause);
+      } finally {
+        setLoading(false);
+      }
     },
-    [api, id, page, revision, metadataVersion],
-  );
-  const { state, reload } = useResource(load);
-  // The catalogue's circuit decides which actions exist.
-  const loadCircuit = useCallback(
-    (signal: AbortSignal) =>
-      api.request(
-        `/api/v1/processes/${id}/validation`,
-        validationConfigSchema,
-        { signal },
-      ),
     [api, id],
   );
-  const circuit = useResource(loadCircuit);
-  const mutation = useMutation(reload);
-  if (state.status === "loading" || circuit.state.status === "loading")
-    return <Loading />;
-  if (circuit.state.status === "error")
-    return <ErrorNotice error={circuit.state.error} retry={circuit.reload} />;
-  const config = circuit.state.data;
-  if (state.status === "error")
-    return <ErrorNotice error={state.error} retry={reload} />;
-  const data = state.data;
-  // A step nobody can decide blocks submission; say which one and who.
-  const names = new Map(
-    [...config.subjects.members, ...config.subjects.roles].map((s) => [
-      s.id,
-      s.name,
-    ]),
-  );
-  const blocked = config.enabled
-    ? [...new Set(config.unavailable.map((u) => u.stage))].map((stage) => ({
-        step: config.steps[stage]?.name ?? String(stage + 1),
-        who: config.unavailable
-          .filter((u) => u.stage === stage)
-          .map((u) => names.get(u.subjectId) ?? "?")
-          .join(", "),
-      }))
-    : [];
-  // The last version already holds the work in progress.
-  const latest = page === 1 ? data.versions[0] : undefined;
-  const unchanged = latest !== undefined && !latest.outdated;
-  // A designated validator reads only what waits for them.
-  const validatorOnly = !data.editable && !data.manageable;
-  // An archived published version leaves readers without a version.
-  const republish =
-    data.manageable && !data.publishedVersionId
-      ? data.versions.find((v) => v.status === "archived")
-      : undefined;
-  if (selected)
-    return (
-      <VersionDetails
-        api={api}
-        processId={id}
-        id={selected}
-        sessionId={sessionId}
-        onRestored={onRestored}
-        editable={data.editable && !readOnly && can("process.versions")}
-        manageable={data.manageable && !readOnly}
-        circuit={config.enabled}
-        blocked={blocked}
-        onBack={() => {
-          setSelected(null);
-          reload();
-        }}
-        onDecided={() => {
-          // A validator reads the version only while it waits for them.
-          setDecided(true);
-          setSelected(null);
-        }}
-      />
-    );
-  // A validator without history rights: the decided version is no longer theirs to read.
-  if (decided && !data.editable && !data.manageable)
-    return (
-      <div className="process-versions">
-        <p className="notice" role="status">
-          {t("modeling.versions.decided")}
-        </p>
-        <ValidationCircuit config={config} />
-      </div>
-    );
-  return (
-    <div className="process-versions">
-      {decided && (
-        <p className="notice" role="status">
-          {t("modeling.versions.decided")}
-        </p>
-      )}
-      <ValidationCircuit config={config} />
-      {validatorOnly ? (
-        <p>{t("modeling.versions.validatorIntro")}</p>
-      ) : (
+  useEffect(() => {
+    if (validatorOnly) return;
+    const controller = new AbortController();
+    void page(1, controller.signal);
+    return () => controller.abort();
+  }, [page, revision, reload, validatorOnly]);
+  // Without a workflow there is one document; publishing only records a version.
+  const publish = useMutation(() => {
+    onChanged();
+    setReload((n) => n + 1);
+  });
+  const date = (at: string | null) =>
+    at ? formatDate(at, { dateStyle: "short" }) : "";
+  const columns: ColumnDef<Version>[] = [
+    {
+      id: "number",
+      header: t("modeling.versions.column.number"),
+      accessorFn: (v) => v.number,
+      cell: ({ row }) => (
         <>
-          <p className="muted">{t("modeling.versions.lifecycle")}</p>
-          {!can("process.versions") && (
-            <p className="muted" role="note">
-              {t("access.denied.versions")}
-            </p>
+          {t("modeling.versions.short", { number: row.original.number })}
+          {row.original.restoredFrom != null && (
+            <small className="versions-restored-from">
+              {" "}
+              {t("modeling.versions.restoredFrom", {
+                number: row.original.restoredFrom,
+              })}
+            </small>
           )}
-          <p>{t("modeling.versions.explanation")}</p>
         </>
-      )}
-      {blocked.length > 0 && !validatorOnly && (
-        <p className="notice" role="note">
-          {blocked.map((b) => t("modeling.versions.blocked", b)).join(" ")}
-        </p>
-      )}
-      {republish && (
-        <p className="notice" role="note">
-          {t("modeling.versions.noPublished", { number: republish.number })}{" "}
-          <Button onClick={() => setSelected(republish.id)}>
-            {t("modeling.versions.openArchived", {
-              number: republish.number,
-            })}
-          </Button>
-        </p>
-      )}
-      <div className="panel-heading">
-        <span>{t("modeling.versions.count", { count: data.total })}</span>
-        {data.editable && !readOnly && (
+      ),
+      size: 110,
+      meta: { filter: false },
+    },
+    {
+      id: "from",
+      header: t("modeling.versions.column.from"),
+      accessorFn: (v) => v.publishedAt,
+      cell: ({ row }) => date(row.original.publishedAt),
+      size: 100,
+      meta: { filter: false },
+    },
+    {
+      id: "to",
+      header: t("modeling.versions.column.to"),
+      accessorFn: (v) => v.supersededAt,
+      cell: ({ row }) =>
+        row.original.supersededAt
+          ? date(row.original.supersededAt)
+          : t("modeling.versions.inForce"),
+      size: 100,
+      meta: { filter: false },
+    },
+  ];
+  if (validatorOnly) return null;
+  return (
+    <section
+      className="process-versions versions-history"
+      aria-label={t("modeling.versions.history")}
+    >
+      {!circuit && draft.canPublish && (draft.changed || !draft.published) && (
+        <div className="versions-actions">
           <Button
             className="primary"
-            disabled={mutation.busy || pending || unchanged}
+            disabled={publish.busy || pending}
             onClick={() =>
-              void mutation.run(async () => {
-                captureId.current ??= crypto.randomUUID();
-                const created = await api.request(
-                  `/api/v1/processes/${id}/versions`,
-                  idResponseSchema,
-                  {
-                    method: "POST",
-                    body: {
-                      requestId: captureId.current,
-                      processVersion: data.processVersion,
-                      documentRevision: data.documentRevision,
-                      responsibilityRevision: data.responsibilityRevision,
-                      linkRevision: data.linkRevision,
-                    },
-                  },
-                );
-                captureId.current = null;
-                setSelected(created.id);
-              })
+              void publish.run(() =>
+                api.request(`/api/v1/processes/${id}/draft/publish`, okSchema, {
+                  method: "POST",
+                  body: { requestId: crypto.randomUUID() },
+                }),
+              )
             }
           >
-            {mutation.busy
-              ? t("modeling.versions.capturing")
-              : t("modeling.versions.capture")}
+            {t("modeling.versions.actions.publish")}
           </Button>
-        )}
-      </div>
-      {pending && <p role="status">{t("modeling.versions.waitPending")}</p>}
-      {unchanged && data.editable && !readOnly && !pending && (
-        <p className="muted" role="note">
-          {t("modeling.versions.unchanged", { number: latest.number })}
-        </p>
+          {publish.error != null && <ErrorNotice error={publish.error} />}
+        </div>
       )}
-      {mutation.error != null && <ErrorNotice error={mutation.error} />}
-      {!data.total && (
-        <p className="notice">
-          {t(
-            validatorOnly
-              ? "modeling.versions.emptyValidator"
-              : "modeling.versions.empty",
-          )}
-        </p>
+      {error != null ? (
+        <ErrorNotice error={error} retry={() => setReload((n) => n + 1)} />
+      ) : (
+        <DataTable
+          caption={t("modeling.versions.history")}
+          data={rows}
+          columns={columns}
+          getRowId={(v) => v.id}
+          onOpen={(v) =>
+            onCompare({ kind: "version", id: v.id, number: v.number })
+          }
+          loading={loading}
+          hasMore={rows.length < total}
+          onLoadMore={() => void page(Math.floor(rows.length / 50) + 1)}
+          density="compact"
+          empty={<Empty title={t("modeling.versions.empty")} />}
+        />
       )}
-      <ol className="version-list">
-        {data.versions.map((version) => (
-          <li key={version.id}>
-            <div>
-              <strong>
-                {t("modeling.versions.number", { number: version.number })}
-              </strong>{" "}
-              <span className="badge">
-                {t(`modeling.versions.status.${version.status}`)}
-              </span>
-              <p>{version.name}</p>
-              <small>
-                {formatDate(version.createdAt, {
-                  dateStyle: "short",
-                  timeStyle: "medium",
-                })}
-                {version.outdated && ` · ${t("modeling.versions.outdated")}`}
-              </small>
-            </div>
-            <Button
-              aria-label={t("modeling.versions.open", {
-                number: version.number,
-              })}
-              onClick={() => setSelected(version.id)}
-            >
-              {t("modeling.versions.consult")}
-            </Button>
-          </li>
-        ))}
-      </ol>
-      {data.total > data.limit && (
-        <nav className="form-actions" aria-label={t("modeling.versions.pages")}>
-          <Button disabled={page <= 1} onClick={() => setPage(page - 1)}>
-            {t("modeling.versions.previous")}
-          </Button>
-          <span>
-            {t("modeling.versions.page", {
-              page,
-              total: Math.ceil(data.total / data.limit),
-            })}
-          </span>
-          <Button
-            disabled={page * data.limit >= data.total}
-            onClick={() => setPage(page + 1)}
-          >
-            {t("modeling.versions.next")}
-          </Button>
-        </nav>
-      )}
-    </div>
+    </section>
   );
 }
+
 /**
- * With a circuit, writers submit and the last approval publishes;
- * without one, a manager publishes. A review is about a frozen copy, so it stays
- * decidable when the work changed since. Gérer may republish an archived version.
+ * Restoring the version being compared, with a reason (owner review 2026-12-11).
+ * Under a workflow the restored draft is submitted for approval at once.
  */
-function allowed(
-  version: ProcessVersionSummary,
-  editable: boolean,
-  manageable: boolean,
-  canDecide: boolean,
-  circuit: boolean,
-): ProcessVersionAction[] {
-  const result: ProcessVersionAction[] = [];
-  if (circuit && editable && version.status === "draft" && !version.outdated)
-    result.push("submit");
-  if (canDecide && version.status === "review")
-    result.push("approve", "reject");
-  if (
-    manageable &&
-    (version.status === "approved" ||
-      version.status === "archived" ||
-      (!circuit && version.status === "draft"))
-  )
-    result.push("publish");
-  // Gérer takes a version out of review without deciding it.
-  if (manageable && version.status === "review") result.push("withdraw");
-  if (manageable && version.status !== "archived") result.push("archive");
-  return result;
-}
-function VersionDetails({
+export function RestoreFromComparison({
   api,
   processId,
-  id,
-  editable,
-  manageable,
-  circuit,
-  blocked,
-  onBack,
-  onDecided,
+  versionId,
+  number,
   sessionId,
+  circuit,
+  publishes,
+  inApproval,
+  restorable = true,
+  removable,
   onRestored,
+  onRemoved,
 }: {
   api: ApiClient;
   processId: string;
-  id: string;
-  editable: boolean;
-  manageable: boolean;
-  circuit: boolean;
-  blocked: { step: string; who: string }[];
-  onBack: () => void;
-  onDecided: () => void;
+  versionId: string;
+  number: number;
   sessionId: string | null;
+  circuit: boolean;
+  /** Without a workflow, a manager's restore is published at once. */
+  publishes: boolean;
+  /** A proposal already waits: the restored draft restarts its round by itself. */
+  inApproval: boolean;
+  /** Restoring needs to write: an archived diagram only offers the deletion. */
+  restorable?: boolean;
+  /** An administrator may delete a version no longer in force. */
+  removable: boolean;
   onRestored: (revision: number) => void;
+  onRemoved: () => void;
 }) {
-  const { t, formatDate } = useI18n();
-  const [reason, setReason] = useState("");
-  const [restoring, setRestoring] = useState(false);
-  const [preview, setPreview] = useState(false);
-  const load = useCallback(
-    async (signal: AbortSignal) => {
-      const [version, review] = await Promise.all([
-        api.request(
-          `/api/v1/processes/${processId}/versions/${id}`,
-          processVersionSchema,
-          { signal },
-        ),
-        api.request(
-          `/api/v1/processes/${processId}/versions/${id}/review`,
-          reviewProgressSchema,
-          { signal },
-        ),
-      ]);
-      return { ...version, review };
-    },
-    [api, processId, id],
-  );
-  const { state, reload } = useResource(load, true);
-  useEffect(() => {
-    const timer = setInterval(reload, 5000);
-    return () => clearInterval(timer);
-  }, [reload]);
-  const decision = useRef(false);
-  const mutation = useMutation(() => {
-    setReason("");
-    if (decision.current && !editable && !manageable) onDecided();
-    else reload();
-  });
-  if (state.status === "loading") return <Loading />;
-  if (state.status === "error")
-    return <ErrorNotice error={state.error} retry={reload} />;
-  const { version, metadata, snapshot, events, responsibilities, review } =
-    state.data;
-  const nameOf = (id: string) => review.names[id] ?? null;
-  // Who the current step waits for.
-  const waitingFor =
-    version.status === "review" && review.steps[review.stage]
-      ? review.steps[review.stage]!.validators.map(
-          (v) => nameOf(v.subjectId) ?? "?",
-        )
-      : [];
-  // An approval agrees to one step; only the last one validates the version.
-  const lastStep =
-    review.steps.length === 0 || review.stage + 1 >= review.steps.length;
-  // A rejected copy sent again unchanged.
-  const rejected =
-    version.status === "draft" && events.some((e) => e.action === "reject");
-  const unavailable =
-    mutation.error instanceof ApiError &&
-    mutation.error.code === "VALIDATOR_UNAVAILABLE";
-  const available = allowed(
-    version,
-    editable,
-    manageable,
-    state.data.review.canDecide,
-    circuit,
-  );
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const [confirming, setConfirming] = useState(false);
+  const removal = useMutation(onRemoved);
+  const label = circuit
+    ? t("modeling.versions.restoreSubmit")
+    : t("modeling.versions.restoreDirect");
   return (
-    <div className="process-versions">
-      <Button onClick={onBack}>{t("modeling.versions.back")}</Button>
-      <div className="panel-heading">
-        <h3>
-          {t("modeling.versions.number", { number: version.number })} ·{" "}
-          {metadata.name}
-        </h3>
-        <span className="badge">
-          {t(`modeling.versions.status.${version.status}`)}
-        </span>
-      </div>
-      <p className="muted">
-        {t("modeling.versions.savedOn", {
-          date: formatDate(version.createdAt, {
-            dateStyle: "short",
-            timeStyle: "medium",
-          }),
-        })}
-      </p>
-      {version.outdated && (
-        <p className="notice">{t("modeling.versions.outdatedDetail")}</p>
-      )}
-      {metadata.description && <p>{metadata.description}</p>}
-      {waitingFor.length > 0 && (
-        <p className="muted" role="status">
-          {t("modeling.versions.waitingFor", {
-            step: review.steps[review.stage]!.name,
-            names: waitingFor.join(", "),
-          })}
-        </p>
-      )}
-      {!!state.data.review.steps.length && (
-        <ol
-          className="version-events"
-          aria-label={t("modeling.versions.steps")}
-        >
-          {state.data.review.steps.map((step, index) => (
-            <li
-              key={index}
-              aria-current={
-                version.status === "review" && state.data.review.stage === index
-                  ? "step"
-                  : undefined
-              }
-            >
-              {step.name} ·{" "}
-              {state.data.review.decisions.find((d) => d.stage === index)
-                ?.action === "reject"
-                ? t("modeling.versions.step.rejected")
-                : index < state.data.review.stage
-                  ? t("modeling.versions.step.approved")
-                  : index === state.data.review.stage &&
-                      version.status === "review"
-                    ? t("modeling.versions.step.waiting")
-                    : t("modeling.versions.step.upcoming")}
-            </li>
-          ))}
-        </ol>
-      )}
-      <Button aria-expanded={preview} onClick={() => setPreview(!preview)}>
-        {preview
-          ? t("modeling.versions.hideDiagram")
-          : t("modeling.versions.showDiagram")}
-      </Button>
-      {preview && (
-        <VersionPreview
-          api={api}
-          versionId={id}
-          snapshot={snapshot}
-          responsibilities={responsibilities}
-        />
-      )}
-      {editable && (
-        <Button
-          disabled={mutation.busy}
-          aria-expanded={restoring}
-          onClick={() => setRestoring(!restoring)}
-        >
-          {t("modeling.versions.restore")}
+    <div className="versions-actions">
+      {restorable && (
+        <Button className="primary" onClick={() => setOpen(true)}>
+          {label}
         </Button>
       )}
-      {restoring && editable && (
-        <RestoreVersion
-          api={api}
-          processId={processId}
-          versionId={id}
-          sessionId={sessionId}
-          onRestored={onRestored}
-          onCancel={() => setRestoring(false)}
-        />
+      {removable && !confirming && (
+        <Button className="danger" onClick={() => setConfirming(true)}>
+          {t("modeling.versions.remove")}
+        </Button>
       )}
-      {!restoring && rejected && available.includes("submit") && (
-        <p className="notice" role="note">
-          {t("modeling.versions.rejectedUnchanged")}
+      {confirming && (
+        <p className="notice versions-remove-confirm" role="alert">
+          {t("modeling.versions.removeConfirm", { number })}{" "}
+          <Button
+            className="danger"
+            disabled={removal.busy}
+            onClick={() =>
+              void removal.run(() =>
+                api.request(
+                  `/api/v1/processes/${processId}/history/${versionId}`,
+                  okSchema,
+                  { method: "DELETE" },
+                ),
+              )
+            }
+          >
+            {t("modeling.versions.remove")}
+          </Button>{" "}
+          <Button onClick={() => setConfirming(false)}>
+            {t("common.cancel")}
+          </Button>
         </p>
       )}
-      {!restoring &&
-        available.includes("submit") &&
-        blocked.map((b) => (
-          <p className="notice" role="note" key={b.step}>
-            {t("modeling.versions.blocked", b)}
-          </p>
-        ))}
-      {!restoring && !!available.length && (
-        <>
-          {available.some((a) => a === "reject" || a === "archive") && (
-            <Field
-              label={t("modeling.versions.reason")}
-              hint={t("modeling.versions.reasonHint")}
-            >
-              <textarea
-                value={reason}
-                maxLength={2000}
-                onChange={(e) => setReason(e.target.value)}
-              />
-            </Field>
-          )}
-          <div className="form-actions">
-            {available.map((action) => (
-              <Button
-                key={action}
-                className={
-                  ["approve", "publish"].includes(action)
-                    ? "primary"
-                    : undefined
-                }
-                disabled={
-                  mutation.busy ||
-                  (action === "submit" && blocked.length > 0) ||
-                  (["reject", "archive"].includes(action) && !reason.trim())
-                }
-                onClick={() => {
-                  decision.current =
-                    action === "approve" || action === "reject";
-                  void mutation.run(() =>
-                    api.request(
-                      `/api/v1/processes/${processId}/versions/${id}/transitions`,
+      {removal.error != null && <ErrorNotice error={removal.error} />}
+      {open && (
+        <Modal
+          title={t("modeling.versions.restoreTitle", { number })}
+          onClose={() => setOpen(false)}
+        >
+          <RestoreVersion
+            circuit={circuit}
+            publishes={publishes}
+            api={api}
+            processId={processId}
+            versionId={versionId}
+            sessionId={sessionId}
+            onRestored={(next) =>
+              void (async () => {
+                if (circuit && !inApproval)
+                  try {
+                    await api.request(
+                      `/api/v1/processes/${processId}/draft/submit`,
                       okSchema,
                       {
                         method: "POST",
-                        body: {
-                          action,
-                          stateVersion: version.stateVersion,
-                          reason: reason.trim(),
-                        },
+                        body: { requestId: crypto.randomUUID() },
                       },
-                    ),
-                  );
-                }}
-              >
-                {action === "approve" && !lastStep
-                  ? t("modeling.versions.actions.approveStep", {
-                      step: review.steps[review.stage]?.name ?? "",
-                    })
-                  : action === "publish" && version.status === "archived"
-                    ? t("modeling.versions.actions.republish", {
-                        number: version.number,
-                      })
-                    : t(`modeling.versions.actions.${action}`)}
-              </Button>
-            ))}
-          </div>
-        </>
-      )}
-      {mutation.error != null &&
-        (unavailable ? (
-          <p role="alert" className="notice error">
-            {blocked.length
-              ? blocked.map((b) => t("modeling.versions.blocked", b)).join(" ")
-              : t("modeling.versions.blockedUnknown")}
-          </p>
-        ) : (
-          <ErrorNotice error={mutation.error} retry={reload} />
-        ))}
-      <h3>{t("modeling.versions.history")}</h3>
-      <ol className="version-events">
-        {events.map((event) => (
-          <li key={event.sequence}>
-            <strong>
-              {event.action === "approve" && event.toStatus === "review"
-                ? t("modeling.versions.events.stageApproved", {
-                    step:
-                      (event.stage !== null &&
-                        review.steps[event.stage]?.name) ||
-                      String((event.stage ?? 0) + 1),
-                  })
-                : t(`modeling.versions.events.${event.action}`)}
-            </strong>{" "}
-            ·{" "}
-            {formatDate(event.createdAt, {
-              dateStyle: "short",
-              timeStyle: "medium",
-            })}
-            {event.actorName && (
-              <>
-                {" · "}
-                <span>{event.actorName}</span>
-              </>
-            )}
-            {event.reason && (
-              <p>{eventReason(event.action, event.reason, t)}</p>
-            )}
-          </li>
-        ))}
-      </ol>
-    </div>
-  );
-}
-
-function VersionPreview({
-  api,
-  versionId,
-  snapshot,
-  responsibilities,
-}: {
-  api: ApiClient;
-  versionId: string;
-  snapshot: ProcessVersion["snapshot"];
-  responsibilities: ProcessVersion["responsibilities"];
-}) {
-  const { t } = useI18n();
-  const container = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0),
-    [selected, setSelected] = useState<string | null>(null);
-  const document = useMemo(
-    () => validateDocument(snapshot.document, registry),
-    [snapshot.document],
-  );
-  const index = useMemo(
-    () => raciIndex(document, responsibilities),
-    [document, responsibilities],
-  );
-  const element = [...document.nodes, ...document.edges].find(
-    (item) => item.id === selected,
-  );
-  const projected =
-    element && "shapeId" in element ? raciCells(element, index) : null;
-  const inherited = projected
-    ? raciTypes.flatMap((type) =>
-        projected.cells[type].filter((item) => item.inheritedFrom !== null),
-      )
-    : [];
-  useEffect(() => {
-    const target = container.current;
-    if (!target) return;
-    const observer = new ResizeObserver(([entry]) => {
-      if (entry) setWidth(Math.round(entry.contentRect.width));
-    });
-    observer.observe(target);
-    return () => observer.disconnect();
-  }, []);
-  return (
-    <div className="version-snapshot">
-      <div
-        ref={container}
-        className="version-preview"
-        aria-label={t("modeling.versions.readOnlyDiagram")}
-      >
-        {width > 0 && (
-          <ReadOnlyDiagram
-            key={width}
-            minimap={false}
-            document={document}
-            onSelectNode={setSelected}
-            onSelectEdge={setSelected}
+                    );
+                  } catch (cause) {
+                    // Restoring the version in force leaves nothing to submit.
+                    if (!(
+                      cause instanceof ApiError &&
+                      cause.code === "DRAFT_UNCHANGED"
+                    )) {
+                      setError(cause);
+                      onRestored(next);
+                      return;
+                    }
+                  }
+                setOpen(false);
+                onRestored(next);
+              })()
+            }
+            onCancel={() => setOpen(false)}
           />
-        )}
-      </div>
-      {element && (
-        <section
-          className="version-element-details"
-          aria-label={t("modeling.versions.details")}
-        >
-          <div className="panel-heading">
-            <h3>{element.label || t("modeling.unnamedElement")}</h3>
-            <Button
-              aria-label={t("modeling.versions.closeDetails")}
-              onClick={() => setSelected(null)}
-            >
-              {t("modeling.versions.close")}
-            </Button>
-          </div>
-          <h3>{t("modeling.responsibilities.title")}</h3>
-          <ResponsibilityEditor
-            direct={responsibilities.filter(
-              (item) => item.elementId === element.id,
-            )}
-            inherited={inherited}
-            readOnly
-            loadSubjects={async () => []}
-            onAdd={async () => {}}
-            onRemove={async () => {}}
-          />
-          <ElementLinks
-            api={api}
-            documentId={document.id}
-            elementId={element.id}
-            versionId={versionId}
-            revision={snapshot.revision}
-            pending={false}
-            readOnly
-          />
-          {projected?.truncated && (
-            <p className="muted">{t("modeling.versions.inheritedLimit")}</p>
-          )}
-        </section>
+          {error != null && <ErrorNotice error={error} />}
+        </Modal>
       )}
     </div>
   );
-}
-
-/** A reason written by the server ("Superseded by version 4") in the reader's language. */
-function eventReason(
-  action: string,
-  reason: string,
-  t: ReturnType<typeof useI18n>["t"],
-) {
-  const superseded =
-    action === "supersede" && /^Superseded by version (\d+)$/.exec(reason);
-  return superseded
-    ? t("modeling.versions.events.supersededBy", { number: superseded[1]! })
-    : reason;
 }

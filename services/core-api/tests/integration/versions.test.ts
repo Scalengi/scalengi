@@ -4,8 +4,10 @@ import { randomUUID } from "node:crypto";
 import {
   addNode,
   connectNodes,
+  moveNode,
   moveNodeLabel,
   placeLinkLabel,
+  removeNode,
   renameNode,
   applyTransaction,
   createTransaction,
@@ -19,14 +21,14 @@ import { createRegistryFromLibraries } from "@scalengi/modeling/core";
 import { createApp } from "../rust-app.js";
 import { createDatabase } from "../support/database.js";
 import {
+  processChangesSchema,
+  processDraftSchema,
+  processHistorySchema,
   processVersionSchema,
-  processVersionsSchema,
 } from "@scalengi/contracts";
-import type {
-  IdentitySession,
-  ProcessVersionAction,
-} from "@scalengi/contracts";
+import type { IdentitySession } from "@scalengi/contracts";
 import { FixtureIdentityError } from "../support/identity.js";
+import { circuitBody } from "../support/validation.js";
 const registry = createRegistryFromLibraries(bundledLibraries);
 const url = process.env["TEST_DATABASE_URL"],
   adminUrl = process.env["TEST_ADMIN_DATABASE_URL"];
@@ -229,6 +231,7 @@ afterAll(async () => {
     "process_reviews",
     "category_validation",
     "catalog_validation",
+    "validation_workflows",
     "process_version_restores",
     "modeling_process_links",
     "inventory_relations",
@@ -258,12 +261,11 @@ afterAll(async () => {
 });
 
 /**
- * A copy of the same work as the last version is refused. A test
- * that captures again first changes the record, as a person would change the diagram.
+ * Submitting or publishing a draft identical to the version in force is refused. A test
+ * that publishes again first changes the record, as a person would change the diagram.
  */
 async function changeIfCaptured(id: string) {
-  const versions = (await request(owner, `/processes/${id}/versions`)).json();
-  if (!versions.versions?.length || versions.versions[0].outdated) return;
+  if ((await readDraft(id)).changed) return;
   const record = (await request(owner, `/processes/${id}/context`)).json()
     .process;
   const response = await request(
@@ -272,7 +274,10 @@ async function changeIfCaptured(id: string) {
     "PUT",
     {
       name: record.name,
-      description: `${record.description} `.slice(0, 2000),
+      // A real change of the record: the draft differs from the version in force.
+      description: record.description.endsWith(".")
+        ? record.description.slice(0, -1)
+        : `${record.description}.`.slice(0, 2000),
       categoryId: record.categoryId,
       status: record.status,
       version: record.version,
@@ -280,58 +285,70 @@ async function changeIfCaptured(id: string) {
   );
   expect(response.statusCode, response.body).toBe(200);
 }
-async function captureVersion(
+async function readDraft(id: string, actor = owner) {
+  const response = await request(actor, `/processes/${id}/draft`);
+  expect(response.statusCode, response.body).toBe(200);
+  return processDraftSchema.parse(response.json());
+}
+async function readHistory(id: string, actor = owner, query = "") {
+  const response = await request(actor, `/processes/${id}/history${query}`);
+  expect(response.statusCode, response.body).toBe(200);
+  return processHistorySchema.parse(response.json());
+}
+function draftAction(
   id: string,
+  action: "submit" | "publish" | "withdraw",
   actor = owner,
-  requestId = randomUUID(),
+  body: Record<string, unknown> = {},
 ) {
-  await changeIfCaptured(id);
-  const context = (await request(actor, `/processes/${id}/context`)).json();
-  const snapshot = (await request(actor, `/processes/${id}/document`)).json();
-  const versionHeads = (
-    await request(actor, `/processes/${id}/versions`)
-  ).json();
-  const input = {
-    requestId,
-    responsibilityRevision: versionHeads.responsibilityRevision,
-    linkRevision: versionHeads.linkRevision,
-    processVersion: context.process.version,
-    documentRevision: snapshot.revision,
-  };
-  const response = await request(
-    actor,
-    `/processes/${id}/versions`,
-    "POST",
-    input,
-  );
-  expect(response.statusCode, response.body).toBe(200);
-  return { id: response.json().id as string, input };
+  return request(actor, `/processes/${id}/draft/${action}`, "POST", body);
 }
-async function readVersion(id: string, versionId: string, actor = owner) {
-  const response = await request(
-    actor,
-    `/processes/${id}/versions/${versionId}`,
-  );
-  expect(response.statusCode, response.body).toBe(200);
-  return processVersionSchema.parse(response.json());
-}
-async function transitionVersion(
+/** Approve or refuse the proposal at its current state, unless one is given. */
+async function decide(
   id: string,
-  versionId: string,
-  action: ProcessVersionAction,
+  action: "approve" | "reject",
   actor = owner,
   reason = "",
   stateVersion?: number,
 ) {
   const state =
-    stateVersion ??
-    (await readVersion(id, versionId, actor)).version.stateVersion;
-  return request(
+    stateVersion ?? (await readDraft(id)).proposal?.stateVersion ?? 1;
+  return request(actor, `/processes/${id}/draft/decisions`, "POST", {
+    action,
+    stateVersion: state,
+    reason,
+  });
+}
+/**
+ * Freezes the draft as a copy: published without a circuit, submitted with one. Returns
+ * the copy, which is the version in force or the proposal in approval.
+ */
+async function captureVersion(id: string, actor = owner) {
+  await changeIfCaptured(id);
+  const draft = await readDraft(id, actor);
+  const response = await draftAction(
+    id,
+    draft.circuit ? "submit" : "publish",
     actor,
-    `/processes/${id}/versions/${versionId}/transitions`,
-    "POST",
-    { action, stateVersion: state, reason },
+    { requestId: randomUUID() },
   );
+  expect(response.statusCode, response.body).toBe(200);
+  const after = await readDraft(id, actor);
+  const copy = draft.circuit ? after.proposal : after.published;
+  expect(copy).not.toBeNull();
+  return { id: copy!.id };
+}
+async function readVersion(id: string, versionId: string, actor = owner) {
+  const response = await request(
+    actor,
+    `/processes/${id}/history/${versionId}`,
+  );
+  expect(response.statusCode, response.body).toBe(200);
+  const version = processVersionSchema.parse(response.json());
+  // The contract leaves the snapshot open; these tests read its document.
+  return version as typeof version & {
+    snapshot: { document: DiagramDocument };
+  };
 }
 /** A catalogue with its validation circuit on. */
 async function circuitCatalog(
@@ -357,10 +374,15 @@ async function circuitCatalog(
       })
     ).statusCode,
   ).toBe(200);
-  const saved = await request(owner, `/catalogs/${c}/validation`, "PUT", {
-    ...circuitInput(steps, options),
-    revision: 0,
-  });
+  const saved = await request(
+    owner,
+    `/catalogs/${c}/validation`,
+    "PUT",
+    circuitBody({
+      ...circuitInput(steps, options),
+      revision: 0,
+    }),
+  );
   expect(saved.statusCode, saved.body).toBe(200);
   return c;
 }
@@ -373,7 +395,6 @@ function circuitInput(
     steps,
     authorCanValidate: options.authorCanValidate ?? true,
     multiStepValidator: options.multiStepValidator ?? true,
-    reminderDays: null,
     categories: [],
   };
 }
@@ -381,7 +402,7 @@ const user = (who: IdentitySession) => ({
   subjectType: "user",
   subjectId: who.user.id,
 });
-it("stores immutable copies, reviews, rejects with a reason, publishes and archives superseded versions", async () => {
+it("submits the draft, refuses with a reason, publishes on the last approval and keeps the versions that were in force", async () => {
   const c = await circuitCatalog();
   const id = await createProcessFixture(owner, c);
   const initial = await snapshot(id);
@@ -395,99 +416,154 @@ it("stores immutable copies, reviews, rejects with a reason, publishes and archi
   expect((await post(id, tx(initial.document, document, 0))).statusCode).toBe(
     200,
   );
-  const first = await captureVersion(id);
+  const before = await readDraft(id);
+  expect(before).toMatchObject({
+    state: "in_progress",
+    circuit: true,
+    changed: true,
+    proposal: null,
+    published: null,
+    canSubmit: true,
+    canPublish: false,
+  });
+  // With a circuit nobody publishes directly.
   expect(
     (
-      await request(owner, `/processes/${id}/versions`, "POST", first.input)
-    ).json().id,
-  ).toBe(first.id);
+      await draftAction(id, "publish", owner, { requestId: randomUUID() })
+    ).json().error,
+  ).toBe("VALIDATION_REQUIRED");
+  const requestId = randomUUID();
   expect(
-    (
-      await request(owner, `/processes/${id}/versions`, "POST", {
-        ...first.input,
-        documentRevision: 0,
-      })
-    ).statusCode,
-  ).toBe(409);
-  expect((await transitionVersion(id, first.id, "publish")).statusCode).toBe(
-    409,
-  );
-  expect((await transitionVersion(id, first.id, "submit")).statusCode).toBe(
-    200,
-  );
-  expect((await transitionVersion(id, first.id, "reject")).statusCode).toBe(
-    400,
-  );
-  expect(
-    (
-      await transitionVersion(
-        id,
-        first.id,
-        "reject",
-        owner,
-        "Préciser la responsabilité",
-      )
-    ).statusCode,
+    (await draftAction(id, "submit", owner, { requestId })).statusCode,
   ).toBe(200);
-  expect((await readVersion(id, first.id)).version.status).toBe("draft");
-  for (const action of ["submit", "approve"] as const)
-    expect((await transitionVersion(id, first.id, action)).statusCode).toBe(
-      200,
-    );
-  const second = await captureVersion(id);
-  for (const action of ["submit", "approve"] as const)
-    expect((await transitionVersion(id, second.id, action)).statusCode).toBe(
-      200,
-    );
-  const archived = await readVersion(id, first.id);
-  expect(archived.version.status).toBe("archived");
-  expect(archived.snapshot.document).toEqual(document);
-  expect(archived.snapshot.editable).toBe(false);
-  expect(archived.events.map((e) => e.action)).toEqual([
+  // A retried submission answers like the first one.
+  expect(
+    (await draftAction(id, "submit", owner, { requestId })).statusCode,
+  ).toBe(200);
+  const proposed = await readDraft(id);
+  expect(proposed.state).toBe("in_approval");
+  expect(proposed.canSubmit).toBe(false);
+  expect(proposed.progress?.canDecide).toBe(true);
+  const first = proposed.proposal!.id;
+  expect(
+    (await draftAction(id, "submit", owner, { requestId: randomUUID() })).json()
+      .error,
+  ).toBe("DRAFT_IN_APPROVAL");
+  // A refusal needs a reason.
+  expect((await decide(id, "reject")).statusCode).toBe(400);
+  expect(
+    (await decide(id, "reject", owner, "Préciser la responsabilité"))
+      .statusCode,
+  ).toBe(200);
+  const refused = await readDraft(id);
+  expect(refused.state).toBe("in_progress");
+  expect(refused.refusal?.reason).toBe("Préciser la responsabilité");
+  expect(refused.refusal?.actorId).toBe(owner.user.id);
+  // A refused proposal was never in force: it is not in the history.
+  expect(
+    (await request(owner, `/processes/${id}/history/${first}`)).statusCode,
+  ).toBe(404);
+  expect((await readHistory(id)).total).toBe(0);
+  expect(
+    (await draftAction(id, "submit", owner, { requestId: randomUUID() }))
+      .statusCode,
+  ).toBe(200);
+  expect((await readDraft(id)).refusal).toBeNull();
+  expect((await decide(id, "approve")).statusCode).toBe(200);
+  const published = await readDraft(id);
+  expect(published.state).toBe("in_progress");
+  expect(published.changed).toBe(false);
+  expect(published.canSubmit).toBe(false);
+  const v1 = published.published!.id;
+  const inForce = await readVersion(id, v1);
+  expect(inForce.version.status).toBe("published");
+  expect(inForce.version.publishedAt).not.toBeNull();
+  expect(inForce.version.supersededAt).toBeNull();
+  expect(inForce.snapshot.document).toEqual(document);
+  expect(inForce.snapshot.editable).toBe(false);
+  expect(inForce.events.map((e) => e.action)).toEqual([
     "capture",
-    "submit",
-    "reject",
     "submit",
     "approve",
     "publish",
-    "supersede",
   ]);
-  expect(archived.events[2]!.reason).toBe("Préciser la responsabilité");
-  expect(archived.metadata).not.toHaveProperty("favorite");
-  const page = processVersionsSchema.parse(
-    (await request(owner, `/processes/${id}/versions`)).json(),
+  expect(inForce.events[3]!.reason).toBe(
+    "Published automatically after the last approval",
   );
-  expect(page.publishedVersionId).toBe(second.id);
-  expect(page.versions.map((v) => v.number)).toEqual([2, 1]);
+  expect(inForce.metadata).not.toHaveProperty("favorite");
+  expect(
+    (await request(owner, `/processes/${id}/context`)).json().process.status,
+  ).toBe("active");
+  // An identical draft is not submitted again.
+  expect(
+    (await draftAction(id, "submit", owner, { requestId: randomUUID() })).json()
+      .error,
+  ).toBe("DRAFT_UNCHANGED");
+  const second = await captureVersion(id);
+  expect((await decide(id, "approve")).statusCode).toBe(200);
+  const superseded = await readVersion(id, v1);
+  expect(superseded.version.status).toBe("archived");
+  expect(superseded.version.supersededAt).not.toBeNull();
+  expect(superseded.events.map((e) => e.action).at(-1)).toBe("supersede");
+  const history = await readHistory(id);
+  expect(
+    history.versions.map((v) => [v.number, v.supersededAt === null]),
+  ).toEqual([
+    [3, true],
+    [2, false],
+  ]);
+  expect(history.versions[0]!.id).toBe(second.id);
+  expect(history.versions[0]!.publishedBy).toBe(owner.user.id);
   expect(
     (await request(owner, `/catalogs/${c}/processes/${id}`, "DELETE"))
       .statusCode,
   ).toBe(409);
+  expect((await snapshot(id)).document).toEqual(document);
+});
+it("publishes directly without a circuit, for managers only", async () => {
+  const id = await createProcessFixture();
+  const draft = await readDraft(id);
+  expect(draft).toMatchObject({
+    circuit: false,
+    canPublish: true,
+    canSubmit: false,
+  });
+  expect(
+    (await draftAction(id, "submit", owner, { requestId: randomUUID() })).json()
+      .error,
+  ).toBe("VALIDATION_DISABLED");
   expect(
     (
-      await transitionVersion(
-        id,
-        second.id,
-        "archive",
-        owner,
-        "Publication retirée pour correction",
-      )
+      await request(owner, `/processes/${id}/permissions`, "POST", {
+        userId: reader.user.id,
+        roleId: null,
+        permission: "edit",
+      })
     ).statusCode,
   ).toBe(200);
+  expect((await readDraft(id, reader)).canPublish).toBe(false);
   expect(
-    (await request(owner, `/processes/${id}/versions`)).json()
-      .publishedVersionId,
-  ).toBeNull();
-  expect((await snapshot(id)).document).toEqual(document);
+    (await draftAction(id, "publish", reader, { requestId: randomUUID() }))
+      .statusCode,
+  ).toBe(403);
+  const published = await captureVersion(id);
+  expect((await readDraft(id)).published?.id).toBe(published.id);
   expect(
-    (await request(owner, `/processes/${id}/context`)).json().process.status,
-  ).toBe("draft");
+    (
+      await draftAction(id, "publish", owner, { requestId: randomUUID() })
+    ).json().error,
+  ).toBe("DRAFT_UNCHANGED");
+  expect(
+    (await readVersion(id, published.id)).events.map((e) => e.action),
+  ).toEqual(["capture", "publish"]);
 });
-it("allows delegated editing to capture/submit but reserves decisions to validators, and revokes historical reads", async () => {
+it("lets delegated editors submit but reserves decisions to validators, and revokes historical reads", async () => {
   const c = await circuitCatalog();
-  const id = await createProcessFixture(owner, c),
-    path = `/processes/${id}/versions`;
-  expect((await request(reader, path)).statusCode).toBe(403);
+  const id = await createProcessFixture(owner, c);
+  for (const path of ["draft", "history"])
+    expect((await request(reader, `/processes/${id}/${path}`)).statusCode).toBe(
+      403,
+    );
   expect(
     (
       await request(owner, `/processes/${id}/permissions`, "POST", {
@@ -496,19 +572,21 @@ it("allows delegated editing to capture/submit but reserves decisions to validat
       })
     ).statusCode,
   ).toBe(200);
-  const captured = await captureVersion(id, reader);
+  const proposal = await captureVersion(id, reader);
+  for (const action of ["approve", "reject"] as const)
+    expect((await decide(id, action, reader, "Motif")).statusCode).toBe(403);
+  // An author may take their proposal back.
+  const state = (await readDraft(id)).proposal!.stateVersion;
   expect(
-    (await transitionVersion(id, captured.id, "submit", reader)).statusCode,
+    (await draftAction(id, "withdraw", reader, { stateVersion: state }))
+      .statusCode,
   ).toBe(200);
-  for (const action of ["approve", "reject", "publish", "archive"] as const)
-    expect(
-      (await transitionVersion(id, captured.id, action, reader, "Motif"))
-        .statusCode,
-    ).toBe(403);
-  expect((await transitionVersion(id, captured.id, "approve")).statusCode).toBe(
-    200,
-  );
-  expect((await readVersion(id, captured.id, reader)).version.createdBy).toBe(
+  expect((await readDraft(id)).state).toBe("in_progress");
+  await captureVersion(id, reader);
+  expect((await decide(id, "approve")).statusCode).toBe(200);
+  const inForce = (await readDraft(id)).published!.id;
+  expect(inForce).not.toBe(proposal.id);
+  expect((await readVersion(id, inForce, reader)).version.createdBy).toBe(
     reader.user.id,
   );
   const grant = (await request(owner, `/processes/${id}/permissions`)).json()
@@ -517,23 +595,25 @@ it("allows delegated editing to capture/submit but reserves decisions to validat
     (await request(owner, `/processes/${id}/permissions/${grant}`, "DELETE"))
       .statusCode,
   ).toBe(200);
-  for (const suffix of ["", `/${captured.id}`]) {
-    expect((await request(reader, path + suffix)).statusCode).toBe(403);
+  for (const path of ["draft", "history", `history/${inForce}`]) {
+    expect((await request(reader, `/processes/${id}/${path}`)).statusCode).toBe(
+      403,
+    );
     expect(
-      (await request(outsider, path + suffix, "GET", undefined, foreign))
-        .statusCode,
+      (
+        await request(
+          outsider,
+          `/processes/${id}/${path}`,
+          "GET",
+          undefined,
+          foreign,
+        )
+      ).statusCode,
     ).toBe(404);
   }
-  expect((await request(reader, path, "POST", captured.input)).statusCode).toBe(
-    403,
-  );
   expect(
-    (
-      await request(reader, path + `/${captured.id}/transitions`, "POST", {
-        action: "submit",
-        stateVersion: 1,
-      })
-    ).statusCode,
+    (await draftAction(id, "submit", reader, { requestId: randomUUID() }))
+      .statusCode,
   ).toBe(403);
   await database.transaction(owner.user.id, foreign, async (sql) => {
     for (const table of ["process_versions", "process_version_events"])
@@ -543,29 +623,25 @@ it("allows delegated editing to capture/submit but reserves decisions to validat
       ).toBe(0);
   });
 });
-it("a submitted copy stays decidable after graph or metadata changes, and the last approval publishes it", async () => {
+it("a proposal stays decidable after a layout edit, and the last approval publishes the submitted revision", async () => {
   const c = await circuitCatalog([
     { name: "Métier", validators: [user(owner)], backups: [] },
     { name: "Publication", validators: [user(owner)], backups: [] },
   ]);
-  const id = await createProcessFixture(owner, c);
-  const approved = await captureVersion(id);
-  for (const action of ["submit", "approve"] as const)
-    expect((await transitionVersion(id, approved.id, action)).statusCode).toBe(
-      200,
-    );
+  const { id, elementId } = await populated(c);
+  const proposal = await captureVersion(id);
+  expect((await decide(id, "approve")).statusCode).toBe(200);
+  expect((await readDraft(id)).progress?.stage).toBe(1);
   const initial = await snapshot(id);
-  const changed = addNode(initial.document, registry, "core:activity", {
-    x: 0,
-    y: 0,
-  });
+  // A layout edit: the proposal and its first approval stand (ADR 0043).
+  const changed = moveNode(initial.document, elementId, { x: 240, y: 160 });
   expect(
     (await post(id, tx(initial.document, changed, initial.revision)))
       .statusCode,
   ).toBe(200);
-  const decided = await transitionVersion(id, approved.id, "approve");
+  const decided = await decide(id, "approve");
   expect(decided.statusCode, decided.body).toBe(200);
-  const history = await readVersion(id, approved.id);
+  const history = await readVersion(id, proposal.id);
   expect(history.version).toMatchObject({
     status: "published",
     outdated: true,
@@ -578,21 +654,13 @@ it("a submitted copy stays decidable after graph or metadata changes, and the la
     "approve",
     "publish",
   ]);
-  expect(
-    (await request(owner, `/processes/${id}/context`)).json().process.status,
-  ).toBe("active");
-  expect(
-    (
-      await request(owner, `/processes/${id}/versions`, "POST", {
-        requestId: randomUUID(),
-        processVersion: 1,
-        documentRevision: 0,
-      })
-    ).statusCode,
-  ).toBe(409);
-  const latest = await captureVersion(id);
-  const context = (await request(owner, `/processes/${id}/context`)).json();
+  // The layout edit made during the approval stays in the draft, ready for the next proposal.
+  const after = await readDraft(id);
+  expect(after.changed).toBe(true);
+  expect(after.canSubmit).toBe(true);
+  expect((await snapshot(id)).document).toEqual(changed);
   // With a circuit the status follows the versions: a manual status is ignored.
+  const context = (await request(owner, `/processes/${id}/context`)).json();
   expect(
     (
       await request(owner, `/catalogs/${c}/processes/${id}`, "PUT", {
@@ -605,35 +673,21 @@ it("a submitted copy stays decidable after graph or metadata changes, and the la
   expect(
     (await request(owner, `/processes/${id}/context`)).json().process.status,
   ).toBe("active");
-  expect((await transitionVersion(id, latest.id, "submit")).json().error).toBe(
-    "VERSION_OUTDATED",
-  );
-  expect(
-    (await request(owner, `/processes/${id}/versions`)).json()
-      .publishedVersionId,
-  ).toBe(approved.id);
-  expect((await readVersion(id, approved.id)).metadata.name).toBe(
+  expect((await readVersion(id, proposal.id)).metadata.name).toBe(
     "Schéma de recette",
   );
 });
-
-it("serializes competing publication decisions with one publication and one audit transition", async () => {
-  const id = await createProcessFixture(owner, await circuitCatalog()),
-    captured = await captureVersion(id);
-  expect((await transitionVersion(id, captured.id, "submit")).statusCode).toBe(
-    200,
-  );
-  const state = (await readVersion(id, captured.id)).version.stateVersion;
+it("serializes competing approvals with one publication", async () => {
+  const id = await createProcessFixture(owner, await circuitCatalog());
+  await captureVersion(id);
+  const state = (await readDraft(id)).proposal!.stateVersion;
   const responses = await Promise.all([
-    transitionVersion(id, captured.id, "approve", owner, "", state),
-    transitionVersion(id, captured.id, "approve", owner, "", state),
+    decide(id, "approve", owner, "", state),
+    decide(id, "approve", owner, "", state),
   ]);
-  expect(responses.map((r) => r.statusCode).sort()).toEqual([200, 403]);
-  expect(
-    (await readVersion(id, captured.id)).events.filter(
-      (e) => e.action === "publish",
-    ),
-  ).toHaveLength(1);
+  const codes = responses.map((r) => r.statusCode).sort();
+  expect(codes[0]).toBe(200);
+  expect([403, 409]).toContain(codes[1]);
   expect(
     (
       await admin.query(
@@ -642,29 +696,32 @@ it("serializes competing publication decisions with one publication and one audi
       )
     ).rows[0].n,
   ).toBe(1);
+  expect(
+    (
+      await admin.query(
+        "SELECT count(*)::int AS n FROM process_version_events WHERE org_id=$1 AND process_id=$2 AND action='publish'",
+        [organization, id],
+      )
+    ).rows[0].n,
+  ).toBe(1);
 });
-it("paginates summaries without full snapshots, rejects mixed process/version targets and enforces runtime immutability", async () => {
+it("paginates the history without full snapshots, rejects mixed process/version targets and enforces runtime immutability", async () => {
   const id = await createProcessFixture(),
     other = await createProcessFixture();
   const first = await captureVersion(id);
   for (let i = 0; i < 11; i++) await captureVersion(id);
-  const page = processVersionsSchema.parse(
-    (await request(owner, `/processes/${id}/versions?page=2&limit=5`)).json(),
-  );
+  const page = await readHistory(id, owner, "?page=2&limit=5");
   expect(page.total).toBe(12);
   expect(page.versions.map((v) => v.number)).toEqual([7, 6, 5, 4, 3]);
   expect(page.versions[0]).not.toHaveProperty("snapshot");
   expect(
-    (await request(owner, `/processes/${other}/versions/${first.id}`))
+    (await request(owner, `/processes/${other}/history/${first.id}`))
       .statusCode,
   ).toBe(404);
   expect(
-    (await request(owner, `/processes/${id}/versions?limit=51`)).statusCode,
+    (await request(owner, `/processes/${id}/history?limit=51`)).statusCode,
   ).toBe(400);
-  expect(
-    (await request(owner, `/processes/${id}/versions?search=absent`)).json()
-      .total,
-  ).toBe(0);
+  expect((await readHistory(id, owner, "?search=absent")).total).toBe(0);
   for (const sql of [
     "UPDATE process_versions SET snapshot='{}' WHERE org_id=$1 AND id=$2",
     "DELETE FROM process_versions WHERE org_id=$1 AND id=$2",
@@ -677,13 +734,668 @@ it("paginates summaries without full snapshots, rejects mixed process/version ta
       ),
     ).rejects.toMatchObject({ code: "42501" });
   }
-  expect((await readVersion(id, first.id)).version.status).toBe("draft");
+  expect((await readVersion(id, first.id)).version.status).toBe("archived");
 });
-it("rejects version captures and decisions without CSRF and refuses unbounded event histories", async () => {
-  const id = await createProcessFixture(),
-    captured = await captureVersion(id);
+async function readChanges(id: string, actor = owner, query = "") {
+  const response = await request(actor, `/processes/${id}/changes${query}`);
+  expect(response.statusCode, response.body).toBe(200);
+  return processChangesSchema.parse(response.json());
+}
+it("lists what the draft changes by element, splits meaning from layout and keeps readers out", async () => {
+  const id = await createProcessFixture();
+  let current = await snapshot(id);
+  let document = current.document;
+  for (const [x, label] of [
+    [0, "Saisir"],
+    [200, "Vérifier"],
+    [400, "Livrer"],
+  ] as const)
+    document = addNode(document, registry, "core:activity", { x, y: 0 }, label);
+  const [a, b, c] = document.nodes.map((n: { id: string }) => n.id) as [
+    string,
+    string,
+    string,
+  ];
+  document = connectNodes(document, a, b);
+  expect(
+    (await post(id, tx(current.document, document, current.revision)))
+      .statusCode,
+  ).toBe(200);
+  // Before a first publication everything is new.
+  const first = await readChanges(id);
+  expect(first.base).toBeNull();
+  expect(first.summary).toEqual({
+    added: 4,
+    removed: 0,
+    changed: 0,
+    layout: 0,
+  });
+  await captureVersion(id);
+  expect((await readChanges(id)).total).toBe(0);
+
+  current = await snapshot(id);
+  document = moveNode(current.document, a, { x: 30, y: 40 });
+  document = renameNode(document, b, "Contrôler");
+  document = removeNode(document, c);
+  document = addNode(
+    document,
+    registry,
+    "core:activity",
+    { x: 600, y: 0 },
+    "Facturer",
+  );
+  expect(
+    (await post(id, tx(current.document, document, current.revision)))
+      .statusCode,
+  ).toBe(200);
+  expect(
+    (
+      await request(
+        owner,
+        `/processes/${id}/document/elements/${b}/responsibilities`,
+        "PUT",
+        {
+          revision: 0,
+          assignments: [
+            { type: "executor", subjectType: "user", subjectId: owner.user.id },
+          ],
+        },
+      )
+    ).statusCode,
+  ).toBe(200);
+  const changes = await readChanges(id);
+  expect(changes.summary).toEqual({
+    added: 1,
+    removed: 1,
+    changed: 1,
+    layout: 1,
+  });
+  expect(
+    changes.changes.map((x) => [x.label, x.change, x.aspects, x.layoutOnly]),
+  ).toEqual([
+    ["Livrer", "removed", [], false],
+    ["Facturer", "added", [], false],
+    ["Contrôler", "changed", ["label", "responsibilities"], false],
+    ["Saisir", "changed", ["layout"], true],
+  ]);
+  expect(changes.changes[2]!.labelBefore).toBe("Vérifier");
+  const paged = await readChanges(id, owner, "?page=2&limit=3");
+  expect(paged.changes.map((x) => x.label)).toEqual(["Saisir"]);
+  expect(paged.total).toBe(4);
+  expect(
+    (await request(owner, `/processes/${id}/changes?limit=500`)).statusCode,
+  ).toBe(400);
+  // Readers of the catalog only see the version in force; other organizations see nothing.
+  const denied = await request(reader, `/processes/${id}/changes`);
+  expect(denied.statusCode).toBe(403);
+  expect(denied.json().error).toBe("PUBLISHED_VERSION_ONLY");
+  expect(
+    (
+      await request(
+        outsider,
+        `/processes/${id}/changes`,
+        "GET",
+        undefined,
+        foreign,
+      )
+    ).statusCode,
+  ).toBe(404);
+});
+/** A request from a page that shows the published version (reading mode). */
+function readingPublished(user: IdentitySession, path: string) {
+  return app.inject({
+    url: "/api/v1" + path,
+    method: "GET",
+    headers: {
+      cookie: `scalengi_session=${user.user.id}`,
+      origin,
+      "x-csrf-token": user.csrfToken,
+      "x-organization-id": organization,
+      "x-scalengi-reading": "published",
+    },
+  });
+}
+it("writers land on the published version in reading mode and open the draft to edit", async () => {
+  // Published before the workflow is turned on: the published version is read apart
+  // only under a workflow (without one, reading and writing share one document).
+  const c = (
+    await request(owner, "/catalogs", "POST", {
+      name: `Lecture ${randomUUID().slice(0, 8)}`,
+    })
+  ).json().id as string;
+  await request(owner, `/catalogs/${c}/permissions`, "POST", {
+    userId: reader.user.id,
+    permission: "view",
+  });
+  const { id, elementId } = await populated(c);
+  // Without a published version, reading mode shows the draft as before.
+  let context = (
+    await readingPublished(owner, `/processes/${id}/context`)
+  ).json();
+  expect(context).toMatchObject({ reading: "current", editable: true });
+  await captureVersion(id);
+  const saved = await request(
+    owner,
+    `/catalogs/${c}/validation`,
+    "PUT",
+    circuitBody({
+      ...circuitInput([
+        { name: "Validation", validators: [user(owner)], backups: [] },
+      ]),
+      revision: 0,
+    }),
+  );
+  expect(saved.statusCode, saved.body).toBe(200);
+  const current = await snapshot(id);
+  const renamed = renameNode(current.document, elementId, "Brouillon renommé");
+  expect(
+    (await post(id, tx(current.document, renamed, current.revision)))
+      .statusCode,
+  ).toBe(200);
+  context = (await readingPublished(owner, `/processes/${id}/context`)).json();
+  expect(context).toMatchObject({
+    reading: "published",
+    editable: false,
+    changed: true,
+    level: "manage",
+    published: { number: 1 },
+  });
+  const shown = (
+    await readingPublished(owner, `/processes/${id}/document`)
+  ).json();
+  expect(shown.editable).toBe(false);
+  expect(shown.document.nodes[0].label).toBe("Historique");
+  // The draft and its changes still answer, and say who changed it last.
+  const draft = processDraftSchema.parse(
+    (await readingPublished(owner, `/processes/${id}/draft`)).json(),
+  );
+  expect(draft.changed).toBe(true);
+  expect(draft.lastEdit?.actorName).toBe("modeler");
+  expect(
+    (await readingPublished(owner, `/processes/${id}/changes`)).json().total,
+  ).toBe(1);
+  // Without the header the same writer edits the draft.
+  expect((await snapshot(id)).document.nodes[0].label).toBe(
+    "Brouillon renommé",
+  );
+  expect(
+    (await request(owner, `/processes/${id}/context`)).json(),
+  ).toMatchObject({
+    reading: "current",
+    editable: true,
+  });
+  // A reader gets no banner data: the draft is refused.
+  expect(
+    (await readingPublished(reader, `/processes/${id}/draft`)).statusCode,
+  ).toBe(403);
+});
+it("archiving drops the draft, leaves the diagram read only and only managers bring it back", async () => {
+  const c = await circuitCatalog();
+  const { id, elementId } = await populated(c);
+  await captureVersion(id);
+  expect((await decide(id, "approve")).statusCode).toBe(200);
+  const current = await snapshot(id);
+  const renamed = renameNode(current.document, elementId, "Brouillon perdu");
+  expect(
+    (await post(id, tx(current.document, renamed, current.revision)))
+      .statusCode,
+  ).toBe(200);
+  // A delegated editor may edit, not archive someone else's diagram or restore it.
+  await request(owner, `/processes/${id}/permissions`, "POST", {
+    userId: reader.user.id,
+    permission: "edit",
+  });
+  const record = async () =>
+    (await request(owner, `/processes/${id}/context`)).json().process as {
+      version: number;
+      name: string;
+      description: string;
+      categoryId: string | null;
+      status: string;
+    };
+  const put = async (who: IdentitySession, status: string) => {
+    const r = await record();
+    return request(who, `/catalogs/${c}/processes/${id}`, "PUT", {
+      version: r.version,
+      name: r.name,
+      description: r.description,
+      status,
+      categoryId: r.categoryId,
+    });
+  };
+  expect((await put(reader, "archived")).statusCode).toBe(403);
+  expect((await snapshot(id)).document.nodes[0].label).toBe("Brouillon perdu");
+  const archived = await put(owner, "archived");
+  expect(archived.statusCode, archived.body).toBe(200);
+  // The draft is gone: the document is the version in force again.
+  expect((await snapshot(id)).document.nodes[0].label).toBe("Historique");
+  const context = (await request(owner, `/processes/${id}/context`)).json();
+  expect(context).toMatchObject({ editable: false });
+  const again = await snapshot(id);
+  expect(
+    (
+      await post(
+        id,
+        tx(
+          again.document,
+          renameNode(again.document, elementId, "Non"),
+          again.revision,
+        ),
+      )
+    ).statusCode,
+  ).toBe(403);
+  // Renaming an archived entry is refused; the editor cannot bring it back.
+  const r = await record();
+  expect(
+    (
+      await request(owner, `/catalogs/${c}/processes/${id}`, "PUT", {
+        version: r.version,
+        name: "Renommé",
+        description: r.description,
+        status: "archived",
+        categoryId: r.categoryId,
+      })
+    ).statusCode,
+  ).toBe(403);
+  expect((await put(reader, "active")).statusCode).toBe(403);
+  const back = await put(owner, "active");
+  expect(back.statusCode, back.body).toBe(200);
+  expect((await record()).status).toBe("active");
+  expect(
+    (await request(owner, `/processes/${id}/context`)).json(),
+  ).toMatchObject({ editable: true });
+  // Back as it was published: the dropped draft leaves no phantom draft behind.
+  expect((await readDraft(id)).changed).toBe(false);
+  expect(
+    (await request(owner, `/processes/${id}/context`)).json().changed,
+  ).toBe(false);
+});
+it("compares an earlier version in force with the published one", async () => {
+  const id = await createProcessFixture();
+  let current = await snapshot(id);
+  const document = addNode(
+    current.document,
+    registry,
+    "core:activity",
+    { x: 0, y: 0 },
+    "Saisir",
+  );
+  const node = document.nodes[0]!.id;
+  expect(
+    (await post(id, tx(current.document, document, current.revision)))
+      .statusCode,
+  ).toBe(200);
+  const first = await captureVersion(id);
+  current = await snapshot(id);
+  const renamed = renameNode(current.document, node, "Contrôler");
+  expect(
+    (await post(id, tx(current.document, renamed, current.revision)))
+      .statusCode,
+  ).toBe(200);
+  await captureVersion(id);
+  // The right side is version 1, the left side the version 2 in force.
+  const older = await readChanges(id, owner, `?version=${first.id}`);
+  expect(older.base?.number).toBe(2);
+  expect(older.changes.map((c) => [c.label, c.change, c.labelBefore])).toEqual([
+    ["Saisir", "changed", "Contrôler"],
+  ]);
+  expect(
+    (await request(owner, `/processes/${id}/changes?version=${randomUUID()}`))
+      .statusCode,
+  ).toBe(404);
+  expect(
+    (await request(owner, `/processes/${id}/changes?version=nope`)).statusCode,
+  ).toBe(400);
+  expect(
+    (await request(reader, `/processes/${id}/changes?version=${first.id}`))
+      .statusCode,
+  ).toBe(403);
+});
+it("validators compare the proposal, not the draft edited after it", async () => {
+  const c = await circuitCatalog([
+    { name: "Métier", validators: [user(reader)], backups: [] },
+  ]);
+  const { id, elementId } = await populated(c);
+  const none = await request(owner, `/processes/${id}/changes?proposal=true`);
+  expect(none.statusCode).toBe(409);
+  expect(none.json().error).toBe("DRAFT_NOT_IN_APPROVAL");
+  await captureVersion(id);
+  const current = await snapshot(id);
+  const later = moveNode(current.document, elementId, { x: 300, y: 0 });
+  expect(
+    (await post(id, tx(current.document, later, current.revision))).statusCode,
+  ).toBe(200);
+  // A layout edit does not move the proposal: the validator compares what was submitted.
+  const proposal = await readChanges(id, reader, "?proposal=true");
+  expect(proposal.base).toBeNull();
+  expect(proposal.changes.map((c) => c.label)).toEqual(["Historique"]);
+  const copy = (await readDraft(id)).proposal!.id;
+  const frozen = await readVersion(id, copy, reader);
+  expect(frozen.snapshot.document.nodes[0]!.position).toEqual({ x: 10, y: 20 });
+  expect((await snapshot(id)).document.nodes[0]!.position).toEqual({
+    x: 300,
+    y: 0,
+  });
+  expect(
+    (
+      await request(
+        outsider,
+        `/processes/${id}/changes?proposal=true`,
+        "GET",
+        undefined,
+        foreign,
+      )
+    ).statusCode,
+  ).toBe(404);
+});
+it("a decision names its proposal, a restore during approval moves it, and archiving withdraws it even without a workflow", async () => {
+  const c = await circuitCatalog([
+    { name: "Métier", validators: [user(reader)], backups: [] },
+  ]);
+  const { id, elementId } = await populated(c);
+  const first = await captureVersion(id);
+  // A validator who only reads sees the proposal, never the live draft or the history.
+  for (const query of ["", `?version=${first.id}`]) {
+    const refused = await request(reader, `/processes/${id}/changes${query}`);
+    expect(refused.statusCode, query).toBe(403);
+    expect(refused.json().error).toBe("PUBLISHED_VERSION_ONLY");
+  }
+  await readChanges(id, reader, "?proposal=true");
+  // A change of meaning freezes a new proposal with the same state version.
+  const reviewed = (await readDraft(id, reader)).proposal!;
+  let current = await snapshot(id);
+  expect(
+    (
+      await post(
+        id,
+        tx(
+          current.document,
+          renameNode(current.document, elementId, "Revu après"),
+          current.revision,
+        ),
+      )
+    ).statusCode,
+  ).toBe(200);
+  const revised = (await readDraft(id, reader)).proposal!;
+  expect(revised.id).not.toBe(reviewed.id);
+  expect(revised.stateVersion).toBe(reviewed.stateVersion);
+  const stale = await request(
+    reader,
+    `/processes/${id}/draft/decisions`,
+    "POST",
+    {
+      action: "approve",
+      stateVersion: reviewed.stateVersion,
+      versionId: reviewed.id,
+      reason: "",
+    },
+  );
+  expect(stale.statusCode).toBe(409);
+  expect(stale.json().error).toBe("DRAFT_STATE_CONFLICT");
+  const approved = await request(
+    reader,
+    `/processes/${id}/draft/decisions`,
+    "POST",
+    {
+      action: "approve",
+      stateVersion: revised.stateVersion,
+      versionId: revised.id,
+      reason: "",
+    },
+  );
+  expect(approved.statusCode, approved.body).toBe(200);
+  const published = (await readDraft(id)).published!;
+  // Nothing waits for the validator: the history stays closed to a reader.
+  expect(
+    (await request(reader, `/processes/${id}/history/${published.id}`))
+      .statusCode,
+  ).toBe(403);
+  // Restoring during approval: the restored content becomes the proposal.
+  current = await snapshot(id);
+  expect(
+    (
+      await post(
+        id,
+        tx(
+          current.document,
+          renameNode(current.document, elementId, "Proposé ensuite"),
+          current.revision,
+        ),
+      )
+    ).statusCode,
+  ).toBe(200);
+  await captureVersion(id);
+  const before = (await readDraft(id)).proposal!.id;
+  // A proposal waits: the validator compares it with the version in force.
+  expect((await readVersion(id, published.id, reader)).snapshot).toBeTruthy();
+  const restored = await request(
+    owner,
+    `/processes/${id}/history/${published.id}/restore`,
+    "POST",
+    await restorationInput(
+      id,
+      published.id,
+      editors.get(owner.user.id + organization + `/processes/${id}/document`)!
+        .id,
+    ),
+  );
+  expect(restored.statusCode, restored.body).toBe(200);
+  const moved = (await readDraft(id)).proposal!;
+  expect(moved.id).not.toBe(before);
+  expect(
+    (await readVersion(id, moved.id)).snapshot.document.nodes[0]!.label,
+  ).toBe("Revu après");
+  // The workflow removed meanwhile: archiving still withdraws the proposal.
+  expect(
+    (
+      await request(
+        owner,
+        `/catalogs/${c}/validation`,
+        "PUT",
+        circuitBody({ ...circuitInput([]), enabled: false, revision: 1 }),
+      )
+    ).statusCode,
+  ).toBe(200);
+  expect((await readDraft(id)).proposal?.id).toBe(moved.id);
+  const record = (await request(owner, `/processes/${id}/context`)).json()
+    .process as {
+    version: number;
+    name: string;
+    description: string;
+    categoryId: string | null;
+  };
+  const archived = await request(
+    owner,
+    `/catalogs/${c}/processes/${id}`,
+    "PUT",
+    {
+      version: record.version,
+      name: record.name,
+      description: record.description,
+      categoryId: record.categoryId,
+      status: "archived",
+    },
+  );
+  expect(archived.statusCode, archived.body).toBe(200);
+  expect((await readDraft(id)).proposal).toBeNull();
+});
+async function notices(user: IdentitySession, kind: string) {
+  const rows = await admin.query(
+    "SELECT count(*)::int AS n FROM notifications WHERE recipient_id=$1 AND kind=$2",
+    [user.user.id, kind],
+  );
+  return rows.rows[0].n as number;
+}
+it("a change of meaning during approval restarts the round on a new proposal; a move does not", async () => {
+  const c = await circuitCatalog([
+    { name: "Métier", validators: [user(reader)], backups: [] },
+    { name: "Publication", validators: [user(reader)], backups: [] },
+  ]);
+  const { id, elementId } = await populated(c);
+  const first = await captureVersion(id);
+  expect((await decide(id, "approve", reader)).statusCode).toBe(200);
+  expect((await readDraft(id)).progress?.stage).toBe(1);
+  const asked = await notices(reader, "review.requested");
+  // Layout only: the proposal and its approval stand.
+  let current = await snapshot(id);
+  const moved = moveNode(current.document, elementId, { x: 300, y: 200 });
+  expect(
+    (await post(id, tx(current.document, moved, current.revision))).statusCode,
+  ).toBe(200);
+  let draft = await readDraft(id);
+  expect(draft.proposal?.id).toBe(first.id);
+  expect(draft.progress?.stage).toBe(1);
+  // A new label: a new proposal, back to the first step, the validator asked again.
+  current = await snapshot(id);
+  const renamed = renameNode(current.document, elementId, "Libellé changé");
+  expect(
+    (await post(id, tx(current.document, renamed, current.revision)))
+      .statusCode,
+  ).toBe(200);
+  draft = await readDraft(id);
+  expect(draft.state).toBe("in_approval");
+  expect(draft.proposal?.id).not.toBe(first.id);
+  expect(draft.progress).toMatchObject({ stage: 0, decisions: [] });
+  expect(draft.progress?.contributors).toEqual([owner.user.id]);
+  expect(await notices(reader, "review.requested")).toBe(asked + 1);
+  const revised = await readVersion(id, draft.proposal!.id);
+  expect(revised.events.map((e) => e.action)).toEqual(["capture", "revise"]);
+  // The new proposal holds the new label and, once approved, is what gets published.
+  expect((await decide(id, "approve", reader)).statusCode).toBe(200);
+  expect((await decide(id, "approve", reader)).statusCode).toBe(200);
+  const published = (await readDraft(id)).published!;
+  expect(
+    (await readVersion(id, published.id)).snapshot.document.nodes[0]!.label,
+  ).toBe("Libellé changé");
+  // A responsibility is a change of meaning too.
+  await changeIfCaptured(id);
+  await captureVersion(id);
+  const proposal = (await readDraft(id)).proposal!.id;
+  expect(
+    (
+      await request(
+        owner,
+        `/processes/${id}/document/elements/${elementId}/responsibilities`,
+        "PUT",
+        {
+          revision: (
+            await request(
+              owner,
+              `/processes/${id}/document/elements/${elementId}/responsibilities`,
+            )
+          ).json().revision,
+          assignments: [
+            { type: "executor", subjectType: "user", subjectId: owner.user.id },
+          ],
+        },
+      )
+    ).statusCode,
+  ).toBe(200);
+  expect((await readDraft(id)).proposal!.id).not.toBe(proposal);
+});
+async function member(name: string, role: "member" | "viewer") {
+  const session = {
+    user: {
+      id: randomUUID(),
+      email: `${name}-${randomUUID()}@scalengi.invalid`,
+      displayName: name,
+      isActive: true,
+    },
+    csrfToken: randomUUID(),
+    installationProfile: "standard",
+  } as IdentitySession;
+  users.push(session);
+  expect((await request(session, "/workspace")).statusCode).toBe(200);
+  const roles = (await request(owner, "/access-roles")).json().roles as {
+    id: string;
+    systemKey: string | null;
+  }[];
+  const added = await request(owner, "/members", "POST", {
+    email: session.user.email,
+    role: "member",
+    accessRoleId: roles.find((r) => r.systemKey === role)!.id,
+  });
+  expect(added.statusCode, added.body).toBe(200);
+  return session;
+}
+it("a validator who changed the meaning leaves the step to the backup without author_can_validate", async () => {
+  const writer = await member("valideur", "member");
+  const backup = await member("suppleant", "viewer");
+  const c = await circuitCatalog(
+    [{ name: "Métier", validators: [user(writer)], backups: [user(backup)] }],
+    { authorCanValidate: false },
+  );
+  for (const [who, permission] of [
+    [backup, "view"],
+    [writer, "view"],
+  ] as const) {
+    const granted = await request(owner, `/catalogs/${c}/permissions`, "POST", {
+      userId: who.user.id,
+      permission,
+    });
+    expect(granted.statusCode, granted.body).toBe(200);
+  }
+  const { id, elementId } = await populated(c);
+  // The validator may also write this diagram.
+  const shared = await request(owner, `/processes/${id}/permissions`, "POST", {
+    userId: writer.user.id,
+    permission: "edit",
+  });
+  expect(shared.statusCode, shared.body).toBe(200);
+  await captureVersion(id);
+  // Before writing, the backup cannot take the step: the validator is there.
+  expect((await decide(id, "approve", backup)).statusCode).toBe(403);
+  const current = await snapshot(id);
+  const renamed = renameNode(
+    current.document,
+    elementId,
+    "Écrit par le valideur",
+  );
+  const written = await request(
+    writer,
+    `/processes/${id}/document/transactions`,
+    "POST",
+    tx(current.document, renamed, current.revision),
+  );
+  expect(written.statusCode, written.body).toBe(200);
+  const refused = await decide(id, "approve", writer);
+  expect(refused.statusCode).toBe(403);
+  expect(refused.json().error).toBe("REVIEW_CONTRIBUTOR_CANNOT_VALIDATE");
+  expect((await readDraft(id, backup)).progress?.canDecide).toBe(true);
+  expect((await decide(id, "approve", backup)).statusCode).toBe(200);
+  expect((await readDraft(id)).published).not.toBeNull();
+});
+it("compares a 500-element diagram in one bounded page", async () => {
+  const id = await createProcessFixture();
+  await captureVersion(id);
+  let current = await snapshot(id);
+  for (let batch = 0; batch < 5; batch += 1) {
+    let document = current.document;
+    for (let i = 0; i < 100; i += 1)
+      document = addNode(
+        document,
+        registry,
+        "core:activity",
+        { x: (i % 20) * 160, y: (batch * 5 + Math.floor(i / 20)) * 100 },
+        `Étape ${batch * 100 + i}`,
+      );
+    expect(
+      (await post(id, tx(current.document, document, current.revision)))
+        .statusCode,
+    ).toBe(200);
+    current = await snapshot(id);
+  }
+  const started = performance.now();
+  const changes = await readChanges(id, owner, "?limit=100");
+  const elapsed = performance.now() - started;
+  expect(changes.total).toBe(500);
+  expect(changes.changes).toHaveLength(100);
+  expect(elapsed).toBeLessThan(2000);
+}, 60000);
+it("rejects draft actions without CSRF and refuses unbounded histories", async () => {
+  const id = await createProcessFixture(owner, await circuitCatalog());
   const response = await app.inject({
-    url: `/api/v1/processes/${id}/versions`,
+    url: `/api/v1/processes/${id}/draft/submit`,
     method: "POST",
     headers: {
       cookie: `scalengi_session=${owner.user.id}`,
@@ -691,34 +1403,23 @@ it("rejects version captures and decisions without CSRF and refuses unbounded ev
       "x-organization-id": organization,
       "content-type": "application/json",
     },
-    payload: JSON.stringify({ ...captured.input, requestId: randomUUID() }),
+    payload: JSON.stringify({ requestId: randomUUID() }),
   });
   expect(response.statusCode).toBe(403);
+  const proposal = await captureVersion(id);
   await admin.query(
     "UPDATE process_versions SET state_version=200 WHERE org_id=$1 AND id=$2",
-    [organization, captured.id],
+    [organization, proposal.id],
   );
-  expect(
-    (
-      await request(
-        owner,
-        `/processes/${id}/versions/${captured.id}/transitions`,
-        "POST",
-        { action: "submit", stateVersion: 200 },
-      )
-    ).statusCode,
-  ).toBe(400);
+  expect((await decide(id, "approve", owner, "", 200)).statusCode).toBe(400);
   await admin.query(
-    "UPDATE process_versions SET number=1000 WHERE org_id=$1 AND id=$2",
-    [organization, captured.id],
+    "UPDATE process_versions SET state_version=2, status='draft', number=1000 WHERE org_id=$1 AND id=$2",
+    [organization, proposal.id],
   );
+  await changeIfCaptured(id);
   expect(
-    (
-      await request(owner, `/processes/${id}/versions`, "POST", {
-        ...captured.input,
-        requestId: randomUUID(),
-      })
-    ).json().error,
+    (await draftAction(id, "submit", owner, { requestId: randomUUID() })).json()
+      .error,
   ).toBe("CAPACITY_REACHED");
 });
 
@@ -744,7 +1445,7 @@ async function restorationInput(
 ) {
   const preview = await request(
     owner,
-    `/processes/${id}/versions/${version}/restore-preview`,
+    `/processes/${id}/history/${version}/restore-preview`,
   );
   expect(preview.statusCode, preview.body).toBe(200);
   const heads = preview.json();
@@ -815,9 +1516,9 @@ it("links filter target search and historic labels by current rights and enforce
   expect(JSON.stringify(hidden)).not.toContain(target);
   // A reader reads neither the version nor its frozen links.
   expect(
-    (await request(reader, `/processes/${id}/versions/${copy.id}`)).statusCode,
+    (await request(reader, `/processes/${id}/history/${copy.id}`)).statusCode,
   ).toBe(403);
-  const frozenPath = `/processes/${id}/versions/${copy.id}/elements/${elementId}/links`;
+  const frozenPath = `/processes/${id}/history/${copy.id}/elements/${elementId}/links`;
   const frozenHidden = await request(reader, frozenPath);
   expect(frozenHidden.statusCode).toBe(403);
   expect(frozenHidden.body).not.toContain(target);
@@ -965,7 +1666,7 @@ it("diagram links may open one element of the target, frozen in versions and fal
   const frozen = (
     await request(
       owner,
-      `/processes/${id}/versions/${copy.id}/elements/${elementId}/links`,
+      `/processes/${id}/history/${copy.id}/elements/${elementId}/links`,
     )
   ).json();
   expect(frozen.links[0].targetElementId).toBe(targetElement);
@@ -1108,6 +1809,96 @@ it("lists a readable parent placed after 200 hidden links (rights before LIMIT, 
   expect(response.body).not.toContain(hiddenProcess);
   expect(response.body).not.toContain("A privé");
 }, 20000);
+it("without a workflow a restore is published at once and names its source; administrators remove older versions", async () => {
+  const c = (
+    await request(owner, "/catalogs", "POST", {
+      name: `Sans circuit ${randomUUID().slice(0, 8)}`,
+    })
+  ).json().id as string;
+  await request(owner, `/catalogs/${c}/permissions`, "POST", {
+    userId: reader.user.id,
+    permission: "edit",
+  });
+  const { id, elementId } = await populated(c);
+  const first = await captureVersion(id);
+  const current = await snapshot(id);
+  expect(
+    (
+      await post(
+        id,
+        tx(
+          current.document,
+          renameNode(current.document, elementId, "Deuxième"),
+          current.revision,
+        ),
+      )
+    ).statusCode,
+  ).toBe(200);
+  const second = await captureVersion(id);
+  const restored = await request(
+    owner,
+    `/processes/${id}/history/${first.id}/restore`,
+    "POST",
+    await restorationInput(
+      id,
+      first.id,
+      editors.get(owner.user.id + organization + `/processes/${id}/document`)!
+        .id,
+    ),
+  );
+  expect(restored.statusCode, restored.body).toBe(200);
+  let history = processHistorySchema.parse(
+    (await request(owner, `/processes/${id}/history`)).json(),
+  );
+  expect(
+    history.versions.map((v) => [v.number, v.status, v.restoredFrom]),
+  ).toEqual([
+    // Number 3 is the internal backup taken before the restore.
+    [4, "published", 1],
+    [2, "archived", null],
+    [1, "archived", null],
+  ]);
+  expect((await snapshot(id)).document.nodes[0].label).toBe("Historique");
+  // Only administrators remove a version, never the one in force.
+  const path = (v: string) => `/processes/${id}/history/${v}`;
+  expect((await request(reader, path(second.id), "DELETE")).statusCode).toBe(
+    403,
+  );
+  const inForce = history.versions[0]!.id;
+  expect((await request(owner, path(inForce), "DELETE")).statusCode).toBe(409);
+  const removed = await request(owner, path(second.id), "DELETE");
+  expect(removed.statusCode, removed.body).toBe(200);
+  history = processHistorySchema.parse(
+    (await request(owner, `/processes/${id}/history`)).json(),
+  );
+  expect(history.versions.map((v) => v.number)).toEqual([4, 1]);
+  expect(history.total).toBe(2);
+  expect((await request(owner, path(second.id), "DELETE")).statusCode).toBe(
+    404,
+  );
+  // A deleted version is gone for every route: read, compare, restore.
+  expect((await request(owner, path(second.id))).statusCode).toBe(404);
+  expect(
+    (await request(owner, `/processes/${id}/changes?version=${second.id}`))
+      .statusCode,
+  ).toBe(404);
+  expect(
+    (
+      await request(
+        owner,
+        `${path(second.id)}/restore`,
+        "POST",
+        await restorationInput(
+          id,
+          first.id,
+          editors.get(
+            owner.user.id + organization + `/processes/${id}/document`,
+          )!.id,
+        ),
+      )
+    ).statusCode,
+  ).toBe(404);
+});
 it("restores graph, metadata, responsibilities and links atomically with a backup, native peer replay and an idempotent receipt", async () => {
   const { id, elementId } = await populated();
   const linkPath = `/processes/${id}/document/elements/${elementId}/links`;
@@ -1163,7 +1954,7 @@ it("restores graph, metadata, responsibilities and links atomically with a backu
   );
   const response = await request(
     owner,
-    `/processes/${id}/versions/${copy.id}/restore`,
+    `/processes/${id}/history/${copy.id}/restore`,
     "POST",
     input,
   );
@@ -1176,13 +1967,31 @@ it("restores graph, metadata, responsibilities and links atomically with a backu
   ).toBe(immutable.metadata.name);
   expect((await request(owner, rp)).json().direct).toHaveLength(1);
   expect((await request(owner, linkPath)).json().links).toHaveLength(1);
-  const backup = await readVersion(id, restored.backupVersionId);
+  // The backup is an internal copy: never in force, so not readable in the history.
+  expect(
+    (
+      await request(
+        owner,
+        `/processes/${id}/history/${restored.backupVersionId}`,
+      )
+    ).statusCode,
+  ).toBe(404);
+  const backup = (
+    await admin.query(
+      "SELECT snapshot, metadata, published_at FROM process_versions WHERE org_id=$1 AND id=$2",
+      [organization, restored.backupVersionId],
+    )
+  ).rows[0];
   expect(backup.snapshot.document).toEqual(current.document);
   expect(backup.metadata.name).toBe("Fiche modifiée");
+  expect(backup.published_at).toBeNull();
   const afterCopy = await readVersion(id, copy.id);
   expect(afterCopy.snapshot).toEqual(immutable.snapshot);
+  // The copy restored is the version in force: the draft is dropped and nothing new is
+  // published, so the copy stays in force with its history unchanged.
   expect(afterCopy.events).toEqual(immutable.events);
-  expect(afterCopy.version.status).toBe(immutable.version.status);
+  expect(afterCopy.version.status).toBe("published");
+  expect((await readDraft(id)).changed).toBe(false);
   const journal = (
     await request(
       owner,
@@ -1204,7 +2013,7 @@ it("restores graph, metadata, responsibilities and links atomically with a backu
   );
   const retry = await request(
     owner,
-    `/processes/${id}/versions/${copy.id}/restore`,
+    `/processes/${id}/history/${copy.id}/restore`,
     "POST",
     input,
   );
@@ -1215,7 +2024,7 @@ it("restores graph, metadata, responsibilities and links atomically with a backu
     (
       await request(
         owner,
-        `/processes/${id}/versions/${copy.id}/restore`,
+        `/processes/${id}/history/${copy.id}/restore`,
         "POST",
         { ...input, reason: "Autre intention" },
       )
@@ -1226,7 +2035,7 @@ it("restoration rejects stale heads, readers, foreign tenants and another tab's 
   const { id, elementId } = await populated();
   const copy = await captureVersion(id);
   const input = await restorationInput(id, copy.id);
-  const path = `/processes/${id}/versions/${copy.id}/restore`;
+  const path = `/processes/${id}/history/${copy.id}/restore`;
   expect((await request(reader, path, "POST", input)).statusCode).toBe(403);
   expect(
     (await request(outsider, path, "POST", input, foreign)).statusCode,
@@ -1272,7 +2081,7 @@ it("restoration rejects stale heads, readers, foreign tenants and another tab's 
   const blocked = await request(owner, path, "POST", input);
   expect(blocked.statusCode, blocked.body).toBe(409);
   expect(blocked.json().error).toBe("RESTORE_EDITOR_BUSY");
-  expect((await request(owner, `/processes/${id}/versions`)).json().total).toBe(
+  expect((await request(owner, `/processes/${id}/history`)).json().total).toBe(
     1,
   );
   expect((await snapshot(id)).revision).toBe(1);
@@ -1323,8 +2132,6 @@ it("keeps moved shape and link texts through saving, versions, restore and publi
   const copy = await captureVersion(id);
   expect((await readVersion(id, copy.id)).snapshot.document).toEqual(moved);
   // A public share reads the published copy with its moved texts.
-  for (const action of ["publish"] as const)
-    expect((await transitionVersion(id, copy.id, action)).statusCode).toBe(200);
   const share = await request(owner, `/processes/${id}/public-shares`, "POST", {
     expiresInDays: 7,
   });
@@ -1342,7 +2149,7 @@ it("keeps moved shape and link texts through saving, versions, restore and publi
   expect(current.document.edges[0]!.labelPosition).toBeUndefined();
   const restored = await request(
     owner,
-    `/processes/${id}/versions/${copy.id}/restore`,
+    `/processes/${id}/history/${copy.id}/restore`,
     "POST",
     await restorationInput(
       id,
@@ -1376,13 +2183,13 @@ it("restoration rolls back when a historical subject or disabled library cannot 
   const input = await restorationInput(id, copy.id);
   const response = await request(
     owner,
-    `/processes/${id}/versions/${copy.id}/restore`,
+    `/processes/${id}/history/${copy.id}/restore`,
     "POST",
     input,
   );
   expect(response.statusCode, response.body).toBe(409);
   expect(response.json().error).toBe("RESPONSIBILITY_SUBJECT_UNAVAILABLE");
-  expect((await request(owner, `/processes/${id}/versions`)).json().total).toBe(
+  expect((await request(owner, `/processes/${id}/history`)).json().total).toBe(
     1,
   );
   expect((await snapshot(id)).revision).toBe(1);
@@ -1406,13 +2213,13 @@ it("restoration rolls back when a historical subject or disabled library cannot 
   try {
     const rejected = await request(
       owner,
-      `/processes/${second.id}/versions/${secondCopy.id}/restore`,
+      `/processes/${second.id}/history/${secondCopy.id}/restore`,
       "POST",
       secondInput,
     );
     expect(rejected.statusCode, rejected.body).toBe(403);
     expect(
-      (await request(owner, `/processes/${second.id}/versions`)).json().total,
+      (await request(owner, `/processes/${second.id}/history`)).json().total,
     ).toBe(1);
     expect((await snapshot(second.id)).revision).toBe(1);
   } finally {
@@ -1441,10 +2248,7 @@ it("lets a delegated process editor restore without granting governance and rech
     ).statusCode,
   ).toBe(200);
   const heads = (
-    await request(
-      reader,
-      `/processes/${id}/versions/${copy.id}/restore-preview`,
-    )
+    await request(reader, `/processes/${id}/history/${copy.id}/restore-preview`)
   ).json();
   expect(heads.editable).toBe(true);
   const sessionId = (
@@ -1459,13 +2263,14 @@ it("lets a delegated process editor restore without granting governance and rech
     responsibilityRevision: heads.responsibilityRevision,
     linkRevision: heads.linkRevision,
   };
-  const path = `/processes/${id}/versions/${copy.id}/restore`;
+  const path = `/processes/${id}/history/${copy.id}/restore`;
   expect((await request(reader, path, "POST", input)).statusCode).toBe(200);
   expect((await snapshot(id)).document.nodes[0]!.id).toBe(elementId);
-  const versions = (await request(reader, `/processes/${id}/versions`)).json();
-  expect(versions.editable).toBe(true);
-  expect(versions.manageable).toBe(false);
-  expect(versions.total).toBe(2);
+  const draft = await readDraft(id, reader);
+  expect(draft.editable).toBe(true);
+  expect(draft.manageable).toBe(false);
+  // The backup kept by the restore is internal: the history lists what was in force.
+  expect((await readHistory(id, reader)).total).toBe(1);
   const grant = (await request(owner, `/processes/${id}/permissions`))
     .json()
     .permissions.find((g: { userId: string }) => g.userId === reader.user.id);
@@ -1474,7 +2279,7 @@ it("lets a delegated process editor restore without granting governance and rech
   expect((await snapshot(id)).revision).toBe(3);
 });
 
-it("copies a sequential circuit, lets any assigned reader decide, and prevents governance bypass or duplicate stage decisions", async () => {
+it("copies a sequential circuit, lets any assigned reader decide, and prevents duplicate stage decisions", async () => {
   const steps = [
     { name: "Métier", validators: [user(reader)], backups: [] },
     { name: "Publication", validators: [user(owner)], backups: [] },
@@ -1484,75 +2289,80 @@ it("copies a sequential circuit, lets any assigned reader decide, and prevents g
   const configPath = `/catalogs/${c}/validation`;
   expect(
     (
-      await request(reader, configPath, "PUT", {
-        ...circuitInput(steps),
-        revision: 1,
-      })
+      await request(
+        reader,
+        configPath,
+        "PUT",
+        circuitBody({
+          ...circuitInput(steps),
+          revision: 1,
+        }),
+      )
     ).statusCode,
   ).toBe(403);
   expect(
     (
-      await request(owner, configPath, "PUT", {
-        ...circuitInput(steps),
-        revision: 0,
-      })
+      await request(
+        owner,
+        configPath,
+        "PUT",
+        circuitBody({
+          ...circuitInput(steps),
+          revision: 0,
+        }),
+      )
     ).statusCode,
   ).toBe(409);
   expect(
     (await request(outsider, configPath, "GET", undefined, foreign)).statusCode,
   ).toBe(404);
-  const copy = await captureVersion(id);
-  expect((await transitionVersion(id, copy.id, "submit")).statusCode).toBe(200);
+  await captureVersion(id);
   // Later config edits do not mutate a submitted circuit.
   expect(
     (
-      await request(owner, configPath, "PUT", {
-        ...circuitInput([]),
-        enabled: false,
-        revision: 1,
-      })
-    ).statusCode,
-  ).toBe(200);
-  const progressPath = `/processes/${id}/versions/${copy.id}/review`;
-  const first = (await request(reader, progressPath)).json();
-  expect(first.stage).toBe(0);
-  expect(first.steps).toEqual(steps);
-  expect(first.canDecide).toBe(true);
-  expect(
-    (await transitionVersion(id, copy.id, "approve", owner)).statusCode,
-  ).toBe(403);
-  const before = (await readVersion(id, copy.id)).version.stateVersion;
-  const competing = await Promise.all([
-    transitionVersion(id, copy.id, "approve", reader, "", before),
-    transitionVersion(id, copy.id, "approve", reader, "", before),
-  ]);
-  expect(competing.map((r) => r.statusCode).sort()).toEqual([200, 403]);
-  // Once their stage is decided, the reader no longer reads the review.
-  expect((await request(reader, progressPath)).statusCode).toBe(403);
-  expect((await request(owner, progressPath)).json().decisions).toHaveLength(1);
-  expect((await readVersion(id, copy.id)).version.status).toBe("review");
-  expect(
-    (await transitionVersion(id, copy.id, "approve", reader, "", before))
-      .statusCode,
-  ).toBe(403);
-  expect((await request(reader, progressPath)).statusCode).toBe(403);
-  expect(
-    (await transitionVersion(id, copy.id, "approve", owner)).statusCode,
-  ).toBe(200);
-  // The last approval publishes.
-  expect((await readVersion(id, copy.id)).version.status).toBe("published");
-  expect((await request(owner, progressPath)).json().decisions).toHaveLength(2);
-  expect(
-    (
-      await transitionVersion(
-        id,
-        copy.id,
-        "publish",
-        reader,
-        "",
-        (await readVersion(id, copy.id)).version.stateVersion,
+      await request(
+        owner,
+        configPath,
+        "PUT",
+        circuitBody({
+          ...circuitInput([]),
+          enabled: false,
+          revision: 1,
+        }),
       )
     ).statusCode,
+  ).toBe(200);
+  const first = await readDraft(id, reader);
+  expect(first.progress?.stage).toBe(0);
+  expect(first.progress?.steps).toEqual(steps);
+  expect(first.progress?.canDecide).toBe(true);
+  // The administrator is not named on this step: they may decide it as administrator
+  // (ADR 0044), and the proposal does not count as waiting for them.
+  const asAdministrator = (await readDraft(id)).progress;
+  expect(asAdministrator?.canDecide).toBe(true);
+  expect(asAdministrator?.asAdministrator).toBe(true);
+  const before = (await readDraft(id)).proposal!.stateVersion;
+  const competing = await Promise.all([
+    decide(id, "approve", reader, "", before),
+    decide(id, "approve", reader, "", before),
+  ]);
+  const codes = competing.map((r) => r.statusCode).sort();
+  expect(codes[0]).toBe(200);
+  expect([403, 409]).toContain(codes[1]);
+  // Once their stage is decided, the reader no longer reads the proposal.
+  expect((await request(reader, `/processes/${id}/draft`)).statusCode).toBe(
+    403,
+  );
+  expect((await readDraft(id)).progress?.decisions).toHaveLength(1);
+  expect((await readDraft(id)).state).toBe("in_approval");
+  expect((await decide(id, "approve", owner)).statusCode).toBe(200);
+  // The last approval publishes.
+  const published = await readDraft(id);
+  expect(published.state).toBe("in_progress");
+  expect(published.published).not.toBeNull();
+  expect(
+    (await draftAction(id, "publish", reader, { requestId: randomUUID() }))
+      .statusCode,
   ).toBe(403);
 });
 
@@ -1577,33 +2387,27 @@ it("resolves current role membership, records rejection, and restarts from the f
   ).toBe(200);
   const c = await circuitCatalog(steps);
   const { id } = await populated(c);
-  const copy = await captureVersion(id);
-  await transitionVersion(id, copy.id, "submit");
+  await captureVersion(id);
+  expect((await decide(id, "reject", reader, "À corriger")).statusCode).toBe(
+    200,
+  );
+  expect((await readDraft(id)).refusal?.reason).toBe("À corriger");
+  // A new proposal starts again from the first step.
   expect(
-    (await transitionVersion(id, copy.id, "reject", reader, "À corriger"))
+    (await draftAction(id, "submit", owner, { requestId: randomUUID() }))
       .statusCode,
   ).toBe(200);
-  expect((await readVersion(id, copy.id)).version.status).toBe("draft");
-  await transitionVersion(id, copy.id, "submit");
-  expect(
-    (
-      await request(reader, `/processes/${id}/versions/${copy.id}/review`)
-    ).json().round,
-  ).toBe(2);
+  expect((await readDraft(id, reader)).progress?.stage).toBe(0);
   await request(owner, `/members/${reader.user.id}`, "PUT", {
     role: "member",
     roleIds: [],
   });
-  const state = (await readVersion(id, copy.id)).version.stateVersion;
-  expect(
-    (await transitionVersion(id, copy.id, "approve", reader, "", state))
-      .statusCode,
-  ).toBe(403);
-  // No longer a validator, the reader no longer reads the review either.
-  expect(
-    (await request(reader, `/processes/${id}/versions/${copy.id}/review`))
-      .statusCode,
-  ).toBe(403);
+  const state = (await readDraft(id)).proposal!.stateVersion;
+  expect((await decide(id, "approve", reader, "", state)).statusCode).toBe(403);
+  // No longer a validator, the reader no longer reads the proposal either.
+  expect((await request(reader, `/processes/${id}/draft`)).statusCode).toBe(
+    403,
+  );
   const removed = [
     {
       name: "Absent",
@@ -1613,10 +2417,15 @@ it("resolves current role membership, records rejection, and restarts from the f
   ];
   expect(
     (
-      await request(owner, `/catalogs/${c}/validation`, "PUT", {
-        ...circuitInput(removed),
-        revision: 1,
-      })
+      await request(
+        owner,
+        `/catalogs/${c}/validation`,
+        "PUT",
+        circuitBody({
+          ...circuitInput(removed),
+          revision: 1,
+        }),
+      )
     ).statusCode,
   ).toBe(409);
 });
@@ -1627,9 +2436,7 @@ it("shares only a published immutable copy, exposes no business relations, and r
   expect(
     (await request(owner, path, "POST", { expiresInDays: 7 })).statusCode,
   ).toBe(409);
-  const copy = await captureVersion(id);
-  for (const action of ["publish"] as const)
-    expect((await transitionVersion(id, copy.id, action)).statusCode).toBe(200);
+  await captureVersion(id);
   expect(
     (await request(reader, path, "POST", { expiresInDays: 7 })).statusCode,
   ).toBe(403);
@@ -1671,11 +2478,7 @@ it("shares only a published immutable copy, exposes no business relations, and r
   expect((await app.inject(publicPath)).json().snapshot.document).toEqual(
     original,
   );
-  const nextPublication = await captureVersion(id);
-  for (const action of ["publish"] as const)
-    expect(
-      (await transitionVersion(id, nextPublication.id, action)).statusCode,
-    ).toBe(200);
+  await captureVersion(id);
   expect((await app.inject(publicPath)).json().snapshot.document).toEqual(
     original,
   );
@@ -1848,7 +2651,7 @@ it.skipIf(
       expect(await bindings()).toEqual([binding]);
       const restored = await request(
         owner,
-        `/processes/${id}/versions/${copy.id}/restore`,
+        `/processes/${id}/history/${copy.id}/restore`,
         "POST",
         await restorationInput(
           id,
@@ -2081,12 +2884,12 @@ it("links elements to inventory objects, lists their occurrences and follows rig
     ).statusCode,
   ).toBe(200);
   const preview = (
-    await request(owner, `/processes/${id}/versions/${copy.id}/restore-preview`)
+    await request(owner, `/processes/${id}/history/${copy.id}/restore-preview`)
   ).json();
   expect(preview.issues).not.toContain("LINK_TARGET_UNAVAILABLE");
   const restored = await request(
     owner,
-    `/processes/${id}/versions/${copy.id}/restore`,
+    `/processes/${id}/history/${copy.id}/restore`,
     "POST",
     await restorationInput(id, copy.id),
   );

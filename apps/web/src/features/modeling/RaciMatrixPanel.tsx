@@ -1,14 +1,18 @@
 import type { DiagramSession } from "@scalengi/modeling/core";
 import { useCan } from "../../shared/access.js";
 import { useI18n } from "../../shared/i18n/public.js";
-import type { CanvasProjection } from "@scalengi/contracts";
-import { responsibilityMatrixSchema } from "@scalengi/contracts";
-import { Download, ShieldUser, X } from "lucide-react";
+import type { CanvasProjection, ResponsibilityMode } from "@scalengi/contracts";
+import {
+  responsibilityMatrixSchema,
+  responsibilitySubjectTypes,
+} from "@scalengi/contracts";
+import { Download, Plus, ShieldUser, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ApiClient } from "../../shared/api.js";
 import { Button, ErrorNotice, Loading } from "../../shared/ui.js";
 import { useResource } from "../../shared/use-resource.js";
 import { downloadFile, fileName } from "./download.js";
+import { RaciCellEditor } from "./RaciCellEditor.js";
 import "./raci.css";
 import {
   raciAncestors,
@@ -35,6 +39,9 @@ export function RaciMatrixPanel({
   onInspect,
   onClose,
   projection,
+  editable = false,
+  responsibilityMode = "both",
+  onSaved,
 }: {
   api: ApiClient;
   session: DiagramSession;
@@ -48,6 +55,10 @@ export function RaciMatrixPanel({
   onInspect: (id: string) => void;
   onClose: () => void;
   projection?: CanvasProjection | null;
+  /** Edit mode: a cell adds a function or a person to the element's responsibilities. */
+  editable?: boolean;
+  responsibilityMode?: ResponsibilityMode | undefined;
+  onSaved?: () => void;
 }) {
   const canExport = useCan()("process.export");
   const { t, locale } = useI18n();
@@ -66,6 +77,10 @@ export function RaciMatrixPanel({
         ? [t("modeling.raci.inheritedFrom", { name: actor.inheritedFrom })]
         : []),
     ].join(separator);
+  const [editing, setEditing] = useState<{
+    elementId: string;
+    type: (typeof raciTypes)[number];
+  } | null>(null);
   const [pool, setPool] = useState<string | null>(null),
     [page, setPage] = useState(0);
   const [exporting, setExporting] = useState(false),
@@ -372,29 +387,86 @@ export function RaciMatrixPanel({
                             </small>
                           </Button>
                         </th>
-                        {raciTypes.map((type) => (
-                          <td key={type}>
-                            <div className="raci-actors">
-                              {projected.cells[type].map((actor) => (
-                                <span
-                                  key={`${actor.subjectType}:${actor.subjectId}`}
-                                  className={`raci-avatar raci-${actor.subjectType}`}
-                                  tabIndex={0}
-                                  aria-label={actorLabel(actor, " · ")}
-                                  title={actorLabel(actor, " · ")}
-                                >
-                                  {actor.label
-                                    .trim()
-                                    .split(/\s+/)
-                                    .slice(0, 2)
-                                    .map((part) => part[0])
-                                    .join("")
-                                    .toLocaleUpperCase("fr")}
-                                </span>
-                              ))}
-                            </div>
-                          </td>
-                        ))}
+                        {raciTypes.map((type) => {
+                          const open =
+                            editing?.elementId === node.id &&
+                            editing.type === type;
+                          return (
+                            <td
+                              key={type}
+                              className={editable ? "raci-editable" : undefined}
+                            >
+                              <div className="raci-actors">
+                                {projected.cells[type].map((actor) => (
+                                  <span
+                                    key={`${actor.subjectType}:${actor.subjectId}`}
+                                    className={`raci-name raci-${actor.subjectType}`}
+                                    tabIndex={0}
+                                    aria-label={actorLabel(actor, " · ")}
+                                    title={actorLabel(actor, " · ")}
+                                  >
+                                    {actor.alias || actor.label}
+                                  </span>
+                                ))}
+                                {editable && (
+                                  <button
+                                    type="button"
+                                    className="raci-add"
+                                    aria-expanded={open}
+                                    aria-label={t("modeling.raci.add", {
+                                      role: t(
+                                        `modeling.responsibilities.roles.${type}`,
+                                      ),
+                                      name:
+                                        node.label ||
+                                        t("modeling.unnamedElement"),
+                                    })}
+                                    title={t("modeling.raci.add", {
+                                      role: t(
+                                        `modeling.responsibilities.roles.${type}`,
+                                      ),
+                                      name:
+                                        node.label ||
+                                        t("modeling.unnamedElement"),
+                                    })}
+                                    onClick={() =>
+                                      setEditing(
+                                        open
+                                          ? null
+                                          : { elementId: node.id, type },
+                                      )
+                                    }
+                                  >
+                                    <Plus size={14} />
+                                  </button>
+                                )}
+                              </div>
+                              {open && (
+                                <RaciCellEditor
+                                  api={api}
+                                  documentId={document.id}
+                                  elementId={node.id}
+                                  type={type}
+                                  subjectTypes={responsibilitySubjectTypes(
+                                    responsibilityMode,
+                                  )}
+                                  present={projected.cells[type]
+                                    .filter((actor) => !actor.inheritedFrom)
+                                    .map(
+                                      (actor) =>
+                                        `${actor.subjectType}:${actor.subjectId}`,
+                                    )}
+                                  onClose={() => setEditing(null)}
+                                  onSaved={() => {
+                                    setEditing(null);
+                                    onSaved?.();
+                                    reload();
+                                  }}
+                                />
+                              )}
+                            </td>
+                          );
+                        })}
                       </tr>
                     );
                   })}

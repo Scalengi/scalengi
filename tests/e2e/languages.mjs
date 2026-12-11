@@ -202,7 +202,7 @@ try {
   await expect(
     member.page
       .getByRole("region", { name: "Key indicators", exact: true })
-      .getByRole("button", { name: /^Active diagrams: / }),
+      .getByRole("button", { name: /^Published diagrams: / }),
   ).toBeVisible();
   for (const name of ["Inventories", "Field feedback"])
     await expect(
@@ -291,7 +291,8 @@ try {
     name: "Diagram actions",
     exact: true,
   });
-  for (const name of ["Versions", "Export"])
+  // Versions sit in the reading toolbar, not among the edit actions.
+  for (const name of ["Export"])
     await expect(
       editorActions.getByRole("button", { name, exact: true }),
     ).toBeVisible();

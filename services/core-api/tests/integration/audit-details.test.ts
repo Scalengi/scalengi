@@ -9,6 +9,7 @@ import type { IdentitySession } from "@scalengi/contracts";
 import { createApp } from "../rust-app.js";
 import { createDatabase } from "../support/database.js";
 import { FixtureIdentityError } from "../support/identity.js";
+import { circuitBody } from "../support/validation.js";
 const url = process.env["TEST_DATABASE_URL"];
 const adminUrl = process.env["TEST_ADMIN_DATABASE_URL"];
 if (!url || !adminUrl)
@@ -297,20 +298,24 @@ it("records what changed in a catalogue", async () => {
 
 it("records the circuit and the version, round and step of each decision", async () => {
   const circuit = (await ok(owner, `/catalogs/${catalog}/validation`)).revision;
-  await ok(owner, `/catalogs/${catalog}/validation`, "PUT", {
-    revision: circuit,
-    enabled: true,
-    steps: [
-      {
-        name: "Qualité",
-        validators: [{ subjectType: "user", subjectId: validator.user.id }],
-      },
-    ],
-    authorCanValidate: false,
-    multiStepValidator: false,
-    reminderDays: null,
-    categories: [],
-  });
+  await ok(
+    owner,
+    `/catalogs/${catalog}/validation`,
+    "PUT",
+    circuitBody({
+      revision: circuit,
+      enabled: true,
+      steps: [
+        {
+          name: "Qualité",
+          validators: [{ subjectType: "user", subjectId: validator.user.id }],
+        },
+      ],
+      authorCanValidate: false,
+      multiStepValidator: false,
+      categories: [],
+    }),
+  );
   expect(await last("catalog.validation.configured", catalog)).toMatchObject({
     enabled: true,
     steps: 1,
@@ -332,38 +337,22 @@ it("records the circuit and the version, round and step of each decision", async
       categoryId: category,
     })
   ).id;
-  const context = (await ok(author, `/processes/${id}/context`)).process;
-  const snapshot = await ok(author, `/processes/${id}/document`);
-  const heads = await ok(author, `/processes/${id}/versions`);
-  const version = (
-    await ok(author, `/processes/${id}/versions`, "POST", {
-      requestId: randomUUID(),
-      responsibilityRevision: heads.responsibilityRevision,
-      linkRevision: heads.linkRevision,
-      processVersion: context.version,
-      documentRevision: snapshot.revision,
-    })
-  ).id as string;
-  const move = async (action: string, actor: IdentitySession) => {
-    const detail = await ok(owner, `/processes/${id}/versions/${version}`);
-    await ok(
-      actor,
-      `/processes/${id}/versions/${version}/transitions`,
-      "POST",
-      {
-        action,
-        stateVersion: detail.version.stateVersion,
-        reason: "",
-      },
-    );
-  };
-  await move("submit", author);
+  await ok(author, `/processes/${id}/draft/submit`, "POST", {
+    requestId: randomUUID(),
+  });
+  const version = (await ok(author, `/processes/${id}/draft`)).proposal
+    .id as string;
   expect(await last("process.version.submit", id)).toMatchObject({
     version: 1,
     versionId: version,
     round: 1,
   });
-  await move("approve", validator);
+  await ok(validator, `/processes/${id}/draft/decisions`, "POST", {
+    action: "approve",
+    stateVersion: (await ok(owner, `/processes/${id}/draft`)).proposal
+      .stateVersion,
+    reason: "",
+  });
   expect(await last("process.version.approve", id)).toMatchObject({
     version: 1,
     round: 1,

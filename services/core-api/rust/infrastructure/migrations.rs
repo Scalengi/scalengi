@@ -11,6 +11,14 @@ const LOCK: i64 = 72641401;
 const CORE_SOURCES: &[&str] = &[
     include_str!("../../../../db/migrations/001-baseline.sql"),
     include_str!("../../../../db/migrations/002-patch-1-0-1.sql"),
+    include_str!("../../../../db/migrations/003-single-draft.sql"),
+    include_str!("../../../../db/migrations/004-approval-follows-draft.sql"),
+    include_str!("../../../../db/migrations/005-validation-workflows.sql"),
+    include_str!("../../../../db/migrations/006-one-document-without-workflow.sql"),
+    include_str!("../../../../db/migrations/007-version-restore-and-removal.sql"),
+    include_str!("../../../../db/migrations/008-contributors-await-no-decision.sql"),
+    include_str!("../../../../db/migrations/009-parallel-approval.sql"),
+    include_str!("../../../../db/migrations/010-function-aliases.sql"),
 ];
 
 #[derive(Debug, Deserialize)]

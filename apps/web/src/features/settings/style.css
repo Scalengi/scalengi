@@ -369,6 +369,13 @@
     gap: 4px;
     min-width: 0;
   }
+  .function-aliases {
+    margin-inline-start: 6px;
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   .function-root-zone {
     padding: 8px 12px;
     border: 1px dashed var(--line);

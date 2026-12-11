@@ -480,27 +480,10 @@
       "summary": "Import the diagram of a catalogue entry",
       "description": "Gives a catalogue entry that has no diagram the Scalengi modeling document `document`; the entry keeps its name, place, category and children. Requires `catalog.import` and write access to the diagram; 409 when the entry already has a diagram."
     },
-    "ProcessVersions": {
-      "operationId": "listProcessVersions",
-      "tag": "Versions",
-      "summary": "List captured versions (paginated)"
-    },
-    "CaptureProcessVersion": {
-      "operationId": "captureProcessVersion",
-      "tag": "Versions",
-      "summary": "Capture a version of the current document",
-      "description": "Refused with 409 `VERSION_UNCHANGED` when the last version already holds the same work."
-    },
     "ProcessVersion": {
       "operationId": "getProcessVersion",
       "tag": "Versions",
-      "summary": "Read a captured version"
-    },
-    "TransitionProcessVersion": {
-      "operationId": "transitionProcessVersion",
-      "tag": "Versions",
-      "summary": "Move a version through the review workflow",
-      "description": "Actions: submit, approve, reject, publish, archive and withdraw (a manager takes a version out of review, back to draft), depending on the caller's rights. Requires the current `stateVersion`. Each step tells the next validators, and a rejection or publication tells the author, through personal notifications."
+      "summary": "Read a version that was in force"
     },
     "Responsibilities": {
       "operationId": "getElementResponsibilities",
@@ -531,7 +514,12 @@
     "RestoreProcessVersion": {
       "operationId": "restoreProcessVersion",
       "tag": "Versions",
-      "summary": "Restore a version as the current document"
+      "summary": "Restore a version into the draft"
+    },
+    "RemoveProcessVersion": {
+      "operationId": "removeProcessVersion",
+      "tag": "Versions",
+      "summary": "Remove a version from the history (administrators)"
     },
     "ElementLinks": {
       "operationId": "getElementLinks",
@@ -561,7 +549,7 @@
     "VersionElementLinks": {
       "operationId": "getVersionElementLinks",
       "tag": "Links",
-      "summary": "Read the links of an element in a captured version"
+      "summary": "Read the links of an element in a version that was in force"
     },
     "CanvasProjection": {
       "operationId": "getCanvasProjection",
@@ -583,11 +571,6 @@
       "operationId": "saveCatalogValidation",
       "tag": "Validation",
       "summary": "Save the validation circuit of a catalog and its categories"
-    },
-    "ReviewProgress": {
-      "operationId": "getReviewProgress",
-      "tag": "Versions",
-      "summary": "Read the review progress of a version"
     },
     "PublicShares": {
       "operationId": "listPublicShares",
@@ -1051,6 +1034,48 @@
       "tag": "Audit",
       "summary": "Set the audit retention in days",
       "description": "System administrators only: removing old events is not part of `audit.read`."
+    },
+    "ProcessDraft": {
+      "operationId": "getProcessDraft",
+      "tag": "Versions",
+      "summary": "Read the draft of a diagram",
+      "description": "The draft is the current document. Returns its state (in progress or in approval), the proposal in approval with its progress, the last refusal, the version in force and what the caller may do. For the people who edit the diagram, its managers and the validators of the open proposal; readers get `403 PUBLISHED_VERSION_ONLY`."
+    },
+    "SubmitProcessDraft": {
+      "operationId": "submitProcessDraft",
+      "tag": "Versions",
+      "summary": "Submit the draft for approval",
+      "description": "Freezes the draft as it is now and starts the approval circuit of the diagram's catalog or category. Requires the edit right and an active circuit. The validators of the first step get a personal notification. Takes a `requestId` for safe retries."
+    },
+    "PublishProcessDraft": {
+      "operationId": "publishProcessDraft",
+      "tag": "Versions",
+      "summary": "Publish the draft",
+      "description": "Without an approval circuit, a manager publishes the draft as it is now. The previous publication becomes history. Takes a `requestId` for safe retries."
+    },
+    "WithdrawProcessDraft": {
+      "operationId": "withdrawProcessDraft",
+      "tag": "Versions",
+      "summary": "Withdraw the draft from approval",
+      "description": "Takes the proposal out of approval: the draft goes back to in progress and the approvals given are dropped. Requires the current `stateVersion` of the proposal."
+    },
+    "DecideProcessDraft": {
+      "operationId": "decideProcessDraft",
+      "tag": "Versions",
+      "summary": "Approve or refuse the proposal",
+      "description": "A validator of the current step approves or refuses (with a reason) the proposal in approval. The last approval publishes exactly the revision that was submitted. Requires the current `stateVersion`."
+    },
+    "ProcessHistory": {
+      "operationId": "listProcessHistory",
+      "tag": "Versions",
+      "summary": "List the versions that were in force",
+      "description": "Paged, newest first, with the dates each version came into force and stopped being in force, and who published it."
+    },
+    "ProcessChanges": {
+      "operationId": "getProcessChanges",
+      "tag": "Versions",
+      "summary": "List what the draft changes (paginated)",
+      "description": "Compares the draft with the version in force, element by element. Each change says whether the element was added, removed or changed, and what changed: label, type, ends, properties, parent, responsibilities, links or layout only. Readers get 403 `PUBLISHED_VERSION_ONLY`."
     }
   }
 }

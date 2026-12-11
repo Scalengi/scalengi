@@ -23,6 +23,10 @@ const transitions = new Set([
   ...[...versions.matchAll(/\("([a-z_]+)", (?:"|s\)|\()/g)].map(
     (match) => match[1],
   ),
+  // The decisions are the arms of the draft action: `"withdraw" | "approve" | "reject" =>`.
+  ...[...versions.matchAll(/"([a-z_]+)"(?= \||\s*=>)/g)].map(
+    (match) => match[1],
+  ),
   "stage_approved",
   "restored",
 ]);

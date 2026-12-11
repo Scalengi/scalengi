@@ -28,6 +28,7 @@ import { functions } from "./organization.mjs";
 import { responsibilities } from "./responsibilities.mjs";
 import {
   accessRoles,
+  approval,
   attributeGroups,
   catalogInventories,
   favorites,
@@ -506,6 +507,10 @@ function build(locale) {
     key: "industrial",
     version: 1,
     organization: "Thermalis Industries",
+    approval: {
+      workflow: text(approval.workflow, index),
+      step: text(approval.step, index),
+    },
     accessRoles: accessRoles.map((role) => ({
       name: text(role.name, index),
       permissions: role.permissions,

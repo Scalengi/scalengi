@@ -2,6 +2,36 @@
 
 All notable changes to Scalengi are recorded here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- **One draft, one published version.** Everyone opens a diagram on its published version; authors edit one draft, and publishing (or the last approval) makes it the version in force.
+- **Compare side by side.** The published version on the left, the draft, the proposal or an earlier version on the right, with the list of changes.
+- **Named approval workflows.** Several workflows per catalogue, one to three steps each, a default and a choice per category; steps can run in series or in parallel.
+- **Decide as an administrator.** An administrator can decide any step in place of its validators; the history and the audit log say so.
+- **Review panel.** Validators see a dot when a decision waits for them, review the proposal side by side and approve or send it back; a refusal says why.
+- **Aliases for functions.** Up to five other names per function, found by search; the RACI matrix shows the first one.
+- **RACI matrix you can fill in.** Names instead of initials, a click selects the element on the canvas and brings it into view, and in edit mode a cell adds a function or a person.
+
+### Improved
+
+- The draft stays editable during approval; a change of meaning restarts the approval at the first step.
+- Simpler version rights: submit follows Edit, publish follows Manage, approve follows the workflow.
+- Archived diagrams are read only; a manager brings them back to Published.
+- Presence and cursors show only in edit mode, and follow more smoothly.
+
+### Fixed
+
+- A diagram could no longer open after editing its draft and coming back.
+- « Draft in progress » no longer shows when the content is the same as the version in force.
+- The validators who changed the proposal no longer see it in their « to approve » list.
+
+### Upgrade
+
+- Migrations 003 to 010 run on their own. Reviews still open in 1.0 are closed and their diagrams start with a draft.
+- API: the `/versions` routes are replaced by `/draft` and `/history` (ADR 0043). Details in the API reference.
+
 ## 1.0.1 — 2026-12-10
 
 A patch release with the fixes reported after 1.0.0. An existing installation upgrades as usual: download the new `compose.yml`, then `docker compose pull && docker compose up -d`. The one database migration is applied automatically.

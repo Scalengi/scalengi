@@ -13,6 +13,8 @@ export const responsibilityAssignmentSchema = z.strictObject({
 });
 export const responsibilityItemSchema = responsibilityAssignmentSchema.extend({
   label: z.string().max(120),
+  /** The function's first alias, shown in the RACI matrix in place of a long name. */
+  alias: z.string().max(60).optional(),
   elementId: z.string().min(1).max(120),
   inheritedFrom: z.string().max(300).nullable(),
 });

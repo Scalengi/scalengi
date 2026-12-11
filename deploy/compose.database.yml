@@ -14,6 +14,14 @@ services:
       - ./init-database.sql:/docker-entrypoint-initdb.d/000-init.sql:ro
       - ../db/migrations/001-baseline.sql:/docker-entrypoint-initdb.d/001-baseline.sql:ro
       - ../db/migrations/002-patch-1-0-1.sql:/docker-entrypoint-initdb.d/002-patch-1-0-1.sql:ro
+      - ../db/migrations/003-single-draft.sql:/docker-entrypoint-initdb.d/003-single-draft.sql:ro
+      - ../db/migrations/004-approval-follows-draft.sql:/docker-entrypoint-initdb.d/004-approval-follows-draft.sql:ro
+      - ../db/migrations/005-validation-workflows.sql:/docker-entrypoint-initdb.d/005-validation-workflows.sql:ro
+      - ../db/migrations/006-one-document-without-workflow.sql:/docker-entrypoint-initdb.d/006-one-document-without-workflow.sql:ro
+      - ../db/migrations/007-version-restore-and-removal.sql:/docker-entrypoint-initdb.d/007-version-restore-and-removal.sql:ro
+      - ../db/migrations/008-contributors-await-no-decision.sql:/docker-entrypoint-initdb.d/008-contributors-await-no-decision.sql:ro
+      - ../db/migrations/009-parallel-approval.sql:/docker-entrypoint-initdb.d/009-parallel-approval.sql:ro
+      - ../db/migrations/010-function-aliases.sql:/docker-entrypoint-initdb.d/010-function-aliases.sql:ro
       - ./init-migration-checksums.sql:/docker-entrypoint-initdb.d/999-checksums.sql:ro
     read_only: true
     tmpfs:

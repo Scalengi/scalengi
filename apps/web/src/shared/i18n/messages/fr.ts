@@ -124,8 +124,8 @@ export const fr = {
       export: { label: "Exporter", hint: "PNG, SVG, BPMN et autres formats" },
       share: { label: "Partager", hint: "Accès d’un schéma et lien public" },
       versions: {
-        label: "Gérer les versions",
-        hint: "Capturer, faire évoluer, valider et restaurer",
+        label: "Restaurer une version",
+        hint: "Remettre une version antérieure dans le brouillon",
       },
       comment: { label: "Commenter", hint: "Feedbacks et commentaires" },
     },
@@ -459,11 +459,8 @@ export const fr = {
       nothing: "Le fichier ne contient aucun élément à importer.",
     },
     reading: {
-      published: "Version publiée n°{number}",
-      changed:
-        "Version publiée n°{number} · le travail courant a changé depuis",
-      review: "Version {number} à valider",
-      publishedAt: "Publiée le {date}",
+      inApproval: "En validation",
+      shown: "Version affichée",
     },
     public: {
       unavailable: "Ce lien public est indisponible, expiré ou révoqué.",
@@ -573,103 +570,161 @@ export const fr = {
       expires: "Expire le {date}",
       revoke: "Révoquer le lien",
     },
+    banner: {
+      title: "Brouillon en cours",
+      edit: "Modifier le brouillon",
+      editShort: "Modifier",
+    },
+    compare: {
+      close: "Fermer la comparaison",
+      title: "Changements",
+      open: "Comparer côte à côte",
+      stale: "Le brouillon a changé depuis l’ouverture.",
+      refresh: "Actualiser",
+      sides: "Côtés de la comparaison",
+      proposal: "Proposition",
+      draft: "Brouillon",
+      published: "Version publiée n°{number}",
+      nothingPublished: "Rien de publié",
+      more: {
+        zero: "Aucun autre changement",
+        one: "{count} autre changement dans le panneau Versions",
+        other: "{count} autres changements dans le panneau Versions",
+      },
+      legend: {
+        removed: "Supprimé",
+        added: "Ajouté",
+        changed: "Modifié",
+      },
+    },
+    changes: {
+      summary: "Résumé des changements",
+      column: {
+        change: "Changement",
+        element: "Élément",
+      },
+      action: {
+        added: { node: "Forme ajoutée", edge: "Lien ajouté" },
+        removed: { node: "Forme supprimée", edge: "Lien supprimé" },
+        layout: "Position ou taille",
+      },
+      title: "Changements du brouillon",
+      none: "Aucun changement depuis la version en vigueur.",
+      count: {
+        added: {
+          zero: "Aucun ajout",
+          one: "{count} ajout",
+          other: "{count} ajouts",
+        },
+        removed: {
+          zero: "aucune suppression",
+          one: "{count} suppression",
+          other: "{count} suppressions",
+        },
+        changed: {
+          zero: "aucune modification",
+          one: "{count} modification",
+          other: "{count} modifications",
+        },
+        layout: {
+          zero: "aucun déplacement",
+          one: "{count} déplacement",
+          other: "{count} déplacements",
+        },
+      },
+      record: "Fiche modifiée : {fields}.",
+      field: {
+        name: "nom",
+        description: "description",
+        categoryId: "catégorie",
+      },
+      aspect: {
+        label: "renommé (avant : « {before} »)",
+        type: "type changé",
+        ends: "extrémités changées",
+        properties: "propriétés changées",
+        parent: "déplacé dans un autre conteneur",
+        responsibilities: "responsabilités changées",
+        links: "liens changés",
+      },
+      emptyLabel: "sans nom",
+      unnamedShape: "Forme sans nom",
+      unnamedLink: "Lien sans nom",
+    },
     versions: {
-      validatorIntro:
-        "Une version attend votre décision. Ouvrez-la pour donner votre accord ou la renvoyer au brouillon.",
-      emptyValidator: "Aucune version n’attend votre décision.",
+      compare: "Comparer",
+      remove: "Supprimer cette version",
+      removeConfirm:
+        "Supprimer la version n°{number} de l’historique ? Elle reste dans le journal d’audit.",
+      restoredFrom: "depuis n°{number}",
+      column: {
+        number: "N°",
+        from: "Du",
+        to: "Au",
+      },
+      inForce: "En vigueur",
+      contributorsShort: "Modifiée pendant la validation par {names}",
+      short: "n°{number}",
+      inForceSince: "En vigueur depuis le {from}",
+      periodShort: "{from} → {to}",
+      actionsOf: "Actions de la version {number}",
+      restoreTitle: "Restaurer la version {number}",
       blocked:
         "L’étape « {step} » n’a aucun valideur actif ({who}) : le gestionnaire du catalogue doit corriger le circuit avant toute soumission.",
       blockedUnknown:
         "Une étape du circuit n’a aucun valideur actif : le gestionnaire du catalogue doit corriger le circuit avant toute soumission.",
-      noPublished:
-        "Aucune version n’est publiée : les lecteurs ne voient plus ce schéma.",
-      openArchived: "Ouvrir la version {number} pour la republier",
-      unchanged: "Aucun changement depuis la version {number}.",
-      waitingFor: "Étape « {step} » en attente de : {names}.",
-      rejectedUnchanged:
-        "Cette version a été renvoyée au brouillon. La soumettre telle quelle redemande la même décision : enregistrez plutôt une nouvelle version après vos modifications.",
-      decided: "Votre décision est enregistrée.",
-      lifecycle: "Brouillon → En révision → Validé → Publié → Archivé",
-      explanation:
-        "Une version conserve le schéma et sa fiche au moment de son enregistrement. Vous pouvez continuer à travailler sans modifier cette copie.",
       count: {
-        zero: "0 version enregistrée",
-        one: "{count} version enregistrée",
-        other: "{count} versions enregistrées",
+        zero: "Aucune version",
+        one: "{count} version",
+        other: "{count} versions",
       },
-      capturing: "Enregistrement…",
-      capture: "Enregistrer une version",
       waitPending:
-        "Attendez l’enregistrement de vos modifications avant de créer une version.",
+        "Attendez que vos modifications soient enregistrées avant de soumettre ou de publier.",
       empty:
-        "Aucune version enregistrée. Le schéma courant reste votre brouillon de travail.",
+        "Ce schéma n’a jamais été publié. Les lecteurs ne le voient pas encore.",
       number: "Version {number}",
-      status: {
-        draft: "Brouillon",
-        review: "En révision",
-        approved: "Validé",
-        published: "Publié",
-        archived: "Archivé",
-      },
-      outdated: "Le travail courant a changé",
       open: "Consulter la version {number}",
-      consult: "Consulter",
       pages: "Pages des versions",
       previous: "Précédent",
       page: "Page {page} sur {total}",
       next: "Suivant",
-      back: "Retour à la liste",
-      savedOn: "Enregistrée le {date} · Consultation en lecture seule",
-      outdatedDetail:
-        "Le schéma ou sa fiche a changé depuis cette capture. Enregistrez une nouvelle version pour soumettre, valider ou publier le travail courant. Cette copie reste conservée.",
-      steps: "Étapes de validation",
-      step: {
-        rejected: "Refusée",
-        approved: "Accord donné",
-        waiting: "En attente d’un accord",
-        upcoming: "À venir",
-      },
-      hideDiagram: "Masquer le schéma",
-      showDiagram: "Afficher le schéma de cette version",
-      restore: "Restaurer cette version",
-      reason: "Motif du retour ou de l’archivage",
-      reasonHint: "Obligatoire pour renvoyer au brouillon ou archiver.",
+      restore: "Restaurer cette version dans le brouillon",
+      restoreSubmit: "Restaurer et soumettre à validation",
+      restoreDirect: "Restaurer cette version",
+      reason: "Motif du renvoi",
       actions: {
-        submit: "Soumettre en révision",
+        submit: "Soumettre à validation",
         approve: "Valider la version",
-        reject: "Renvoyer au brouillon",
+        reject: "Renvoyer",
         publish: "Publier",
-        archive: "Archiver",
         approveStep: "Donner l’accord de l’étape « {step} »",
-        republish: "Republier la version {number}",
-        withdraw: "Retirer de la révision",
+        withdraw: "Retirer de la validation",
       },
-      history: "Historique",
-      events: {
-        capture: "Version enregistrée",
-        submit: "Soumission en révision",
-        approve: "Version validée",
-        reject: "Retour au brouillon",
-        publish: "Publication",
-        archive: "Archivage",
-        supersede: "Publication remplacée",
-        supersededBy: "Remplacée par la version {number}",
-        stageApproved: "Accord de l’étape « {step} »",
-        withdraw: "Retirée de la révision",
+      history: "Versions en vigueur",
+      draft: {
+        none: "Aucun brouillon",
+        lastEdit: "Modifié par {name} le {date}",
+        title: "Brouillon",
+        state: {
+          in_progress: "En cours",
+          in_approval: "En validation",
+        },
+        refusedShort: "Renvoyée par {name} : {reason}",
+        refused: "Renvoyée par {name} le {date} : {reason}",
       },
-      readOnlyDiagram: "Schéma de la version en lecture seule",
-      details: "Détails de la version",
-      closeDetails: "Fermer les détails de la version",
       close: "Fermer",
       inheritedLimit: "Héritage limité à 512 affectations.",
     },
     restore: {
       preview: "Aperçu de restauration",
-      title: "Restaurer dans le travail courant",
       backup:
-        "Une copie du travail actuel sera conservée avant son remplacement. Les droits, le propriétaire et la publication restent inchangés.",
-      indicators:
-        "Les indicateurs gardent leurs dernières valeurs. Leurs associations sont conservées pour les blocs encore présents.",
+        "Une copie du travail actuel est conservée avant son remplacement. Les droits et le propriétaire ne changent pas.",
+      thenSubmitted:
+        "Le brouillon restauré est ensuite soumis à validation ; la version publiée ne change qu’après validation.",
+      thenPublished:
+        "La version restaurée est ensuite publiée aussitôt et devient la version en vigueur.",
+      thenReplaced:
+        "Le contenu restauré remplace le schéma en cours ; un gestionnaire en publiera une nouvelle version.",
       objects:
         "Objets ajoutés : {added} · retirés : {removed} · modifiés : {changed}.",
       kept: "Affectations changées : {responsibilities} · liens changés : {links}.",
@@ -699,6 +754,43 @@ export const fr = {
       confirm: "Confirmer la restauration",
       refresh: "Actualiser l’aperçu",
     },
+    review: {
+      open: "Examiner la proposition",
+      title: "Examiner la proposition",
+      close: "Fermer l’examen",
+      proposal: "Proposition n°{number} du {date}",
+    },
+    archived: {
+      restore: "Remettre en publié",
+    },
+    approvalMenu: {
+      title: "Validation",
+      open: "Validation du schéma",
+      history: "Historique des versions",
+      allVersions: "Toutes les versions",
+      awaits: "Une décision vous attend",
+      asAdministrator:
+        "En tant qu’administrateur, vous pouvez décider de cette étape à la place de ses valideurs.",
+      refusal: {
+        REVIEW_AUTHOR_CANNOT_VALIDATE:
+          "Vous avez écrit ou soumis cette version : le circuit demande qu’une autre personne la valide.",
+        REVIEW_CONTRIBUTOR_CANNOT_VALIDATE:
+          "Vous avez modifié cette version pendant sa validation : le circuit demande qu’une autre personne la valide.",
+        REVIEW_STAGE_ALREADY_DECIDED:
+          "Vous avez déjà validé une étape de cette version : le circuit demande une autre personne pour la suivante. Pour l’autoriser, cochez « Une même personne peut valider plusieurs étapes » dans les réglages du catalogue.",
+      },
+    },
+    chain: {
+      title: "Circuit de validation",
+      titleParallel: "Circuit de validation, étapes en parallèle",
+      approvedBy: "{name}, {date}",
+      approvedByAdministrator: "{name}, en tant qu’administrateur, {date}",
+      state: {
+        approved: "accord donné",
+        current: "en attente",
+        upcoming: "à venir",
+      },
+    },
     validation: {
       title: "Circuit de validation",
       off: "Pas de circuit de validation sur ce catalogue : un gestionnaire publie les versions.",
@@ -716,6 +808,9 @@ export const fr = {
       multiAllowed: "Une même personne peut valider plusieurs étapes.",
     },
     raci: {
+      add: "Ajouter un {role} à « {name} »",
+      choose: "Choisir…",
+      noneLeft: "Aucun autre choix",
       changed:
         "Le schéma a changé. Attendez sa synchronisation puis relancez l’export.",
       height: "Hauteur du tableau RACI",
@@ -798,6 +893,7 @@ export const fr = {
       collaboration: "Collaboration",
     },
     sync: {
+      saving: "Enregistrement…",
       denied: "Accès retiré",
       reconnecting: "Reconnexion…",
       viewing: "Visualisation",
@@ -831,7 +927,7 @@ export const fr = {
   labels: {
     status: {
       draft: "Brouillon",
-      active: "Actif",
+      active: "Publié",
       review: "En révision",
       archived: "Archivé",
     },
@@ -859,51 +955,39 @@ export const fr = {
   catalog: {
     validation: {
       intro:
-        "Le circuit de validation s’applique à tous les schémas du catalogue. Désactivé, un gestionnaire publie les versions et le statut des fiches reste manuel.",
-      enable: "Activer le circuit de validation",
-      enabledHint:
-        "Seul le circuit publie : le dernier accord publie la version. Le statut des fiches suit leurs versions ; archiver demande Gérer.",
-      disabledHint:
-        "Désactivé par défaut. Les gestionnaires publient les versions ; le statut des fiches se choisit à la main.",
+        "Chaque schéma suit le circuit par défaut, sauf si sa catégorie en choisit un autre.",
+      default: "Circuit par défaut",
+      noValidation: "Aucune validation",
+      workflowName: "Nom du circuit",
+      workflowOf: "Circuit {name}",
+      newWorkflow: "Circuit {number}",
+      addWorkflow: "Ajouter un circuit",
+      removeWorkflow: "Supprimer le circuit {name}",
+      usedBy: "Catégories : {names}",
       stepName: "Nom de l’étape {number}",
       validators: "Valideurs de l’étape {number}",
       defaultName: "Étape {number}",
       addStep: "Ajouter une étape",
       removeStep: "Retirer l’étape {number}",
-      separation: "Séparation des tâches",
+      backupsOf: "Secours de l’étape {name}",
       authorCanValidate: "L’auteur peut valider sa propre version",
-      authorCanValidateHint:
-        "Décoché : ni l’auteur de la version ni la personne qui l’a soumise ne la valident.",
       multiStepValidator: "Une même personne peut valider plusieurs étapes",
-      multiStepValidatorHint:
-        "Décoché : une personne ne décide qu’une étape par soumission.",
+      order: "Ordre des étapes",
+      orderSequence: "L’une après l’autre",
+      orderParallel: "En parallèle : toutes les étapes en même temps",
       warningsTitle: "Valideurs sans accès en lecture",
       warning:
         "{name} n’a pas Voir sur ce catalogue : il ne pourra pas lire ce qu’il valide.",
       warningCategory:
         "{name} n’a pas Voir sur la catégorie {category} : il ne pourra pas lire ce qu’il valide.",
-      advanced: "Options avancées",
-      advancedIntro:
-        "Pour les grandes équipes. Toutes sont désactivées par défaut.",
-      backupsTitle: "Valideurs de secours",
-      backupsHint:
-        "Ils décident d’une étape seulement quand aucun valideur désigné n’est actif.",
-      backupsOf: "Secours de l’étape {name}",
-      reminder: "Relance après (jours)",
-      reminderHint:
-        "Vide : pas de relance. Les valideurs reçoivent un rappel après ce nombre de jours sans décision.",
-      categoriesTitle: "Circuit par catégorie",
-      categoriesHint:
-        "Une catégorie peut remplacer le circuit du catalogue par le sien, avec les mêmes règles.",
-      noCategory: "Ce catalogue n’a pas de catégorie.",
-      categoryOwn: "Circuit propre à {name}",
-      categoryOwnHint:
-        "Les schémas de cette catégorie suivent ce circuit au lieu de celui du catalogue.",
+      category: "Validation de {name}",
+      followDefault: "Circuit par défaut ({name})",
       search: "Rechercher une personne ou une fonction",
       searchOf: "Rechercher · {label}",
       noMatch: "Aucun résultat.",
       none: "Personne n’est choisi. Tapez un nom pour chercher.",
-      incomplete: "Chaque étape doit avoir un nom et au moins un valideur.",
+      incomplete:
+        "Chaque circuit doit avoir un nom, et chaque étape un nom et au moins un valideur.",
     },
     icons: {
       List: "Liste",
@@ -1284,7 +1368,7 @@ export const fr = {
   dashboard: {
     kpi: {
       pending: "À valider",
-      active: "Schémas actifs",
+      active: "Schémas publiés",
       drafts: "Brouillons",
       review: "En révision",
       modified: "Modifiés (7 jours)",
@@ -2216,8 +2300,10 @@ export const fr = {
             approve: "Version approuvée",
             reject: "Version refusée",
             withdraw: "Version retirée de la révision",
+            revise: "Proposition remplacée après un changement de sens",
             supersede: "Version remplacée",
             restored: "Version restaurée",
+            removed: "Version supprimée",
             publish: "Version publiée",
             archive: "Version archivée",
             stage_approved: "Étape de validation approuvée",
@@ -2461,6 +2547,10 @@ export const fr = {
         enabled: "Activé",
         authorCanValidate: "L’auteur peut valider",
         multiStepValidator: "Un valideur sur plusieurs étapes",
+        parallel: "Étapes en parallèle",
+        asAdministrator: "En tant qu’administrateur",
+        aliases: "Alias",
+        workflows: "Circuits",
         reminderDays: "Relance (jours)",
         categories: "Catégories",
         version: "Version",
@@ -2667,6 +2757,9 @@ export const fr = {
       noFunctionMatch: "Aucune fonction ne correspond.",
     },
     functions: {
+      aliases: "Alias",
+      aliasesHint:
+        "D’autres noms de la fonction (sigle, nom court, ancien nom), séparés par des virgules. Le premier s’affiche dans le RACI. Cinq au plus.",
       count: { one: "{count} fonction", other: "{count} fonctions" },
       title: "Fonctions métier",
       create: "Créer une fonction",
@@ -2757,6 +2850,10 @@ export const fr = {
         "Le circuit a changé ailleurs. Rechargez-le avant de modifier.",
       VALIDATOR_UNAVAILABLE:
         "Une personne ou fonction du circuit n’est plus disponible.",
+      REVIEW_CONTRIBUTOR_CANNOT_VALIDATE:
+        "Vous avez modifié le sens de cette proposition : un autre validateur ou le suppléant décide de cette étape.",
+      REVIEW_AUTHOR_CANNOT_VALIDATE:
+        "Vous avez soumis cette proposition : un autre validateur décide de cette étape.",
       REVIEW_VALIDATOR_REQUIRED:
         "Seul un validateur de l’étape actuelle peut décider.",
       PUBLISHED_VERSION_REQUIRED:
@@ -2768,6 +2865,12 @@ export const fr = {
       BRANDING_IMAGE_TOO_LARGE: "Cette image est trop lourde.",
       RESPONSIBILITY_SUBJECT_TYPE_DISABLED:
         "Ce type de responsable n’est plus proposé par l’organisation. Choisissez-en un autre.",
+      VERSION_IN_FORCE:
+        "On ne retire ni la version en vigueur ni une proposition en validation.",
+      VALIDATION_WORKFLOW_CONFLICT:
+        "Ce circuit appartient à un autre catalogue : rechargez la page et réessayez.",
+      VERSION_SHARED:
+        "Un lien public montre cette version : révoquez-le avant de la retirer.",
       RESTORE_CONFLICT:
         "Le travail courant a changé. Actualisez l’aperçu avant de restaurer.",
       RESTORE_EDITOR_BUSY:
@@ -2782,22 +2885,30 @@ export const fr = {
         "Une personne ou fonction historique n’est plus disponible.",
       CATEGORY_UNAVAILABLE:
         "La catégorie historique n’est plus disponible dans ce catalogue.",
+      VERSION_UNCHANGED:
+        "Le brouillon est identique à la version en vigueur : il n’y a rien de nouveau à soumettre ou à publier.",
+      VERSION_CAPTURE_CONFLICT:
+        "Le schéma ou sa fiche a changé pendant le figeage du brouillon. Actualisez et réessayez.",
+      VERSION_REQUEST_REUSED:
+        "Cette demande a déjà servi avec un autre contenu. Rouvrez les versions pour réessayer.",
+      DRAFT_UNCHANGED:
+        "Le brouillon est identique à la version en vigueur : il n’y a rien de nouveau à soumettre ou à publier.",
+      DRAFT_IN_APPROVAL:
+        "Le brouillon est déjà en validation. Retirez la proposition avant de soumettre ou de publier à nouveau.",
+      DRAFT_NOT_IN_APPROVAL:
+        "Aucune proposition n’attend plus de décision. Actualisez pour voir le brouillon.",
+      DRAFT_STATE_CONFLICT:
+        "La proposition a changé entre-temps : elle est à jour, relisez-la avant d’agir.",
+      VALIDATION_DISABLED:
+        "Ce catalogue n’a pas de circuit de validation : un gestionnaire publie le brouillon.",
+      VALIDATION_REQUIRED:
+        "Ce catalogue a un circuit de validation : soumettez le brouillon à validation.",
       PUBLISHED_VERSION_ONLY:
         "Vous lisez la version publiée de ce schéma : cette action porte sur le travail en cours.",
       PROCESS_HAS_VERSIONS:
         "Ce schéma garde des versions enregistrées : il ne peut pas être supprimé. Archivez-le plutôt.",
-      VERSION_UNCHANGED:
-        "Aucun changement depuis la dernière version : il n’y a rien de nouveau à enregistrer.",
-      VERSION_OUTDATED:
-        "Le travail courant a changé depuis cette capture. Enregistrez une nouvelle version avant de poursuivre.",
-      VERSION_CAPTURE_CONFLICT:
-        "Le schéma ou sa fiche a changé pendant l’enregistrement de la version. Actualisez puis réessayez.",
       VERSION_STATE_CONFLICT:
         "L’état de cette version a changé ailleurs. Actualisez pour consulter son nouvel état.",
-      VERSION_TRANSITION_INVALID:
-        "Cette action n’est pas disponible dans l’état actuel de la version.",
-      VERSION_REQUEST_REUSED:
-        "Cette demande d’enregistrement a déjà été utilisée avec un autre contenu. Rouvrez les versions pour réessayer.",
       MODELING_LIBRARY_DISABLED:
         "Cette famille n’est pas autorisée dans le catalogue. Vos éléments existants restent disponibles.",
       IMPORT_ID_REUSED:

@@ -330,7 +330,7 @@ it("retains a rejected creation as a conflict without disconnecting valid collab
   }
 });
 
-it("releases selected leases in visualization, keeps presence, and does not reacquire locks after reconnection until editing resumes", async () => {
+it("releases selected leases in visualization, shares no presence there, and does not reacquire locks after reconnection until editing resumes", async () => {
   vi.useFakeTimers();
   const { document, tx } = fixture();
   const session = new DiagramSession(
@@ -365,13 +365,19 @@ it("releases selected leases in visualization, keeps presence, and does not reac
     expect(updates().at(-1).lockIds).toEqual([selectedId]);
     connection.setEditing(false);
     await vi.advanceTimersByTimeAsync(100);
-    expect(updates().at(-1).presence.selectedElementIds).toEqual([selectedId]);
+    // Reading shares nothing: no selection, no cursor, not editing.
+    expect(updates().at(-1).presence).toEqual({
+      selectedElementIds: [],
+      editing: false,
+    });
     expect(updates().at(-1).lockIds).toEqual([]);
+    const sent = updates().length;
     connection.publishPresence({
       selectedElementIds: [selectedId],
       cursor: { x: 1, y: 2 },
     });
     await vi.advanceTimersByTimeAsync(100);
+    expect(updates()).toHaveLength(sent);
     expect(updates().at(-1).lockIds).toEqual([]);
     close();
     connection.start();
@@ -380,6 +386,10 @@ it("releases selected leases in visualization, keeps presence, and does not reac
     connection.setEditing(true);
     await vi.advanceTimersByTimeAsync(100);
     expect(updates().at(-1).lockIds).toEqual([selectedId]);
+    expect(updates().at(-1).presence).toMatchObject({
+      editing: true,
+      cursor: { x: 1, y: 2 },
+    });
   } finally {
     connection.stop();
   }

@@ -2,6 +2,10 @@
  "key": "industrial",
  "version": 1,
  "organization": "Thermalis Industries",
+ "approval": {
+  "workflow": "Quality review",
+  "step": "Quality"
+ },
  "accessRoles": [
   {
    "name": "Category contributor",
@@ -1421,7 +1425,16 @@
        ]
       }
      ],
-     "versions": []
+     "versions": [
+      {
+       "action": "publish",
+       "text": ""
+      },
+      {
+       "action": "describe",
+       "text": "From the operator’s alert to the restart. A breakdown longer than two hours is reported to the plant manager."
+      }
+     ]
     },
     {
      "ref": "bpmn/Diagnostiquer la panne",
@@ -1745,10 +1758,6 @@
       {
        "action": "describe",
        "text": "From detecting a defect to closing the corrective action, with root cause analysis."
-      },
-      {
-       "action": "capture",
-       "text": ""
       }
      ]
     },
@@ -2038,16 +2047,7 @@
        "replies": []
       }
      ],
-     "versions": [
-      {
-       "action": "capture",
-       "text": ""
-      },
-      {
-       "action": "archive",
-       "text": "Replaced by the new purchasing flow with a call for tenders."
-      }
-     ]
+     "versions": []
     },
     {
      "ref": "bpmn/Recruter un opérateur",

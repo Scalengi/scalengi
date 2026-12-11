@@ -169,7 +169,7 @@ export function ElementLinks({
       void revision;
       return api.request(
         versionId
-          ? `/api/v1/processes/${documentId}/versions/${versionId}/elements/${encodeURIComponent(elementId)}/links`
+          ? `/api/v1/processes/${documentId}/history/${versionId}/elements/${encodeURIComponent(elementId)}/links`
           : `/api/v1/processes/${documentId}/document/elements/${encodeURIComponent(elementId)}/links`,
         processLinksSchema,
         { signal },

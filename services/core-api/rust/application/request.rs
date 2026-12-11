@@ -84,7 +84,6 @@ pub(crate) enum Operation {
     ValidationConfig,
     CatalogValidation,
     SaveCatalogValidation,
-    ReviewProgress,
     PublicShares,
     CreatePublicShare,
     RevokePublicShare,
@@ -99,10 +98,15 @@ pub(crate) enum Operation {
     LinkSources,
     RestoreProcessVersionPreview,
     RestoreProcessVersion,
-    ProcessVersions,
-    CaptureProcessVersion,
+    RemoveProcessVersion,
+    ProcessDraft,
+    SubmitProcessDraft,
+    PublishProcessDraft,
+    WithdrawProcessDraft,
+    DecideProcessDraft,
+    ProcessHistory,
+    ProcessChanges,
     ProcessVersion,
-    TransitionProcessVersion,
     ProcessContext,
     ProcessSubjects,
     ProcessPermissions,
@@ -325,7 +329,6 @@ impl Operation {
                 | Self::CanvasProjection
                 | Self::ValidationConfig
                 | Self::CatalogValidation
-                | Self::ReviewProgress
                 | Self::PublicShares
                 | Self::PublicProcess
                 | Self::ResponsibilitySubjects
@@ -339,7 +342,9 @@ impl Operation {
                 | Self::PreviewInventorySource
                 | Self::LinkSources
                 | Self::RestoreProcessVersionPreview
-                | Self::ProcessVersions
+                | Self::ProcessDraft
+                | Self::ProcessHistory
+                | Self::ProcessChanges
                 | Self::ProcessVersion
                 | Self::ProcessContext
                 | Self::ProcessSubjects

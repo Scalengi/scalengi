@@ -814,13 +814,22 @@ pub(crate) async fn process(
     let mut created_category = None;
     if target.is_some() {
         if v.is_some() {
-            db::one(
+            let entry = db::one(
                 tx,
-                "SELECT id FROM processes WHERE org_id=$1 AND catalog_id=$2 AND id=$3",
+                "SELECT id,status FROM processes WHERE org_id=$1 AND catalog_id=$2 AND id=$3",
                 &[id(a.org), id(c), id(dest)],
             )
             .await?;
-            super::process_access::process_access(tx, a, dest, true).await?;
+            // An archived entry is read only: only its managers may bring it back
+            // (the status rule below says who).
+            if entry["status"] == "archived" {
+                if v.is_some_and(|v| v["status"] == "archived") {
+                    return Err(Error::new(403, "MODELING_READ_ONLY"));
+                }
+                super::process_access::process_access(tx, a, dest, false).await?;
+            } else {
+                super::process_access::process_access(tx, a, dest, true).await?;
+            }
         } else {
             require_delete(tx, a, c, dest).await?;
         }

@@ -467,7 +467,8 @@ pub(crate) async fn version_element_links(
         tx,
         "SELECT links,link_revision AS \"linkRevision\" \
          FROM process_versions \
-         WHERE org_id=$1 AND process_id=$2 AND id=$3",
+         WHERE org_id=$1 AND process_id=$2 AND id=$3 AND removed_at IS NULL \
+         AND (published_at IS NOT NULL OR status='review')",
         &[id(a.org), id(process), id(version)],
     )
     .await?;

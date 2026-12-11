@@ -177,6 +177,7 @@ const CORE_TABLES: &[&str] = &[
     "process_version_restores",
     "catalog_validation",
     "category_validation",
+    "validation_workflows",
     "process_reviews",
     "process_review_decisions",
     "process_public_shares",

@@ -233,7 +233,16 @@ pub(crate) async fn install(
     for (process, steps) in histories {
         history(tx, actor, protocol, process, &steps).await?;
     }
-    publish_all(tx, actor, protocol, &diagrams, circuit_catalog, &functions).await?;
+    publish_all(
+        tx,
+        actor,
+        protocol,
+        &diagrams,
+        circuit_catalog,
+        &functions,
+        &data["approval"],
+    )
+    .await?;
     auth::audit_quiet(tx, false).await?;
     let counts = db::one(
         tx,
@@ -291,8 +300,8 @@ async fn responsibilities(
     Ok(())
 }
 
-/// Plays the version steps of one diagram through the version commands: no
-/// validation circuit, so the person who installs the demo approves and publishes.
+/// Plays the version steps of one diagram through the draft commands: no validation
+/// circuit, so the person who installs the demo publishes.
 async fn history(
     tx: &mut Tx,
     actor: &Actor,
@@ -300,7 +309,6 @@ async fn history(
     process: uuid::Uuid,
     steps: &Value,
 ) -> Result<()> {
-    let mut latest: Option<uuid::Uuid> = None;
     for step in steps.as_array().ok_or_else(Error::internal)? {
         let action = step["action"].as_str().unwrap_or("");
         match action {
@@ -313,27 +321,8 @@ async fn history(
                 )?;
                 catalog::process(tx, actor, catalog_id, Some(process), Some(&input)).await?;
             }
-            "capture" | "publish" => {
-                let document = documents::snapshot(tx, actor, process, false, protocol).await?;
-                let record = catalog::process_record(tx, actor, process).await?;
-                let input = protocol.input(
-                    "processVersionCaptureInput",
-                    json!({"requestId":uuid::Uuid::new_v4(),"processVersion":record["version"],"documentRevision":document["revision"],"responsibilityRevision":documents::responsibility_revision(tx, actor, process).await?,"linkRevision":documents::link_revision(tx, actor, process).await?}),
-                )?;
-                let version = uuid(
-                    &documents::capture_version(tx, actor, process, &input, protocol).await?["id"],
-                )?;
-                latest = Some(version);
-                // The demonstration has no approval circuit: a manager publishes directly.
-                if action == "publish" {
-                    transition(tx, actor, protocol, process, version, "publish", "").await?;
-                }
-            }
-            "archive" => {
-                let version = latest.ok_or_else(Error::internal)?;
-                let reason = step["text"].as_str().unwrap_or("");
-                transition(tx, actor, protocol, process, version, "archive", reason).await?;
-            }
+            // The demonstration has no approval circuit: a manager publishes directly.
+            "publish" => publish(tx, actor, protocol, process).await?,
             _ => return Err(Error::internal()),
         }
     }
@@ -351,6 +340,7 @@ async fn publish_all(
     diagrams: &[(uuid::Uuid, uuid::Uuid, bool)],
     circuit_catalog: Option<uuid::Uuid>,
     functions: &HashMap<String, Value>,
+    approval: &Value,
 ) -> Result<()> {
     for (_, process, _) in diagrams {
         let published = db::one(
@@ -361,67 +351,43 @@ async fn publish_all(
         )
         .await?;
         if published["done"] != true {
-            let version = capture(tx, actor, protocol, *process).await?;
-            transition(tx, actor, protocol, *process, version, "publish", "").await?;
+            publish(tx, actor, protocol, *process).await?;
         }
     }
     if let (Some(catalog_id), Some(quality)) = (circuit_catalog, functions.get("quality-manager")) {
+        let workflow = uuid::Uuid::new_v4();
         let input = protocol.input(
             "catalogValidationInput",
-            json!({"revision":0,"enabled":true,"steps":[{"name":"Qualité","validators":[{"subjectType":"role","subjectId":quality},{"subjectType":"user","subjectId":actor.user}]}],"authorCanValidate":true,"reminderDays":null,"categories":[]}),
+            json!({"revision":0,"defaultWorkflowId":workflow,"workflows":[{"id":workflow,"name":approval["workflow"],"steps":[{"name":approval["step"],"validators":[{"subjectType":"role","subjectId":quality},{"subjectType":"user","subjectId":actor.user}]}],"authorCanValidate":true,"multiStepValidator":false}],"categories":[]}),
         )?;
         documents::save_catalog_validation(tx, actor, catalog_id, &input).await?;
         if let Some((_, process, _)) = diagrams
             .iter()
             .find(|(catalog, _, review)| *catalog == catalog_id && *review)
         {
-            let version = capture(tx, actor, protocol, *process).await?;
-            transition(tx, actor, protocol, *process, version, "submit", "").await?;
+            let input = protocol.input(
+                "processDraftInput",
+                json!({"requestId":uuid::Uuid::new_v4(),"reason":""}),
+            )?;
+            documents::demo_submit(tx, actor, *process, &input, protocol).await?;
         }
     }
     // Turning the circuit on derives each status from its versions; a classification
     // entry without a diagram has none and keeps Actif, as created.
     Ok(())
 }
-/// A new version of the current work. It may copy the latest version: the demo shows the
-/// published state and the circuit, not an edit.
-async fn capture(
+/// Publishes the draft as it is now.
+async fn publish(
     tx: &mut Tx,
     actor: &Actor,
     protocol: &Protocol,
     process: uuid::Uuid,
-) -> Result<uuid::Uuid> {
-    let document = documents::snapshot(tx, actor, process, false, protocol).await?;
-    let record = catalog::process_record(tx, actor, process).await?;
-    let input = protocol.input(
-        "processVersionCaptureInput",
-        json!({"requestId":uuid::Uuid::new_v4(),"processVersion":record["version"],"documentRevision":document["revision"],"responsibilityRevision":documents::responsibility_revision(tx, actor, process).await?,"linkRevision":documents::link_revision(tx, actor, process).await?}),
-    )?;
-    uuid(&documents::capture_backup(tx, actor, process, &input, protocol).await?["id"])
-}
-
-async fn transition(
-    tx: &mut Tx,
-    actor: &Actor,
-    protocol: &Protocol,
-    process: uuid::Uuid,
-    version: uuid::Uuid,
-    action: &str,
-    reason: &str,
 ) -> Result<()> {
-    let row = db::one(
-        tx,
-        "SELECT state_version AS \"stateVersion\" \
-         FROM process_versions \
-         WHERE org_id=$1 AND process_id=$2 AND id=$3",
-        &[db::id(actor.org), db::id(process), db::id(version)],
-    )
-    .await?;
     let input = protocol.input(
-        "processVersionTransitionInput",
-        json!({"action":action,"stateVersion":row["stateVersion"],"reason":reason}),
+        "processDraftInput",
+        json!({"requestId":uuid::Uuid::new_v4(),"reason":""}),
     )?;
-    documents::transition_version(tx, actor, process, version, &input, protocol).await?;
+    documents::draft_action(tx, actor, process, "publish", &input, protocol).await?;
     Ok(())
 }
 

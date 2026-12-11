@@ -10,6 +10,46 @@
       "version": "002",
       "file": "002-patch-1-0-1.sql",
       "sha256": "40fe5656b2a85b49eea80c2669b6ac1f7f2a9cb4c3a1872b5671b056ca2ccd5b"
+    },
+    {
+      "version": "003",
+      "file": "003-single-draft.sql",
+      "sha256": "106863bbb404cf23874240b2c7badd6a7d72ef60ba4cf0da13b8d04aad6d33c3"
+    },
+    {
+      "version": "004",
+      "file": "004-approval-follows-draft.sql",
+      "sha256": "adbb9a2dd3ec0128bb8fea36051aa14bd853747b884091fd884b6f3d86195024"
+    },
+    {
+      "version": "005",
+      "file": "005-validation-workflows.sql",
+      "sha256": "29aac25b497b17a1bf4ea06e93e10c43580b9fb6243430a0071c0bcbb10a8435"
+    },
+    {
+      "version": "006",
+      "file": "006-one-document-without-workflow.sql",
+      "sha256": "5df3c92dae6a2a10ff75701a8febc9c825eacc7a47987650dcd4bc2ddb9c653a"
+    },
+    {
+      "version": "007",
+      "file": "007-version-restore-and-removal.sql",
+      "sha256": "a3df5cca699359b60b8a50bb511ad1d6dd9c1992513bc82b64e60408c5755a63"
+    },
+    {
+      "version": "008",
+      "file": "008-contributors-await-no-decision.sql",
+      "sha256": "a5036f099ce97c37a4591a5f245e92597e9993112ba4397f6e0598af4105c8a2"
+    },
+    {
+      "version": "009",
+      "file": "009-parallel-approval.sql",
+      "sha256": "adfc38bbaeddeadfed890eaafea2a862a47ad8c00f2896f07372d122b164923e"
+    },
+    {
+      "version": "010",
+      "file": "010-function-aliases.sql",
+      "sha256": "86df4607305404e24aea6af3803ff7488e9023a1907d1a9134dc2992c6047d30"
     }
   ],
   "moved": [

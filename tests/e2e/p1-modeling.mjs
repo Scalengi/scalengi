@@ -203,14 +203,20 @@ try {
     fullPage: true,
     animations: "disabled",
   });
-  await page.getByRole("button", { name: "Versions", exact: true }).click();
+  // Versions sit in the reading bar.
   await page
-    .getByRole("button", { name: "Enregistrer une version", exact: true })
+    .getByRole("button", { name: "Mode visualisation", exact: true })
     .click();
-  await page.getByRole("heading", { name: /Version 1 ·/ }).waitFor();
-  const version = (await request(`/processes/${processId}/versions`))
+  await page
+    .getByRole("button", { name: "Historique des versions", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Publier", exact: true }).click();
+  await page.getByRole("gridcell", { name: "n°1", exact: true }).waitFor();
+  const version = (await request(`/processes/${processId}/history`))
     .versions[0];
   await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Mode édition", exact: true }).click();
+  await page.locator(`.react-flow__node[data-id="${a}"]`).click();
   await page
     .getByRole("textbox", { name: "Libellé", exact: true })
     .fill("Modifié P1");
@@ -327,11 +333,10 @@ try {
   await page
     .getByRole("button", { name: "Afficher la navigation", exact: true })
     .click();
-  await page.getByRole("button", { name: "Mode édition", exact: true }).click();
-  await page.getByRole("button", { name: "Versions", exact: true }).click();
   await page
-    .getByRole("button", { name: "Consulter la version 1", exact: true })
+    .getByRole("button", { name: "Historique des versions", exact: true })
     .click();
+  await page.getByRole("gridcell", { name: "n°1", exact: true }).click();
   await page
     .getByRole("button", { name: "Restaurer cette version", exact: true })
     .click();
@@ -363,16 +368,15 @@ try {
   );
   const restored = await request(`/processes/${processId}/document`);
   assert.deepEqual(restored.document, document);
-  const versions = await request(`/processes/${processId}/versions`);
-  assert.equal(versions.total, 2);
-  const backup = await request(
-    `/processes/${processId}/versions/${versions.versions.find((v) => v.id !== version.id).id}`,
-  );
-  assert.equal(backup.snapshot.document.nodes[0].label, "Modifié P1");
-  const copy = await request(`/processes/${processId}/versions/${version.id}`);
+  // Restoring the version in force drops the draft: nothing new is published and the
+  // backup stays internal.
+  const versions = await request(`/processes/${processId}/history`);
+  assert.equal(versions.total, 1);
+  assert.equal((await request(`/processes/${processId}/draft`)).changed, false);
+  const copy = await request(`/processes/${processId}/history/${version.id}`);
   assert.equal(copy.snapshot.document.nodes[0].label, "Début P1");
   const frozen = await request(
-    `/processes/${processId}/versions/${version.id}/elements/${a}/links`,
+    `/processes/${processId}/history/${version.id}/elements/${a}/links`,
   );
   assert.equal(frozen.links[0].targetId, target);
   assert.equal(frozen.editable, false);

@@ -51,9 +51,11 @@ fn factor(operation: Operation) -> Option<u64> {
         Operation::SaveInventoryObject
         | Operation::BulkInventoryObjects
         | Operation::ImportInventory => Some(1),
-        // A version or a restoration copies the diagram: its size is not in the request,
-        // the next measure counts it.
-        Operation::CaptureProcessVersion | Operation::RestoreProcessVersion => Some(0),
+        // A publication, a proposal or a restoration copies the diagram: its size is not
+        // in the request, the next measure counts it.
+        Operation::SubmitProcessDraft
+        | Operation::PublishProcessDraft
+        | Operation::RestoreProcessVersion => Some(0),
         _ => None,
     }
 }
@@ -192,7 +194,7 @@ mod tests {
         assert_eq!(factor(Operation::Commit), Some(2));
         assert_eq!(factor(Operation::ImportHierarchy), Some(2));
         assert_eq!(factor(Operation::SaveInventoryObject), Some(1));
-        assert_eq!(factor(Operation::CaptureProcessVersion), Some(0));
+        assert_eq!(factor(Operation::PublishProcessDraft), Some(0));
         // Reading, and deleting to free room, are never refused.
         assert_eq!(factor(Operation::Snapshot), None);
         assert_eq!(factor(Operation::DeleteInventoryObject), None);

@@ -8,7 +8,7 @@ Routes: organizations (creation), organization (name), members (memberships), ro
 
 The member list is reserved to administration. Adding by e-mail targets an account that already exists on the instance, with no identity merge.
 
-`GET /members/search` and `/roles/search`: literal search, page 1–10000, limit 1–50, total, ordered by name then id. Member and function mutations stay exclusive with commands in progress: no revocation is bypassed by paging or a cache.
+`GET /members/search` and `/roles/search`: literal search, page 1–10000, limit 1–50, total, ordered by name then id. A function may carry up to five aliases (`business_roles.aliases`, migration 010): `/roles/search` and the responsibility pickers find it by any of them, an alias may be neither the name nor an alias of another function (`409 ROLE_ALIAS_TAKEN`), a save without `aliases` keeps them, and the RACI matrix shows the first one (`alias` on each assignment). Member and function mutations stay exclusive with commands in progress: no revocation is bypassed by paging or a cache.
 
 ## Display preferences
 

@@ -12,6 +12,8 @@ export function RestoreVersion({
   processId,
   versionId,
   sessionId,
+  circuit,
+  publishes,
   onRestored,
   onCancel,
 }: {
@@ -19,6 +21,9 @@ export function RestoreVersion({
   processId: string;
   versionId: string;
   sessionId: string | null;
+  /** Under a workflow the restored draft goes to approval; without, it is published. */
+  circuit: boolean;
+  publishes: boolean;
   onRestored: (revision: number) => void;
   onCancel: () => void;
 }) {
@@ -28,7 +33,7 @@ export function RestoreVersion({
   const load = useCallback(
     (signal: AbortSignal) =>
       api.request(
-        `/api/v1/processes/${processId}/versions/${versionId}/restore-preview`,
+        `/api/v1/processes/${processId}/history/${versionId}/restore-preview`,
         processVersionRestorePreviewSchema,
         { signal },
       ),
@@ -53,9 +58,14 @@ export function RestoreVersion({
       className="version-restore"
       aria-label={t("modeling.restore.preview")}
     >
-      <h3>{t("modeling.restore.title")}</h3>
       <p>{t("modeling.restore.backup")}</p>
-      <p>{t("modeling.restore.indicators")}</p>
+      <p>
+        {circuit
+          ? t("modeling.restore.thenSubmitted")
+          : publishes
+            ? t("modeling.restore.thenPublished")
+            : t("modeling.restore.thenReplaced")}
+      </p>
       <ul>
         <li>
           {t("modeling.restore.objects", {
@@ -125,7 +135,7 @@ export function RestoreVersion({
                 linkRevision: data.linkRevision,
               };
               const restored = await api.request(
-                `/api/v1/processes/${processId}/versions/${versionId}/restore`,
+                `/api/v1/processes/${processId}/history/${versionId}/restore`,
                 processVersionRestoreResultSchema,
                 { method: "POST", body: request.current.body },
               );

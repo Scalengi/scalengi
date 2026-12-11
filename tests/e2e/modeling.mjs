@@ -336,7 +336,10 @@ try {
   );
   // Historical compact responsibility UI, shared with future resource adapters.
   const functionId = (
-    await request("/roles", "POST", { name: "Qualité de recette" })
+    await request("/roles", "POST", {
+      name: "Qualité de recette",
+      aliases: ["QR"],
+    })
   ).id;
   await page
     .getByRole("button", { name: "Ajouter une responsabilité", exact: true })
@@ -499,7 +502,12 @@ try {
     exact: true,
   });
   await matrix.getByRole("table").waitFor();
-  assert.equal(await matrix.locator(".raci-avatar").count(), 2);
+  // Names, not initials: a function shows its alias.
+  assert.equal(await matrix.locator(".raci-name").count(), 2);
+  assert.deepEqual(
+    (await matrix.locator(".raci-name").allTextContents()).sort(),
+    ["Atelier Modeling", "QR"],
+  );
   assert.equal(
     await matrix
       .locator(".raci-heading")
@@ -508,10 +516,10 @@ try {
   );
   assert.equal(
     await matrix
-      .locator(".raci-avatar")
+      .locator(".raci-name")
       .first()
-      .evaluate((e) => e.getBoundingClientRect().width),
-    28,
+      .evaluate((e) => getComputedStyle(e).textOverflow),
+    "ellipsis",
   );
   assert.equal(
     await matrix.evaluate((e) => getComputedStyle(e).animationDuration),
@@ -551,6 +559,8 @@ try {
   assert.ok(csv.includes("Atelier Modeling (Utilisateur)"));
   assert.ok(csv.includes("Qualité de recette (Fonction)"));
   await matrix.getByRole("rowheader").getByRole("button").first().click();
+  // The element is selected on the canvas too, and brought into view.
+  await page.locator(".react-flow__node.selected").first().waitFor();
   const businessInspector = page.getByRole("complementary", {
     name: /Responsabilités de/,
   });
@@ -579,7 +589,7 @@ try {
   await page
     .getByRole("option", { name: "AT Atelier Modeling", exact: true })
     .click();
-  await matrix.locator(".raci-avatar").nth(2).waitFor();
+  await matrix.locator(".raci-name").nth(2).waitFor();
   await businessInspector
     .getByRole("button", {
       name: "Retirer Informé : Atelier Modeling",
@@ -587,7 +597,28 @@ try {
     })
     .click();
   await page.waitForFunction(
-    () => document.querySelectorAll("#process-raci .raci-avatar").length === 2,
+    () => document.querySelectorAll("#process-raci .raci-name").length === 2,
+  );
+  // In edit mode a cell adds a function or a person straight from the matrix.
+  await matrix
+    .getByRole("button", { name: /^Ajouter un Consulté à/ })
+    .first()
+    .click();
+  const cellEditor = matrix.getByRole("dialog", { name: "Consulté" });
+  await cellEditor
+    .getByRole("combobox", { name: /^Fonction/ })
+    .selectOption({ label: "Qualité de recette (QR)" });
+  await page.waitForFunction(
+    () => document.querySelectorAll("#process-raci .raci-name").length === 3,
+  );
+  await businessInspector
+    .getByRole("button", {
+      name: "Retirer Consulté : Qualité de recette",
+      exact: true,
+    })
+    .click();
+  await page.waitForFunction(
+    () => document.querySelectorAll("#process-raci .raci-name").length === 2,
   );
   await page
     .getByRole("button", { name: "Fermer les responsabilités de l’élément" })
@@ -717,13 +748,14 @@ try {
     beforeView,
     "Visualization must not mutate through deletion or undo shortcuts",
   );
-  await page.getByRole("button", { name: "Versions", exact: true }).click();
-  assert.equal(
-    await page
-      .getByRole("button", { name: "Enregistrer une version", exact: true })
-      .count(),
-    0,
-  );
+  await page
+    .getByRole("button", { name: "Historique des versions", exact: true })
+    .click();
+  for (const action of ["Publier", "Soumettre à validation"])
+    assert.equal(
+      await page.getByRole("button", { name: action, exact: true }).count(),
+      0,
+    );
   assert.equal(
     await page
       .getByRole("button", { name: "Mode édition", exact: true })
@@ -1161,71 +1193,98 @@ try {
   // Submitting needs the catalogue's circuit; the last approval publishes.
   await request(`/catalogs/${catalog}/validation`, "PUT", {
     revision: 0,
-    enabled: true,
-    steps: [
+    defaultWorkflowId: "00000000-0000-4000-8000-0000000000a1",
+    workflows: [
       {
-        name: "Revue",
-        validators: [{ subjectType: "user", subjectId: session.user.id }],
+        id: "00000000-0000-4000-8000-0000000000a1",
+        name: "Circuit",
+        steps: [
+          {
+            name: "Revue",
+            validators: [{ subjectType: "user", subjectId: session.user.id }],
+          },
+        ],
+        authorCanValidate: true,
+        multiStepValidator: true,
       },
     ],
-    authorCanValidate: true,
-    multiStepValidator: true,
-    reminderDays: null,
     categories: [],
   });
-  await page.goto(`${origin}/#modeling/${processId}?mode=edit`);
-  await page.getByRole("button", { name: "Versions", exact: true }).waitFor();
-  await page.getByRole("button", { name: "Versions", exact: true }).click();
+  // Versions live in the reading bar; the validator decides in its own panel.
+  await page.goto(`${origin}/#modeling/${processId}?mode=view`);
+  const versionsButton = page.getByRole("button", {
+    name: /^Validation du schéma/,
+  });
+  const reviewButton = page.getByRole("button", {
+    name: "Examiner la proposition",
+    exact: true,
+  });
+  await versionsButton.click();
   await page
-    .getByRole("button", { name: "Enregistrer une version", exact: true })
+    .getByRole("button", { name: "Soumettre à validation", exact: true })
     .click();
-  await page.getByRole("heading", { name: /Version 1 ·/ }).waitFor();
-  await page
-    .getByRole("button", { name: "Soumettre en révision", exact: true })
-    .click();
-  await page
+  await reviewButton.click();
+  const review = page.getByRole("complementary", {
+    name: "Changements",
+    exact: true,
+  });
+  await review
     .getByRole("button", { name: "Valider la version", exact: true })
     .waitFor();
+  await review.getByLabel("Motif du renvoi").fill("Compléter la revue");
+  await review.getByRole("button", { name: "Renvoyer", exact: true }).click();
+  await expect(reviewButton).toHaveCount(0);
+  await versionsButton.click();
   await page
-    .getByLabel("Motif du retour ou de l’archivage")
-    .fill("Compléter la revue");
+    .getByText("Compléter la revue", { exact: false })
+    .first()
+    .waitFor();
   await page
-    .getByRole("button", { name: "Renvoyer au brouillon", exact: true })
+    .getByRole("button", { name: "Soumettre à validation", exact: true })
     .click();
-  await page
-    .getByRole("button", { name: "Soumettre en révision", exact: true })
-    .click();
-  await page
+  await reviewButton.click();
+  await review
     .getByRole("button", { name: "Valider la version", exact: true })
     .click();
-  await page.getByText("Publié", { exact: true }).waitFor();
+  await expect(reviewButton).toHaveCount(0);
+  await versionsButton.click();
+  await page
+    .getByRole("button", { name: "Toutes les versions", exact: true })
+    .click();
+  const versions = await request(`/processes/${processId}/history`);
+  assert.equal(versions.total, 1);
+  assert.equal(versions.versions[0].status, "published");
+  const versionRow = page.getByRole("gridcell", {
+    name: `n°${versions.versions[0].number}`,
+    exact: true,
+  });
+  await versionRow.waitFor();
   assert.equal(
     await page.getByRole("button", { name: "Publier", exact: true }).count(),
     0,
   );
-  const versions = await request(`/processes/${processId}/versions`);
-  assert.equal(versions.total, 1);
-  assert.equal(versions.versions[0].status, "published");
   const savedVersion = await request(
-    `/processes/${processId}/versions/${versions.publishedVersionId}`,
+    `/processes/${processId}/history/${versions.versions[0].id}`,
   );
   assert.deepEqual(
     savedVersion.events.map((e) => e.action),
-    ["capture", "submit", "reject", "submit", "approve", "publish"],
+    ["capture", "submit", "approve", "publish"],
   );
   assert.equal(savedVersion.snapshot.editable, false);
   assert.equal(savedVersion.responsibilities.length, 2);
-  await page
-    .getByRole("button", {
-      name: "Afficher le schéma de cette version",
-      exact: true,
-    })
-    .click();
-  await page.locator(".version-preview .react-flow__node").first().waitFor();
-  assert.equal(
-    await page.locator(".version-preview .react-flow__node").count(),
-    savedVersion.snapshot.document.nodes.length,
-  );
+  // Opening a version splits the canvas: published left, compared right.
+  await versionRow.click();
+  const sides = page.locator(".compare-side");
+  await expect(sides).toHaveCount(2);
+  for (const side of [0, 1])
+    await expect(sides.nth(side).locator(".react-flow__node")).toHaveCount(
+      savedVersion.snapshot.document.nodes.length,
+    );
+  const changesPanel = page.getByRole("complementary", {
+    name: "Changements",
+    exact: true,
+  });
+  await changesPanel.getByText("Aucun changement", { exact: false }).waitFor();
   await page.screenshot({
     animations: "disabled",
     path: "reports/screenshots/process-versions-desktop.png",
@@ -1247,60 +1306,19 @@ try {
     await page.evaluate(() => document.documentElement.scrollWidth),
     390,
   );
-  // The inspector animates to its mobile width after the resize; assert once settled.
-  await page
-    .getByRole("complementary", { name: "Versions du schéma", exact: true })
-    .evaluate(
-      (e) =>
-        new Promise((done) => {
-          const settled = () =>
-            e.getBoundingClientRect().width > 300 &&
-            e.scrollWidth <= e.clientWidth;
-          const check = () =>
-            settled() ? done() : requestAnimationFrame(check);
-          check();
-        }),
-    );
-  assert(
-    await page
-      .getByRole("complementary", { name: "Versions du schéma", exact: true })
-      .evaluate((e) => e.scrollWidth <= e.clientWidth),
-  );
-  await page.waitForFunction(() => {
-    const node = document.querySelector(".version-preview .react-flow__node"),
-      frame = document.querySelector(".version-preview");
-    if (!node || !frame) return false;
-    const a = node.getBoundingClientRect(),
-      b = frame.getBoundingClientRect();
-    return (
-      a.left >= b.left &&
-      a.right <= b.right &&
-      a.top >= b.top &&
-      a.bottom <= b.bottom
-    );
-  });
-  const previewBounds = await page.locator(".version-preview").boundingBox(),
-    reasonBounds = await page
-      .getByLabel("Motif du retour ou de l’archivage")
-      .boundingBox();
-  assert(
-    previewBounds &&
-      reasonBounds &&
-      previewBounds.y + previewBounds.height <= reasonBounds.y,
-    "Native preview must not overlap the reason field",
-  );
+  // One side at a time on a phone, chosen by tabs.
+  await page.getByRole("tab", { name: /^Version publiée n°/ }).click();
+  await expect(sides.nth(1)).toBeHidden();
+  await expect(sides.nth(0)).toBeVisible();
   await page.screenshot({
     animations: "disabled",
     path: "reports/screenshots/process-versions-mobile.png",
     fullPage: true,
   });
-  await page.keyboard.press("Escape");
-  assert.equal(
-    await page
-      .getByRole("button", { name: "Versions", exact: true })
-      .evaluate((e) => e === document.activeElement),
-    true,
-  );
+  await changesPanel
+    .getByRole("button", { name: "Fermer la comparaison", exact: true })
+    .click();
+  await expect(sides).toHaveCount(0);
   await page.setViewportSize({ width: 1920, height: 1080 });
   const beforeVersionEdit = await request(`/processes/${processId}/context`);
   await request(`/catalogs/${catalog}/processes/${processId}`, "PUT", {
@@ -1309,17 +1327,27 @@ try {
     description: "Fiche après publication",
     status: "draft",
   });
-  await page.getByRole("button", { name: "Versions", exact: true }).click();
+  // Closing the comparison returns to the Versions panel.
+  // Only the record changed: the comparison names it and lists no shape.
+  await versionsButton.click();
   await page
-    .getByText("Le travail courant a changé", { exact: false })
-    .waitFor();
-  await page
-    .getByRole("button", { name: "Enregistrer une version", exact: true })
+    .getByRole("button", { name: "Comparer", exact: true })
+    .first()
     .click();
-  await page.getByRole("heading", { name: /Version 2 ·/ }).waitFor();
+  await changesPanel.getByText("Fiche modifiée : description.").waitFor();
+  assert.equal(await changesPanel.getByRole("grid").count(), 0);
+  await changesPanel
+    .getByRole("button", { name: "Fermer la comparaison", exact: true })
+    .click();
   try {
-    for (const action of ["Soumettre en révision", "Valider la version"])
-      await page.getByRole("button", { name: action, exact: true }).click();
+    await versionsButton.click();
+    await page
+      .getByRole("button", { name: "Soumettre à validation", exact: true })
+      .click();
+    await reviewButton.click();
+    await review
+      .getByRole("button", { name: "Valider la version", exact: true })
+      .click();
   } catch (error) {
     console.log(
       "Version transition failure",
@@ -1331,14 +1359,18 @@ try {
     });
     throw error;
   }
-  await page.getByText("Publié", { exact: true }).waitFor();
-  const nextVersions = await request(`/processes/${processId}/versions`);
+  await expect(reviewButton).toHaveCount(0);
+  // The decision is saved after the panel closes: wait for the publication.
+  await expect
+    .poll(async () => (await request(`/processes/${processId}/history`)).total)
+    .toBe(2);
+  const nextVersions = await request(`/processes/${processId}/history`);
   assert.deepEqual(
     nextVersions.versions.map((v) => v.status),
     ["published", "archived"],
   );
   const retained = await request(
-    `/processes/${processId}/versions/${savedVersion.version.id}`,
+    `/processes/${processId}/history/${savedVersion.version.id}`,
   );
   assert.deepEqual(retained.snapshot, savedVersion.snapshot);
   assert.equal(
@@ -1388,7 +1420,9 @@ try {
   // Version history belongs to editors: a reader has no Versions entry at all.
   assert.equal(
     await versionReader
-      .getByRole("button", { name: "Versions", exact: true })
+      .getByRole("button", {
+        name: /^(Validation du schéma|Historique des versions)/,
+      })
       .count(),
     0,
   );
@@ -1408,7 +1442,9 @@ try {
   );
   assert.equal(
     await versionReader
-      .getByRole("button", { name: "Versions", exact: true })
+      .getByRole("button", {
+        name: /^(Validation du schéma|Historique des versions)/,
+      })
       .count(),
     0,
   );
@@ -1486,7 +1522,7 @@ try {
   });
   assert.deepEqual(errors, [], "Browser errors including CSP violations");
   console.log(
-    "Browser parity smoke passed: host edition/visualization modes, guarded switches, mode-specific menus, read-only details without leases, rights downgrade and explicit return to editing, mobile details overlay, bottom RACI panel, both entry points, keyboard resize, 44 px header, 28 px avatars, CSV, synchronized business inspector, shared responsibility UI, keyboard/user/function selection, 20 px avatars, 34 px rows, 10/11 px text, 200 ms animation, dashboard filters, editor return, drag-and-drop, commit, reopen with stable ID, live collaboration between two accounts, Core restart, cursor/preview/fenced locks, expiry/reconnect/revocation, desktop/dark/mobile and immutable process version lifecycle, native preview, rejection, replacement and reader revocation.",
+    "Browser parity smoke passed: host edition/visualization modes, guarded switches, mode-specific menus, read-only details without leases, rights downgrade and explicit return to editing, mobile details overlay, bottom RACI panel, both entry points, keyboard resize, 44 px header, names with aliases, CSV, synchronized business inspector, shared responsibility UI, keyboard/user/function selection, 20 px avatars, 34 px rows, 10/11 px text, 200 ms animation, dashboard filters, editor return, drag-and-drop, commit, reopen with stable ID, live collaboration between two accounts, Core restart, cursor/preview/fenced locks, expiry/reconnect/revocation, desktop/dark/mobile and immutable process version lifecycle, native preview, rejection, replacement and reader revocation.",
   );
 } finally {
   if (browser) await browser.close();
