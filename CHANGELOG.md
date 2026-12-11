@@ -2,35 +2,32 @@
 
 All notable changes to Scalengi are recorded here. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 1.1.0 — 2026-12-12
 
 ### Added
 
-- **One draft, one published version.** Everyone opens a diagram on its published version; authors edit one draft, and publishing (or the last approval) makes it the version in force.
-- **Compare side by side.** The published version on the left, the draft, the proposal or an earlier version on the right, with the list of changes.
-- **Named approval workflows.** Several workflows per catalogue, one to three steps each, a default and a choice per category; steps can run in series or in parallel.
-- **Decide as an administrator.** An administrator can decide any step in place of its validators; the history and the audit log say so.
-- **Review panel.** Validators see a dot when a decision waits for them, review the proposal side by side and approve or send it back; a refusal says why.
-- **Aliases for functions.** Up to five other names per function, found by search; the RACI matrix shows the first one.
-- **RACI matrix you can fill in.** Names instead of initials, a click selects the element on the canvas and brings it into view, and in edit mode a cell adds a function or a person.
+- **One published version, one draft.** Everyone opens the published version. Authors edit a single draft; publishing it, or the last approval, puts it in force.
+- **Side-by-side comparison** of the published version with the draft, the proposal or an earlier version, with the list of changes.
+- **Named approval workflows.** Several per catalogue, one to three steps in order or in parallel, with a default and a choice per category. Administrators can decide any step.
+- **Automatic layout for BPMN.** One button next to the library choice tidies the diagram, left to right or top to bottom.
+- **RACI matrix you can fill in.** Names instead of initials; a click goes to the element on the canvas; in edit mode, a cell adds a function or a person.
+- **Aliases for functions**, up to five, found by search. The RACI matrix shows the first one.
 
 ### Improved
 
-- The draft stays editable during approval; a change of meaning restarts the approval at the first step.
-- Simpler version rights: submit follows Edit, publish follows Manage, approve follows the workflow.
+- The draft stays editable during approval. A change of meaning restarts the approval.
+- Simpler rights: submit follows Edit, publish follows Manage, approve follows the workflow.
 - Archived diagrams are read only; a manager brings them back to Published.
-- Presence and cursors show only in edit mode, and follow more smoothly.
+- Cursors and selections of other people show only while editing, and follow more smoothly.
 
 ### Fixed
 
-- A diagram could no longer open after editing its draft and coming back.
-- « Draft in progress » no longer shows when the content is the same as the version in force.
-- The validators who changed the proposal no longer see it in their « to approve » list.
+- A validator who may not decide a step now sees why.
 
 ### Upgrade
 
-- Migrations 003 to 010 run on their own. Reviews still open in 1.0 are closed and their diagrams start with a draft.
-- API: the `/versions` routes are replaced by `/draft` and `/history` (ADR 0043). Details in the API reference.
+- Back up first, then update as usual; the migrations run on their own. Reviews still open in 1.0 are closed, and their diagrams start with a draft.
+- API: the `/processes/{id}/versions` routes are replaced by `/draft` and `/history`.
 
 ## 1.0.1 — 2026-12-10
 

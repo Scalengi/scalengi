@@ -6,10 +6,10 @@ Scalengi is a collaborative platform to model how an organization works and keep
 
 ## What it does
 
-- **Diagrams in several notations.** BPMN, ArchiMate, C4, flowcharts, organization charts, capability maps and SIPOC, in one editor with real-time collaboration.
+- **Diagrams in several notations.** BPMN, ArchiMate, C4, flowcharts, organization charts, capability maps and SIPOC, in one editor with real-time collaboration, and automatic layout for BPMN.
 - **Catalogs.** Processes grouped by catalog, with access rights, categories and the notations each catalog allows.
-- **Versions and publication.** Drafts, reviews, published versions, restore, and read-only public links to a published version.
-- **Responsibilities.** RACI assignments on elements, inherited from BPMN pools and lanes.
+- **Versions and publication.** One published version and one draft, side-by-side comparison, named approval workflows, restore, and read-only public links to the published version.
+- **Responsibilities.** RACI assignments on elements, inherited from BPMN pools and lanes, in a matrix you can fill in.
 - **Inventories.** The objects behind the diagrams (applications, sites, equipment…), described by a metamodel you can edit, and linked to diagram elements.
 - **Feedback.** Comments on a diagram or on one element, with replies, votes and an analysis of what teams say.
 - **Open data.** A read-only OData feed for Power BI or Excel with per-member tokens, and a REST API described in OpenAPI.
