@@ -307,9 +307,11 @@ export function Editor({
   const selection = useRef<readonly string[]>([]);
   const [selected, setSelected] = useState<readonly string[]>([]);
   // A writer reading the published version edits by opening the draft.
+  // An archived diagram is read only: no draft to open, for managers either.
   const draftBehind =
     context.reading === "published" &&
     context.level !== "view" &&
+    context.process.status !== "archived" &&
     onOpenDraft !== undefined;
   /** The canvas split in two: the published version and what it is compared with. */
   const [comparing, setComparing] = useState<CompareTarget | null>(null);
@@ -580,7 +582,18 @@ export function Editor({
     setComparing(target);
   };
   /** After a decision: back to the diagram, the draft read again. */
+  /** The proposal was replaced while a validator decided: say so on the new one. */
+  const [replaced, setReplaced] = useState<unknown>(null);
+  const stale = (cause: unknown) => {
+    setReplaced(cause);
+    draftResource.reload();
+    comparison.reload();
+  };
+  useEffect(() => {
+    if (!comparing && panel !== "review") setReplaced(null);
+  }, [comparing, panel]);
   const decided = () => {
+    setReplaced(null);
     setPanel(null);
     setComparing(null);
     if (draft && !draft.editable && !draft.manageable) setDecidedOnly(true);
@@ -944,8 +957,16 @@ export function Editor({
                           number={restorable(comparing)!.number}
                           sessionId={live.sessionId}
                           circuit={context.circuit}
+                          publishes={!context.circuit && draft.canPublish}
                           inApproval={draft.state === "in_approval"}
-                          restorable={draft.editable && can("process.versions")}
+                          // Restoring the version in force only drops a draft that differs.
+                          restorable={
+                            draft.editable &&
+                            can("process.versions") &&
+                            (draft.changed ||
+                              context.published?.id !==
+                                restorable(comparing)!.id)
+                          }
                           removable={
                             administrator &&
                             comparing.kind === "version" &&
@@ -978,6 +999,8 @@ export function Editor({
                       id={context.process.id}
                       draft={draft}
                       onDecided={decided}
+                      onStale={stale}
+                      stale={replaced}
                     />
                   )}
                 </CompareChanges>
@@ -1001,6 +1024,8 @@ export function Editor({
                     draft={draft}
                     onCompare={() => setComparing({ kind: "proposal" })}
                     onDecided={decided}
+                    onStale={stale}
+                    stale={replaced}
                   />
                 </div>
               </HostSlot>
@@ -1643,6 +1668,7 @@ export function Editor({
             >
               {context.reading === "published" &&
                 context.published?.status === "published" &&
+                context.process.status !== "archived" &&
                 (context.level !== "view" || context.history) &&
                 panel !== "versions" &&
                 !comparing &&

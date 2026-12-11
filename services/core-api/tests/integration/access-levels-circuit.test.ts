@@ -144,7 +144,9 @@ async function changeIfCaptured(id: string) {
     "PUT",
     {
       name: record.name,
-      description: `${record.description} `.slice(0, 2000),
+      description: record.description.endsWith(".")
+        ? record.description.slice(0, -1)
+        : `${record.description}.`.slice(0, 2000),
       categoryId: record.categoryId,
       status: record.status,
       version: record.version,

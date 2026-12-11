@@ -373,6 +373,11 @@ export function CompareChanges({
               id: "element",
               header: t("modeling.changes.column.element"),
               accessorFn: (change) => changeParts(change, t).name,
+              cell: ({ row }) => (
+                <span className="compare-element">
+                  {changeParts(row.original, t).name}
+                </span>
+              ),
               size: 150,
               meta: { filter: false },
             },
@@ -383,6 +388,7 @@ export function CompareChanges({
           hasMore={false}
           onLoadMore={() => undefined}
           density="compact"
+          paginate={false}
           empty={null}
         />
       ) : (

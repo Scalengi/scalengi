@@ -668,7 +668,7 @@ export const fr = {
       inForceSince: "En vigueur depuis le {from}",
       periodShort: "{from} → {to}",
       actionsOf: "Actions de la version {number}",
-      restoreTitle: "Restaurer la version {number} dans le brouillon",
+      restoreTitle: "Restaurer la version {number}",
       blocked:
         "L’étape « {step} » n’a aucun valideur actif ({who}) : le gestionnaire du catalogue doit corriger le circuit avant toute soumission.",
       blockedUnknown:
@@ -717,11 +717,14 @@ export const fr = {
     },
     restore: {
       preview: "Aperçu de restauration",
-      title: "Restaurer dans le travail courant",
       backup:
-        "Une copie du travail actuel sera conservée avant son remplacement. Les droits, le propriétaire et la publication restent inchangés.",
-      indicators:
-        "Les indicateurs gardent leurs dernières valeurs. Leurs associations sont conservées pour les blocs encore présents.",
+        "Une copie du travail actuel est conservée avant son remplacement. Les droits et le propriétaire ne changent pas.",
+      thenSubmitted:
+        "Le brouillon restauré est ensuite soumis à validation ; la version publiée ne change qu’après validation.",
+      thenPublished:
+        "La version restaurée est ensuite publiée aussitôt et devient la version en vigueur.",
+      thenReplaced:
+        "Le contenu restauré remplace le schéma en cours ; un gestionnaire en publiera une nouvelle version.",
       objects:
         "Objets ajoutés : {added} · retirés : {removed} · modifiés : {changed}.",
       kept: "Affectations changées : {responsibilities} · liens changés : {links}.",
@@ -2871,7 +2874,7 @@ export const fr = {
       DRAFT_NOT_IN_APPROVAL:
         "Aucune proposition n’attend plus de décision. Actualisez pour voir le brouillon.",
       DRAFT_STATE_CONFLICT:
-        "La proposition a changé ailleurs. Actualisez pour voir son nouvel état.",
+        "La proposition a changé entre-temps : elle est à jour, relisez-la avant d’agir.",
       VALIDATION_DISABLED:
         "Ce catalogue n’a pas de circuit de validation : un gestionnaire publie le brouillon.",
       VALIDATION_REQUIRED:

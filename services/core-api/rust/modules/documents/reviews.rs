@@ -844,6 +844,10 @@ pub(crate) async fn history_access(
         {
             return Ok(());
         }
+        // A validator compares the proposal waiting for them with the version in force.
+        if state["status"] == "published" && !pending_for(tx, a, process).await?.is_empty() {
+            return Ok(());
+        }
     }
     Err(Error::new(403, "FORBIDDEN"))
 }

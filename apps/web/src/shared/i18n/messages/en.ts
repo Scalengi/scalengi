@@ -650,7 +650,7 @@ export const en: Messages = {
       inForceSince: "In force since {from}",
       periodShort: "{from} → {to}",
       actionsOf: "Actions for version {number}",
-      restoreTitle: "Restore version {number} into the draft",
+      restoreTitle: "Restore version {number}",
       blocked:
         "Step “{step}” has no active validator ({who}): the catalogue manager must fix the circuit before anything can be submitted.",
       blockedUnknown:
@@ -699,11 +699,14 @@ export const en: Messages = {
     },
     restore: {
       preview: "Restore preview",
-      title: "Restore into the current work",
       backup:
-        "A copy of the current work is kept before it is replaced. Permissions, owner and publication stay unchanged.",
-      indicators:
-        "Indicators keep their latest values. Their bindings are kept for the blocks still present.",
+        "A copy of the current work is kept before it is replaced. Rights and owner do not change.",
+      thenSubmitted:
+        "The restored draft is then submitted for approval; the published version only changes once approved.",
+      thenPublished:
+        "The restored version is then published at once and becomes the version in force.",
+      thenReplaced:
+        "The restored content replaces the current diagram; a manager will publish it as a new version.",
       objects:
         "Objects added: {added} · removed: {removed} · changed: {changed}.",
       kept: "Assignments changed: {responsibilities} · links changed: {links}.",
@@ -2822,7 +2825,7 @@ export const en: Messages = {
       DRAFT_NOT_IN_APPROVAL:
         "No proposal is waiting for a decision any more. Refresh to see the draft.",
       DRAFT_STATE_CONFLICT:
-        "The proposal changed elsewhere. Refresh to see its new state.",
+        "The proposal changed meanwhile: it is now up to date, read it again before acting.",
       VALIDATION_DISABLED:
         "This catalog has no approval workflow: a manager publishes the draft.",
       VALIDATION_REQUIRED:

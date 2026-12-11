@@ -55,12 +55,33 @@ pub(super) async fn changed_since(
     a: &Actor,
     process: Uuid,
     copy: &Value,
+    p: &Protocol,
 ) -> Result<bool> {
     let (metadata, revision, responsibilities) = heads(tx, a, process).await?;
-    Ok(
-        with_outdated(copy.clone(), &metadata, &revision, &responsibilities)["outdated"] == true
-            || copy["linkRevision"] != link_revision(tx, a, process).await?,
+    let moved = with_outdated(copy.clone(), &metadata, &revision, &responsibilities)["outdated"]
+        == true
+        || copy["linkRevision"] != link_revision(tx, a, process).await?;
+    if !moved {
+        return Ok(false);
+    }
+    // A write that leaves the content as it was (a status change, a draft dropped on
+    // archiving, a restore of the same content) is no draft: compare the content.
+    let frozen = db::one(
+        tx,
+        "SELECT snapshot,responsibilities,links,metadata \
+         FROM process_versions WHERE org_id=$1 AND process_id=$2 AND id=$3",
+        &[id(a.org), id(process), id(auth::uuid(&copy["id"])?)],
     )
+    .await?;
+    let current = snapshot(tx, a, process, false, p).await?;
+    Ok(current["document"] != frozen["snapshot"]["document"]
+        || responsibility_snapshot(tx, a, process).await? != frozen["responsibilities"]
+        || link_snapshot(tx, a, process).await? != frozen["links"]
+        || !super::changes::record_changes(
+            &frozen["metadata"],
+            &catalog::process_record(tx, a, process).await?,
+        )
+        .is_empty())
 }
 async fn summary(tx: &mut Tx, a: &Actor, process: Uuid, version: Uuid) -> Result<Value> {
     db::one(
@@ -426,9 +447,15 @@ async fn in_force(tx: &mut Tx, a: &Actor, process: Uuid) -> Result<Option<Value>
     .next())
 }
 /// Whether the draft differs from the version in force (always, before a first publication).
-async fn differs(tx: &mut Tx, a: &Actor, process: Uuid, published: Option<&Value>) -> Result<bool> {
+async fn differs(
+    tx: &mut Tx,
+    a: &Actor,
+    process: Uuid,
+    published: Option<&Value>,
+    p: &Protocol,
+) -> Result<bool> {
     match published {
-        Some(copy) => changed_since(tx, a, process, copy).await,
+        Some(copy) => changed_since(tx, a, process, copy, p).await,
         None => Ok(true),
     }
 }
@@ -483,7 +510,7 @@ pub(crate) async fn draft(tx: &mut Tx, a: &Actor, process: Uuid, p: &Protocol) -
     let manageable = a.can("process.edit") && catalog::manages(tx, a, process).await?;
     let circuit = super::reviews::enabled(tx, a, process).await?;
     let published = in_force(tx, a, process).await?;
-    let changed = differs(tx, a, process, published.as_ref()).await?;
+    let changed = differs(tx, a, process, published.as_ref(), p).await?;
     let (metadata, revision, responsibilities) = heads(tx, a, process).await?;
     let outdated = |copy: Option<Value>| {
         copy.map(|row| with_outdated(row, &metadata, &revision, &responsibilities))
@@ -791,7 +818,7 @@ async fn act(
                 return Err(Error::new(409, "DRAFT_IN_APPROVAL"));
             }
             let published = in_force(tx, a, process).await?;
-            if require_change && !differs(tx, a, process, published.as_ref()).await? {
+            if require_change && !differs(tx, a, process, published.as_ref(), p).await? {
                 return Err(Error::new(409, "DRAFT_UNCHANGED"));
             }
             let request = auth::uuid(&input["requestId"])?;
@@ -1065,7 +1092,7 @@ pub(super) async fn publish_restored(
         return Ok(());
     }
     let published = in_force(tx, a, process).await?;
-    if !differs(tx, a, process, published.as_ref()).await? {
+    if !differs(tx, a, process, published.as_ref(), p).await? {
         return Ok(());
     }
     act(

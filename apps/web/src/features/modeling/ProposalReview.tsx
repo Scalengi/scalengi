@@ -1,7 +1,7 @@
 import { stale } from "./ValidationMenu.js";
 import type { ProcessDraft } from "@scalengi/contracts";
 import { okSchema } from "@scalengi/contracts";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { ApiClient } from "../../shared/api.js";
 import { useI18n } from "../../shared/i18n/public.js";
 import { Button, ErrorNotice, Field } from "../../shared/ui.js";
@@ -18,6 +18,8 @@ export function ProposalReview({
   draft,
   onCompare,
   onDecided,
+  onStale,
+  stale: replaced = null,
 }: {
   api: ApiClient;
   id: string;
@@ -25,13 +27,19 @@ export function ProposalReview({
   /** Absent under the comparison itself: only the decision is shown there. */
   onCompare?: () => void;
   onDecided: () => void;
+  /** The proposal moved meanwhile: read it again, the reason stays on screen. */
+  onStale: (cause: unknown) => void;
+  /** Why the review shows another proposal than the one decided on. */
+  stale?: unknown;
 }) {
   const { t, formatDate } = useI18n();
   const [reason, setReason] = useState("");
   const mutation = useMutation(() => {
     setReason("");
-    onDecided();
+    if (!moved.current) onDecided();
+    moved.current = false;
   });
+  const moved = useRef(false);
   const progress = draft.progress;
   const proposal = draft.proposal;
   if (!progress || !proposal) return null;
@@ -51,7 +59,11 @@ export function ProposalReview({
         })
         .catch((cause: unknown) => {
           // Another decision or a revision came first: show the draft as it is now.
-          if (stale(cause)) onDecided();
+          if (stale(cause)) {
+            moved.current = true;
+            onStale(cause);
+            return;
+          }
           throw cause;
         }),
     );
@@ -95,7 +107,11 @@ export function ProposalReview({
             : t("modeling.versions.actions.approveStep", { step: step.name })}
         </Button>
       </div>
-      {mutation.error != null && <ErrorNotice error={mutation.error} />}
+      {mutation.error != null ? (
+        <ErrorNotice error={mutation.error} />
+      ) : (
+        replaced != null && <ErrorNotice error={replaced} />
+      )}
     </div>
   );
 }

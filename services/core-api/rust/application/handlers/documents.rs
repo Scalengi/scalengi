@@ -194,7 +194,7 @@ pub(super) async fn execute(
             context["owned"] =
                 serde_json::json!(context["process"]["ownerId"] == a.user.to_string());
             // What the actor reads, and the published version.
-            documents::describe_reading(tx, a, process, &mut context).await?;
+            documents::describe_reading(tx, a, process, &mut context, p).await?;
             Ok(context)
         }
         Operation::ProcessSubjects => catalog::process_directory(tx, a, target.id()?).await,

@@ -274,7 +274,10 @@ async function changeIfCaptured(id: string) {
     "PUT",
     {
       name: record.name,
-      description: `${record.description} `.slice(0, 2000),
+      // A real change of the record: the draft differs from the version in force.
+      description: record.description.endsWith(".")
+        ? record.description.slice(0, -1)
+        : `${record.description}.`.slice(0, 2000),
       categoryId: record.categoryId,
       status: record.status,
       version: record.version,
@@ -993,6 +996,11 @@ it("archiving drops the draft, leaves the diagram read only and only managers br
   expect(
     (await request(owner, `/processes/${id}/context`)).json(),
   ).toMatchObject({ editable: true });
+  // Back as it was published: the dropped draft leaves no phantom draft behind.
+  expect((await readDraft(id)).changed).toBe(false);
+  expect(
+    (await request(owner, `/processes/${id}/context`)).json().changed,
+  ).toBe(false);
 });
 it("compares an earlier version in force with the published one", async () => {
   const id = await createProcessFixture();
@@ -1129,6 +1137,11 @@ it("a decision names its proposal, a restore during approval moves it, and archi
   );
   expect(approved.statusCode, approved.body).toBe(200);
   const published = (await readDraft(id)).published!;
+  // Nothing waits for the validator: the history stays closed to a reader.
+  expect(
+    (await request(reader, `/processes/${id}/history/${published.id}`))
+      .statusCode,
+  ).toBe(403);
   // Restoring during approval: the restored content becomes the proposal.
   current = await snapshot(id);
   expect(
@@ -1145,6 +1158,8 @@ it("a decision names its proposal, a restore during approval moves it, and archi
   ).toBe(200);
   await captureVersion(id);
   const before = (await readDraft(id)).proposal!.id;
+  // A proposal waits: the validator compares it with the version in force.
+  expect((await readVersion(id, published.id, reader)).snapshot).toBeTruthy();
   const restored = await request(
     owner,
     `/processes/${id}/history/${published.id}/restore`,
@@ -1964,13 +1979,11 @@ it("restores graph, metadata, responsibilities and links atomically with a backu
   expect(backup.published_at).toBeNull();
   const afterCopy = await readVersion(id, copy.id);
   expect(afterCopy.snapshot).toEqual(immutable.snapshot);
-  // Without a workflow the restore is published at once: the copy is superseded,
-  // its earlier history unchanged.
-  expect(afterCopy.events.slice(0, immutable.events.length)).toEqual(
-    immutable.events,
-  );
-  expect(afterCopy.events.at(-1)?.action).toBe("supersede");
-  expect(afterCopy.version.status).toBe("archived");
+  // The copy restored is the version in force: the draft is dropped and nothing new is
+  // published, so the copy stays in force with its history unchanged.
+  expect(afterCopy.events).toEqual(immutable.events);
+  expect(afterCopy.version.status).toBe("published");
+  expect((await readDraft(id)).changed).toBe(false);
   const journal = (
     await request(
       owner,

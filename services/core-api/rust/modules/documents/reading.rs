@@ -8,6 +8,7 @@ use crate::{
     error::{Error, Result},
     infrastructure::database::{self as db, Tx, id},
     modules::{authorization::public::Actor, catalog::public as catalog},
+    protocol::Protocol,
 };
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -116,6 +117,7 @@ pub(crate) async fn describe(
     a: &Actor,
     process: Uuid,
     context: &mut Value,
+    p: &Protocol,
 ) -> Result<()> {
     let summary = |v: &Value| json!({"id":v["id"],"number":v["number"],"status":v["status"],"publishedAt":v["publishedAt"]});
     match reading(tx, a, process).await? {
@@ -125,7 +127,7 @@ pub(crate) async fn describe(
             // A writer reading the published version edits by opening the draft.
             context["changed"] = if context["level"] != "view" {
                 context["editable"] = json!(false);
-                json!(super::versions::changed_since(tx, a, process, &copy).await?)
+                json!(super::versions::changed_since(tx, a, process, &copy, p).await?)
             } else {
                 json!(false)
             };
@@ -139,7 +141,7 @@ pub(crate) async fn describe(
             context["reading"] = json!("current");
             let copy = published(tx, a, process).await?;
             context["changed"] = match &copy {
-                Some(copy) => json!(super::versions::changed_since(tx, a, process, copy).await?),
+                Some(copy) => json!(super::versions::changed_since(tx, a, process, copy, p).await?),
                 None => json!(false),
             };
             context["published"] = copy.as_ref().map(summary).unwrap_or(Value::Null);

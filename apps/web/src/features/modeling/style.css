@@ -1843,14 +1843,26 @@
   .compare-record {
     margin: 0;
   }
+  /* Long texts (a rename names the former label) wrap instead of being cut. */
   .compare-change {
     display: inline-flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 6px;
     min-width: 0;
+    white-space: normal;
+    line-height: 1.35;
+    padding-block: 4px;
+  }
+  .compare-element {
+    display: block;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.35;
+    padding-block: 4px;
   }
   .compare-dot {
     flex: none;
+    margin-top: 0.4em;
     width: 8px;
     height: 8px;
     border-radius: 50%;

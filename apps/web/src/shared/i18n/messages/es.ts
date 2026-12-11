@@ -668,7 +668,7 @@ export const es: Messages = {
       inForceSince: "Vigente desde el {from}",
       periodShort: "{from} → {to}",
       actionsOf: "Acciones de la versión {number}",
-      restoreTitle: "Restaurar la versión {number} en el borrador",
+      restoreTitle: "Restaurar la versión {number}",
       blocked:
         "La etapa «{step}» no tiene ningún validador activo ({who}): el gestor del catálogo debe corregir el circuito antes de cualquier envío.",
       blockedUnknown:
@@ -716,11 +716,14 @@ export const es: Messages = {
     },
     restore: {
       preview: "Vista previa de la restauración",
-      title: "Restaurar en el trabajo actual",
       backup:
-        "Se conservará una copia del trabajo actual antes de reemplazarlo. Los permisos, el propietario y la publicación no cambian.",
-      indicators:
-        "Los indicadores conservan sus últimos valores. Sus asociaciones se conservan para los bloques que siguen presentes.",
+        "Se conserva una copia del trabajo actual antes de sustituirlo. Los derechos y el propietario no cambian.",
+      thenSubmitted:
+        "El borrador restaurado se envía después a validación; la versión publicada solo cambia tras la validación.",
+      thenPublished:
+        "La versión restaurada se publica después de inmediato y pasa a ser la versión vigente.",
+      thenReplaced:
+        "El contenido restaurado sustituye al esquema actual; un gestor lo publicará como nueva versión.",
       objects:
         "Objetos añadidos: {added} · quitados: {removed} · modificados: {changed}.",
       kept: "Asignaciones cambiadas: {responsibilities} · vínculos cambiados: {links}.",
@@ -2861,7 +2864,7 @@ export const es: Messages = {
       DRAFT_NOT_IN_APPROVAL:
         "Ninguna propuesta espera ya una decisión. Actualice para ver el borrador.",
       DRAFT_STATE_CONFLICT:
-        "La propuesta cambió en otro lugar. Actualice para ver su nuevo estado.",
+        "La propuesta cambió entretanto: ya está actualizada, reléala antes de actuar.",
       VALIDATION_DISABLED:
         "Este catálogo no tiene circuito de validación: un responsable publica el borrador.",
       VALIDATION_REQUIRED:

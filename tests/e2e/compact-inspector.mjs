@@ -463,7 +463,7 @@ try {
     .getByRole("button", { name: "Restaurer cette version", exact: true })
     .click();
   const restore = page.getByRole("dialog", {
-    name: "Restaurer la version 1 dans le brouillon",
+    name: "Restaurer la version 1",
   });
   await restore
     .getByLabel("Motif de la restauration", { exact: true })
@@ -479,11 +479,11 @@ try {
         ).label,
     )
     .toBe("Activité");
-  // Without a workflow the restore is published at once and names its source; the
+  // Restoring the version in force drops the draft: nothing new is published and the
   // internal backup is not listed.
   const history = await request(`/processes/${process}/history`);
-  assert.equal(history.total, 2);
-  assert.equal(history.versions[0].restoredFrom, 1);
+  assert.equal(history.total, 1);
+  assert.equal((await request(`/processes/${process}/draft`)).changed, false);
   const readContext = await browser.newContext({
     viewport: { width: 1440, height: 900 },
     reducedMotion: "reduce",

@@ -181,6 +181,7 @@ export function RestoreFromComparison({
   number,
   sessionId,
   circuit,
+  publishes,
   inApproval,
   restorable = true,
   removable,
@@ -193,6 +194,8 @@ export function RestoreFromComparison({
   number: number;
   sessionId: string | null;
   circuit: boolean;
+  /** Without a workflow, a manager's restore is published at once. */
+  publishes: boolean;
   /** A proposal already waits: the restored draft restarts its round by itself. */
   inApproval: boolean;
   /** Restoring needs to write: an archived diagram only offers the deletion. */
@@ -252,6 +255,8 @@ export function RestoreFromComparison({
           onClose={() => setOpen(false)}
         >
           <RestoreVersion
+            circuit={circuit}
+            publishes={publishes}
             api={api}
             processId={processId}
             versionId={versionId}

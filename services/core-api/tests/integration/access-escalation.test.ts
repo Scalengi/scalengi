@@ -470,7 +470,9 @@ it("a reader sees neither history nor directory", async () => {
         "PUT",
         {
           name: context.process.name,
-          description: `${context.process.description} `.slice(0, 2000),
+          description: context.process.description.endsWith(".")
+            ? context.process.description.slice(0, -1)
+            : `${context.process.description}.`.slice(0, 2000),
           categoryId: context.process.categoryId,
           status: context.process.status,
           version: (
@@ -495,9 +497,14 @@ it("a reader sees neither history nor directory", async () => {
     (await request(reader, `/processes/${diagram}/history/${proposal}`))
       .statusCode,
   ).toBe(200);
-  // The validator reads the proposal, not the versions that were in force.
+  // The validator compares the proposal with the version in force, nothing older,
+  // and never the work in progress.
   expect(
     (await request(reader, `/processes/${diagram}/history/${version}`))
+      .statusCode,
+  ).toBe(200);
+  expect(
+    (await request(reader, `/processes/${diagram}/history?page=1&limit=20`))
       .statusCode,
   ).toBe(403);
   expect(
