@@ -668,6 +668,8 @@ export const fr = {
         "L’étape « {step} » n’a aucun valideur actif ({who}) : le gestionnaire du catalogue doit corriger le circuit avant toute soumission.",
       blockedUnknown:
         "Une étape du circuit n’a aucun valideur actif : le gestionnaire du catalogue doit corriger le circuit avant toute soumission.",
+      contributors:
+        "Ont modifié le sens pendant la validation : {names}. Sans l’option auteur valideur, ils ne décident pas de cette proposition.",
       waitingFor: "L’étape « {step} » attend : {names}.",
       decided: "Votre décision est enregistrée.",
       count: {
@@ -737,7 +739,7 @@ export const fr = {
           in_approval: "En validation",
         },
         inApproval:
-          "La proposition est en validation. Vous pouvez continuer à modifier : vos changements restent dans le brouillon et ne font pas partie de cette proposition.",
+          "La proposition est en validation. Vous pouvez continuer à modifier : un changement de sens (libellé, type, lien, responsabilité, fiche) remplace la proposition et la validation reprend à la première étape ; un simple déplacement reste dans le brouillon.",
         changed: "Le brouillon contient des changements pas encore publiés.",
         neverPublished: "Le brouillon n’a jamais été publié.",
         unchanged: "Le brouillon est identique à la version en vigueur.",
@@ -2305,6 +2307,7 @@ export const fr = {
             approve: "Version approuvée",
             reject: "Version refusée",
             withdraw: "Version retirée de la révision",
+            revise: "Proposition remplacée après un changement de sens",
             supersede: "Version remplacée",
             restored: "Version restaurée",
             publish: "Version publiée",

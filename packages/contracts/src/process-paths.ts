@@ -98,6 +98,8 @@ export const reviewProgressSchema = z.strictObject({
     .max(16),
   /** Names of the validators and of the people who decided. */
   names: z.record(z.string(), z.string()).default({}),
+  /** Who changed the meaning of the proposal during this round (ADR 0043). */
+  contributors: z.array(idSchema).max(200).default([]),
 });
 export const publicShareInputSchema = z.strictObject({
   expiresInDays: z.number().int().min(1).max(90),

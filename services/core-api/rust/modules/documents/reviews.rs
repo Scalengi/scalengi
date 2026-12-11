@@ -413,12 +413,18 @@ pub(crate) async fn save_catalog_config(
     catalog_config(tx, a, catalog).await
 }
 
-async fn current(tx: &mut Tx, a: &Actor, process: Uuid, version: Uuid) -> Result<Option<Value>> {
+pub(super) async fn current(
+    tx: &mut Tx,
+    a: &Actor,
+    process: Uuid,
+    version: Uuid,
+) -> Result<Option<Value>> {
     Ok(db::rows(
         tx,
         "SELECT round,stage,steps,submitted_by AS \"submittedBy\",\
          author_can_validate AS \"authorCanValidate\",\
-         multi_step_validator AS \"multiStepValidator\" \
+         multi_step_validator AS \"multiStepValidator\",\
+         contributors::text[] AS contributors \
          FROM process_reviews \
          WHERE org_id=$1 AND process_id=$2 AND version_id=$3 \
          ORDER BY round DESC \
@@ -453,11 +459,22 @@ async fn refusal(
                     .iter()
                     .any(|role| v["subjectId"] == role.to_string())
     };
+    // Without author_can_validate, those who wrote this proposal do not decide it, and a
+    // designated validator who wrote it leaves the step to the backup.
+    let separated = row["authorCanValidate"] != true;
+    let wrote = |v: &Value| {
+        separated
+            && v["subjectType"] == "user"
+            && (row["submittedBy"] == v["subjectId"]
+                || row["contributors"]
+                    .as_array()
+                    .is_some_and(|c| c.contains(&v["subjectId"])))
+    };
     let mut named = false;
     let mut anyone_active = false;
     for v in step["validators"].as_array().into_iter().flatten() {
         named |= me(v);
-        if !anyone_active && active(tx, a, v).await? {
+        if !anyone_active && !wrote(v) && active(tx, a, v).await? {
             anyone_active = true;
         }
     }
@@ -475,6 +492,12 @@ async fn refusal(
             &[id(a.org), id(process), id(version)],
         )
         .await?;
+        if row["contributors"]
+            .as_array()
+            .is_some_and(|c| c.iter().any(|u| u == &json!(a.user.to_string())))
+        {
+            return Ok(Some("REVIEW_CONTRIBUTOR_CANNOT_VALIDATE"));
+        }
         if author["author"] == a.user.to_string() || row["submittedBy"] == a.user.to_string() {
             return Ok(Some("REVIEW_AUTHOR_CANNOT_VALIDATE"));
         }
@@ -532,6 +555,40 @@ pub(super) async fn start(tx: &mut Tx, a: &Actor, process: Uuid, version: Uuid) 
             id(a.user),
             Param::Bool(c.author_can_validate),
             Param::Bool(c.multi_step_validator),
+        ],
+    )
+    .await?;
+    Ok(())
+}
+/// Moves the round to a new proposal after a change of meaning: same frozen circuit and
+/// submitter, back to the first step, with the writer among the contributors. The
+/// decisions stay on the previous proposal, which no longer counts.
+pub(super) async fn restart(
+    tx: &mut Tx,
+    a: &Actor,
+    process: Uuid,
+    previous: Uuid,
+    version: Uuid,
+) -> Result<()> {
+    let Some(row) = current(tx, a, process, previous).await? else {
+        return Ok(());
+    };
+    db::execute(
+        tx,
+        "INSERT INTO process_reviews(org_id,process_id,version_id,round,stage,steps,\
+         submitted_by,author_can_validate,multi_step_validator,contributors) \
+         SELECT org_id,process_id,$4,1,0,steps,submitted_by,author_can_validate,\
+         multi_step_validator,\
+         CASE WHEN $5=ANY(contributors) THEN contributors ELSE contributors||$5 END \
+         FROM process_reviews \
+         WHERE org_id=$1 AND process_id=$2 AND version_id=$3 AND round=$6",
+        &[
+            id(a.org),
+            id(process),
+            id(previous),
+            id(version),
+            id(a.user),
+            Param::Int(row["round"].as_i64().ok_or_else(Error::internal)?),
         ],
     )
     .await?;
@@ -651,9 +708,12 @@ pub(crate) async fn progress(
     for d in &decisions {
         users.push(auth::uuid(&d["actorId"])?);
     }
+    for c in row["contributors"].as_array().into_iter().flatten() {
+        users.push(auth::uuid(c)?);
+    }
     let names = org::labels(tx, a, users, roles).await?;
     Ok(
-        json!({"round":row["round"],"stage":row["stage"],"steps":row["steps"],"canDecide":can,"decisions":decisions,"names":names}),
+        json!({"round":row["round"],"stage":row["stage"],"steps":row["steps"],"canDecide":can,"decisions":decisions,"names":names,"contributors":row["contributors"]}),
     )
 }
 
@@ -829,8 +889,12 @@ pub(super) async fn notify_step(
             &[id(a.org), id(process), id(version)],
         )
         .await?;
-        recipients
-            .retain(|r| author["author"] != r.to_string() && row["submittedBy"] != r.to_string());
+        let contributors = row["contributors"].as_array().cloned().unwrap_or_default();
+        recipients.retain(|r| {
+            author["author"] != r.to_string()
+                && row["submittedBy"] != r.to_string()
+                && !contributors.contains(&json!(r.to_string()))
+        });
     }
     let mut data = notice_data(tx, a, process, version).await?;
     data["stage"] = json!(stage + 1);

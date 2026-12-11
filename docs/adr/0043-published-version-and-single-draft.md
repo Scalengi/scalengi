@@ -23,7 +23,7 @@ In 1.0 a diagram is versioned by hand. An author captures a frozen copy, and the
 - The `status` column and its five values stay for the existing rows only. No code path writes `draft`, `review` or `approved` any more.
 - The proposal is the copy given to approval: a `process_versions` row with the `review` status, frozen at submission. A diagram has at most one, so the draft is in approval exactly while such a row exists. A refusal or a withdrawal puts it back to `draft`, with no `published_at`: it stays internal.
 - The decisions of a round reuse the 1.0 review tables (`process_reviews`, `process_review_decisions`): the circuit snapshot, the round, the current stage and one row per decision with its step, actor, action and reason. The last refusal and its reason are read from the event journal.
-- Backlog item 32 (changes during approval) adds what follows the draft after submission: the revision each approval was given on, its clearing (`cleared_at`, `cleared_reason`, rows never deleted) and the contributors of the round. Until then, the proposal is the revision frozen at submission.
+- Backlog item 32 (changes during approval) adds the contributors of the round (`process_reviews.contributors`) and the `revise` event. A change of meaning freezes a new proposal and starts a new review row on it; the previous proposal stays as an internal copy with its decisions and events. No row is deleted or rewritten.
 - Every table keeps forced row-level security on the organization, and any new table follows the same rule. The runtime role may insert rows and update only the state columns. It cannot delete copies, decisions or events.
 
 ### Lifecycle
@@ -37,21 +37,22 @@ In progress ──submit──▶ In approval ──last approval──▶ Publi
 - **No circuit**: Publish freezes the draft as it is and publishes it. Requires the manage right, as in 1.0.
 - **Circuit**: Submit for approval needs the edit right. It snapshots the circuit (steps, validators, `author_can_validate`, `multi_step_validator`) as 1.0 reviews do, and notifies the first step.
 - **Submit** freezes an internal copy of the draft at its current revision: the proposal.
-- **Approve** records the decision on the proposal. At the last step, that copy is published. An edit made during the approval stays in the draft, which goes back to in progress, ready for the next proposal.
+- **Approve** records the decision on the proposal. At the last step, that copy is published. A layout edit made during the approval stays in the draft, which goes back to in progress, ready for the next proposal.
 - **Refuse**: takes the draft back to in progress with a reason, and notifies the authors.
 - **Withdraw**: the author or a manager takes the draft back to in progress. The round ends without a decision.
 - Submit and Publish refuse a draft identical to the version in force (`DRAFT_UNCHANGED`) and a draft already in approval (`DRAFT_IN_APPROVAL`).
 
 ### Changes during approval (backlog item 32)
 
-- The draft stays editable during approval, by its authors and by the validators of the round.
-- After each committed revision of a draft in approval, the Core compares the draft with the copy of each valid approval. This is debounced per diagram and runs again before each decision and before publication.
-- A **change of meaning** clears the approvals given before it, notifies those validators again and records the writer as a contributor of the round. A **layout change** clears nothing.
+- The draft stays editable during approval by the people who may write it, validators of the round included when they hold the edit right. Approval grants no write right.
+- After each committed change to a draft in approval (document transaction, responsibilities, links, name, description or category), the Core compares the draft with the proposal in the same transaction.
+- A **change of meaning** freezes the draft as the new proposal: the round starts again at the first step with the same frozen circuit and submitter, the approvals given on the previous proposal no longer count, the first step is notified again and the writer is recorded as a contributor. Both copies get a `revise` event. A **layout change** changes nothing in the approval; it stays in the draft.
+- When the history is full (capacity of copies), the round goes on with the proposal as it is.
 - The comparison is the server comparison of backlog item 31, keyed on stable element IDs:
   - meaning is labels, types, connection ends, properties, membership, responsibilities, links, name, description and category;
   - layout is position, size, waypoints and style, read from the generic document fields;
   - no Scalengi Modeling release is needed unless a notation keeps layout elsewhere.
-- Separation of duties: when `author_can_validate` is off, the submitter and the contributors of the round cannot approve a step. The backup validator takes the step, and the progress says why.
+- Separation of duties: when `author_can_validate` is off, the submitter and the contributors of the round cannot approve a step (`REVIEW_CONTRIBUTOR_CANNOT_VALIDATE`). A designated validator who became a contributor no longer counts as available, so the backup validator takes the step; the progress lists the contributors.
 
 ### Reading and rights
 

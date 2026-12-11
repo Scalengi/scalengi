@@ -646,6 +646,8 @@ export const en: Messages = {
         "Step “{step}” has no active validator ({who}): the catalogue manager must fix the circuit before anything can be submitted.",
       blockedUnknown:
         "A step of the circuit has no active validator: the catalogue manager must fix the circuit before anything can be submitted.",
+      contributors:
+        "Changed the meaning during approval: {names}. Unless authors may approve, they do not decide this proposal.",
       waitingFor: "Step “{step}” is waiting for: {names}.",
       decided: "Your decision is recorded.",
       count: {
@@ -715,7 +717,7 @@ export const en: Messages = {
           in_approval: "In approval",
         },
         inApproval:
-          "The proposal is in approval. You can keep editing: your changes stay in the draft and are not part of this proposal.",
+          "The proposal is in approval. You can keep editing: a change of meaning (label, type, connection, responsibility, record) replaces the proposal and approval starts again at the first step; a plain move stays in the draft.",
         changed: "The draft has changes that are not published yet.",
         neverPublished: "The draft has never been published.",
         unchanged: "The draft is identical to the version in force.",
@@ -2257,6 +2259,7 @@ export const en: Messages = {
             approve: "Version approved",
             reject: "Version rejected",
             withdraw: "Version withdrawn from review",
+            revise: "Proposal replaced after a change of meaning",
             supersede: "Version superseded",
             restored: "Version restored",
             publish: "Version published",

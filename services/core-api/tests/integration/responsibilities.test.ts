@@ -417,7 +417,7 @@ it("enforces process access, tenant isolation, eligible subjects and revocation 
     ).toBe(0);
   });
 });
-it("captures immutable responsibilities and blocks review after assignment edits", async () => {
+it("captures immutable responsibilities and moves the proposal after assignment edits", async () => {
   // Submitting needs the catalogue's circuit.
   const circuitCatalog = (
     await request(owner, "/catalogs", "POST", {
@@ -466,13 +466,24 @@ it("captures immutable responsibilities and blocks review after assignment edits
       })
     ).statusCode,
   ).toBe(200);
-  expect((await readVersion(process, capture.id)).version.outdated).toBe(true);
+  // A responsibility is a change of meaning: the proposal follows the draft and the
+  // first copy keeps what it froze (ADR 0043).
+  const draft = (await request(owner, `/processes/${process}/draft`)).json();
+  expect(draft.state).toBe("in_approval");
+  expect(draft.proposal.id).not.toBe(capture.id);
   expect(
-    (await request(owner, `/processes/${process}/draft`)).json().changed,
-  ).toBe(true);
-  expect(
-    (await readVersion(process, capture.id)).responsibilities[0]!.label,
-  ).toBe("modeler");
+    (await readVersion(process, draft.proposal.id)).responsibilities[0]!.label,
+  ).toBe("reader");
+  const frozen = await database.transaction(
+    owner.user.id,
+    organization,
+    (sql) =>
+      sql.query(
+        "SELECT responsibilities FROM process_versions WHERE org_id=$1 AND id=$2",
+        [organization, capture.id],
+      ),
+  );
+  expect(frozen.rows[0].responsibilities[0].label).toBe("modeler");
   await expect(
     database.transaction(owner.user.id, organization, (sql) =>
       sql.query(

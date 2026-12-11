@@ -12,6 +12,7 @@ const CORE_SOURCES: &[&str] = &[
     include_str!("../../../../db/migrations/001-baseline.sql"),
     include_str!("../../../../db/migrations/002-patch-1-0-1.sql"),
     include_str!("../../../../db/migrations/003-single-draft.sql"),
+    include_str!("../../../../db/migrations/004-approval-follows-draft.sql"),
 ];
 
 #[derive(Debug, Deserialize)]

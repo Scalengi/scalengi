@@ -523,6 +523,7 @@ it("publishes directly without a circuit, for managers only", async () => {
     (
       await request(owner, `/processes/${id}/permissions`, "POST", {
         userId: reader.user.id,
+        roleId: null,
         permission: "edit",
       })
     ).statusCode,
@@ -609,20 +610,18 @@ it("lets delegated editors submit but reserves decisions to validators, and revo
       ).toBe(0);
   });
 });
-it("a proposal stays decidable while the draft changes, and the last approval publishes the submitted revision", async () => {
+it("a proposal stays decidable after a layout edit, and the last approval publishes the submitted revision", async () => {
   const c = await circuitCatalog([
     { name: "Métier", validators: [user(owner)], backups: [] },
     { name: "Publication", validators: [user(owner)], backups: [] },
   ]);
-  const id = await createProcessFixture(owner, c);
+  const { id, elementId } = await populated(c);
   const proposal = await captureVersion(id);
   expect((await decide(id, "approve")).statusCode).toBe(200);
   expect((await readDraft(id)).progress?.stage).toBe(1);
   const initial = await snapshot(id);
-  const changed = addNode(initial.document, registry, "core:activity", {
-    x: 0,
-    y: 0,
-  });
+  // A layout edit: the proposal and its first approval stand (ADR 0043).
+  const changed = moveNode(initial.document, elementId, { x: 240, y: 160 });
   expect(
     (await post(id, tx(initial.document, changed, initial.revision)))
       .statusCode,
@@ -642,7 +641,7 @@ it("a proposal stays decidable while the draft changes, and the last approval pu
     "approve",
     "publish",
   ]);
-  // The edit made during the approval stays in the draft, ready for the next proposal.
+  // The layout edit made during the approval stays in the draft, ready for the next proposal.
   const after = await readDraft(id);
   expect(after.changed).toBe(true);
   expect(after.canSubmit).toBe(true);
@@ -894,31 +893,27 @@ it("validators compare the proposal, not the draft edited after it", async () =>
   const c = await circuitCatalog([
     { name: "Métier", validators: [user(reader)], backups: [] },
   ]);
-  const { id } = await populated(c);
+  const { id, elementId } = await populated(c);
   const none = await request(owner, `/processes/${id}/changes?proposal=true`);
   expect(none.statusCode).toBe(409);
   expect(none.json().error).toBe("DRAFT_NOT_IN_APPROVAL");
   await captureVersion(id);
   const current = await snapshot(id);
-  const later = addNode(
-    current.document,
-    registry,
-    "core:activity",
-    { x: 300, y: 0 },
-    "Après soumission",
-  );
+  const later = moveNode(current.document, elementId, { x: 300, y: 0 });
   expect(
     (await post(id, tx(current.document, later, current.revision))).statusCode,
   ).toBe(200);
-  // The validator sees what the proposal adds; the later edit stays in the draft.
+  // A layout edit does not move the proposal: the validator compares what was submitted.
   const proposal = await readChanges(id, reader, "?proposal=true");
   expect(proposal.base).toBeNull();
   expect(proposal.changes.map((c) => c.label)).toEqual(["Historique"]);
-  const draft = await readChanges(id, owner);
-  expect(draft.changes.map((c) => c.label).sort()).toEqual([
-    "Après soumission",
-    "Historique",
-  ]);
+  const copy = (await readDraft(id)).proposal!.id;
+  const frozen = await readVersion(id, copy, reader);
+  expect(frozen.snapshot.document.nodes[0]!.position).toEqual({ x: 10, y: 20 });
+  expect((await snapshot(id)).document.nodes[0]!.position).toEqual({
+    x: 300,
+    y: 0,
+  });
   expect(
     (
       await request(
@@ -930,6 +925,152 @@ it("validators compare the proposal, not the draft edited after it", async () =>
       )
     ).statusCode,
   ).toBe(404);
+});
+async function notices(user: IdentitySession, kind: string) {
+  const rows = await admin.query(
+    "SELECT count(*)::int AS n FROM notifications WHERE recipient_id=$1 AND kind=$2",
+    [user.user.id, kind],
+  );
+  return rows.rows[0].n as number;
+}
+it("a change of meaning during approval restarts the round on a new proposal; a move does not", async () => {
+  const c = await circuitCatalog([
+    { name: "Métier", validators: [user(reader)], backups: [] },
+    { name: "Publication", validators: [user(reader)], backups: [] },
+  ]);
+  const { id, elementId } = await populated(c);
+  const first = await captureVersion(id);
+  expect((await decide(id, "approve", reader)).statusCode).toBe(200);
+  expect((await readDraft(id)).progress?.stage).toBe(1);
+  const asked = await notices(reader, "review.requested");
+  // Layout only: the proposal and its approval stand.
+  let current = await snapshot(id);
+  const moved = moveNode(current.document, elementId, { x: 300, y: 200 });
+  expect(
+    (await post(id, tx(current.document, moved, current.revision))).statusCode,
+  ).toBe(200);
+  let draft = await readDraft(id);
+  expect(draft.proposal?.id).toBe(first.id);
+  expect(draft.progress?.stage).toBe(1);
+  // A new label: a new proposal, back to the first step, the validator asked again.
+  current = await snapshot(id);
+  const renamed = renameNode(current.document, elementId, "Libellé changé");
+  expect(
+    (await post(id, tx(current.document, renamed, current.revision)))
+      .statusCode,
+  ).toBe(200);
+  draft = await readDraft(id);
+  expect(draft.state).toBe("in_approval");
+  expect(draft.proposal?.id).not.toBe(first.id);
+  expect(draft.progress).toMatchObject({ stage: 0, decisions: [] });
+  expect(draft.progress?.contributors).toEqual([owner.user.id]);
+  expect(await notices(reader, "review.requested")).toBe(asked + 1);
+  const revised = await readVersion(id, draft.proposal!.id);
+  expect(revised.events.map((e) => e.action)).toEqual(["capture", "revise"]);
+  // The new proposal holds the new label and, once approved, is what gets published.
+  expect((await decide(id, "approve", reader)).statusCode).toBe(200);
+  expect((await decide(id, "approve", reader)).statusCode).toBe(200);
+  const published = (await readDraft(id)).published!;
+  expect(
+    (await readVersion(id, published.id)).snapshot.document.nodes[0]!.label,
+  ).toBe("Libellé changé");
+  // A responsibility is a change of meaning too.
+  await changeIfCaptured(id);
+  await captureVersion(id);
+  const proposal = (await readDraft(id)).proposal!.id;
+  expect(
+    (
+      await request(
+        owner,
+        `/processes/${id}/document/elements/${elementId}/responsibilities`,
+        "PUT",
+        {
+          revision: (
+            await request(
+              owner,
+              `/processes/${id}/document/elements/${elementId}/responsibilities`,
+            )
+          ).json().revision,
+          assignments: [
+            { type: "executor", subjectType: "user", subjectId: owner.user.id },
+          ],
+        },
+      )
+    ).statusCode,
+  ).toBe(200);
+  expect((await readDraft(id)).proposal!.id).not.toBe(proposal);
+});
+async function member(name: string, role: "member" | "viewer") {
+  const session = {
+    user: {
+      id: randomUUID(),
+      email: `${name}-${randomUUID()}@scalengi.invalid`,
+      displayName: name,
+      isActive: true,
+    },
+    csrfToken: randomUUID(),
+    installationProfile: "standard",
+  } as IdentitySession;
+  users.push(session);
+  expect((await request(session, "/workspace")).statusCode).toBe(200);
+  const roles = (await request(owner, "/access-roles")).json().roles as {
+    id: string;
+    systemKey: string | null;
+  }[];
+  const added = await request(owner, "/members", "POST", {
+    email: session.user.email,
+    role: "member",
+    accessRoleId: roles.find((r) => r.systemKey === role)!.id,
+  });
+  expect(added.statusCode, added.body).toBe(200);
+  return session;
+}
+it("a validator who changed the meaning leaves the step to the backup without author_can_validate", async () => {
+  const writer = await member("valideur", "member");
+  const backup = await member("suppleant", "viewer");
+  const c = await circuitCatalog(
+    [{ name: "Métier", validators: [user(writer)], backups: [user(backup)] }],
+    { authorCanValidate: false },
+  );
+  for (const [who, permission] of [
+    [backup, "view"],
+    [writer, "view"],
+  ] as const) {
+    const granted = await request(owner, `/catalogs/${c}/permissions`, "POST", {
+      userId: who.user.id,
+      permission,
+    });
+    expect(granted.statusCode, granted.body).toBe(200);
+  }
+  const { id, elementId } = await populated(c);
+  // The validator may also write this diagram.
+  const shared = await request(owner, `/processes/${id}/permissions`, "POST", {
+    userId: writer.user.id,
+    permission: "edit",
+  });
+  expect(shared.statusCode, shared.body).toBe(200);
+  await captureVersion(id);
+  // Before writing, the backup cannot take the step: the validator is there.
+  expect((await decide(id, "approve", backup)).statusCode).toBe(403);
+  const current = await snapshot(id);
+  const renamed = renameNode(
+    current.document,
+    elementId,
+    "Écrit par le valideur",
+  );
+  const written = await request(
+    writer,
+    `/processes/${id}/document/transactions`,
+    "POST",
+    tx(current.document, renamed, current.revision),
+  );
+  expect(written.statusCode, written.body).toBe(200);
+  const refused = await decide(id, "approve", writer);
+  expect(refused.statusCode).toBe(403);
+  expect(refused.json().error).toBe("REVIEW_CONTRIBUTOR_CANNOT_VALIDATE");
+  expect((await readDraft(id, backup)).progress?.canDecide).toBe(true);
+  expect((await decide(id, "approve", backup)).statusCode).toBe(200);
+  expect((await readDraft(id)).published).not.toBeNull();
 });
 it("compares a 500-element diagram in one bounded page", async () => {
   const id = await createProcessFixture();

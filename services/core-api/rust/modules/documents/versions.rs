@@ -622,6 +622,88 @@ async fn freeze(
     });
     auth::uuid(&capture(tx, a, process, &input, p, true).await?["id"])
 }
+/// After a change to a draft in approval (backlog item 32): a change of meaning freezes a
+/// new proposal, restarts the round on it from the first step, notifies that step again and
+/// records the writer as a contributor. A layout change leaves the proposal and its
+/// approvals as they are; it stays in the draft.
+pub(crate) async fn follow_draft(
+    tx: &mut Tx,
+    a: &Actor,
+    process: Uuid,
+    p: &Protocol,
+) -> Result<()> {
+    let Some(open) = proposal(tx, a, process).await? else {
+        return Ok(());
+    };
+    let previous = auth::uuid(&open["id"])?;
+    let copy = db::one(
+        tx,
+        "SELECT snapshot,responsibilities,links,metadata \
+         FROM process_versions WHERE org_id=$1 AND process_id=$2 AND id=$3",
+        &[id(a.org), id(process), id(previous)],
+    )
+    .await?;
+    let current = snapshot(tx, a, process, false, p).await?;
+    let record = catalog::process_record(tx, a, process).await?;
+    let responsibilities = responsibility_snapshot(tx, a, process).await?;
+    let links = link_snapshot(tx, a, process).await?;
+    let before = super::changes::Side {
+        document: &copy["snapshot"]["document"],
+        responsibilities: &copy["responsibilities"],
+        links: &copy["links"],
+    };
+    let after = super::changes::Side {
+        document: &current["document"],
+        responsibilities: &responsibilities,
+        links: &links,
+    };
+    let meaning = super::changes::compare(&before, &after)
+        .iter()
+        .any(super::changes::Change::meaning)
+        || !super::changes::record_changes(&copy["metadata"], &record).is_empty();
+    if !meaning {
+        return Ok(());
+    }
+    // A full history cannot take another proposal: the round goes on as it is.
+    let version = match freeze(tx, a, process, Uuid::new_v4(), p).await {
+        Ok(version) => version,
+        Err(e) if e.code == "CAPACITY_REACHED" => return Ok(()),
+        Err(e) => return Err(e),
+    };
+    change(
+        tx,
+        a,
+        process,
+        previous,
+        &open,
+        Transition {
+            action: "revise",
+            from: Some("review"),
+            to: "draft",
+            reason: "",
+            stage: None,
+        },
+    )
+    .await?;
+    let row = summary(tx, a, process, version).await?;
+    change(
+        tx,
+        a,
+        process,
+        version,
+        &row,
+        Transition {
+            action: "revise",
+            from: Some("draft"),
+            to: "review",
+            reason: "",
+            stage: None,
+        },
+    )
+    .await?;
+    super::reviews::restart(tx, a, process, previous, version).await?;
+    super::reviews::notify_step(tx, a, process, version).await
+}
 /// Submit, publish, withdraw, approve or refuse the draft.
 pub(crate) async fn draft_action(
     tx: &mut Tx,

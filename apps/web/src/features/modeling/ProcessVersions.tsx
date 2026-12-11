@@ -284,6 +284,15 @@ export function ProcessVersions({
             })}
           </p>
         )}
+        {progress && progress.contributors.length > 0 && (
+          <p className="muted">
+            {t("modeling.versions.contributors", {
+              names: progress.contributors
+                .map((c) => progress.names[c] ?? "?")
+                .join(", "),
+            })}
+          </p>
+        )}
         {draft.canSubmit && blocked.length > 0 && (
           <p className="notice" role="note">
             {blocked.map((b) => t("modeling.versions.blocked", b)).join(" ")}

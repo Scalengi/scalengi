@@ -668,6 +668,8 @@ export const es: Messages = {
         "La etapa «{step}» no tiene ningún validador activo ({who}): el gestor del catálogo debe corregir el circuito antes de cualquier envío.",
       blockedUnknown:
         "Una etapa del circuito no tiene ningún validador activo: el gestor del catálogo debe corregir el circuito antes de cualquier envío.",
+      contributors:
+        "Cambiaron el sentido durante la validación: {names}. Salvo que los autores puedan validar, no deciden esta propuesta.",
       waitingFor: "La etapa «{step}» espera a: {names}.",
       decided: "Su decisión está registrada.",
       count: {
@@ -736,7 +738,7 @@ export const es: Messages = {
           in_approval: "En validación",
         },
         inApproval:
-          "La propuesta está en validación. Puede seguir modificando: sus cambios quedan en el borrador y no forman parte de esta propuesta.",
+          "La propuesta está en validación. Puede seguir modificando: un cambio de sentido (etiqueta, tipo, conexión, responsabilidad, ficha) reemplaza la propuesta y la validación vuelve al primer paso; un simple desplazamiento queda en el borrador.",
         changed: "El borrador tiene cambios aún no publicados.",
         neverPublished: "El borrador nunca se ha publicado.",
         unchanged: "El borrador es idéntico a la versión vigente.",
@@ -2298,6 +2300,7 @@ export const es: Messages = {
             approve: "Versión aprobada",
             reject: "Versión rechazada",
             withdraw: "Versión retirada de la revisión",
+            revise: "Propuesta reemplazada tras un cambio de sentido",
             supersede: "Versión sustituida",
             restored: "Versión restaurada",
             publish: "Versión publicada",

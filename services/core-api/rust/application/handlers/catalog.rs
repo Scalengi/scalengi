@@ -181,14 +181,17 @@ pub(super) async fn execute(
             Ok(created)
         }
         Operation::UpdateProcess => {
-            catalog::process(
+            let value = catalog::process(
                 tx,
                 a,
                 target.id()?,
                 Some(target.child()?),
                 Some(&input("processUpdate")?),
             )
-            .await
+            .await?;
+            // A renamed or re-described draft in approval moves its proposal (ADR 0043).
+            documents::follow_draft(tx, a, target.child()?, p).await?;
+            Ok(value)
         }
         Operation::DeleteProcess => {
             catalog::process(tx, a, target.id()?, Some(target.child()?), None).await

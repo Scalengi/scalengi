@@ -15,6 +15,7 @@ services:
       - ../db/migrations/001-baseline.sql:/docker-entrypoint-initdb.d/001-baseline.sql:ro
       - ../db/migrations/002-patch-1-0-1.sql:/docker-entrypoint-initdb.d/002-patch-1-0-1.sql:ro
       - ../db/migrations/003-single-draft.sql:/docker-entrypoint-initdb.d/003-single-draft.sql:ro
+      - ../db/migrations/004-approval-follows-draft.sql:/docker-entrypoint-initdb.d/004-approval-follows-draft.sql:ro
       - ./init-migration-checksums.sql:/docker-entrypoint-initdb.d/999-checksums.sql:ro
     read_only: true
     tmpfs:

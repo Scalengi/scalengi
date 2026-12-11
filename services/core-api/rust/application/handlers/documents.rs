@@ -54,14 +54,17 @@ pub(super) async fn execute(
             documents::revoke_public_share(tx, a, target.id()?, target.child()?).await
         }
         Operation::SaveResponsibilities => {
-            documents::save_responsibilities(
+            let value = documents::save_responsibilities(
                 tx,
                 a,
                 target.id()?,
                 target.element()?,
                 &input("responsibilitiesInput")?,
             )
-            .await
+            .await?;
+            // A change of meaning during approval moves the proposal (ADR 0043).
+            documents::follow_draft(tx, a, target.id()?, p).await?;
+            Ok(value)
         }
         Operation::ResponsibilitySubjects => {
             documents::responsibility_subjects(tx, a, target.id()?).await
@@ -80,14 +83,17 @@ pub(super) async fn execute(
             documents::element_links(tx, a, target.id()?, target.element()?).await
         }
         Operation::SaveElementLinks => {
-            documents::save_element_links(
+            let value = documents::save_element_links(
                 tx,
                 a,
                 target.id()?,
                 target.element()?,
                 &input("processLinksInput")?,
             )
-            .await
+            .await?;
+            // A change of meaning during approval moves the proposal (ADR 0043).
+            documents::follow_draft(tx, a, target.id()?, p).await?;
+            Ok(value)
         }
         Operation::LinkTargets => {
             catalog::process_access(tx, a, target.id()?, false).await?;
@@ -242,7 +248,11 @@ pub(super) async fn execute(
         }
         Operation::Snapshot => documents::reader_snapshot(tx, a, target.id()?, p).await,
         Operation::Commit => {
-            collaboration::commit(tx, a, target.id()?, &input("collaborationCommitInput")?, p).await
+            let value =
+                collaboration::commit(tx, a, target.id()?, &input("collaborationCommitInput")?, p)
+                    .await?;
+            documents::follow_draft(tx, a, target.id()?, p).await?;
+            Ok(value)
         }
         Operation::Journal => documents::journal(tx, a, target.id()?, after(&q)?).await,
         Operation::Resume => {

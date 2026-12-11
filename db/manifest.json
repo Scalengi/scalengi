@@ -15,6 +15,11 @@
       "version": "003",
       "file": "003-single-draft.sql",
       "sha256": "106863bbb404cf23874240b2c7badd6a7d72ef60ba4cf0da13b8d04aad6d33c3"
+    },
+    {
+      "version": "004",
+      "file": "004-approval-follows-draft.sql",
+      "sha256": "adbb9a2dd3ec0128bb8fea36051aa14bd853747b884091fd884b6f3d86195024"
     }
   ],
   "moved": [

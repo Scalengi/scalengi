@@ -328,9 +328,12 @@ it("with a circuit: never published is hidden, the validator reads the version t
     expect((await request(user, `/processes/${id}/context`)).statusCode).toBe(
       403,
     );
-  const version = await freeze(id, "submit");
+  const submitted = await freeze(id, "submit");
+  // A change of meaning during approval moves the proposal to the new copy (ADR 0043).
   await draw(id, "Après soumission");
-  // The reader still sees nothing; the validator reads the submitted copy.
+  const version = (await ok(owner, `/processes/${id}/draft`)).proposal.id;
+  expect(version).not.toBe(submitted);
+  // The reader still sees nothing; the validator reads the proposal.
   expect((await request(reader, `/processes/${id}/context`)).statusCode).toBe(
     403,
   );
@@ -340,6 +343,7 @@ it("with a circuit: never published is hidden, the validator reads the version t
   });
   expect(labels(await ok(validator, `/processes/${id}/document`))).toEqual([
     "Mesurer",
+    "Après soumission",
   ]);
   // The last approval publishes: the reader now reads that version.
   expect((await decide(id, "approve", validator)).statusCode).toBe(200);
@@ -349,6 +353,7 @@ it("with a circuit: never published is hidden, the validator reads the version t
   });
   expect(labels(await ok(reader, `/processes/${id}/document`))).toEqual([
     "Mesurer",
+    "Après soumission",
   ]);
 });
 
@@ -385,9 +390,10 @@ it("the feed carries the publication, without the entries a reader cannot see", 
   ).value;
   expect(rows.map((r) => r.name).sort()).toEqual(["Contrôler", "Expédier"]);
   for (const row of rows) {
+    // Contrôler was published from its second copy: the proposal moved during approval.
     expect(row).toMatchObject({
       publicationStatus: "published",
-      publishedVersion: 1,
+      publishedVersion: row.name === "Contrôler" ? 2 : 1,
     });
     expect(Number.isNaN(Date.parse(row.publishedAt!))).toBe(false);
   }
