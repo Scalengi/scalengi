@@ -17,6 +17,7 @@ const CORE_SOURCES: &[&str] = &[
     include_str!("../../../../db/migrations/006-one-document-without-workflow.sql"),
     include_str!("../../../../db/migrations/007-version-restore-and-removal.sql"),
     include_str!("../../../../db/migrations/008-contributors-await-no-decision.sql"),
+    include_str!("../../../../db/migrations/009-parallel-approval.sql"),
 ];
 
 #[derive(Debug, Deserialize)]

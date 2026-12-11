@@ -88,7 +88,7 @@ RECIPES = [name for name in BROWSER if name != 'ux-v1']
 BASE_FILES = ['workspace', 'access-roles', 'modeling', 'collaboration', 'versions', 'responsibilities',
               'concurrency', 'rate-limits', 'inventory', 'inventory-lists', 'metamodel', 'feedback', 'demo',
               'notifications', 'audit', 'access-escalation', 'access-levels-circuit', 'published-reading',
-              'validator-notifications', 'accounts-sso', 'inventory-rights', 'audit-details', 'rights-and-feeds']
+              'validator-notifications', 'approval-order', 'accounts-sso', 'inventory-rights', 'audit-details', 'rights-and-feeds']
 CORE_FILES = ['core-edition', 'workspace', 'access-roles', 'modeling', 'collaboration', 'versions',
               'responsibilities', 'concurrency', 'notifications', 'audit']
 EXTENSION_ONLY = ['--gateway', '--archive-only', '--telemetry-history-only', '--ingestion-browser',

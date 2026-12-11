@@ -908,8 +908,8 @@ async fn act(
                 )
                 .await?;
             } else {
-                let stage = super::reviews::stage_of(tx, a, process, version).await?;
-                let last = super::reviews::decide(tx, a, process, version, action, reason).await?;
+                let (stage, last) =
+                    super::reviews::decide(tx, a, process, version, action, reason).await?;
                 let to = match action {
                     "reject" => "draft",
                     _ if last => "approved",

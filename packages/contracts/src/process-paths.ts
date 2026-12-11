@@ -21,6 +21,8 @@ const subjectDirectorySchema = z.strictObject({
 const separationSchema = {
   authorCanValidate: z.boolean().default(false),
   multiStepValidator: z.boolean().default(false),
+  /** Every step open at once instead of one after another (ADR 0044). */
+  parallel: z.boolean().default(false),
 };
 /** A named workflow of a catalogue: one to three steps. Its id is chosen by the client. */
 export const validationWorkflowSchema = z.strictObject({
@@ -68,6 +70,7 @@ export const validationConfigSchema = z.strictObject({
   steps: z.array(validationStepSchema).max(3),
   authorCanValidate: z.boolean(),
   multiStepValidator: z.boolean(),
+  parallel: z.boolean().default(false),
   subjects: subjectDirectorySchema,
   unavailable: z
     .array(
@@ -84,6 +87,19 @@ export const reviewProgressSchema = z.strictObject({
   stage: z.number().int().min(0).max(16),
   steps: z.array(validationStepSchema).max(16),
   canDecide: z.boolean(),
+  /** The actor decides as an administrator, in place of the step's validators. */
+  asAdministrator: z.boolean().default(false),
+  /** Why a validator of the step may not decide: author, contributor, step already decided. */
+  refusal: z
+    .enum([
+      "REVIEW_AUTHOR_CANNOT_VALIDATE",
+      "REVIEW_CONTRIBUTOR_CANNOT_VALIDATE",
+      "REVIEW_STAGE_ALREADY_DECIDED",
+    ])
+    .nullable()
+    .default(null),
+  /** Steps open at once: the stage counts the approved steps. */
+  parallel: z.boolean().default(false),
   decisions: z
     .array(
       z.strictObject({

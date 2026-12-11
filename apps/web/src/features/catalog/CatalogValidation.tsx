@@ -95,6 +95,7 @@ function WorkflowsForm({
         steps: [newStep(t("catalog.validation.defaultName", { number: 1 }))],
         authorCanValidate: false,
         multiStepValidator: false,
+        parallel: false,
       };
       return {
         ...v,
@@ -197,6 +198,25 @@ function WorkflowsForm({
               directory={config.subjects}
               onChange={(steps) => change(workflow.id, { steps })}
             />
+            {workflow.steps.length > 1 && (
+              <Field label={t("catalog.validation.order")}>
+                <select
+                  value={workflow.parallel ? "parallel" : "sequence"}
+                  onChange={(e) =>
+                    change(workflow.id, {
+                      parallel: e.target.value === "parallel",
+                    })
+                  }
+                >
+                  <option value="sequence">
+                    {t("catalog.validation.orderSequence")}
+                  </option>
+                  <option value="parallel">
+                    {t("catalog.validation.orderParallel")}
+                  </option>
+                </select>
+              </Field>
+            )}
             <Option
               checked={workflow.authorCanValidate}
               onChange={(authorCanValidate) =>

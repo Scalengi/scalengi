@@ -26,7 +26,7 @@ Canvas projection `/processes/:id/canvas-projection`; approval circuit per catal
 
 Published reading: the private module `reading.rs` decides whether a person reads the current work or a frozen copy (the published version, or the version a validator must decide on). The document, resume, RACI matrix, responsibilities, element links and canvas projection serve the copy to readers; element search and neighbourhood answer `403 PUBLISHED_VERSION_ONLY`. Public entries `reader_snapshot`, `reads_copy`, `describe_reading` (fields `reading`, `published`, `changed` of the context).
 
-Validators: `reviews.rs` sends personal circuit notifications (`notify_step`, `notify_authors`) through `notifications::notify_member`; `versions.rs` refuses an identical submission or publication (`DRAFT_UNCHANGED`), accepts `withdraw` and records the step of an approval; `restores.rs` counts what a restore changes.
+Validators: a workflow decides its steps in order or in parallel, and an administrator may decide any open step ([ADR 0044](../adr/0044-approval-order-and-administrator-decision.md)); `reviews.rs` sends personal circuit notifications (`notify_step`, to every open step, and `notify_authors`) through `notifications::notify_member`; `versions.rs` refuses an identical submission or publication (`DRAFT_UNCHANGED`), accepts `withdraw` and records the step of an approval; `restores.rs` counts what a restore changes.
 
 ## Versions
 

@@ -34,8 +34,12 @@ export function ApprovalChain({
       const decision = progress.decisions.find(
         (d) => d.stage === index && d.action === "approve",
       );
-      const state =
-        index < progress.stage
+      // In parallel every step not approved yet waits at the same time.
+      const state = progress.parallel
+        ? decision
+          ? "approved"
+          : "current"
+        : index < progress.stage
           ? "approved"
           : index === progress.stage
             ? "current"
@@ -73,8 +77,17 @@ export function ApprovalChain({
     }));
   }
   if (bubbles.length === 0) return null;
+  const parallel = progress?.steps.length
+    ? progress.parallel
+    : (config?.parallel ?? false);
   return (
-    <ol className="approval-chain" aria-label={t("modeling.chain.title")}>
+    <ol
+      className="approval-chain"
+      data-parallel={parallel || undefined}
+      aria-label={t(
+        parallel ? "modeling.chain.titleParallel" : "modeling.chain.title",
+      )}
+    >
       {bubbles.map((bubble, index) => {
         const status = t(`modeling.chain.state.${bubble.state}`);
         const full = `${bubble.name} · ${bubble.who} · ${status}`;
@@ -86,7 +99,7 @@ export function ApprovalChain({
             aria-label={full}
             aria-current={bubble.state === "current" ? "step" : undefined}
           >
-            {index > 0 && (
+            {index > 0 && !parallel && (
               <ChevronRight
                 className="approval-chain-arrow"
                 size={14}

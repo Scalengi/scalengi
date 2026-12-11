@@ -435,6 +435,10 @@
     flex: none;
     color: var(--muted);
   }
+  /* Steps in parallel stand side by side, without arrows. */
+  .approval-chain[data-parallel] {
+    gap: 4px 10px;
+  }
   .approval-chain-step {
     display: inline-flex;
     align-items: center;

@@ -768,9 +768,20 @@ export const es: Messages = {
       history: "Historial de versiones",
       allVersions: "Todas las versiones",
       awaits: "Una decisión le espera",
+      asAdministrator:
+        "Como administrador, puede decidir esta etapa en lugar de sus validadores.",
+      refusal: {
+        REVIEW_AUTHOR_CANNOT_VALIDATE:
+          "Usted escribió o envió esta versión: el circuito pide que otra persona la valide.",
+        REVIEW_CONTRIBUTOR_CANNOT_VALIDATE:
+          "Usted modificó esta versión durante su validación: el circuito pide que otra persona la valide.",
+        REVIEW_STAGE_ALREADY_DECIDED:
+          "Ya validó una etapa de esta versión: el circuito pide otra persona para la siguiente. Para permitirlo, marque «Una misma persona puede validar varias etapas» en los ajustes del catálogo.",
+      },
     },
     chain: {
       title: "Circuito de validación",
+      titleParallel: "Circuito de validación, etapas en paralelo",
       approvedBy: "{name}, {date}",
       state: {
         approved: "aprobado",
@@ -956,6 +967,9 @@ export const es: Messages = {
       backupsOf: "Suplentes de la etapa {name}",
       authorCanValidate: "El autor puede validar su propia versión",
       multiStepValidator: "Una misma persona puede validar varias etapas",
+      order: "Orden de las etapas",
+      orderSequence: "Una tras otra",
+      orderParallel: "En paralelo: todas las etapas a la vez",
       warningsTitle: "Validadores sin acceso de lectura",
       warning:
         "{name} no tiene Ver en este catálogo: no podrá leer lo que valida.",
@@ -2522,6 +2536,7 @@ export const es: Messages = {
         enabled: "Activado",
         authorCanValidate: "El autor puede validar",
         multiStepValidator: "Un validador en varias etapas",
+        parallel: "Etapas en paralelo",
         workflows: "Circuitos",
         reminderDays: "Recordatorio (días)",
         categories: "Categorías",

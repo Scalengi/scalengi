@@ -769,9 +769,20 @@ export const fr = {
       history: "Historique des versions",
       allVersions: "Toutes les versions",
       awaits: "Une décision vous attend",
+      asAdministrator:
+        "En tant qu’administrateur, vous pouvez décider de cette étape à la place de ses valideurs.",
+      refusal: {
+        REVIEW_AUTHOR_CANNOT_VALIDATE:
+          "Vous avez écrit ou soumis cette version : le circuit demande qu’une autre personne la valide.",
+        REVIEW_CONTRIBUTOR_CANNOT_VALIDATE:
+          "Vous avez modifié cette version pendant sa validation : le circuit demande qu’une autre personne la valide.",
+        REVIEW_STAGE_ALREADY_DECIDED:
+          "Vous avez déjà validé une étape de cette version : le circuit demande une autre personne pour la suivante. Pour l’autoriser, cochez « Une même personne peut valider plusieurs étapes » dans les réglages du catalogue.",
+      },
     },
     chain: {
       title: "Circuit de validation",
+      titleParallel: "Circuit de validation, étapes en parallèle",
       approvedBy: "{name}, {date}",
       state: {
         approved: "accord donné",
@@ -957,6 +968,9 @@ export const fr = {
       backupsOf: "Secours de l’étape {name}",
       authorCanValidate: "L’auteur peut valider sa propre version",
       multiStepValidator: "Une même personne peut valider plusieurs étapes",
+      order: "Ordre des étapes",
+      orderSequence: "L’une après l’autre",
+      orderParallel: "En parallèle : toutes les étapes en même temps",
       warningsTitle: "Valideurs sans accès en lecture",
       warning:
         "{name} n’a pas Voir sur ce catalogue : il ne pourra pas lire ce qu’il valide.",
@@ -2529,6 +2543,7 @@ export const fr = {
         enabled: "Activé",
         authorCanValidate: "L’auteur peut valider",
         multiStepValidator: "Un valideur sur plusieurs étapes",
+        parallel: "Étapes en parallèle",
         workflows: "Circuits",
         reminderDays: "Relance (jours)",
         categories: "Catégories",

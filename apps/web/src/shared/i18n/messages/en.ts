@@ -750,9 +750,20 @@ export const en: Messages = {
       history: "Version history",
       allVersions: "All versions",
       awaits: "A decision awaits you",
+      asAdministrator:
+        "As an administrator, you may decide this step in place of its approvers.",
+      refusal: {
+        REVIEW_AUTHOR_CANNOT_VALIDATE:
+          "You wrote or submitted this version: the workflow asks for someone else to approve it.",
+        REVIEW_CONTRIBUTOR_CANNOT_VALIDATE:
+          "You changed this version during its approval: the workflow asks for someone else to approve it.",
+        REVIEW_STAGE_ALREADY_DECIDED:
+          "You already approved a step of this version: the workflow asks for someone else for the next one. To allow it, tick “One person may approve several steps” in the catalogue settings.",
+      },
     },
     chain: {
       title: "Approval workflow",
+      titleParallel: "Approval workflow, steps in parallel",
       approvedBy: "{name}, {date}",
       state: {
         approved: "approved",
@@ -936,6 +947,9 @@ export const en: Messages = {
       backupsOf: "Backups for step {name}",
       authorCanValidate: "The author may approve their own version",
       multiStepValidator: "One person may approve several steps",
+      order: "Order of the steps",
+      orderSequence: "One after another",
+      orderParallel: "In parallel: every step at the same time",
       warningsTitle: "Approvers without read access",
       warning:
         "{name} cannot view this catalog and will not be able to read what they approve.",
@@ -2486,6 +2500,7 @@ export const en: Messages = {
         enabled: "Enabled",
         authorCanValidate: "Author may approve",
         multiStepValidator: "One approver on several steps",
+        parallel: "Steps in parallel",
         workflows: "Workflows",
         reminderDays: "Reminder (days)",
         categories: "Categories",

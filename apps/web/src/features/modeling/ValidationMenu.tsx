@@ -212,6 +212,16 @@ export function ValidationMenu({
         </p>
       )}
       <ApprovalChain progress={draft.progress} config={config} />
+      {inApproval && draft.progress?.asAdministrator && (
+        <p className="versions-meta" role="note">
+          {t("modeling.approvalMenu.asAdministrator")}
+        </p>
+      )}
+      {inApproval && draft.progress?.refusal && (
+        <p className="notice" role="note">
+          {t(`modeling.approvalMenu.refusal.${draft.progress.refusal}`)}
+        </p>
+      )}
       {pending && draft.canSubmit && (
         <p className="versions-meta" role="status">
           {t("modeling.versions.waitPending")}

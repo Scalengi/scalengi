@@ -2271,7 +2271,7 @@ it("lets a delegated process editor restore without granting governance and rech
   expect((await snapshot(id)).revision).toBe(3);
 });
 
-it("copies a sequential circuit, lets any assigned reader decide, and prevents governance bypass or duplicate stage decisions", async () => {
+it("copies a sequential circuit, lets any assigned reader decide, and prevents duplicate stage decisions", async () => {
   const steps = [
     { name: "Métier", validators: [user(reader)], backups: [] },
     { name: "Publication", validators: [user(owner)], backups: [] },
@@ -2328,7 +2328,11 @@ it("copies a sequential circuit, lets any assigned reader decide, and prevents g
   expect(first.progress?.stage).toBe(0);
   expect(first.progress?.steps).toEqual(steps);
   expect(first.progress?.canDecide).toBe(true);
-  expect((await decide(id, "approve", owner)).statusCode).toBe(403);
+  // The administrator is not named on this step: they may decide it as administrator
+  // (ADR 0044), and the proposal does not count as waiting for them.
+  const asAdministrator = (await readDraft(id)).progress;
+  expect(asAdministrator?.canDecide).toBe(true);
+  expect(asAdministrator?.asAdministrator).toBe(true);
   const before = (await readDraft(id)).proposal!.stateVersion;
   const competing = await Promise.all([
     decide(id, "approve", reader, "", before),

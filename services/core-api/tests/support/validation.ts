@@ -1,6 +1,10 @@
 import { randomUUID } from "node:crypto";
 
-type Separation = { authorCanValidate?: boolean; multiStepValidator?: boolean };
+type Separation = {
+  authorCanValidate?: boolean;
+  multiStepValidator?: boolean;
+  parallel?: boolean;
+};
 /** A circuit written step by step, as the tests read it. */
 export type CircuitInput = Separation & {
   revision: number;
@@ -25,6 +29,7 @@ export function circuitBody(input: CircuitInput) {
       steps: input.steps,
       authorCanValidate: input.authorCanValidate ?? false,
       multiStepValidator: input.multiStepValidator ?? false,
+      parallel: input.parallel ?? false,
     });
   }
   const categories = (input.categories ?? []).map((category, index) => {

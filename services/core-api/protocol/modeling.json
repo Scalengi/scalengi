@@ -6978,6 +6978,7 @@
         },
         "authorCanValidate": { "type": "boolean" },
         "multiStepValidator": { "type": "boolean" },
+        "parallel": { "default": false, "type": "boolean" },
         "subjects": {
           "type": "object",
           "properties": {
@@ -7045,6 +7046,7 @@
         "steps",
         "authorCanValidate",
         "multiStepValidator",
+        "parallel",
         "subjects",
         "unavailable"
       ],
@@ -7137,14 +7139,16 @@
                 }
               },
               "authorCanValidate": { "default": false, "type": "boolean" },
-              "multiStepValidator": { "default": false, "type": "boolean" }
+              "multiStepValidator": { "default": false, "type": "boolean" },
+              "parallel": { "default": false, "type": "boolean" }
             },
             "required": [
               "id",
               "name",
               "steps",
               "authorCanValidate",
-              "multiStepValidator"
+              "multiStepValidator",
+              "parallel"
             ],
             "additionalProperties": false
           }
@@ -7342,7 +7346,8 @@
                 }
               },
               "authorCanValidate": { "default": false, "type": "boolean" },
-              "multiStepValidator": { "default": false, "type": "boolean" }
+              "multiStepValidator": { "default": false, "type": "boolean" },
+              "parallel": { "default": false, "type": "boolean" }
             },
             "required": ["id", "name", "steps"],
             "additionalProperties": false
@@ -8568,6 +8573,22 @@
                   }
                 },
                 "canDecide": { "type": "boolean" },
+                "asAdministrator": { "default": false, "type": "boolean" },
+                "refusal": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "REVIEW_AUTHOR_CANNOT_VALIDATE",
+                        "REVIEW_CONTRIBUTOR_CANNOT_VALIDATE",
+                        "REVIEW_STAGE_ALREADY_DECIDED"
+                      ]
+                    },
+                    { "type": "null" }
+                  ]
+                },
+                "parallel": { "default": false, "type": "boolean" },
                 "decisions": {
                   "maxItems": 16,
                   "type": "array",
@@ -8623,6 +8644,9 @@
                 "stage",
                 "steps",
                 "canDecide",
+                "asAdministrator",
+                "refusal",
+                "parallel",
                 "decisions",
                 "names",
                 "contributors"
