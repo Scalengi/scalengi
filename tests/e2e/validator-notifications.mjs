@@ -189,7 +189,9 @@ try {
   // The author: the Versions panel shows the chain, the current step outlined.
   const author = await open(owner);
   await author.goto(`${origin}/#modeling/${entry}?mode=view`);
-  await author.getByRole("button", { name: "Versions", exact: true }).click();
+  await author
+    .getByRole("button", { name: "Validation du schéma", exact: true })
+    .click();
   const chain = author.getByRole("list", {
     name: "Circuit de validation",
     exact: true,
@@ -234,12 +236,15 @@ try {
     .click();
   // The review entry appears by itself in the bottom bar for the validator.
   const reviewButton = page.getByRole("button", {
-    name: "Examiner la proposition",
+    name: "Validation du schéma · Une décision vous attend",
     exact: true,
   });
   await reviewButton.click();
+  await page
+    .getByRole("button", { name: "Examiner la proposition", exact: true })
+    .click();
   const review = page.getByRole("complementary", {
-    name: "Examiner la proposition",
+    name: "Changements",
     exact: true,
   });
   await expect(
@@ -268,10 +273,15 @@ try {
   ).toBeVisible();
   await writer.keyboard.press("Escape");
   await writer.goto(`${origin}/#modeling/${entry}?mode=view`);
-  await writer.getByRole("button", { name: "Versions", exact: true }).click();
+  await writer
+    .getByRole("button", { name: "Validation du schéma", exact: true })
+    .click();
   await expect(
     writer.getByRole("button", { name: "Soumettre à validation", exact: true }),
   ).toHaveCount(0);
+  await writer
+    .getByRole("button", { name: "Toutes les versions", exact: true })
+    .click();
   const row = writer.getByRole("button", {
     name: "Consulter la version 1",
     exact: true,

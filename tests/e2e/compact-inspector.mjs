@@ -396,7 +396,10 @@ try {
   await page.evaluate(() => {
     window.__canvas57 = document.querySelector(".modeling-canvas .react-flow");
   });
-  const versions = page.getByRole("button", { name: "Versions", exact: true });
+  const versions = page.getByRole("button", {
+    name: "Historique des versions",
+    exact: true,
+  });
   await versions.click();
   await expect(pane).toHaveAttribute("aria-label", "Versions du schéma");
   await expect(pane).toHaveCount(1);
@@ -457,11 +460,8 @@ try {
     .click();
   await versions.click();
   await pane
-    .getByRole("button", { name: "Actions de la version 1", exact: true })
-    .click();
-  await page
     .getByRole("button", {
-      name: "Restaurer cette version dans le brouillon",
+      name: "Restaurer cette version (n°1)",
       exact: true,
     })
     .click();
@@ -497,7 +497,10 @@ try {
   await reader.locator(".react-flow__node").first().waitFor();
   await expect(reader.getByRole("alert")).toHaveCount(0);
   await expect(
-    reader.getByRole("button", { name: "Versions", exact: true }),
+    reader.getByRole("button", {
+      name: "Historique des versions",
+      exact: true,
+    }),
   ).toHaveCount(0);
   await readContext.close();
   await versions.click();

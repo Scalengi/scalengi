@@ -677,6 +677,8 @@ export const es: Messages = {
       page: "Página {page} de {total}",
       next: "Siguiente",
       restore: "Restaurar esta versión en el borrador",
+      restoreSubmit: "Restaurar y enviar a validación",
+      restoreDirect: "Restaurar esta versión",
       reason: "Motivo de la devolución",
       actions: {
         submit: "Enviar a validación",
@@ -741,6 +743,16 @@ export const es: Messages = {
       title: "Revisar la propuesta",
       close: "Cerrar la revisión",
       proposal: "Propuesta n.º {number} del {date}",
+    },
+    approvalMenu: {
+      title: "Validación",
+      open: "Validación del diagrama",
+      history: "Historial de versiones",
+      allVersions: "Todas las versiones",
+      widen: "Ampliar",
+      narrow: "Reducir",
+      close: "Cerrar la validación",
+      awaits: "Una decisión le espera",
     },
     chain: {
       title: "Circuito de validación",

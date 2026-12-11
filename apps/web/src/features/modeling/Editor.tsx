@@ -20,7 +20,7 @@ import {
   Download,
   Upload,
   ShieldUser,
-  ClipboardCheck,
+  Stamp,
   History,
   Share2,
   SquarePen,
@@ -96,6 +96,7 @@ import { Loading } from "../../shared/ui.js";
 import type { CanvasBadge } from "./canvas-badges.js";
 import { DraftBanner } from "./DraftBanner.js";
 import { VersionPicker, type ShownVersion } from "./VersionPicker.js";
+import { ValidationMenu, useValidationMenuSize } from "./ValidationMenu.js";
 import {
   CompareCanvas,
   CompareChanges,
@@ -558,6 +559,16 @@ export function Editor({
   const draft =
     draftResource.state.status === "ready" ? draftResource.state.data : null;
   const reviewable = draft?.progress?.canDecide === true;
+  /** The validation menu, above the toolbar in both modes (owner review 2026-12-11). */
+  const [validationOpen, setValidationOpen] = useState(false);
+  const [menuWide, setMenuWide] = useValidationMenuSize();
+  /** Comparing reads: from edit mode it goes back to reading first. */
+  const consult = (target: CompareTarget) => {
+    if (mode.editing) setRequestedMode("view");
+    setValidationOpen(false);
+    setInspectedElement(null);
+    setComparing(target);
+  };
   /** After a decision: back to the diagram, the draft read again. */
   const decided = () => {
     setPanel(null);
@@ -965,11 +976,13 @@ export function Editor({
                         api={api}
                         id={state.document.id}
                         draft={draft}
-                        sessionId={live.sessionId}
+                        circuit={context.circuit}
+                        pending={state.pending.length > 0}
                         onChanged={() => {
                           draftResource.reload();
                           void refreshContext();
                         }}
+                        sessionId={live.sessionId}
                         onRestored={(revision) => {
                           setRestoreTarget(revision);
                           connection.publishPresence({
@@ -983,11 +996,7 @@ export function Editor({
                           refreshResponsibilities();
                         }}
                         revision={state.revision}
-                        pending={state.pending.length > 0}
-                        onCompare={(target) => {
-                          setInspectedElement(null);
-                          setComparing(target);
-                        }}
+                        onCompare={consult}
                       />
                     </Suspense>
                   </div>
@@ -1273,6 +1282,47 @@ export function Editor({
       >
         <ShieldUser size={16} />
       </TooltipButton>
+      {!policy?.hideToolbar &&
+        draft &&
+        (context.circuit ? (
+          <TooltipButton
+            className={`is-toggle${reviewable ? " modeling-review-trigger" : ""}`}
+            aria-label={
+              reviewable
+                ? `${t("modeling.approvalMenu.open")} · ${t("modeling.approvalMenu.awaits")}`
+                : t("modeling.approvalMenu.open")
+            }
+            tooltip={t("modeling.approvalMenu.open")}
+            aria-controls="process-validation-menu"
+            aria-expanded={validationOpen}
+            aria-pressed={validationOpen}
+            disabled={frozen || denied}
+            onClick={() => {
+              setRaciOpen(false);
+              setValidationOpen((value) => !value);
+            }}
+          >
+            <Stamp size={16} />
+          </TooltipButton>
+        ) : (
+          <TooltipButton
+            ref={versionsTrigger}
+            className="is-toggle"
+            aria-label={t("modeling.approvalMenu.history")}
+            tooltip={t("modeling.approvalMenu.history")}
+            aria-controls="process-versions-inspector"
+            aria-pressed={panel === "versions"}
+            disabled={frozen || denied || !live.connected}
+            onClick={() => {
+              setActivity(null);
+              setInspectedElement(null);
+              setRaciOpen(false);
+              setPanel(panel === "versions" ? null : "versions");
+            }}
+          >
+            <History size={16} />
+          </TooltipButton>
+        ))}
       {contributions.map((entry) =>
         entry.toolbar ? (
           <Fragment key={entry.id}>{entry.toolbar}</Fragment>
@@ -1292,43 +1342,6 @@ export function Editor({
       onPresent={() => startPresentation()}
     >
       {!policy?.hideToolbar && toolbarActions}
-      {!policy?.hideToolbar && draft && (
-        <TooltipButton
-          ref={versionsTrigger}
-          className="is-toggle"
-          aria-label={t("modeling.editor.versionsShort")}
-          tooltip={t("modeling.editor.versionsShort")}
-          aria-controls="process-versions-inspector"
-          aria-pressed={panel === "versions"}
-          disabled={frozen || denied || !live.connected}
-          onClick={() => {
-            setActivity(null);
-            setInspectedElement(null);
-            setRaciOpen(false);
-            setPanel(panel === "versions" ? null : "versions");
-          }}
-        >
-          <History size={16} />
-        </TooltipButton>
-      )}
-      {!policy?.hideToolbar && reviewable && (
-        <TooltipButton
-          className="is-toggle modeling-review-trigger"
-          aria-label={t("modeling.review.open")}
-          tooltip={t("modeling.review.open")}
-          aria-controls="process-review-inspector"
-          aria-pressed={panel === "review"}
-          disabled={frozen || denied}
-          onClick={() => {
-            setActivity(null);
-            setInspectedElement(null);
-            setRaciOpen(false);
-            setPanel(panel === "review" ? null : "review");
-          }}
-        >
-          <ClipboardCheck size={16} />
-        </TooltipButton>
-      )}
     </ReadingToolbar>
   );
   return (
@@ -1827,6 +1840,33 @@ export function Editor({
                             onSizeChange={setPaletteSize}
                           />
                         </PackageMount>
+                        {validationOpen && draft && !policy?.hideToolbar && (
+                          <PackageMount fill={false}>
+                            <HostSlot>
+                              <ValidationMenu
+                                api={api}
+                                id={context.process.id}
+                                draft={draft}
+                                pending={state.pending.length > 0}
+                                reviewable={reviewable}
+                                wide={menuWide}
+                                onWideChange={setMenuWide}
+                                onClose={() => setValidationOpen(false)}
+                                onChanged={() => {
+                                  draftResource.reload();
+                                  void refreshContext();
+                                }}
+                                onCompare={consult}
+                                onShowVersions={() => {
+                                  setActivity(null);
+                                  setInspectedElement(null);
+                                  setRaciOpen(false);
+                                  setPanel("versions");
+                                }}
+                              />
+                            </HostSlot>
+                          </PackageMount>
+                        )}
                         <PackageMount fill={false}>
                           <HostSlot>
                             <AnimatedSurface

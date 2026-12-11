@@ -657,6 +657,8 @@ export const en: Messages = {
       page: "Page {page} of {total}",
       next: "Next",
       restore: "Restore this version into the draft",
+      restoreSubmit: "Restore and submit for approval",
+      restoreDirect: "Restore this version",
       reason: "Reason for sending back",
       actions: {
         submit: "Submit for approval",
@@ -720,6 +722,16 @@ export const en: Messages = {
       title: "Review the proposal",
       close: "Close the review",
       proposal: "Proposal No. {number} of {date}",
+    },
+    approvalMenu: {
+      title: "Approval",
+      open: "Diagram approval",
+      history: "Version history",
+      allVersions: "All versions",
+      widen: "Widen",
+      narrow: "Narrow",
+      close: "Close approval",
+      awaits: "A decision awaits you",
     },
     chain: {
       title: "Approval workflow",

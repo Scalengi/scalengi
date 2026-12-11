@@ -192,10 +192,13 @@ try {
     .getByRole("button", { name: "Mode visualisation", exact: true })
     .click();
   await asMember.page
-    .getByRole("button", { name: "Versions", exact: true })
+    .getByRole("button", { name: "Historique des versions", exact: true })
     .click();
   await expect(
-    asMember.page.getByRole("region", { name: "Brouillon", exact: true }),
+    asMember.page.getByRole("region", {
+      name: "Versions en vigueur",
+      exact: true,
+    }),
   ).toBeVisible();
   await expect(
     asMember.page.getByText(
@@ -224,7 +227,10 @@ try {
   await expect(exportButton(actions)).toBeEnabled();
   // A reader sees no versions at all.
   await expect(
-    asViewer.page.getByRole("button", { name: "Versions", exact: true }),
+    asViewer.page.getByRole("button", {
+      name: "Historique des versions",
+      exact: true,
+    }),
   ).toHaveCount(0);
   await expect(
     asViewer.page.getByRole("button", { name: "Publier", exact: true }),

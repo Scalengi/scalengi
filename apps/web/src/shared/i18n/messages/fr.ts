@@ -678,6 +678,8 @@ export const fr = {
       page: "Page {page} sur {total}",
       next: "Suivant",
       restore: "Restaurer cette version dans le brouillon",
+      restoreSubmit: "Restaurer et soumettre à validation",
+      restoreDirect: "Restaurer cette version",
       reason: "Motif du renvoi",
       actions: {
         submit: "Soumettre à validation",
@@ -742,6 +744,16 @@ export const fr = {
       title: "Examiner la proposition",
       close: "Fermer l’examen",
       proposal: "Proposition n°{number} du {date}",
+    },
+    approvalMenu: {
+      title: "Validation",
+      open: "Validation du schéma",
+      history: "Historique des versions",
+      allVersions: "Toutes les versions",
+      widen: "Agrandir",
+      narrow: "Réduire",
+      close: "Fermer la validation",
+      awaits: "Une décision vous attend",
     },
     chain: {
       title: "Circuit de validation",

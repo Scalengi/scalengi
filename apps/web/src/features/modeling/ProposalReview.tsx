@@ -49,20 +49,18 @@ export function ProposalReview({
     );
   return (
     <div className="proposal-review">
+      {onCompare && <ApprovalChain progress={progress} />}
+      <p className="muted">
+        {t("modeling.review.proposal", {
+          number: proposal.number,
+          date: formatDate(proposal.createdAt, {
+            dateStyle: "short",
+            timeStyle: "short",
+          }),
+        })}
+      </p>
       {onCompare && (
-        <>
-          <ApprovalChain progress={progress} />
-          <p className="muted">
-            {t("modeling.review.proposal", {
-              number: proposal.number,
-              date: formatDate(proposal.createdAt, {
-                dateStyle: "short",
-                timeStyle: "short",
-              }),
-            })}
-          </p>
-          <Button onClick={onCompare}>{t("modeling.compare.open")}</Button>
-        </>
+        <Button onClick={onCompare}>{t("modeling.compare.open")}</Button>
       )}
       <Field label={t("modeling.versions.reason")}>
         <textarea

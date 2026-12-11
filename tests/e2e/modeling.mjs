@@ -717,7 +717,9 @@ try {
     beforeView,
     "Visualization must not mutate through deletion or undo shortcuts",
   );
-  await page.getByRole("button", { name: "Versions", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Historique des versions", exact: true })
+    .click();
   for (const action of ["Publier", "Soumettre à validation"])
     assert.equal(
       await page.getByRole("button", { name: action, exact: true }).count(),
@@ -1180,8 +1182,7 @@ try {
   // Versions live in the reading bar; the validator decides in its own panel.
   await page.goto(`${origin}/#modeling/${processId}?mode=view`);
   const versionsButton = page.getByRole("button", {
-    name: "Versions",
-    exact: true,
+    name: /^Validation du schéma/,
   });
   const reviewButton = page.getByRole("button", {
     name: "Examiner la proposition",
@@ -1193,10 +1194,9 @@ try {
     .click();
   await reviewButton.click();
   const review = page.getByRole("complementary", {
-    name: "Examiner la proposition",
+    name: "Changements",
     exact: true,
   });
-  await review.getByRole("list", { name: "Circuit de validation" }).waitFor();
   await review
     .getByRole("button", { name: "Valider la version", exact: true })
     .waitFor();
@@ -1217,6 +1217,9 @@ try {
     .click();
   await expect(reviewButton).toHaveCount(0);
   await versionsButton.click();
+  await page
+    .getByRole("button", { name: "Toutes les versions", exact: true })
+    .click();
   const versions = await request(`/processes/${processId}/history`);
   assert.equal(versions.total, 1);
   assert.equal(versions.versions[0].status, "published");
@@ -1295,6 +1298,7 @@ try {
   });
   // Closing the comparison returns to the Versions panel.
   // Only the record changed: the comparison names it and lists no shape.
+  await versionsButton.click();
   await page
     .getByRole("button", { name: "Comparer", exact: true })
     .first()
@@ -1311,6 +1315,7 @@ try {
     .getByRole("button", { name: "Fermer la comparaison", exact: true })
     .click();
   try {
+    await versionsButton.click();
     await page
       .getByRole("button", { name: "Soumettre à validation", exact: true })
       .click();
@@ -1386,7 +1391,9 @@ try {
   // Version history belongs to editors: a reader has no Versions entry at all.
   assert.equal(
     await versionReader
-      .getByRole("button", { name: "Versions", exact: true })
+      .getByRole("button", {
+        name: /^(Validation du schéma|Historique des versions)/,
+      })
       .count(),
     0,
   );
@@ -1406,7 +1413,9 @@ try {
   );
   assert.equal(
     await versionReader
-      .getByRole("button", { name: "Versions", exact: true })
+      .getByRole("button", {
+        name: /^(Validation du schéma|Historique des versions)/,
+      })
       .count(),
     0,
   );

@@ -227,7 +227,9 @@ try {
   });
   // Versions sit in the reading bar.
   await page.goto(`${origin}/#modeling/${id}?mode=view`);
-  await page.getByRole("button", { name: "Versions", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Validation du schéma", exact: true })
+    .click();
   const chain = page.getByRole("list", {
     name: "Circuit de validation",
     exact: true,
@@ -252,7 +254,7 @@ try {
   });
   await reviewButton.click();
   await page
-    .getByRole("complementary", { name: "Examiner la proposition" })
+    .getByRole("complementary", { name: "Changements" })
     .getByRole("button", { name: "Valider la version", exact: true })
     .click();
   await expect(reviewButton).toHaveCount(0);

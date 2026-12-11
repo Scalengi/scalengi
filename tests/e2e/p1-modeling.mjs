@@ -207,7 +207,9 @@ try {
   await page
     .getByRole("button", { name: "Mode visualisation", exact: true })
     .click();
-  await page.getByRole("button", { name: "Versions", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Historique des versions", exact: true })
+    .click();
   await page.getByRole("button", { name: "Publier", exact: true }).click();
   await page
     .getByRole("button", { name: "Consulter la version 1", exact: true })
@@ -333,13 +335,12 @@ try {
   await page
     .getByRole("button", { name: "Afficher la navigation", exact: true })
     .click();
-  await page.getByRole("button", { name: "Versions", exact: true }).click();
   await page
-    .getByRole("button", { name: "Actions de la version 1", exact: true })
+    .getByRole("button", { name: "Historique des versions", exact: true })
     .click();
   await page
     .getByRole("button", {
-      name: "Restaurer cette version dans le brouillon",
+      name: "Restaurer cette version (n°1)",
       exact: true,
     })
     .click();

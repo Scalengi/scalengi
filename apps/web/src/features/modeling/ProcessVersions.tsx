@@ -1,31 +1,27 @@
 import type { ProcessDraft } from "@scalengi/contracts";
-import {
-  okSchema,
-  processHistorySchema,
-  validationConfigSchema,
-} from "@scalengi/contracts";
-import { Ellipsis } from "lucide-react";
-import { useCallback, useRef, useState } from "react";
-import { ApiError, type ApiClient } from "../../shared/api.js";
+import { okSchema, processHistorySchema } from "@scalengi/contracts";
+import { RotateCcw } from "lucide-react";
+import { useCallback, useState } from "react";
+import type { ApiClient } from "../../shared/api.js";
 import { useCan } from "../../shared/access.js";
-import { AnchoredPopover } from "../../shared/AnchoredPopover.js";
+import { TooltipButton } from "../../shared/TooltipButton.js";
 import { useI18n } from "../../shared/i18n/public.js";
 import { Button, ErrorNotice, Loading, Modal } from "../../shared/ui.js";
 import { useMutation, useResource } from "../../shared/use-resource.js";
-import { ApprovalChain } from "./ApprovalChain.js";
 import type { CompareTarget } from "./Comparison.js";
 import { RestoreVersion } from "./RestoreVersion.js";
 
 /**
- * The Versions panel (ADR 0043): one line for the draft with its actions, then the
- * versions that were in force, one compact row each. It never changes view: comparing
- * splits the canvas, restoring asks for confirmation in a dialog.
+ * The versions in force (ADR 0043), one compact row each; the draft and its approval
+ * live in the validation menu. Opening a row compares it; restoring asks for
+ * confirmation, then, under a workflow, submits the restored draft for approval.
  */
 export function ProcessVersions({
   api,
   id,
   draft,
   revision,
+  circuit,
   pending,
   sessionId = null,
   onChanged,
@@ -36,9 +32,12 @@ export function ProcessVersions({
   id: string;
   draft: ProcessDraft;
   revision: number;
+  /** An approval workflow applies: a restored version goes straight to approval. */
+  circuit: boolean;
+  /** Edits still being saved: publishing waits for them. */
   pending: boolean;
   sessionId?: string | null;
-  /** After an action: the draft and its versions are read again. */
+  /** After publishing: the draft is read again. */
   onChanged: () => void;
   onCompare: (target: CompareTarget) => void;
   onRestored: (revision: number) => void;
@@ -46,13 +45,11 @@ export function ProcessVersions({
   const can = useCan();
   const { t, formatDate } = useI18n();
   const [page, setPage] = useState(1);
-  const [menu, setMenu] = useState<string | null>(null);
   const [restoring, setRestoring] = useState<{
     id: string;
     number: number;
   } | null>(null);
-  const menuAnchor = useRef<HTMLButtonElement | null>(null);
-  const requestId = useRef<string | null>(null);
+  const [restoreError, setRestoreError] = useState<unknown>(null);
   const validatorOnly = !draft.editable && !draft.manageable;
   const load = useCallback(
     (signal: AbortSignal) => {
@@ -68,162 +65,32 @@ export function ProcessVersions({
     [api, id, page, revision, validatorOnly],
   );
   const history = useResource(load);
-  const loadCircuit = useCallback(
-    (signal: AbortSignal) =>
-      api.request(
-        `/api/v1/processes/${id}/validation`,
-        validationConfigSchema,
-        { signal },
-      ),
-    [api, id],
-  );
-  const circuit = useResource(loadCircuit);
-  const mutation = useMutation(() => {
-    requestId.current = null;
+  const restoreLabel = circuit
+    ? "modeling.versions.restoreSubmit"
+    : "modeling.versions.restoreDirect";
+  /** Under a workflow the restored draft is submitted at once (owner review 2026-12-11). */
+  const restored = async (next: number) => {
+    setRestoring(null);
+    if (circuit && draft.state !== "in_approval")
+      try {
+        await api.request(`/api/v1/processes/${id}/draft/submit`, okSchema, {
+          method: "POST",
+          body: { requestId: crypto.randomUUID() },
+        });
+      } catch (error) {
+        setRestoreError(error);
+      }
+    onRestored(next);
+  };
+  const date = (at: string) => formatDate(at, { dateStyle: "short" });
+  // Without a workflow there is one document; publishing only records a version.
+  const publish = useMutation(() => {
     onChanged();
     history.reload();
   });
-  const config = circuit.state.status === "ready" ? circuit.state.data : null;
-  const names = new Map(
-    config
-      ? [...config.subjects.members, ...config.subjects.roles].map((s) => [
-          s.id,
-          s.name,
-        ])
-      : [],
-  );
-  // A step nobody can decide blocks submission; say which one and who.
-  const blocked = config?.enabled
-    ? [...new Set(config.unavailable.map((u) => u.stage))].map((stage) => ({
-        step: config.steps[stage]?.name ?? String(stage + 1),
-        who: config.unavailable
-          .filter((u) => u.stage === stage)
-          .map((u) => names.get(u.subjectId) ?? "?")
-          .join(", "),
-      }))
-    : [];
-  const act = (action: "submit" | "publish" | "withdraw") =>
-    void mutation.run(() => {
-      requestId.current ??= crypto.randomUUID();
-      // Literal paths: the contract check matches each call to its route.
-      const path = {
-        submit: `/api/v1/processes/${id}/draft/submit`,
-        publish: `/api/v1/processes/${id}/draft/publish`,
-        withdraw: `/api/v1/processes/${id}/draft/withdraw`,
-      }[action];
-      return api.request(path, okSchema, {
-        method: "POST",
-        body:
-          action === "withdraw"
-            ? { stateVersion: draft.proposal?.stateVersion }
-            : { requestId: requestId.current },
-      });
-    });
-  const inApproval = draft.state === "in_approval";
-  const hasDraft = draft.changed || inApproval || !draft.published;
-  // The server says who may submit, publish or withdraw; only restoring has its own right.
-  const canAct = !pending;
-  const date = (at: string) =>
-    formatDate(at, { dateStyle: "short", timeStyle: "short" });
   return (
     <div className="process-versions">
-      <section
-        className="versions-draft"
-        aria-label={t("modeling.versions.draft.title")}
-      >
-        <div className="versions-draft-head">
-          <h3>{t("modeling.versions.draft.title")}</h3>
-          {hasDraft && (
-            <span className="badge" data-state={draft.state}>
-              {t(`modeling.versions.draft.state.${draft.state}`)}
-            </span>
-          )}
-        </div>
-        {/* Identical to the version in force: there is no draft to speak of. */}
-        {!hasDraft && (
-          <p className="versions-meta">{t("modeling.versions.draft.none")}</p>
-        )}
-        {hasDraft && draft.lastEdit && (
-          <p className="versions-meta">
-            {t("modeling.versions.draft.lastEdit", {
-              name: draft.lastEdit.actorName ?? "?",
-              date: date(draft.lastEdit.at),
-            })}
-          </p>
-        )}
-        {!inApproval && draft.refusal && (
-          <p className="versions-refused" role="note">
-            {t("modeling.versions.draft.refused", {
-              name: draft.refusal.actorName ?? "?",
-              date: date(draft.refusal.createdAt),
-              reason: draft.refusal.reason,
-            })}
-          </p>
-        )}
-        <ApprovalChain progress={draft.progress} config={config} />
-        {draft.progress && draft.progress.contributors.length > 0 && (
-          <p className="versions-meta">
-            {t("modeling.versions.contributorsShort", {
-              names: draft.progress.contributors
-                .map((c) => draft.progress!.names[c] ?? "?")
-                .join(", "),
-            })}
-          </p>
-        )}
-        <div className="versions-actions">
-          {(draft.changed || inApproval) && (
-            <Button
-              onClick={() =>
-                onCompare({ kind: inApproval ? "proposal" : "draft" })
-              }
-            >
-              {t("modeling.versions.compare")}
-            </Button>
-          )}
-          {draft.canSubmit && (
-            <Button
-              className="primary"
-              disabled={mutation.busy || !canAct || blocked.length > 0}
-              onClick={() => act("submit")}
-            >
-              {t("modeling.versions.actions.submit")}
-            </Button>
-          )}
-          {draft.canPublish && (
-            <Button
-              className="primary"
-              disabled={mutation.busy || !canAct}
-              onClick={() => act("publish")}
-            >
-              {t("modeling.versions.actions.publish")}
-            </Button>
-          )}
-          {draft.canWithdraw && (
-            <Button disabled={mutation.busy} onClick={() => act("withdraw")}>
-              {t("modeling.versions.actions.withdraw")}
-            </Button>
-          )}
-        </div>
-        {pending && draft.canSubmit && (
-          <p className="versions-meta" role="status">
-            {t("modeling.versions.waitPending")}
-          </p>
-        )}
-        {draft.canSubmit && blocked.length > 0 && (
-          <p className="notice" role="note">
-            {blocked.map((b) => t("modeling.versions.blocked", b)).join(" ")}
-          </p>
-        )}
-        {mutation.error != null &&
-          (mutation.error instanceof ApiError &&
-          mutation.error.code === "VALIDATOR_UNAVAILABLE" ? (
-            <p role="alert" className="notice error">
-              {t("modeling.versions.blockedUnknown")}
-            </p>
-          ) : (
-            <ErrorNotice error={mutation.error} />
-          ))}
-      </section>
+      {restoreError != null && <ErrorNotice error={restoreError} />}
       {!validatorOnly && (
         <section
           className="versions-history"
@@ -239,6 +106,31 @@ export function ProcessVersions({
               </span>
             )}
           </div>
+          {!circuit &&
+            draft.canPublish &&
+            (draft.changed || !draft.published) && (
+              <div className="versions-actions">
+                <Button
+                  className="primary"
+                  disabled={publish.busy || pending}
+                  onClick={() =>
+                    void publish.run(() =>
+                      api.request(
+                        `/api/v1/processes/${id}/draft/publish`,
+                        okSchema,
+                        {
+                          method: "POST",
+                          body: { requestId: crypto.randomUUID() },
+                        },
+                      ),
+                    )
+                  }
+                >
+                  {t("modeling.versions.actions.publish")}
+                </Button>
+                {publish.error != null && <ErrorNotice error={publish.error} />}
+              </div>
+            )}
           {history.state.status === "loading" && <Loading />}
           {history.state.status === "error" && (
             <ErrorNotice error={history.state.error} retry={history.reload} />
@@ -279,58 +171,32 @@ export function ProcessVersions({
                         <span>
                           {inForce
                             ? t("modeling.versions.inForceSince", {
-                                from: formatDate(version.publishedAt ?? "", {
-                                  dateStyle: "short",
-                                }),
+                                from: date(version.publishedAt ?? ""),
                               })
                             : t("modeling.versions.periodShort", {
-                                from: formatDate(version.publishedAt ?? "", {
-                                  dateStyle: "short",
-                                }),
-                                to: formatDate(version.supersededAt ?? "", {
-                                  dateStyle: "short",
-                                }),
+                                from: date(version.publishedAt ?? ""),
+                                to: date(version.supersededAt ?? ""),
                               })}
                         </span>
                         <small>{version.publishedByName ?? ""}</small>
                       </button>
                       {draft.editable && can("process.versions") && (
-                        <button
-                          type="button"
+                        <TooltipButton
                           className="version-row-menu"
-                          aria-label={t("modeling.versions.actionsOf", {
-                            number: version.number,
-                          })}
-                          aria-expanded={menu === version.id}
-                          onClick={(event) => {
-                            menuAnchor.current = event.currentTarget;
-                            setMenu(menu === version.id ? null : version.id);
-                          }}
+                          aria-label={`${t(restoreLabel)} (${t(
+                            "modeling.versions.short",
+                            { number: version.number },
+                          )})`}
+                          tooltip={t(restoreLabel)}
+                          onClick={() =>
+                            setRestoring({
+                              id: version.id,
+                              number: version.number,
+                            })
+                          }
                         >
-                          <Ellipsis size={16} aria-hidden="true" />
-                        </button>
-                      )}
-                      {menu === version.id && (
-                        <AnchoredPopover
-                          anchor={menuAnchor}
-                          title={t("modeling.versions.actionsOf", {
-                            number: version.number,
-                          })}
-                          width={260}
-                          onClose={() => setMenu(null)}
-                        >
-                          <Button
-                            onClick={() => {
-                              setMenu(null);
-                              setRestoring({
-                                id: version.id,
-                                number: version.number,
-                              });
-                            }}
-                          >
-                            {t("modeling.versions.restore")}
-                          </Button>
-                        </AnchoredPopover>
+                          <RotateCcw size={15} aria-hidden="true" />
+                        </TooltipButton>
                       )}
                     </li>
                   );
@@ -382,10 +248,7 @@ export function ProcessVersions({
             processId={id}
             versionId={restoring.id}
             sessionId={sessionId}
-            onRestored={(next) => {
-              setRestoring(null);
-              onRestored(next);
-            }}
+            onRestored={(next) => void restored(next)}
             onCancel={() => setRestoring(null)}
           />
         </Modal>

@@ -60,6 +60,71 @@
     gap: 10px;
     pointer-events: none;
   }
+  /* The validation menu sits above the toolbar, like the shape library. */
+  .modeling-validation-menu {
+    pointer-events: auto;
+    display: grid;
+    gap: 8px;
+    width: min(420px, calc(100dvw - 40px));
+    max-height: min(46dvh, 360px);
+    overflow: auto;
+    box-sizing: border-box;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--surface);
+    box-shadow: 0 2px 8px #0001;
+  }
+  .modeling-validation-menu.is-wide {
+    width: min(680px, calc(100dvw - 40px));
+    max-height: min(60dvh, 520px);
+  }
+  .modeling-validation-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .modeling-validation-head h2 {
+    margin: 0;
+    font-size: 13px;
+  }
+  .modeling-validation-head .badge[data-state="in_approval"] {
+    background: #f59e0b20;
+    color: #b45309;
+  }
+  .modeling-validation-head .badge[data-state="in_progress"] {
+    background: #3b82f61a;
+    color: #2563eb;
+  }
+  .modeling-validation-tools {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+  .modeling-validation-tools > button {
+    min-height: 28px;
+    gap: 4px;
+  }
+  .modeling-validation-tools > button:not(:first-child) {
+    width: 28px;
+    padding: 0;
+    justify-content: center;
+  }
+  .modeling-drawing-toolbar button.modeling-review-trigger {
+    position: relative;
+  }
+  .modeling-drawing-toolbar button.modeling-review-trigger::after {
+    content: "";
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #f59e0b;
+  }
   .modeling-tool-separator {
     height: 20px;
     width: 1px;

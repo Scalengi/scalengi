@@ -223,7 +223,9 @@ try {
     exact: true,
   });
   await actions.waitFor();
-  await actions.getByRole("button", { name: "Versions", exact: true }).click();
+  await actions
+    .getByRole("button", { name: "Validation du schéma", exact: true })
+    .click();
   // The chain on one line: one bubble per step, with who decides it.
   const chain = authorPage.getByRole("list", {
     name: "Circuit de validation",
@@ -257,13 +259,17 @@ try {
   // The validator, with the Lecteur role, decides; the version is published.
   const validatorPage = await open(validator);
   await validatorPage.goto(`${origin}/#modeling/${entry}`);
+  // The stamp button shows a decision waits; its menu opens the review.
   const reviewButton = validatorPage.getByRole("button", {
-    name: "Examiner la proposition",
+    name: "Validation du schéma · Une décision vous attend",
     exact: true,
   });
   await reviewButton.click();
   await validatorPage
-    .getByRole("complementary", { name: "Examiner la proposition" })
+    .getByRole("button", { name: "Examiner la proposition", exact: true })
+    .click();
+  await validatorPage
+    .getByRole("complementary", { name: "Changements" })
     .getByRole("button", { name: "Valider la version", exact: true })
     .click();
   await expect(reviewButton).toHaveCount(0);
