@@ -788,6 +788,15 @@ export const es: Messages = {
       confirm: "Confirmar la restauración",
       refresh: "Actualizar la vista previa",
     },
+    timeline: {
+      title: "Avance de la validación",
+      none: "Ninguna propuesta en validación.",
+      refused: "Última propuesta devuelta por {name} el {date}: {reason}",
+      proposal: "Propuesta n.º {number} del {date}.",
+      approved: "aprobado por {name} el {date}",
+      waiting: "espera a {names}",
+      upcoming: "pendiente",
+    },
     validation: {
       title: "Circuito de validación",
       off: "Este catálogo no tiene circuito de validación: un gestor publica las versiones.",

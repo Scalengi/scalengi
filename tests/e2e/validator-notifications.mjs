@@ -181,6 +181,26 @@ try {
     return opened;
   };
 
+  // The author: diagram properties show where the approval stands (backlog item 35).
+  const author = await open(owner);
+  await author.goto(`${origin}/#modeling/${entry}?mode=edit`);
+  const authorTools = author.getByRole("toolbar", {
+    name: "Actions du schéma",
+    exact: true,
+  });
+  await authorTools.waitFor();
+  await authorTools.getByRole("button", { name: "Fiche", exact: true }).click();
+  const timeline = author.getByRole("region", {
+    name: "Avancement de la validation",
+    exact: true,
+  });
+  await expect(timeline).toContainText("Proposition n°1 du");
+  await expect(timeline.locator("li[aria-current=step]")).toHaveText(
+    "Qualité · attend Valérie Valideuse",
+  );
+  await shot(author, "auteur-avancement");
+  await author.context().close();
+
   // The validator: told on the home page and by the bell.
   const page = await open(validator);
   await page.goto(`${origin}/#home`);

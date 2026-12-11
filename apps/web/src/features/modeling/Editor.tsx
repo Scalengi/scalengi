@@ -71,6 +71,7 @@ import {
   type PresentationLink,
 } from "./PresentationAside.js";
 import { ProcessMetadata } from "./ProcessMetadata.js";
+import { ApprovalTimeline } from "./ApprovalTimeline.js";
 import { ProcessDeletion } from "./ProcessDeletion.js";
 import { ProcessPlacement } from "./ProcessPlacement.js";
 import {
@@ -911,6 +912,7 @@ export function Editor({
                         void refreshContext();
                       }}
                     />
+                    <ApprovalTimeline api={api} id={context.process.id} />
                     <ProcessPlacement
                       api={api}
                       context={context}

@@ -789,6 +789,15 @@ export const fr = {
       confirm: "Confirmer la restauration",
       refresh: "Actualiser l’aperçu",
     },
+    timeline: {
+      title: "Avancement de la validation",
+      none: "Aucune proposition en validation.",
+      refused: "Dernière proposition renvoyée par {name} le {date} : {reason}",
+      proposal: "Proposition n°{number} du {date}.",
+      approved: "accord de {name} le {date}",
+      waiting: "attend {names}",
+      upcoming: "à venir",
+    },
     validation: {
       title: "Circuit de validation",
       off: "Pas de circuit de validation sur ce catalogue : un gestionnaire publie les versions.",

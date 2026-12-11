@@ -766,6 +766,15 @@ export const en: Messages = {
       confirm: "Confirm the restore",
       refresh: "Refresh the preview",
     },
+    timeline: {
+      title: "Approval progress",
+      none: "No proposal in approval.",
+      refused: "Last proposal sent back by {name} on {date}: {reason}",
+      proposal: "Proposal no. {number} of {date}.",
+      approved: "approved by {name} on {date}",
+      waiting: "waiting for {names}",
+      upcoming: "upcoming",
+    },
     validation: {
       title: "Approval workflow",
       off: "No approval workflow on this catalog: a manager publishes versions.",
