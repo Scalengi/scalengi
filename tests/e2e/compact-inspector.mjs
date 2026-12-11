@@ -364,9 +364,14 @@ try {
     const read = () =>
       page.evaluate(
         () =>
-          document
-            .querySelector(".modeling-canvas .react-flow__viewport")
-            .getAttribute("style") ?? "",
+          // The working canvas, not the comparison drawn over it.
+          [
+            ...document.querySelectorAll(
+              ".modeling-canvas .react-flow__viewport",
+            ),
+          ]
+            .find((el) => !el.closest(".compare-canvas"))
+            ?.getAttribute("style") ?? "",
       );
     let previous = "";
     await expect
@@ -382,9 +387,13 @@ try {
       .toBe(true);
     return /scale\(([^)]+)\)/.exec(previous)?.[1];
   };
+  // Versions belong to reading: the button sits in the reading bar.
+  await page
+    .getByRole("button", { name: "Mode visualisation", exact: true })
+    .click();
+  // Reading opens no panel until one is asked for; the canvas stays mounted.
   const zoom57 = await settledZoom();
   await page.evaluate(() => {
-    window.__inspector57 = document.querySelector("[data-diagram-inspector]");
     window.__canvas57 = document.querySelector(".modeling-canvas .react-flow");
   });
   const versions = page.getByRole("button", { name: "Versions", exact: true });
@@ -392,7 +401,6 @@ try {
   await expect(pane).toHaveAttribute("aria-label", "Versions du schéma");
   await expect(pane).toHaveCount(1);
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  assert(await pane.evaluate((el) => el === window.__inspector57));
   assert(
     await page.evaluate(
       () =>
@@ -401,53 +409,37 @@ try {
     ),
   );
   await pane.getByRole("button", { name: "Publier", exact: true }).click();
+  // Opening a version splits the canvas; the panel lists the changes.
   await pane
     .getByRole("button", { name: "Consulter la version 1", exact: true })
     .click();
-  await expect(
-    pane.getByRole("heading", { name: /Version 1 ·/ }),
-  ).toBeVisible();
-  await pane
-    .getByRole("button", {
-      name: "Afficher le schéma de cette version",
-      exact: true,
-    })
-    .click();
-  await expect(
-    pane.getByLabel("Schéma de la version en lecture seule", { exact: true }),
-  ).toBeVisible();
-  const preview = pane.getByLabel("Schéma de la version en lecture seule", {
-    exact: true,
-  });
-  await expect(preview.locator(".react-flow__node")).toHaveCount(
-    document.nodes.length,
-  );
-  await expect(preview.locator(".react-flow__minimap")).toHaveCount(0);
-  await expect
-    .poll(async () => {
-      const clip = await preview.boundingBox(),
-        node = await preview
-          .locator(`.react-flow__node[data-id="${task}"]`)
-          .boundingBox();
-      return (
-        !!clip &&
-        !!node &&
-        node.x + node.width / 2 >= clip.x &&
-        node.x + node.width / 2 <= clip.x + clip.width &&
-        node.y + node.height / 2 >= clip.y &&
-        node.y + node.height / 2 <= clip.y + clip.height
-      );
-    })
-    .toBe(true);
+  await expect(pane).toHaveAttribute("aria-label", "Changements");
+  const sides = page.locator(".compare-side");
+  await expect(sides).toHaveCount(2);
+  for (const side of [0, 1]) {
+    await expect(sides.nth(side).locator(".react-flow__node")).toHaveCount(
+      document.nodes.length,
+    );
+    await expect(sides.nth(side).locator(".react-flow__minimap")).toHaveCount(
+      0,
+    );
+  }
   assert.equal(await settledZoom(), zoom57);
   assert(await pane.evaluate((el) => el.scrollWidth <= el.clientWidth));
   await page.screenshot({
     path: resolve(captures, "versions-panneau.png"),
     animations: "disabled",
   });
+  // Closing the comparison returns to the Versions panel.
+  await pane
+    .getByRole("button", { name: "Fermer la comparaison", exact: true })
+    .click();
+  await expect(sides).toHaveCount(0);
+  await expect(pane).toHaveAttribute("aria-label", "Versions du schéma");
   await page.keyboard.press("Escape");
-  await expect(pane).not.toHaveAttribute("aria-label", "Versions du schéma");
+  await expect(pane).toHaveCount(0);
   await expect(versions).toBeFocused();
+  await page.getByRole("button", { name: "Mode édition", exact: true }).click();
   await taskNode.click();
   await pane
     .getByRole("textbox", { name: "Libellé", exact: true })
@@ -460,20 +452,26 @@ try {
         ).label,
     )
     .toBe("Après capture");
+  await page
+    .getByRole("button", { name: "Mode visualisation", exact: true })
+    .click();
   await versions.click();
   await pane
-    .getByRole("button", { name: "Consulter la version 1", exact: true })
+    .getByRole("button", { name: "Actions de la version 1", exact: true })
     .click();
-  await pane
+  await page
     .getByRole("button", {
       name: "Restaurer cette version dans le brouillon",
       exact: true,
     })
     .click();
-  await pane
+  const restore = page.getByRole("dialog", {
+    name: "Restaurer la version 1 dans le brouillon",
+  });
+  await restore
     .getByLabel("Motif de la restauration", { exact: true })
     .fill("Recette inspecteur compact");
-  await pane
+  await restore
     .getByRole("button", { name: "Confirmer la restauration", exact: true })
     .click();
   await expect
@@ -513,7 +511,7 @@ try {
   assert.deepEqual(errors, []);
   assert.deepEqual(failedLive, []);
   console.log(
-    "Compact inspector passed: compact styles, no duplicate RACI/comment buttons including lanes, linked-view search/save/reload/remove, one stable versions inspector, preview, restore with backup, draft closed to readers, mobile and reduced OS motion.",
+    "Compact inspector passed: compact styles, no duplicate RACI/comment buttons including lanes, linked-view search/save/reload/remove, one stable versions inspector, split comparison, restore with backup, draft closed to readers, mobile and reduced OS motion.",
   );
 } finally {
   await browser?.close();

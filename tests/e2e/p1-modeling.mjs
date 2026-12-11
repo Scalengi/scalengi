@@ -203,6 +203,10 @@ try {
     fullPage: true,
     animations: "disabled",
   });
+  // Versions sit in the reading bar.
+  await page
+    .getByRole("button", { name: "Mode visualisation", exact: true })
+    .click();
   await page.getByRole("button", { name: "Versions", exact: true }).click();
   await page.getByRole("button", { name: "Publier", exact: true }).click();
   await page
@@ -211,6 +215,8 @@ try {
   const version = (await request(`/processes/${processId}/history`))
     .versions[0];
   await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Mode édition", exact: true }).click();
+  await page.locator(`.react-flow__node[data-id="${a}"]`).click();
   await page
     .getByRole("textbox", { name: "Libellé", exact: true })
     .fill("Modifié P1");
@@ -327,10 +333,9 @@ try {
   await page
     .getByRole("button", { name: "Afficher la navigation", exact: true })
     .click();
-  await page.getByRole("button", { name: "Mode édition", exact: true }).click();
   await page.getByRole("button", { name: "Versions", exact: true }).click();
   await page
-    .getByRole("button", { name: "Consulter la version 1", exact: true })
+    .getByRole("button", { name: "Actions de la version 1", exact: true })
     .click();
   await page
     .getByRole("button", {

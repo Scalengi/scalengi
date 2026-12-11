@@ -215,10 +215,7 @@ try {
     .getByRole("heading", { name: "Expédier (refonte)", exact: true })
     .waitFor();
   await expect(
-    writer.getByText(
-      "Version publiée n°1 · le travail courant a changé depuis",
-      { exact: true },
-    ),
+    writer.getByText("Version publiée n°1", { exact: true }),
   ).toBeVisible();
   await expect(
     writer.getByText("Contrôle en préparation").first(),
@@ -237,21 +234,21 @@ try {
   await landing
     .getByRole("heading", { name: "Expédier", exact: true })
     .waitFor();
-  const banner = landing.getByRole("region", {
+  const banner = landing.getByRole("group", {
     name: "Brouillon en cours",
     exact: true,
   });
-  await expect(banner).toContainText("Vous lisez la version publiée n°1.");
-  await expect(banner).toContainText(
-    "Un brouillon contient des changements pas encore publiés.",
+  await expect(banner).toHaveAttribute(
+    "title",
+    /^Modifié par Claire Administratrice le /,
   );
   await expect(landing.getByText("Contrôle en préparation")).toHaveCount(0);
   await shot(landing, "auteur-version-publiee-bandeau");
-  await banner
-    .getByRole("button", { name: "Voir les changements", exact: true })
-    .click();
-  const compare = landing.getByRole("dialog", {
-    name: "Comparer le brouillon avec la version publiée",
+  // Compare splits the canvas; the right panel lists the changes.
+  await banner.getByRole("button", { name: "Comparer", exact: true }).click();
+  const compare = landing.getByRole("complementary", {
+    name: "Changements",
+    exact: true,
   });
   const changeList = compare.getByRole("list", {
     name: "Changements du brouillon",
@@ -263,12 +260,17 @@ try {
     })
     .click();
   await expect(compare).toContainText("Fiche modifiée : nom.");
-  await expect(
-    compare.getByRole("region", { name: "Version publiée n°1", exact: true }),
-  ).toBeVisible();
-  await expect(
-    compare.getByRole("region", { name: "Brouillon", exact: true }),
-  ).toBeVisible();
+  const published = landing.getByRole("region", {
+    name: "Version publiée n°1",
+    exact: true,
+  });
+  const draftSide = landing.getByRole("region", {
+    name: "Brouillon",
+    exact: true,
+  });
+  await expect(published).toBeVisible();
+  await expect(draftSide).toBeVisible();
+  await expect(banner).toHaveCount(0);
   await landing.waitForTimeout(600);
   await shot(landing, "auteur-comparaison");
   await landing.emulateMedia({ colorScheme: "dark" });
@@ -277,18 +279,19 @@ try {
   await landing.emulateMedia({ colorScheme: "light" });
   // Narrow screens show one side at a time, behind tabs.
   await landing.setViewportSize({ width: 390, height: 844 });
-  const publishedTab = compare.getByRole("tab", {
+  const publishedTab = landing.getByRole("tab", {
     name: "Version publiée n°1",
     exact: true,
   });
   await publishedTab.click();
   await expect(publishedTab).toHaveAttribute("aria-selected", "true");
-  await expect(
-    compare.getByRole("region", { name: "Brouillon", exact: true }),
-  ).toBeHidden();
+  await expect(draftSide).toBeHidden();
   await shot(landing, "auteur-comparaison-mobile");
   await landing.setViewportSize({ width: 1440, height: 900 });
-  await compare.getByRole("button", { name: "Fermer", exact: true }).click();
+  await compare
+    .getByRole("button", { name: "Fermer la comparaison", exact: true })
+    .click();
+  await expect(published).toHaveCount(0);
   await banner
     .getByRole("button", { name: "Modifier le brouillon", exact: true })
     .click();
@@ -299,14 +302,13 @@ try {
     landing.getByText("Contrôle en préparation").first(),
   ).toBeVisible();
   await expect(banner).toHaveCount(0);
-  // Show changes outlines what the draft adds or changes, on the drawing itself.
-  const toggle = landing
-    .getByRole("toolbar", { name: "Actions du schéma", exact: true })
-    .getByRole("button", { name: "Afficher les changements", exact: true });
-  await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-pressed", "true");
-  await landing.waitForTimeout(1000);
-  await shot(landing, "auteur-afficher-changements");
+  // Changes are seen only in the side-by-side view: no toggle on the drawing.
+  await expect(
+    landing.getByRole("button", {
+      name: "Afficher les changements",
+      exact: true,
+    }),
+  ).toHaveCount(0);
 
   assert.deepEqual(errors, []);
   console.log("Published reading browser checks passed");

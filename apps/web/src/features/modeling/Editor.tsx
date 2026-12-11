@@ -13,14 +13,14 @@ import {
   AnimatedSurface,
 } from "@scalengi/modeling/react";
 import type { ProcessContext } from "@scalengi/contracts";
-import { processContextSchema } from "@scalengi/contracts";
+import { processContextSchema, processDraftSchema } from "@scalengi/contracts";
 import {
   PanelLeftClose,
   PanelLeftOpen,
   Download,
   Upload,
   ShieldUser,
-  Highlighter,
+  ClipboardCheck,
   History,
   Share2,
   SquarePen,
@@ -71,7 +71,6 @@ import {
   type PresentationLink,
 } from "./PresentationAside.js";
 import { ProcessMetadata } from "./ProcessMetadata.js";
-import { ApprovalTimeline } from "./ApprovalTimeline.js";
 import { ProcessDeletion } from "./ProcessDeletion.js";
 import { ProcessPlacement } from "./ProcessPlacement.js";
 import {
@@ -96,8 +95,13 @@ import { AnchoredPopover } from "../../shared/AnchoredPopover.js";
 import { Loading } from "../../shared/ui.js";
 import type { CanvasBadge } from "./canvas-badges.js";
 import { DraftBanner } from "./DraftBanner.js";
-import { SplitCompare } from "./SplitCompare.js";
-import { useChangeHighlights } from "./change-highlights.js";
+import {
+  CompareCanvas,
+  CompareChanges,
+  type CompareTarget,
+  useComparison,
+} from "./Comparison.js";
+import { ProposalReview } from "./ProposalReview.js";
 import { ElementLinks, type ParentLink } from "./ElementLinks.js";
 import { processLinkSourcesSchema } from "@scalengi/contracts";
 import { useResource } from "../../shared/use-resource.js";
@@ -140,7 +144,8 @@ import "./style.css";
 import { useCanvasDecorations } from "./use-canvas-decorations.js";
 import { useEditorConnection } from "./use-editor-connection.js";
 
-type HostPanel = "metadata" | "sharing" | "export" | "import" | "versions";
+type HostPanel =
+  "metadata" | "sharing" | "export" | "import" | "versions" | "review";
 
 /**
  * Process editor of the core. Optional modules (Telemetry, Cases, Feedback…)
@@ -294,11 +299,8 @@ export function Editor({
     context.reading === "published" &&
     context.level !== "view" &&
     onOpenDraft !== undefined;
-  /** The side-by-side comparison, of the draft or of the proposal in approval. */
-  const [showChanges, setShowChanges] = useState(false);
-  const [comparing, setComparing] = useState<{ proposal: boolean } | null>(
-    null,
-  );
+  /** The canvas split in two: the published version and what it is compared with. */
+  const [comparing, setComparing] = useState<CompareTarget | null>(null);
   const mode = workspaceModePolicy(requestedMode, {
     editable:
       draftBehind || (context.editable && (!live.connected || live.editable)),
@@ -521,6 +523,59 @@ export function Editor({
     extensions: contributions,
   });
   const canvasReadOnly = activity !== null || !mode.editing;
+  // The draft drives the Versions panel, the banner and the validator's review.
+  // Readers get 403: none of them shows.
+  // A validator without writing rights reads the draft only while it waits for them.
+  const [decidedOnly, setDecidedOnly] = useState(false);
+  const loadDraft = useCallback(
+    (signal: AbortSignal) => {
+      void state.revision;
+      void context.process.version;
+      return context.history && !decidedOnly
+        ? api
+            .request(
+              `/api/v1/processes/${context.process.id}/draft`,
+              processDraftSchema,
+              { signal },
+            )
+            .catch(() => null)
+        : Promise.resolve(null);
+    },
+    [
+      api,
+      context.history,
+      context.process.id,
+      context.process.version,
+      decidedOnly,
+      state.revision,
+    ],
+  );
+  const draftResource = useResource(loadDraft, true);
+  const draft =
+    draftResource.state.status === "ready" ? draftResource.state.data : null;
+  const reviewable = draft?.progress?.canDecide === true;
+  /** After a decision: back to the diagram, the draft read again. */
+  const decided = () => {
+    setPanel(null);
+    setComparing(null);
+    if (draft && !draft.editable && !draft.manageable) setDecidedOnly(true);
+    else draftResource.reload();
+    void refreshContext();
+  };
+  useEffect(() => {
+    // Versions, review and comparison belong to reading: editing closes them.
+    if (!mode.editing) return;
+    setComparing(null);
+    setPanel((current) =>
+      current === "versions" || current === "review" ? null : current,
+    );
+  }, [mode.editing]);
+  const comparison = useComparison(
+    api,
+    context.process.id,
+    comparing,
+    state.revision,
+  );
   useEffect(() => {
     connection.setEditing(!canvasReadOnly);
     if (!context.editable || (live.connected && !live.editable) || denied)
@@ -834,63 +889,66 @@ export function Editor({
     );
   const businessPanel: DiagramInspectorPanel | undefined = denied
     ? undefined
-    : panel === "versions"
+    : comparing
       ? {
-          title: t("modeling.editor.versions"),
-          label: t("modeling.editor.versions"),
-          closeLabel: t("modeling.editor.closeVersions"),
-          id: "process-versions-inspector",
-          onClose: closeInspector,
+          title: t("modeling.compare.title"),
+          label: t("modeling.compare.title"),
+          closeLabel: t("modeling.compare.close"),
+          id: "process-compare-inspector",
+          onClose: () => setComparing(null),
           content: (
             <HostSlot>
-              <div
-                className="modeling-inspector-content versions-inspector"
-                onKeyDown={(event) => {
-                  if (event.key === "Escape") {
-                    event.stopPropagation();
-                    closeInspector();
-                  }
-                }}
-              >
-                <Suspense fallback={<Loading />}>
-                  <ProcessVersions
-                    api={api}
-                    id={state.document.id}
-                    readOnly={!mode.editing}
-                    sessionId={live.sessionId}
-                    onRestored={(revision) => {
-                      setRestoreTarget(revision);
-                      connection.publishPresence({ selectedElementIds: [] });
-                      selection.current = [];
-                      setSelected([]);
-                      setPanel(null);
-                      setInspectedElement(null);
-                      void refreshContext();
-                      refreshResponsibilities();
-                    }}
-                    revision={state.revision}
-                    metadataVersion={context.process.version}
-                    pending={state.pending.length > 0}
-                    onCompare={(proposal) => setComparing({ proposal })}
-                  />
-                </Suspense>
+              <div className="modeling-inspector-content">
+                <CompareChanges
+                  comparison={comparison}
+                  target={comparing}
+                  revision={state.revision}
+                >
+                  {comparing.kind === "proposal" && draft && reviewable && (
+                    <ProposalReview
+                      api={api}
+                      id={context.process.id}
+                      draft={draft}
+                      onDecided={decided}
+                    />
+                  )}
+                </CompareChanges>
               </div>
             </HostSlot>
           ),
         }
-      : active
-        ? active.inspectorPanel
-        : panel === "metadata" && mode.editing
+      : panel === "review" && draft && reviewable
+        ? {
+            title: t("modeling.review.title"),
+            label: t("modeling.review.title"),
+            closeLabel: t("modeling.review.close"),
+            id: "process-review-inspector",
+            onClose: () => setPanel(null),
+            content: (
+              <HostSlot>
+                <div className="modeling-inspector-content review-inspector">
+                  <ProposalReview
+                    api={api}
+                    id={context.process.id}
+                    draft={draft}
+                    onCompare={() => setComparing({ kind: "proposal" })}
+                    onDecided={decided}
+                  />
+                </div>
+              </HostSlot>
+            ),
+          }
+        : panel === "versions" && draft
           ? {
-              title: t("modeling.editor.record"),
-              label: t("modeling.editor.record"),
-              closeLabel: t("modeling.editor.closeRecord"),
-              id: "process-inspector",
+              title: t("modeling.editor.versions"),
+              label: t("modeling.editor.versions"),
+              closeLabel: t("modeling.editor.closeVersions"),
+              id: "process-versions-inspector",
               onClose: closeInspector,
               content: (
                 <HostSlot>
                   <div
-                    className="modeling-inspector-content"
+                    className="modeling-inspector-content versions-inspector"
                     onKeyDown={(event) => {
                       if (event.key === "Escape") {
                         event.stopPropagation();
@@ -898,123 +956,166 @@ export function Editor({
                       }
                     }}
                   >
-                    <ProcessMetadata
-                      api={api}
-                      context={context}
-                      draft={metadata.draft}
-                      values={metadata.values}
-                      onChange={metadata.update}
-                      onDiscard={metadata.discard}
-                      storageFailed={metadata.storageFailed}
-                      onClose={closeInspector}
-                      onSaved={() => {
-                        closeInspector();
-                        void refreshContext();
-                      }}
-                    />
-                    <ApprovalTimeline api={api} id={context.process.id} />
-                    <ProcessPlacement
-                      api={api}
-                      context={context}
-                      hierarchy={hierarchy}
-                      linkedParentIds={sources.map((s) => s.processId)}
-                      onSaved={() => {
-                        reloadHierarchy();
-                        void refreshContext();
-                      }}
-                    />
-                    <ProcessOrder
-                      api={api}
-                      context={context}
-                      hierarchy={hierarchy}
-                      onChanged={reloadHierarchy}
-                    />
-                    <ProcessChildren
-                      api={api}
-                      context={context}
-                      hierarchy={hierarchy}
-                      returnTo={returnTo}
-                      onChanged={reloadHierarchy}
-                    />
-                    <ProcessDeletion
-                      api={api}
-                      context={context}
-                      returnTo={returnTo}
-                      onDeleted={metadata.discard}
-                    />
+                    <Suspense fallback={<Loading />}>
+                      <ProcessVersions
+                        api={api}
+                        id={state.document.id}
+                        draft={draft}
+                        sessionId={live.sessionId}
+                        onChanged={() => {
+                          draftResource.reload();
+                          void refreshContext();
+                        }}
+                        onRestored={(revision) => {
+                          setRestoreTarget(revision);
+                          connection.publishPresence({
+                            selectedElementIds: [],
+                          });
+                          selection.current = [];
+                          setSelected([]);
+                          setPanel(null);
+                          setInspectedElement(null);
+                          void refreshContext();
+                          refreshResponsibilities();
+                        }}
+                        revision={state.revision}
+                        pending={state.pending.length > 0}
+                        onCompare={(target) => {
+                          setInspectedElement(null);
+                          setComparing(target);
+                        }}
+                      />
+                    </Suspense>
                   </div>
                 </HostSlot>
               ),
             }
-          : inspected
-            ? {
-                title: inspected.label || t("modeling.unnamedElement"),
-                label:
-                  mode.mode === "view"
-                    ? t("modeling.inspector.details")
-                    : t("modeling.inspector.responsibilitiesOf", {
-                        name:
-                          inspected.label || t("modeling.inspector.theElement"),
-                      }),
-                closeLabel:
-                  mode.mode === "view"
-                    ? t("modeling.inspector.closeDetails")
-                    : t("modeling.inspector.closeResponsibilities"),
-                onClose: () => {
-                  setBadgeObject(null);
-                  setInspectedElement(null);
-                },
-                content: (
-                  <ElementInspector
-                    embedded
-                    api={api}
-                    documentId={state.document.id}
-                    element={inspected}
-                    revision={state.revision}
-                    pending={state.pending.length > 0}
-                    readOnly={!mode.editing}
-                    responsibilityMode={context.responsibilityMode}
-                    onSaved={refreshResponsibilities}
-                    sections={elementSections({
-                      documentId: state.document.id,
-                      elementId: inspected.id,
-                      kind: "shapeId" in inspected ? "node" : "edge",
-                    })}
-                    inheritedLinks={inheritedLinks(
-                      state.document,
-                      registry,
-                      decorations.projection,
-                      inspected.id,
-                    )}
-                    parentLinks={parentsFor(inspected.id)}
-                    initialInventory={
-                      badgeObject?.elementId === inspected.id
-                        ? {
-                            inventoryId: badgeObject.inventoryId,
-                            objectId: badgeObject.objectId,
+          : active
+            ? active.inspectorPanel
+            : panel === "metadata" && mode.editing
+              ? {
+                  title: t("modeling.editor.record"),
+                  label: t("modeling.editor.record"),
+                  closeLabel: t("modeling.editor.closeRecord"),
+                  id: "process-inspector",
+                  onClose: closeInspector,
+                  content: (
+                    <HostSlot>
+                      <div
+                        className="modeling-inspector-content"
+                        onKeyDown={(event) => {
+                          if (event.key === "Escape") {
+                            event.stopPropagation();
+                            closeInspector();
                           }
-                        : undefined
-                    }
-                    onClose={() => {
+                        }}
+                      >
+                        <ProcessMetadata
+                          api={api}
+                          context={context}
+                          draft={metadata.draft}
+                          values={metadata.values}
+                          onChange={metadata.update}
+                          onDiscard={metadata.discard}
+                          storageFailed={metadata.storageFailed}
+                          onClose={closeInspector}
+                          onSaved={() => {
+                            closeInspector();
+                            void refreshContext();
+                          }}
+                        />
+                        <ProcessPlacement
+                          api={api}
+                          context={context}
+                          hierarchy={hierarchy}
+                          linkedParentIds={sources.map((s) => s.processId)}
+                          onSaved={() => {
+                            reloadHierarchy();
+                            void refreshContext();
+                          }}
+                        />
+                        <ProcessOrder
+                          api={api}
+                          context={context}
+                          hierarchy={hierarchy}
+                          onChanged={reloadHierarchy}
+                        />
+                        <ProcessChildren
+                          api={api}
+                          context={context}
+                          hierarchy={hierarchy}
+                          returnTo={returnTo}
+                          onChanged={reloadHierarchy}
+                        />
+                        <ProcessDeletion
+                          api={api}
+                          context={context}
+                          returnTo={returnTo}
+                          onDeleted={metadata.discard}
+                        />
+                      </div>
+                    </HostSlot>
+                  ),
+                }
+              : inspected
+                ? {
+                    title: inspected.label || t("modeling.unnamedElement"),
+                    label:
+                      mode.mode === "view"
+                        ? t("modeling.inspector.details")
+                        : t("modeling.inspector.responsibilitiesOf", {
+                            name:
+                              inspected.label ||
+                              t("modeling.inspector.theElement"),
+                          }),
+                    closeLabel:
+                      mode.mode === "view"
+                        ? t("modeling.inspector.closeDetails")
+                        : t("modeling.inspector.closeResponsibilities"),
+                    onClose: () => {
                       setBadgeObject(null);
                       setInspectedElement(null);
-                    }}
-                  />
-                ),
-              }
-            : undefined;
-  const changeHighlights = useChangeHighlights(
-    api,
-    context.process.id,
-    showChanges && context.history && context.reading === "current",
-    state.revision,
-    {
-      added: t("modeling.compare.legend.added"),
-      changed: t("modeling.compare.legend.changed"),
-    },
-  );
+                    },
+                    content: (
+                      <ElementInspector
+                        embedded
+                        api={api}
+                        documentId={state.document.id}
+                        element={inspected}
+                        revision={state.revision}
+                        pending={state.pending.length > 0}
+                        readOnly={!mode.editing}
+                        responsibilityMode={context.responsibilityMode}
+                        onSaved={refreshResponsibilities}
+                        sections={elementSections({
+                          documentId: state.document.id,
+                          elementId: inspected.id,
+                          kind: "shapeId" in inspected ? "node" : "edge",
+                        })}
+                        inheritedLinks={inheritedLinks(
+                          state.document,
+                          registry,
+                          decorations.projection,
+                          inspected.id,
+                        )}
+                        parentLinks={parentsFor(inspected.id)}
+                        initialInventory={
+                          badgeObject?.elementId === inspected.id
+                            ? {
+                                inventoryId: badgeObject.inventoryId,
+                                objectId: badgeObject.objectId,
+                              }
+                            : undefined
+                        }
+                        onClose={() => {
+                          setBadgeObject(null);
+                          setInspectedElement(null);
+                        }}
+                      />
+                    ),
+                  }
+                : undefined;
   const diagramPresence = [
-    ...changeHighlights,
     ...peers.map((peer) => ({
       sessionId: peer.sessionId,
       name: peer.name,
@@ -1187,6 +1288,43 @@ export function Editor({
       onPresent={() => startPresentation()}
     >
       {!policy?.hideToolbar && toolbarActions}
+      {!policy?.hideToolbar && draft && (
+        <TooltipButton
+          ref={versionsTrigger}
+          className="is-toggle"
+          aria-label={t("modeling.editor.versionsShort")}
+          tooltip={t("modeling.editor.versionsShort")}
+          aria-controls="process-versions-inspector"
+          aria-pressed={panel === "versions"}
+          disabled={frozen || denied || !live.connected}
+          onClick={() => {
+            setActivity(null);
+            setInspectedElement(null);
+            setRaciOpen(false);
+            setPanel(panel === "versions" ? null : "versions");
+          }}
+        >
+          <History size={16} />
+        </TooltipButton>
+      )}
+      {!policy?.hideToolbar && reviewable && (
+        <TooltipButton
+          className="is-toggle modeling-review-trigger"
+          aria-label={t("modeling.review.open")}
+          tooltip={t("modeling.review.open")}
+          aria-controls="process-review-inspector"
+          aria-pressed={panel === "review"}
+          disabled={frozen || denied}
+          onClick={() => {
+            setActivity(null);
+            setInspectedElement(null);
+            setRaciOpen(false);
+            setPanel(panel === "review" ? null : "review");
+          }}
+        >
+          <ClipboardCheck size={16} />
+        </TooltipButton>
+      )}
     </ReadingToolbar>
   );
   return (
@@ -1272,15 +1410,6 @@ export function Editor({
               </Suspense>
             </AnchoredPopover>
           )}
-        {comparing && (
-          <SplitCompare
-            api={api}
-            id={context.process.id}
-            proposal={comparing.proposal}
-            revision={state.revision}
-            onClose={() => setComparing(null)}
-          />
-        )}
         <div className="modeling-canvas" ref={canvas}>
           <div className="modeling-overlay">
             <div className="modeling-header">
@@ -1349,9 +1478,7 @@ export function Editor({
                     {t(
                       context.published.status === "review"
                         ? "modeling.reading.review"
-                        : context.changed
-                          ? "modeling.reading.changed"
-                          : "modeling.reading.published",
+                        : "modeling.reading.published",
                       { number: context.published.number },
                     )}
                   </span>
@@ -1422,26 +1549,28 @@ export function Editor({
                     : t("modeling.editor.connecting")}
                 </span>
               </div>
-              {context.reading === "published" &&
-                context.published?.status === "published" &&
-                (context.level !== "view" || context.history) &&
-                panel !== "versions" &&
-                !presenting && (
-                  <DraftBanner
-                    api={api}
-                    id={context.process.id}
-                    number={context.published.number}
-                    canEdit={draftBehind}
-                    onShowChanges={(proposal) => setComparing({ proposal })}
-                    onEdit={() => onOpenDraft?.()}
-                  />
-                )}
             </div>
             <div
               className="modeling-actions"
               role="toolbar"
               aria-label={t("modeling.editor.actions")}
             >
+              {context.reading === "published" &&
+                context.published?.status === "published" &&
+                (context.level !== "view" || context.history) &&
+                panel !== "versions" &&
+                !comparing &&
+                !presenting &&
+                draft && (
+                  <DraftBanner
+                    draft={draft}
+                    canEdit={draftBehind}
+                    onCompare={(proposal) =>
+                      setComparing({ kind: proposal ? "proposal" : "draft" })
+                    }
+                    onEdit={() => onOpenDraft?.()}
+                  />
+                )}
               {contributions.map((entry) =>
                 entry.header ? (
                   <Fragment key={entry.id}>{entry.header}</Fragment>
@@ -1467,38 +1596,7 @@ export function Editor({
                   : { readOnlyReason: t("access.denied.edit") })}
                 onChange={changeMode}
               />
-              {context.history && (
-                <TooltipButton
-                  side="bottom"
-                  ref={versionsTrigger}
-                  aria-label={t("modeling.editor.versionsShort")}
-                  tooltip={t("modeling.editor.versionsShort")}
-                  aria-controls="process-versions-inspector"
-                  disabled={frozen || denied || !live.connected}
-                  aria-expanded={panel === "versions"}
-                  onClick={() => {
-                    setActivity(null);
-                    setInspectedElement(null);
-                    setPanel(panel === "versions" ? null : "versions");
-                  }}
-                >
-                  <History size={16} />
-                </TooltipButton>
-              )}
-              {context.history &&
-                context.reading === "current" &&
-                context.published && (
-                  <TooltipButton
-                    side="bottom"
-                    aria-label={t("modeling.compare.toggle")}
-                    tooltip={t("modeling.compare.toggle")}
-                    aria-pressed={showChanges}
-                    disabled={frozen || denied}
-                    onClick={() => setShowChanges(!showChanges)}
-                  >
-                    <Highlighter size={16} />
-                  </TooltipButton>
-                )}
+
               {mode.editing && (
                 <TooltipButton
                   side="bottom"
@@ -1697,8 +1795,13 @@ export function Editor({
                   position: "relative",
                 }}
               >
+                {comparing && (
+                  <HostSlot>
+                    <CompareCanvas comparison={comparison} target={comparing} />
+                  </HostSlot>
+                )}
                 <DiagramCanvas>
-                  {!presenting && (
+                  {!presenting && !comparing && (
                     <HostSlot>
                       <EmptyCanvasHint
                         canAdd={context.paletteLibraryIds.length > 0}

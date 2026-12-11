@@ -250,6 +250,23 @@ pub(crate) async fn changes(
             )
             .await?,
         )
+    } else if let Some(version) = q["version"].as_str().filter(|v| !v.is_empty()) {
+        // `version=<id>`: what an earlier version in force holds compared with the
+        // published one. Internal copies (proposals never published) are not listed.
+        let version = Uuid::parse_str(version).map_err(|_| Error::invalid())?;
+        Some(
+            db::rows(
+                tx,
+                "SELECT snapshot,responsibilities,links,metadata \
+             FROM process_versions \
+             WHERE org_id=$1 AND process_id=$2 AND id=$3 AND published_at IS NOT NULL",
+                &[id(a.org), id(process), id(version)],
+            )
+            .await?
+            .into_iter()
+            .next()
+            .ok_or_else(|| Error::new(404, "NOT_FOUND"))?,
+        )
     } else {
         None
     };

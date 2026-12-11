@@ -889,6 +889,47 @@ it("writers land on the published version in reading mode and open the draft to 
     (await readingPublished(reader, `/processes/${id}/draft`)).statusCode,
   ).toBe(403);
 });
+it("compares an earlier version in force with the published one", async () => {
+  const id = await createProcessFixture();
+  let current = await snapshot(id);
+  const document = addNode(
+    current.document,
+    registry,
+    "core:activity",
+    { x: 0, y: 0 },
+    "Saisir",
+  );
+  const node = document.nodes[0]!.id;
+  expect(
+    (await post(id, tx(current.document, document, current.revision)))
+      .statusCode,
+  ).toBe(200);
+  const first = await captureVersion(id);
+  current = await snapshot(id);
+  const renamed = renameNode(current.document, node, "Contrôler");
+  expect(
+    (await post(id, tx(current.document, renamed, current.revision)))
+      .statusCode,
+  ).toBe(200);
+  await captureVersion(id);
+  // The right side is version 1, the left side the version 2 in force.
+  const older = await readChanges(id, owner, `?version=${first.id}`);
+  expect(older.base?.number).toBe(2);
+  expect(older.changes.map((c) => [c.label, c.change, c.labelBefore])).toEqual([
+    ["Saisir", "changed", "Contrôler"],
+  ]);
+  expect(
+    (await request(owner, `/processes/${id}/changes?version=${randomUUID()}`))
+      .statusCode,
+  ).toBe(404);
+  expect(
+    (await request(owner, `/processes/${id}/changes?version=nope`)).statusCode,
+  ).toBe(400);
+  expect(
+    (await request(reader, `/processes/${id}/changes?version=${first.id}`))
+      .statusCode,
+  ).toBe(403);
+});
 it("validators compare the proposal, not the draft edited after it", async () => {
   const c = await circuitCatalog([
     { name: "Métier", validators: [user(reader)], backups: [] },

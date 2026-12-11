@@ -243,47 +243,169 @@
     width: min(460px, calc(100dvw - 40px));
     max-height: calc(100dvh - 48px);
   }
+  /* The Versions panel: the draft line, then compact rows (ADR 0043). */
   .process-versions {
     min-width: 0;
+    display: grid;
+    gap: 16px;
   }
-  .process-versions .panel-heading,
-  .process-versions .form-actions {
-    flex-wrap: wrap;
-  }
-  .process-versions p,
   .process-versions h3 {
-    overflow-wrap: anywhere;
+    margin: 0;
+    font-size: 13px;
   }
-  .version-list,
-  .version-events {
-    list-style: none;
-    padding: 0;
-  }
-  .version-list li {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-    padding: 12px 0;
-    border-bottom: 1px solid var(--line);
-  }
-  .version-list li > div {
+  .versions-draft,
+  .versions-history {
+    display: grid;
+    gap: 8px;
     min-width: 0;
   }
-  .version-list p,
-  .version-events p {
-    margin: 6px 0;
+  .versions-draft-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
   }
-  .version-events li {
-    padding: 8px 0;
+  .versions-meta {
+    margin: 0;
+    color: var(--muted);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+  .versions-refused {
+    margin: 0;
+    padding: 2px 0 2px 8px;
+    border-left: 3px solid #c62828;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+  .versions-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .version-rows {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-top: 1px solid var(--line);
+  }
+  .version-rows li {
+    display: flex;
+    align-items: center;
     border-bottom: 1px solid var(--line);
+  }
+  .version-row {
+    all: unset;
+    box-sizing: border-box;
+    cursor: pointer;
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: 3.5em minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 8px;
+    padding: 8px 4px;
     font-size: 12px;
   }
-  .version-preview {
-    height: 440px;
-    margin: 12px 0;
-    position: relative;
+  .version-row:hover,
+  .version-row:focus-visible {
+    background: color-mix(in srgb, var(--line) 40%, transparent);
+  }
+  .version-row span,
+  .version-row small {
     overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .version-row small {
+    color: var(--muted);
+    max-width: 9em;
+  }
+  .version-rows li[data-in-force] .version-row strong {
+    color: var(--accent);
+  }
+  .version-row-menu {
+    all: unset;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+  }
+  .version-row-menu:hover,
+  .version-row-menu:focus-visible {
+    background: color-mix(in srgb, var(--line) 60%, transparent);
+  }
+  .versions-pages {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 12px;
+  }
+  /* The approval chain on one line: a bubble per step. */
+  .approval-chain {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    gap: 4px;
+    min-width: 0;
+  }
+  .approval-chain li {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px 4px 4px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    font-size: 11px;
+  }
+  .approval-chain-mark {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--line) 70%, transparent);
+    font-weight: 600;
+  }
+  .approval-chain-text {
+    display: grid;
+    min-width: 0;
+    line-height: 1.2;
+  }
+  .approval-chain-text strong,
+  .approval-chain-text small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .approval-chain-text small {
+    color: var(--muted);
+  }
+  .approval-chain li[data-state="approved"] .approval-chain-mark {
+    background: #2e7d32;
+    color: #fff;
+  }
+  .approval-chain li[data-state="current"] {
+    border-color: var(--accent);
+  }
+  .approval-chain li[data-state="current"] .approval-chain-mark {
+    background: var(--accent);
+    color: #fff;
+  }
+  .proposal-review {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+  }
+  .proposal-review .muted {
+    margin: 0;
   }
   .modeling-access-form fieldset {
     display: grid;
@@ -1344,29 +1466,6 @@
     gap: 8px;
     margin: 8px 0;
   }
-  .versions-inspector .version-list li {
-    gap: 8px;
-    padding: 10px 0;
-  }
-  .versions-inspector .version-list button {
-    /* « Consulter » stays on one line in the narrow panel. */
-    flex: none;
-    white-space: nowrap;
-    font-size: 11px;
-    min-height: 28px;
-    padding: 4px 7px;
-  }
-  .versions-inspector .version-preview {
-    height: 220px;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-  }
-  .version-element-details {
-    margin-top: 10px;
-    padding-top: 10px;
-    border-top: 1px solid var(--line);
-    min-width: 0;
-  }
   .versions-inspector .version-restore {
     padding: 10px;
   }
@@ -1377,22 +1476,14 @@
   }
 }
 
-@scope ([data-scalengi-ui]) to ([data-scalengi-package]) {
-  .versions-inspector .version-preview .modeling-viewer {
-    min-height: 0;
-  }
-}
-
 /* Place of the diagram in its catalog, under the metadata form. */
 @scope ([data-scalengi-ui]) to ([data-scalengi-package]) {
-  .process-placement,
-  .approval-timeline {
+  .process-placement {
     margin-top: 16px;
     padding-top: 16px;
     border-top: 1px solid var(--line);
   }
-  .process-placement > h3,
-  .approval-timeline > h3 {
+  .process-placement > h3 {
     margin: 0 0 12px;
     font-size: 13px;
   }
@@ -1497,118 +1588,181 @@
   }
 }
 @scope ([data-scalengi-ui]) to ([data-scalengi-package]) {
-  /* Above the published version: where the draft stands (ADR 0043). */
+  /* In the top-right bar, left of the actions: a draft is in progress (ADR 0043). */
   .modeling-draft-banner {
-    pointer-events: auto;
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 8px 12px;
-    max-width: 100%;
-    box-sizing: border-box;
+    gap: 6px;
+    padding: 0 6px 0 8px;
+    margin-right: 4px;
+    border-right: 1px solid var(--line);
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .modeling-actions .modeling-draft-banner button {
+    width: auto;
+    min-height: 28px;
     border: 1px solid var(--line);
-    border-radius: 8px;
-    padding: 8px 10px;
-    background: color-mix(in srgb, var(--surface) 92%, transparent);
-    font-size: 13px;
+    padding: 3px 8px;
+    font-size: 12px;
   }
-  .modeling-draft-banner p {
-    margin: 0;
-    flex: 1 1 260px;
+  .modeling-actions .modeling-draft-banner button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--primary-foreground);
   }
-  .modeling-draft-banner .form-actions {
-    margin: 0;
+  .modeling-draft-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #b26a00;
+  }
+  .modeling-draft-dot[data-state="in_approval"] {
+    background: var(--accent);
+  }
+  .modeling-draft-banner-text {
+    font-weight: 600;
   }
 }
 @scope ([data-scalengi-ui]) to ([data-scalengi-package]) {
-  /* Side-by-side comparison (backlog item 34). */
-  dialog.split-compare {
-    width: min(1400px, 96vw);
-    max-width: 96vw;
-    height: min(900px, 92vh);
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .split-compare-tabs {
-    display: none;
-    gap: 4px;
-  }
-  .split-compare-tabs button[aria-selected="true"] {
-    font-weight: 600;
-    border-bottom: 2px solid currentColor;
-  }
-  .split-compare-sides {
-    flex: 1;
-    min-height: 0;
+  /* The canvas split in two (backlog item 34): published left, compared right. */
+  .compare-canvas {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 8px;
+    gap: 1px;
+    padding-top: 60px;
+    box-sizing: border-box;
+    background: var(--surface);
   }
-  .split-compare-side {
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    overflow: hidden;
+  .compare-canvas.is-loading {
+    display: grid;
+    place-items: center;
+    background: var(--surface);
   }
-  .split-compare-side h3 {
-    margin: 0;
-    padding: 6px 10px;
-    font-size: 13px;
-    border-bottom: 1px solid var(--line);
-  }
-  .split-compare-canvas {
+  .compare-side {
     position: relative;
-    flex: 1;
+    min-width: 0;
     min-height: 0;
+    background: var(--surface);
   }
-  .split-compare-canvas .modeling-viewer,
-  .split-compare-canvas .modeling-viewer-canvas {
+  .compare-side[data-side="before"] {
+    box-shadow: 1px 0 0 var(--line);
+  }
+  .compare-side .modeling-viewer,
+  .compare-side .modeling-viewer-canvas {
     position: absolute;
     inset: 0;
   }
-  .split-compare-list {
-    max-height: 30%;
-    overflow: auto;
+  .compare-side-label {
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 3;
+    padding: 3px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .compare-side-label[data-side="before"] {
+    color: var(--muted);
+  }
+  .compare-tabs {
+    display: none;
+  }
+  .compare-changes {
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+    font-size: 12px;
+  }
+  .compare-sides-line {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+    font-weight: 600;
+  }
+  .compare-sides-line [data-side="before"] {
+    color: var(--muted);
+  }
+  .compare-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 10px;
     margin: 0;
     padding: 0;
     list-style: none;
-    font-size: 13px;
+    color: var(--muted);
   }
-  .split-compare-list button {
+  .compare-record {
+    margin: 0;
+  }
+  .compare-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--line);
+  }
+  .compare-list button {
     all: unset;
+    box-sizing: border-box;
     cursor: pointer;
-    display: block;
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
     width: 100%;
-    padding: 3px 6px 3px 10px;
-    border-left: 3px solid transparent;
+    padding: 6px 4px;
+    border-bottom: 1px solid var(--line);
+    overflow-wrap: anywhere;
   }
-  .split-compare-list button:hover,
-  .split-compare-list button:focus-visible {
+  .compare-list button:hover,
+  .compare-list button:focus-visible {
     background: color-mix(in srgb, var(--line) 40%, transparent);
   }
-  .split-compare-list button[data-change="added"] {
-    border-left-color: #2e7d32;
+  .compare-dot {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--muted);
   }
-  .split-compare-list button[data-change="removed"] {
-    border-left-color: #c62828;
+  .compare-list [data-change="added"] .compare-dot {
+    background: #2e7d32;
   }
-  .split-compare-list button[data-change="changed"] {
-    border-left-color: #b26a00;
+  .compare-list [data-change="removed"] .compare-dot {
+    background: #c62828;
+  }
+  .compare-list [data-change="changed"] .compare-dot {
+    background: #b26a00;
+  }
+  .compare-close {
+    justify-self: start;
   }
   @media (max-width: 800px) {
-    .split-compare-tabs {
-      display: flex;
-    }
-    .split-compare-sides {
+    .compare-canvas {
       grid-template-columns: 1fr;
+      grid-template-rows: auto 1fr;
+      padding-top: 110px;
     }
-    .split-compare-sides[data-side="before"]
-      .split-compare-side[data-side="after"],
-    .split-compare-sides[data-side="after"]
-      .split-compare-side[data-side="before"] {
+    .compare-tabs {
+      display: flex;
+      gap: 4px;
+      padding: 4px;
+      background: var(--surface);
+    }
+    .compare-tabs button[aria-selected="true"] {
+      font-weight: 600;
+      border-bottom: 2px solid currentColor;
+    }
+    .compare-canvas[data-side="before"] .compare-side[data-side="after"],
+    .compare-canvas[data-side="after"] .compare-side[data-side="before"] {
       display: none;
     }
   }

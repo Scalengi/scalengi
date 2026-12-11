@@ -205,7 +205,15 @@ try {
   const viewport = () =>
     page.locator(".react-flow__viewport").getAttribute("style");
   const camera = await viewport();
-  const bounds = await page.locator(".react-flow").boundingBox();
+  // The workspace settles (navigation peek) before the canvas box is measured.
+  const canvasBox = () => page.locator(".react-flow").boundingBox();
+  let bounds = await canvasBox();
+  for (let i = 0; i < 20; i += 1) {
+    await page.waitForTimeout(150);
+    const next = await canvasBox();
+    if (JSON.stringify(next) === JSON.stringify(bounds)) break;
+    bounds = next;
+  }
   const share = page.getByRole("button", { name: "Partager", exact: true });
   await share.click();
   const sharing = page.getByRole("dialog", {

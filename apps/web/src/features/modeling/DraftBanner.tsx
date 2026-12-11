@@ -1,88 +1,58 @@
-import { processDraftSchema } from "@scalengi/contracts";
-import { useCallback } from "react";
-import type { ApiClient } from "../../shared/api.js";
+import type { ProcessDraft } from "@scalengi/contracts";
 import { useI18n } from "../../shared/i18n/public.js";
 import { Button } from "../../shared/ui.js";
-import { useResource } from "../../shared/use-resource.js";
 
 /**
- * Above the published version, for its authors and the validators of its proposal: where
- * the draft stands, with See the changes and Edit (backlog item 33, ADR 0043). Readers
- * never see it: the draft answers them 403 and nothing is shown.
+ * One line above the published version (its number is in the header), for its authors
+ * and the validators of its proposal (backlog item 33, ADR 0043): who changed it last,
+ * Compare and Edit. Readers never see it: the draft answers them 403.
  */
 export function DraftBanner({
-  api,
-  id,
-  number,
+  draft,
   canEdit,
-  onShowChanges,
+  onCompare,
   onEdit,
 }: {
-  api: ApiClient;
-  id: string;
-  /** The number of the published version on screen. */
-  number: number;
+  draft: ProcessDraft;
   canEdit: boolean;
   /** Opens the comparison: of the proposal when one waits for this validator. */
-  onShowChanges: (proposal: boolean) => void;
+  onCompare: (proposal: boolean) => void;
   onEdit: () => void;
 }) {
   const { t, formatDate } = useI18n();
-  const load = useCallback(
-    (signal: AbortSignal) =>
-      api.request(`/api/v1/processes/${id}/draft`, processDraftSchema, {
-        signal,
-      }),
-    [api, id],
-  );
-  const { state } = useResource(load);
-  if (state.status !== "ready") return null;
-  const draft = state.data;
-  const progress = draft.progress;
-  const step = progress?.steps[progress.stage];
+  const inApproval = draft.state === "in_approval";
+  if (!draft.changed && !inApproval) return null;
   const edited = draft.lastEdit
-    ? t("modeling.banner.lastEdit", {
+    ? t("modeling.versions.draft.lastEdit", {
         name: draft.lastEdit.actorName ?? "?",
-        date: formatDate(draft.lastEdit.at, {
-          dateStyle: "short",
-          timeStyle: "short",
-        }),
+        date: formatDate(draft.lastEdit.at, { dateStyle: "short" }),
       })
-    : "";
-  const status =
-    draft.state === "in_approval"
-      ? step
-        ? t("modeling.banner.inApprovalStep", { step: step.name })
-        : t("modeling.banner.inApproval")
-      : draft.changed
-        ? t("modeling.banner.changed")
-        : t("modeling.banner.unchanged");
+    : undefined;
   return (
     <div
       className="modeling-draft-banner"
-      role="region"
+      role="group"
       aria-label={t("modeling.banner.title")}
+      {...(edited ? { title: edited } : {})}
     >
-      <p>
-        <strong>{t("modeling.banner.reading", { number })}</strong> {status}
-        {draft.changed && edited ? ` ${edited}` : ""}
-      </p>
-      <div className="form-actions">
-        {(draft.changed || draft.state === "in_approval") && (
-          <Button
-            onClick={() =>
-              onShowChanges(draft.state === "in_approval" && !draft.editable)
-            }
-          >
-            {t("modeling.changes.show")}
-          </Button>
-        )}
-        {canEdit && (
-          <Button className="primary" onClick={onEdit}>
-            {t("modeling.banner.edit")}
-          </Button>
-        )}
-      </div>
+      <span className="modeling-draft-dot" data-state={draft.state} />
+      <span className="modeling-draft-banner-text">
+        {inApproval
+          ? t("modeling.versions.draft.state.in_approval")
+          : t("modeling.banner.title")}
+      </span>
+      <Button onClick={() => onCompare(inApproval && !draft.editable)}>
+        {t("modeling.versions.compare")}
+      </Button>
+      {canEdit && (
+        <Button
+          className="primary"
+          aria-label={t("modeling.banner.edit")}
+          onClick={onEdit}
+        >
+          {t("modeling.banner.editShort")}
+        </Button>
+      )}
     </div>
   );
 }

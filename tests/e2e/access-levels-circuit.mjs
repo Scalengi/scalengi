@@ -203,20 +203,20 @@ try {
     )
   ).id;
   const authorPage = await open(author);
-  await authorPage.goto(`${origin}/#modeling/${entry}?mode=edit`);
+  await authorPage.goto(`${origin}/#modeling/${entry}?mode=view`);
   const actions = authorPage.getByRole("toolbar", {
-    name: "Actions du schéma",
+    name: "Outils de lecture",
     exact: true,
   });
   await actions.waitFor();
   await actions.getByRole("button", { name: "Versions", exact: true }).click();
-  const summary = authorPage.getByRole("region", {
+  // The chain on one line: one bubble per step, with who decides it.
+  const chain = authorPage.getByRole("list", {
     name: "Circuit de validation",
     exact: true,
   });
-  await expect(summary).toContainText("1. Qualité : Valérie Valideuse");
-  await expect(summary).toContainText(
-    "L’auteur d’une version ne la valide pas.",
+  await expect(chain.getByRole("listitem")).toHaveAccessibleName(
+    "Qualité · Valérie · à venir",
   );
   await expect(
     authorPage.getByRole("button", { name: "Publier", exact: true }),
@@ -224,11 +224,15 @@ try {
   await authorPage
     .getByRole("button", { name: "Soumettre à validation", exact: true })
     .click();
-  await authorPage
-    .getByText("Qualité · En attente d’un accord", { exact: false })
-    .waitFor();
+  await expect(chain.getByRole("listitem")).toHaveAccessibleName(
+    "Qualité · Valérie · en attente",
+  );
+  // The author does not validate: no review entry for them.
   await expect(
-    authorPage.getByRole("button", { name: "Valider la version", exact: true }),
+    authorPage.getByRole("button", {
+      name: "Examiner la proposition",
+      exact: true,
+    }),
   ).toHaveCount(0);
   await shot(authorPage, "soumission-auteur");
   assert.equal(
@@ -238,24 +242,17 @@ try {
 
   // The validator, with the Lecteur role, decides; the version is published.
   const validatorPage = await open(validator);
-  await validatorPage.goto(`${origin}/#modeling/${entry}?mode=edit`);
-  const readerActions = validatorPage.getByRole("toolbar", {
-    name: "Actions du schéma",
+  await validatorPage.goto(`${origin}/#modeling/${entry}`);
+  const reviewButton = validatorPage.getByRole("button", {
+    name: "Examiner la proposition",
     exact: true,
   });
-  await readerActions.waitFor();
-  await readerActions
-    .getByRole("button", { name: "Versions", exact: true })
-    .click();
+  await reviewButton.click();
   await validatorPage
-    .getByRole("button", { name: "Examiner la proposition", exact: true })
-    .click();
-  await validatorPage
+    .getByRole("complementary", { name: "Examiner la proposition" })
     .getByRole("button", { name: "Valider la version", exact: true })
     .click();
-  await validatorPage
-    .getByText("Votre décision est enregistrée.", { exact: true })
-    .waitFor();
+  await expect(reviewButton).toHaveCount(0);
   await shot(validatorPage, "validation-lecteur");
   const versions = await request(`/processes/${entry}/history`);
   assert.equal(versions.versions[0].status, "published");
@@ -266,11 +263,17 @@ try {
 
   // The author's record: with a circuit, the status follows the versions.
   await authorPage.reload();
-  await actions.waitFor();
-  await actions
+  const recordActions = authorPage.getByRole("toolbar", {
+    name: "Actions du schéma",
+    exact: true,
+  });
+  await recordActions.waitFor();
+  await recordActions
     .getByRole("button", { name: "Mode édition", exact: true })
     .click();
-  await actions.getByRole("button", { name: "Fiche", exact: true }).click();
+  await recordActions
+    .getByRole("button", { name: "Fiche", exact: true })
+    .click();
   const status = authorPage.getByRole("combobox", { name: /^Statut/ });
   await status.waitFor();
   assert.deepEqual(await status.locator("option").allTextContents(), ["Actif"]);

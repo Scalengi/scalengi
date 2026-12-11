@@ -101,6 +101,8 @@ export const processChangesQueryInputSchema = z.strictObject({
   limit: z.coerce.number().int().min(1).max(100).default(50),
   /** Compare the proposal in approval instead of the draft. */
   proposal: z.enum(["true", "false"]).default("false"),
+  /** Compare an earlier version in force (on the right) with the published one. */
+  version: idSchema.optional(),
 });
 export const processChangeAspectSchema = z.enum([
   "label",

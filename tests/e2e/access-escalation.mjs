@@ -166,8 +166,9 @@ try {
   // Only the category changes in the record, and it is saved.
   page = await open(owner);
   const actions = await openDiagram(page);
+  // Versions sit in the reading bar.
   await expect(
-    actions.getByRole("button", { name: "Versions", exact: true }),
+    page.getByRole("button", { name: "Versions", exact: true }),
   ).toBeVisible();
   await actions
     .getByRole("button", { name: "Mode édition", exact: true })
@@ -233,7 +234,7 @@ try {
     readerActions.getByRole("button", { name: "Fiche", exact: true }),
   ).toHaveCount(0);
   await expect(
-    readerActions.getByRole("button", { name: "Versions", exact: true }),
+    readerPage.getByRole("button", { name: "Versions", exact: true }),
   ).toHaveCount(0);
   await shot(readerPage, "lecteur-sans-versions");
   await readerPage.goto(`${origin}/#settings/organization`);

@@ -60,6 +60,12 @@ In progress ──submit──▶ In approval ──last approval──▶ Publi
 - Authors (Edit, Manage) and the validators of the open round see the draft, its state, the progress and the comparison.
 - Everyone opens a diagram on its published version, when there is one. For authors, the page asks for it with the request header `X-Scalengi-Reading: published`: the server then answers them as a reader (frozen copy, read-only, no live work). Edit opens the draft without the header. The header only narrows what a request reads; it never grants a right.
 - Public links, diagram links and presentation mode keep pointing at the published version.
+
+### Interface (owner review, 11 December 2026)
+
+- Versions open from the reading toolbar, next to the RACI table, in a fixed right panel with no sub-views: the draft line and one compact row per version in force. It never lists the changes.
+- Comparing splits the canvas in place, never in a dialog: the published version on the left, read-only and labelled, and on the right the draft, the proposal or an earlier version (`GET /processes/{id}/changes?version=`). The right panel lists the changes, and a click centres both sides. There is no change highlighting on the editing canvas, since it cannot show removals.
+- A validator whose decision is awaited gets a Review the proposal button in the same toolbar: the approval workflow as one bubble per step, then the comparison, the reason, Send back and Approve.
 - The organization always comes from the session. Every query filters by rights before paging, as everywhere else.
 
 ### API
@@ -70,7 +76,7 @@ In progress ──submit──▶ In approval ──last approval──▶ Publi
   - `POST /processes/{id}/draft/submit`, `…/draft/withdraw` and `…/draft/publish`;
   - `POST /processes/{id}/draft/decisions` records an approval or a refusal;
   - `GET /processes/{id}/history` returns the versions in force, paged, and `GET /processes/{id}/history/{version}` returns one frozen copy;
-  - `GET /processes/{id}/changes` returns the paged list of changes between the published version and the draft (backlog item 31).
+  - `GET /processes/{id}/changes` returns the paged list of changes between the published version and the draft (backlog item 31); `?proposal=true` compares the proposal, `?version=<id>` an earlier version in force.
 - Kept, under `/history/{version}`: restoring a version into the draft, with its preview, and the frozen links of an element. The restore still keeps an internal backup copy of the draft it replaces, never listed. It leaves the status of the diagram as it is, since the status follows the publication.
 - Every write takes an expected `state_version` (optimistic) and a `requestId` (idempotence), as in 1.0.
 

@@ -1172,20 +1172,33 @@ try {
     reminderDays: null,
     categories: [],
   });
-  await page.goto(`${origin}/#modeling/${processId}?mode=edit`);
-  await page.getByRole("button", { name: "Versions", exact: true }).waitFor();
-  await page.getByRole("button", { name: "Versions", exact: true }).click();
+  // Versions live in the reading bar; the validator decides in its own panel.
+  await page.goto(`${origin}/#modeling/${processId}?mode=view`);
+  const versionsButton = page.getByRole("button", {
+    name: "Versions",
+    exact: true,
+  });
+  const reviewButton = page.getByRole("button", {
+    name: "Examiner la proposition",
+    exact: true,
+  });
+  await versionsButton.click();
   await page
     .getByRole("button", { name: "Soumettre à validation", exact: true })
     .click();
-  await page
-    .getByRole("button", { name: "Examiner la proposition", exact: true })
-    .click();
-  await page
+  await reviewButton.click();
+  const review = page.getByRole("complementary", {
+    name: "Examiner la proposition",
+    exact: true,
+  });
+  await review.getByRole("list", { name: "Circuit de validation" }).waitFor();
+  await review
     .getByRole("button", { name: "Valider la version", exact: true })
     .waitFor();
-  await page.getByLabel("Motif du renvoi").fill("Compléter la revue");
-  await page.getByRole("button", { name: "Renvoyer", exact: true }).click();
+  await review.getByLabel("Motif du renvoi").fill("Compléter la revue");
+  await review.getByRole("button", { name: "Renvoyer", exact: true }).click();
+  await expect(reviewButton).toHaveCount(0);
+  await versionsButton.click();
   await page
     .getByText("Compléter la revue", { exact: false })
     .first()
@@ -1193,24 +1206,24 @@ try {
   await page
     .getByRole("button", { name: "Soumettre à validation", exact: true })
     .click();
-  await page
-    .getByRole("button", { name: "Examiner la proposition", exact: true })
-    .click();
-  await page
+  await reviewButton.click();
+  await review
     .getByRole("button", { name: "Valider la version", exact: true })
     .click();
-  await page
-    .getByText("Le brouillon est identique à la version en vigueur.", {
-      exact: true,
-    })
-    .waitFor();
+  await expect(reviewButton).toHaveCount(0);
+  await versionsButton.click();
+  const versions = await request(`/processes/${processId}/history`);
+  assert.equal(versions.total, 1);
+  assert.equal(versions.versions[0].status, "published");
+  const versionRow = page.getByRole("button", {
+    name: `Consulter la version ${versions.versions[0].number}`,
+    exact: true,
+  });
+  await versionRow.waitFor();
   assert.equal(
     await page.getByRole("button", { name: "Publier", exact: true }).count(),
     0,
   );
-  const versions = await request(`/processes/${processId}/history`);
-  assert.equal(versions.total, 1);
-  assert.equal(versions.versions[0].status, "published");
   const savedVersion = await request(
     `/processes/${processId}/history/${versions.versions[0].id}`,
   );
@@ -1218,25 +1231,21 @@ try {
     savedVersion.events.map((e) => e.action),
     ["capture", "submit", "approve", "publish"],
   );
-  await page
-    .getByRole("button", {
-      name: `Consulter la version ${versions.versions[0].number}`,
-      exact: true,
-    })
-    .click();
   assert.equal(savedVersion.snapshot.editable, false);
   assert.equal(savedVersion.responsibilities.length, 2);
-  await page
-    .getByRole("button", {
-      name: "Afficher le schéma de cette version",
-      exact: true,
-    })
-    .click();
-  await page.locator(".version-preview .react-flow__node").first().waitFor();
-  assert.equal(
-    await page.locator(".version-preview .react-flow__node").count(),
-    savedVersion.snapshot.document.nodes.length,
-  );
+  // Opening a version splits the canvas: published left, compared right.
+  await versionRow.click();
+  const sides = page.locator(".compare-side");
+  await expect(sides).toHaveCount(2);
+  for (const side of [0, 1])
+    await expect(sides.nth(side).locator(".react-flow__node")).toHaveCount(
+      savedVersion.snapshot.document.nodes.length,
+    );
+  const changesPanel = page.getByRole("complementary", {
+    name: "Changements",
+    exact: true,
+  });
+  await changesPanel.getByText("Aucun changement", { exact: false }).waitFor();
   await page.screenshot({
     animations: "disabled",
     path: "reports/screenshots/process-versions-desktop.png",
@@ -1258,63 +1267,19 @@ try {
     await page.evaluate(() => document.documentElement.scrollWidth),
     390,
   );
-  // The inspector animates to its mobile width after the resize; assert once settled.
-  await page
-    .getByRole("complementary", { name: "Versions du schéma", exact: true })
-    .evaluate(
-      (e) =>
-        new Promise((done) => {
-          const settled = () =>
-            e.getBoundingClientRect().width > 300 &&
-            e.scrollWidth <= e.clientWidth;
-          const check = () =>
-            settled() ? done() : requestAnimationFrame(check);
-          check();
-        }),
-    );
-  assert(
-    await page
-      .getByRole("complementary", { name: "Versions du schéma", exact: true })
-      .evaluate((e) => e.scrollWidth <= e.clientWidth),
-  );
-  await page.waitForFunction(() => {
-    const node = document.querySelector(".version-preview .react-flow__node"),
-      frame = document.querySelector(".version-preview");
-    if (!node || !frame) return false;
-    const a = node.getBoundingClientRect(),
-      b = frame.getBoundingClientRect();
-    return (
-      a.left >= b.left &&
-      a.right <= b.right &&
-      a.top >= b.top &&
-      a.bottom <= b.bottom
-    );
-  });
-  const previewBounds = await page.locator(".version-preview").boundingBox(),
-    restoreBounds = await page
-      .getByRole("button", {
-        name: "Restaurer cette version dans le brouillon",
-        exact: true,
-      })
-      .boundingBox();
-  assert(
-    previewBounds &&
-      restoreBounds &&
-      previewBounds.y + previewBounds.height <= restoreBounds.y,
-    "Native preview must not overlap the restore button",
-  );
+  // One side at a time on a phone, chosen by tabs.
+  await page.getByRole("tab", { name: /^Version publiée n°/ }).click();
+  await expect(sides.nth(1)).toBeHidden();
+  await expect(sides.nth(0)).toBeVisible();
   await page.screenshot({
     animations: "disabled",
     path: "reports/screenshots/process-versions-mobile.png",
     fullPage: true,
   });
-  await page.keyboard.press("Escape");
-  assert.equal(
-    await page
-      .getByRole("button", { name: "Versions", exact: true })
-      .evaluate((e) => e === document.activeElement),
-    true,
-  );
+  await changesPanel
+    .getByRole("button", { name: "Fermer la comparaison", exact: true })
+    .click();
+  await expect(sides).toHaveCount(0);
   await page.setViewportSize({ width: 1920, height: 1080 });
   const beforeVersionEdit = await request(`/processes/${processId}/context`);
   await request(`/catalogs/${catalog}/processes/${processId}`, "PUT", {
@@ -1323,31 +1288,31 @@ try {
     description: "Fiche après publication",
     status: "draft",
   });
-  await page.getByRole("button", { name: "Versions", exact: true }).click();
+  // Closing the comparison returns to the Versions panel.
+  // Only the record changed: the comparison names it and lists no shape.
   await page
-    .getByText("Le brouillon contient des changements pas encore publiés.", {
-      exact: true,
-    })
-    .waitFor();
-  // The change list names the record field and no shape, since only the record changed.
-  await page
-    .getByRole("button", { name: "Voir les changements", exact: true })
+    .getByRole("button", { name: "Comparer", exact: true })
+    .first()
     .click();
-  const changeList = page.getByRole("region", {
-    name: "Changements du brouillon",
-  });
-  await changeList.getByText("Fiche modifiée : description.").waitFor();
-  assert.equal(await changeList.locator("li").count(), 0);
-  await page
-    .getByRole("button", { name: "Masquer les changements", exact: true })
+  await changesPanel.getByText("Fiche modifiée : description.").waitFor();
+  assert.equal(
+    await changesPanel
+      .getByRole("list", { name: "Changements du brouillon" })
+      .getByRole("button")
+      .count(),
+    0,
+  );
+  await changesPanel
+    .getByRole("button", { name: "Fermer la comparaison", exact: true })
     .click();
   try {
-    for (const action of [
-      "Soumettre à validation",
-      "Examiner la proposition",
-      "Valider la version",
-    ])
-      await page.getByRole("button", { name: action, exact: true }).click();
+    await page
+      .getByRole("button", { name: "Soumettre à validation", exact: true })
+      .click();
+    await reviewButton.click();
+    await review
+      .getByRole("button", { name: "Valider la version", exact: true })
+      .click();
   } catch (error) {
     console.log(
       "Version transition failure",
@@ -1359,11 +1324,7 @@ try {
     });
     throw error;
   }
-  await page
-    .getByText("Le brouillon est identique à la version en vigueur.", {
-      exact: true,
-    })
-    .waitFor();
+  await expect(reviewButton).toHaveCount(0);
   const nextVersions = await request(`/processes/${processId}/history`);
   assert.deepEqual(
     nextVersions.versions.map((v) => v.status),

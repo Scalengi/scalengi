@@ -181,22 +181,20 @@ try {
     return opened;
   };
 
-  // The author: diagram properties show where the approval stands (backlog item 35).
+  // The author: the Versions panel shows the chain, the current step outlined.
   const author = await open(owner);
-  await author.goto(`${origin}/#modeling/${entry}?mode=edit`);
-  const authorTools = author.getByRole("toolbar", {
-    name: "Actions du schéma",
+  await author.goto(`${origin}/#modeling/${entry}?mode=view`);
+  await author.getByRole("button", { name: "Versions", exact: true }).click();
+  const chain = author.getByRole("list", {
+    name: "Circuit de validation",
     exact: true,
   });
-  await authorTools.waitFor();
-  await authorTools.getByRole("button", { name: "Fiche", exact: true }).click();
-  const timeline = author.getByRole("region", {
-    name: "Avancement de la validation",
-    exact: true,
-  });
-  await expect(timeline).toContainText("Proposition n°1 du");
-  await expect(timeline.locator("li[aria-current=step]")).toHaveText(
-    "Qualité · attend Valérie Valideuse",
+  await expect(chain.locator("li[aria-current=step]")).toHaveAccessibleName(
+    "Qualité · Valérie · en attente",
+  );
+  await expect(chain.locator("li[aria-current=step]")).toHaveAttribute(
+    "title",
+    "Qualité · Valérie · en attente",
   );
   await shot(author, "auteur-avancement");
   await author.context().close();
@@ -229,34 +227,27 @@ try {
   await page
     .getByRole("link", { name: "Ouvrir le schéma", exact: true })
     .click();
-  const actions = page.getByRole("toolbar", {
-    name: "Actions du schéma",
+  // The review entry appears by itself in the bottom bar for the validator.
+  const reviewButton = page.getByRole("button", {
+    name: "Examiner la proposition",
     exact: true,
   });
-  await actions.waitFor();
-  await actions.getByRole("button", { name: "Versions", exact: true }).click();
+  await reviewButton.click();
+  const review = page.getByRole("complementary", {
+    name: "Examiner la proposition",
+    exact: true,
+  });
   await expect(
-    page.getByText(
-      "Une proposition attend votre décision. Ouvrez-la pour donner votre accord ou la renvoyer.",
-      { exact: true },
-    ),
+    review.getByText("Proposition n°1 du", { exact: false }),
   ).toBeVisible();
-  await expect(
-    page.getByText("Votre rôle d’accès ne permet pas de gérer les versions."),
-  ).toHaveCount(0);
-  await page
-    .getByRole("button", { name: "Examiner la proposition", exact: true })
-    .click();
-  const approve = page.getByRole("button", {
+  const approve = review.getByRole("button", {
     name: "Valider la version",
     exact: true,
   });
   await expect(approve).toBeVisible();
   await shot(page, "valideur-version");
   await approve.click();
-  await page
-    .getByText("Votre décision est enregistrée.", { exact: true })
-    .waitFor();
+  await expect(reviewButton).toHaveCount(0);
 
   // The author: told of the publication, reads who validated, no duplicate copy.
   const writer = await open(owner);
@@ -271,28 +262,16 @@ try {
     writer.getByText("Version 1 de « Expédier » publiée", { exact: true }),
   ).toBeVisible();
   await writer.keyboard.press("Escape");
-  await writer.goto(`${origin}/#modeling/${entry}?mode=edit`);
-  const tools = writer.getByRole("toolbar", {
-    name: "Actions du schéma",
-    exact: true,
-  });
-  await tools.waitFor();
-  await tools.getByRole("button", { name: "Versions", exact: true }).click();
-  await expect(
-    writer.getByText("Le brouillon est identique à la version en vigueur.", {
-      exact: true,
-    }),
-  ).toBeVisible();
+  await writer.goto(`${origin}/#modeling/${entry}?mode=view`);
+  await writer.getByRole("button", { name: "Versions", exact: true }).click();
   await expect(
     writer.getByRole("button", { name: "Soumettre à validation", exact: true }),
   ).toHaveCount(0);
-  await writer
-    .getByRole("button", { name: "Consulter la version 1", exact: true })
-    .click();
-  const history = writer.locator("ol.version-events").last();
-  await expect(history).toContainText("Version validée");
-  await expect(history).toContainText("Valérie Valideuse");
-  await expect(history).toContainText("Claire Administratrice");
+  const row = writer.getByRole("button", {
+    name: "Consulter la version 1",
+    exact: true,
+  });
+  await expect(row).toContainText("Valérie Valideuse");
   await shot(writer, "auteur-historique");
 
   assert.deepEqual(errors, []);

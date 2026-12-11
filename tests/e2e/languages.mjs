@@ -291,7 +291,8 @@ try {
     name: "Diagram actions",
     exact: true,
   });
-  for (const name of ["Versions", "Export"])
+  // Versions sit in the reading toolbar, not among the edit actions.
+  for (const name of ["Export"])
     await expect(
       editorActions.getByRole("button", { name, exact: true }),
     ).toBeVisible();
