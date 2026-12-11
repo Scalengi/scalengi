@@ -1518,3 +1518,96 @@
     margin: 0;
   }
 }
+@scope ([data-scalengi-ui]) to ([data-scalengi-package]) {
+  /* Side-by-side comparison (backlog item 34). */
+  dialog.split-compare {
+    width: min(1400px, 96vw);
+    max-width: 96vw;
+    height: min(900px, 92vh);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .split-compare-tabs {
+    display: none;
+    gap: 4px;
+  }
+  .split-compare-tabs button[aria-selected="true"] {
+    font-weight: 600;
+    border-bottom: 2px solid currentColor;
+  }
+  .split-compare-sides {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .split-compare-side {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .split-compare-side h3 {
+    margin: 0;
+    padding: 6px 10px;
+    font-size: 13px;
+    border-bottom: 1px solid var(--line);
+  }
+  .split-compare-canvas {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+  }
+  .split-compare-canvas .modeling-viewer,
+  .split-compare-canvas .modeling-viewer-canvas {
+    position: absolute;
+    inset: 0;
+  }
+  .split-compare-list {
+    max-height: 30%;
+    overflow: auto;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 13px;
+  }
+  .split-compare-list button {
+    all: unset;
+    cursor: pointer;
+    display: block;
+    width: 100%;
+    padding: 3px 6px 3px 10px;
+    border-left: 3px solid transparent;
+  }
+  .split-compare-list button:hover,
+  .split-compare-list button:focus-visible {
+    background: color-mix(in srgb, var(--line) 40%, transparent);
+  }
+  .split-compare-list button[data-change="added"] {
+    border-left-color: #2e7d32;
+  }
+  .split-compare-list button[data-change="removed"] {
+    border-left-color: #c62828;
+  }
+  .split-compare-list button[data-change="changed"] {
+    border-left-color: #b26a00;
+  }
+  @media (max-width: 800px) {
+    .split-compare-tabs {
+      display: flex;
+    }
+    .split-compare-sides {
+      grid-template-columns: 1fr;
+    }
+    .split-compare-sides[data-side="before"]
+      .split-compare-side[data-side="after"],
+    .split-compare-sides[data-side="after"]
+      .split-compare-side[data-side="before"] {
+      display: none;
+    }
+  }
+}

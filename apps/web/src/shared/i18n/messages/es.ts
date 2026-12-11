@@ -583,6 +583,29 @@ export const es: Messages = {
       lastEdit: "Última modificación de {name} el {date}.",
       edit: "Editar el borrador",
     },
+    compare: {
+      toggle: "Mostrar los cambios",
+      title: "Comparar el borrador con la versión publicada",
+      titleProposal: "Comparar la propuesta con la versión publicada",
+      open: "Comparar lado a lado",
+      stale: "El borrador cambió desde que lo abrió.",
+      refresh: "Actualizar",
+      sides: "Lados de la comparación",
+      proposal: "Propuesta",
+      draft: "Borrador",
+      published: "Versión publicada n.º {number}",
+      nothingPublished: "Nada publicado",
+      more: {
+        zero: "Ningún otro cambio",
+        one: "{count} cambio más en el panel Versiones",
+        other: "{count} cambios más en el panel Versiones",
+      },
+      legend: {
+        removed: "Eliminado",
+        added: "Añadido",
+        changed: "Modificado",
+      },
+    },
     changes: {
       title: "Cambios del borrador",
       show: "Ver los cambios",
@@ -690,6 +713,8 @@ export const es: Messages = {
       },
       history: "Versiones vigentes",
       events: {
+        revise:
+          "Modificada durante la validación: la validación vuelve al primer paso",
         capture: "Versión guardada",
         submit: "Enviada a validación",
         approve: "Versión validada",
@@ -2811,6 +2836,10 @@ export const es: Messages = {
         "El circuito de validación cambió en otro lugar. Vuelva a cargarlo antes de editarlo.",
       VALIDATOR_UNAVAILABLE:
         "Una persona o función del circuito ya no está disponible.",
+      REVIEW_CONTRIBUTOR_CANNOT_VALIDATE:
+        "Usted cambió el sentido de esta propuesta: otro validador o el suplente decide este paso.",
+      REVIEW_AUTHOR_CANNOT_VALIDATE:
+        "Usted presentó esta propuesta: otro validador decide este paso.",
       REVIEW_VALIDATOR_REQUIRED:
         "Solo un validador de la etapa actual puede decidir.",
       PUBLISHED_VERSION_REQUIRED:

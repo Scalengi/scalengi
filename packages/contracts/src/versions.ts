@@ -99,6 +99,8 @@ export const processDraftSchema = z.strictObject({
 export const processChangesQueryInputSchema = z.strictObject({
   page: z.coerce.number().int().min(1).max(10000).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(50),
+  /** Compare the proposal in approval instead of the draft. */
+  proposal: z.enum(["true", "false"]).default("false"),
 });
 export const processChangeAspectSchema = z.enum([
   "label",
@@ -173,6 +175,7 @@ export const processVersionSchema = z.strictObject({
           "archive",
           "supersede",
           "withdraw",
+          "revise",
         ]),
         fromStatus: processVersionStatusSchema.nullable(),
         toStatus: processVersionStatusSchema,

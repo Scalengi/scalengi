@@ -56,6 +56,17 @@ export class ApiClient {
       true,
     );
   }
+  /** The same client reading the draft (writers only; the server checks). */
+  readingDraft() {
+    return this.publishedReading
+      ? new ApiClient(
+          this.csrf,
+          this.organizationId,
+          this.userId,
+          this.onUnauthorized,
+        )
+      : this;
+  }
   private get readingHeader(): Record<string, string> {
     return this.publishedReading ? { "x-scalengi-reading": "published" } : {};
   }

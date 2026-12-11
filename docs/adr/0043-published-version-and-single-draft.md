@@ -42,7 +42,7 @@ In progress ──submit──▶ In approval ──last approval──▶ Publi
 - **Withdraw**: the author or a manager takes the draft back to in progress. The round ends without a decision.
 - Submit and Publish refuse a draft identical to the version in force (`DRAFT_UNCHANGED`) and a draft already in approval (`DRAFT_IN_APPROVAL`).
 
-### Changes during approval (backlog item 32) (backlog item 32)
+### Changes during approval (backlog item 32)
 
 - The draft stays editable during approval, by its authors and by the validators of the round.
 - After each committed revision of a draft in approval, the Core compares the draft with the copy of each valid approval. This is debounced per diagram and runs again before each decision and before publication.

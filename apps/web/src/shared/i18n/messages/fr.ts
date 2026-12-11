@@ -583,6 +583,29 @@ export const fr = {
       lastEdit: "Dernière modification par {name} le {date}.",
       edit: "Modifier le brouillon",
     },
+    compare: {
+      toggle: "Afficher les changements",
+      title: "Comparer le brouillon avec la version publiée",
+      titleProposal: "Comparer la proposition avec la version publiée",
+      open: "Comparer côte à côte",
+      stale: "Le brouillon a changé depuis l’ouverture.",
+      refresh: "Actualiser",
+      sides: "Côtés de la comparaison",
+      proposal: "Proposition",
+      draft: "Brouillon",
+      published: "Version publiée n°{number}",
+      nothingPublished: "Rien de publié",
+      more: {
+        zero: "Aucun autre changement",
+        one: "{count} autre changement dans le panneau Versions",
+        other: "{count} autres changements dans le panneau Versions",
+      },
+      legend: {
+        removed: "Supprimé",
+        added: "Ajouté",
+        changed: "Modifié",
+      },
+    },
     changes: {
       title: "Changements du brouillon",
       show: "Voir les changements",
@@ -691,6 +714,8 @@ export const fr = {
       },
       history: "Versions en vigueur",
       events: {
+        revise:
+          "Modifiée pendant la validation : la validation reprend à la première étape",
         capture: "Version enregistrée",
         submit: "Soumise à validation",
         approve: "Version validée",
@@ -2821,6 +2846,10 @@ export const fr = {
         "Le circuit a changé ailleurs. Rechargez-le avant de modifier.",
       VALIDATOR_UNAVAILABLE:
         "Une personne ou fonction du circuit n’est plus disponible.",
+      REVIEW_CONTRIBUTOR_CANNOT_VALIDATE:
+        "Vous avez modifié le sens de cette proposition : un autre validateur ou le suppléant décide de cette étape.",
+      REVIEW_AUTHOR_CANNOT_VALIDATE:
+        "Vous avez soumis cette proposition : un autre validateur décide de cette étape.",
       REVIEW_VALIDATOR_REQUIRED:
         "Seul un validateur de l’étape actuelle peut décider.",
       PUBLISHED_VERSION_REQUIRED:

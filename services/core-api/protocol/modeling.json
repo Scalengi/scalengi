@@ -8981,6 +8981,11 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 100
+        },
+        "proposal": {
+          "default": "false",
+          "type": "string",
+          "enum": ["true", "false"]
         }
       },
       "additionalProperties": false

@@ -564,6 +564,29 @@ export const en: Messages = {
       lastEdit: "Last changed by {name} on {date}.",
       edit: "Edit the draft",
     },
+    compare: {
+      toggle: "Show changes",
+      title: "Compare the draft with the published version",
+      titleProposal: "Compare the proposal with the published version",
+      open: "Compare side by side",
+      stale: "The draft changed since you opened this.",
+      refresh: "Refresh",
+      sides: "Sides of the comparison",
+      proposal: "Proposal",
+      draft: "Draft",
+      published: "Published version {number}",
+      nothingPublished: "Nothing published",
+      more: {
+        zero: "No other change",
+        one: "{count} more change in the Versions panel",
+        other: "{count} more changes in the Versions panel",
+      },
+      legend: {
+        removed: "Removed",
+        added: "Added",
+        changed: "Changed",
+      },
+    },
     changes: {
       title: "Draft changes",
       show: "See the changes",
@@ -669,6 +692,8 @@ export const en: Messages = {
       },
       history: "Versions in force",
       events: {
+        revise:
+          "Changed during approval: approval starts again at the first step",
         capture: "Version saved",
         submit: "Submitted for approval",
         approve: "Version validated",
@@ -2769,6 +2794,10 @@ export const en: Messages = {
         "The approval circuit changed elsewhere. Reload it before editing.",
       VALIDATOR_UNAVAILABLE:
         "A person or function in the circuit is no longer available.",
+      REVIEW_CONTRIBUTOR_CANNOT_VALIDATE:
+        "You changed the meaning of this proposal: another validator or the backup decides this step.",
+      REVIEW_AUTHOR_CANNOT_VALIDATE:
+        "You submitted this proposal: another validator decides this step.",
       REVIEW_VALIDATOR_REQUIRED:
         "Only an approver of the current step can decide.",
       PUBLISHED_VERSION_REQUIRED:

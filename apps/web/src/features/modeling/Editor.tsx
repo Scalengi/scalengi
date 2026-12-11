@@ -20,6 +20,7 @@ import {
   Download,
   Upload,
   ShieldUser,
+  Highlighter,
   History,
   Share2,
   SquarePen,
@@ -94,6 +95,8 @@ import { AnchoredPopover } from "../../shared/AnchoredPopover.js";
 import { Loading } from "../../shared/ui.js";
 import type { CanvasBadge } from "./canvas-badges.js";
 import { DraftBanner } from "./DraftBanner.js";
+import { SplitCompare } from "./SplitCompare.js";
+import { useChangeHighlights } from "./change-highlights.js";
 import { ElementLinks, type ParentLink } from "./ElementLinks.js";
 import { processLinkSourcesSchema } from "@scalengi/contracts";
 import { useResource } from "../../shared/use-resource.js";
@@ -290,7 +293,11 @@ export function Editor({
     context.reading === "published" &&
     context.level !== "view" &&
     onOpenDraft !== undefined;
-  const [changesRequested, setChangesRequested] = useState(false);
+  /** The side-by-side comparison, of the draft or of the proposal in approval. */
+  const [showChanges, setShowChanges] = useState(false);
+  const [comparing, setComparing] = useState<{ proposal: boolean } | null>(
+    null,
+  );
   const mode = workspaceModePolicy(requestedMode, {
     editable:
       draftBehind || (context.editable && (!live.connected || live.editable)),
@@ -863,7 +870,7 @@ export function Editor({
                     revision={state.revision}
                     metadataVersion={context.process.version}
                     pending={state.pending.length > 0}
-                    showChangesOnOpen={changesRequested}
+                    onCompare={(proposal) => setComparing({ proposal })}
                   />
                 </Suspense>
               </div>
@@ -994,13 +1001,26 @@ export function Editor({
                 ),
               }
             : undefined;
-  const diagramPresence = peers.map((peer) => ({
-    sessionId: peer.sessionId,
-    name: peer.name,
-    color: peer.color,
-    selectedElementIds: peer.presence.selectedElementIds,
-    ...(peer.presence.cursor ? { cursor: peer.presence.cursor } : {}),
-  }));
+  const changeHighlights = useChangeHighlights(
+    api,
+    context.process.id,
+    showChanges && context.history && context.reading === "current",
+    state.revision,
+    {
+      added: t("modeling.compare.legend.added"),
+      changed: t("modeling.compare.legend.changed"),
+    },
+  );
+  const diagramPresence = [
+    ...changeHighlights,
+    ...peers.map((peer) => ({
+      sessionId: peer.sessionId,
+      name: peer.name,
+      color: peer.color,
+      selectedElementIds: peer.presence.selectedElementIds,
+      ...(peer.presence.cursor ? { cursor: peer.presence.cursor } : {}),
+    })),
+  ];
   const diagramInteractions = peers.flatMap((peer) =>
     peer.interaction
       ? [
@@ -1250,6 +1270,15 @@ export function Editor({
               </Suspense>
             </AnchoredPopover>
           )}
+        {comparing && (
+          <SplitCompare
+            api={api}
+            id={context.process.id}
+            proposal={comparing.proposal}
+            revision={state.revision}
+            onClose={() => setComparing(null)}
+          />
+        )}
         <div className="modeling-canvas" ref={canvas}>
           <div className="modeling-overlay">
             <div className="modeling-header">
@@ -1401,12 +1430,7 @@ export function Editor({
                     id={context.process.id}
                     number={context.published.number}
                     canEdit={draftBehind}
-                    onShowChanges={() => {
-                      setActivity(null);
-                      setInspectedElement(null);
-                      setChangesRequested(true);
-                      setPanel("versions");
-                    }}
+                    onShowChanges={(proposal) => setComparing({ proposal })}
                     onEdit={() => onOpenDraft?.()}
                   />
                 )}
@@ -1453,13 +1477,26 @@ export function Editor({
                   onClick={() => {
                     setActivity(null);
                     setInspectedElement(null);
-                    setChangesRequested(false);
                     setPanel(panel === "versions" ? null : "versions");
                   }}
                 >
                   <History size={16} />
                 </TooltipButton>
               )}
+              {context.history &&
+                context.reading === "current" &&
+                context.published && (
+                  <TooltipButton
+                    side="bottom"
+                    aria-label={t("modeling.compare.toggle")}
+                    tooltip={t("modeling.compare.toggle")}
+                    aria-pressed={showChanges}
+                    disabled={frozen || denied}
+                    onClick={() => setShowChanges(!showChanges)}
+                  >
+                    <Highlighter size={16} />
+                  </TooltipButton>
+                )}
               {mode.editing && (
                 <TooltipButton
                   side="bottom"

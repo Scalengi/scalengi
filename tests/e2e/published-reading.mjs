@@ -250,18 +250,45 @@ try {
   await banner
     .getByRole("button", { name: "Voir les changements", exact: true })
     .click();
-  const changeList = landing.getByRole("region", {
+  const compare = landing.getByRole("dialog", {
+    name: "Comparer le brouillon avec la version publiée",
+  });
+  const changeList = compare.getByRole("list", {
     name: "Changements du brouillon",
   });
   await changeList
-    .getByText("Forme ajoutée : Contrôle en préparation", { exact: true })
-    .waitFor();
-  await expect(changeList).toContainText("Fiche modifiée : nom.");
-  // Closing the Versions panel brings the banner back.
-  await landing
-    .getByRole("toolbar", { name: "Actions du schéma", exact: true })
-    .getByRole("button", { name: "Versions", exact: true })
+    .getByRole("button", {
+      name: "Forme ajoutée : Contrôle en préparation",
+      exact: true,
+    })
     .click();
+  await expect(compare).toContainText("Fiche modifiée : nom.");
+  await expect(
+    compare.getByRole("region", { name: "Version publiée n°1", exact: true }),
+  ).toBeVisible();
+  await expect(
+    compare.getByRole("region", { name: "Brouillon", exact: true }),
+  ).toBeVisible();
+  await landing.waitForTimeout(600);
+  await shot(landing, "auteur-comparaison");
+  await landing.emulateMedia({ colorScheme: "dark" });
+  await landing.waitForTimeout(300);
+  await shot(landing, "auteur-comparaison-sombre");
+  await landing.emulateMedia({ colorScheme: "light" });
+  // Narrow screens show one side at a time, behind tabs.
+  await landing.setViewportSize({ width: 390, height: 844 });
+  const publishedTab = compare.getByRole("tab", {
+    name: "Version publiée n°1",
+    exact: true,
+  });
+  await publishedTab.click();
+  await expect(publishedTab).toHaveAttribute("aria-selected", "true");
+  await expect(
+    compare.getByRole("region", { name: "Brouillon", exact: true }),
+  ).toBeHidden();
+  await shot(landing, "auteur-comparaison-mobile");
+  await landing.setViewportSize({ width: 1440, height: 900 });
+  await compare.getByRole("button", { name: "Fermer", exact: true }).click();
   await banner
     .getByRole("button", { name: "Modifier le brouillon", exact: true })
     .click();
@@ -272,6 +299,14 @@ try {
     landing.getByText("Contrôle en préparation").first(),
   ).toBeVisible();
   await expect(banner).toHaveCount(0);
+  // Show changes outlines what the draft adds or changes, on the drawing itself.
+  const toggle = landing
+    .getByRole("toolbar", { name: "Actions du schéma", exact: true })
+    .getByRole("button", { name: "Afficher les changements", exact: true });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await landing.waitForTimeout(1000);
+  await shot(landing, "auteur-afficher-changements");
 
   assert.deepEqual(errors, []);
   console.log("Published reading browser checks passed");

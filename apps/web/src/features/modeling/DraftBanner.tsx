@@ -23,7 +23,8 @@ export function DraftBanner({
   /** The number of the published version on screen. */
   number: number;
   canEdit: boolean;
-  onShowChanges: () => void;
+  /** Opens the comparison: of the proposal when one waits for this validator. */
+  onShowChanges: (proposal: boolean) => void;
   onEdit: () => void;
 }) {
   const { t, formatDate } = useI18n();
@@ -68,10 +69,12 @@ export function DraftBanner({
       </p>
       <div className="form-actions">
         {(draft.changed || draft.state === "in_approval") && (
-          <Button onClick={onShowChanges}>
-            {draft.state === "in_approval" && progress?.canDecide
-              ? t("modeling.versions.draft.review")
-              : t("modeling.changes.show")}
+          <Button
+            onClick={() =>
+              onShowChanges(draft.state === "in_approval" && !draft.editable)
+            }
+          >
+            {t("modeling.changes.show")}
           </Button>
         )}
         {canEdit && (

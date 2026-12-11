@@ -890,6 +890,47 @@ it("writers land on the published version in reading mode and open the draft to 
     (await readingPublished(reader, `/processes/${id}/draft`)).statusCode,
   ).toBe(403);
 });
+it("validators compare the proposal, not the draft edited after it", async () => {
+  const c = await circuitCatalog([
+    { name: "Métier", validators: [user(reader)], backups: [] },
+  ]);
+  const { id } = await populated(c);
+  const none = await request(owner, `/processes/${id}/changes?proposal=true`);
+  expect(none.statusCode).toBe(409);
+  expect(none.json().error).toBe("DRAFT_NOT_IN_APPROVAL");
+  await captureVersion(id);
+  const current = await snapshot(id);
+  const later = addNode(
+    current.document,
+    registry,
+    "core:activity",
+    { x: 300, y: 0 },
+    "Après soumission",
+  );
+  expect(
+    (await post(id, tx(current.document, later, current.revision))).statusCode,
+  ).toBe(200);
+  // The validator sees what the proposal adds; the later edit stays in the draft.
+  const proposal = await readChanges(id, reader, "?proposal=true");
+  expect(proposal.base).toBeNull();
+  expect(proposal.changes.map((c) => c.label)).toEqual(["Historique"]);
+  const draft = await readChanges(id, owner);
+  expect(draft.changes.map((c) => c.label).sort()).toEqual([
+    "Après soumission",
+    "Historique",
+  ]);
+  expect(
+    (
+      await request(
+        outsider,
+        `/processes/${id}/changes?proposal=true`,
+        "GET",
+        undefined,
+        foreign,
+      )
+    ).statusCode,
+  ).toBe(404);
+});
 it("compares a 500-element diagram in one bounded page", async () => {
   const id = await createProcessFixture();
   await captureVersion(id);

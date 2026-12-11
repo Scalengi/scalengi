@@ -37,7 +37,7 @@ export function ProcessVersions({
   pending,
   readOnly = false,
   sessionId = null,
-  showChangesOnOpen = false,
+  onCompare,
   onRestored,
 }: {
   api: ApiClient;
@@ -47,8 +47,8 @@ export function ProcessVersions({
   pending: boolean;
   readOnly?: boolean;
   sessionId?: string | null;
-  /** Opened from See the changes: the list starts open. */
-  showChangesOnOpen?: boolean;
+  /** Opens the side-by-side comparison, of the draft or of the proposal. */
+  onCompare?: (proposal: boolean) => void;
   onRestored: (revision: number) => void;
 }) {
   const can = useCan();
@@ -56,7 +56,7 @@ export function ProcessVersions({
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<string | null>(null);
   const [decided, setDecided] = useState(false);
-  const [showChanges, setShowChanges] = useState(showChangesOnOpen);
+  const [showChanges, setShowChanges] = useState(false);
   const requestId = useRef<string | null>(null);
   const load = useCallback(
     async (signal: AbortSignal) => {
@@ -157,6 +157,7 @@ export function ProcessVersions({
         id={selected}
         sessionId={sessionId}
         onRestored={onRestored}
+        onCompare={onCompare}
         draft={draft.proposal?.id === selected ? draft : null}
         editable={draft.editable && !readOnly && can("process.versions")}
         onBack={() => {
@@ -236,6 +237,7 @@ export function ProcessVersions({
               <DraftChanges
                 api={api}
                 id={id}
+                {...(onCompare ? { onCompare: () => onCompare(false) } : {})}
                 revision={revision}
                 metadataVersion={metadataVersion}
               />
@@ -435,10 +437,12 @@ function VersionDetails({
   onDecided,
   sessionId,
   onRestored,
+  onCompare,
 }: {
   api: ApiClient;
   processId: string;
   id: string;
+  onCompare?: ((proposal: boolean) => void) | undefined;
   /** The draft, when this copy is its proposal in approval. */
   draft: ProcessDraft | null;
   editable: boolean;
@@ -517,6 +521,11 @@ function VersionDetails({
           ? t("modeling.versions.hideDiagram")
           : t("modeling.versions.showDiagram")}
       </Button>
+      {draft && onCompare && (
+        <Button onClick={() => onCompare(true)}>
+          {t("modeling.compare.open")}
+        </Button>
+      )}
       {preview && (
         <VersionPreview
           api={api}

@@ -17,11 +17,14 @@ export function DraftChanges({
   id,
   revision,
   metadataVersion,
+  onCompare,
 }: {
   api: ApiClient;
   id: string;
   revision: number;
   metadataVersion: number;
+  /** Opens the side-by-side comparison. */
+  onCompare?: () => void;
 }) {
   const { t } = useI18n();
   const [page, setPage] = useState(1);
@@ -53,6 +56,9 @@ export function DraftChanges({
       <p className="muted" role="status">
         {summary(changes, t)}
       </p>
+      {onCompare && changes.total > 0 && (
+        <Button onClick={onCompare}>{t("modeling.compare.open")}</Button>
+      )}
       {changes.record.length > 0 && (
         <p>
           {t("modeling.changes.record", {
@@ -66,7 +72,7 @@ export function DraftChanges({
         <ul className="version-events">
           {changes.changes.map((change) => (
             <li key={change.elementId} data-change={change.change}>
-              {describe(change, t)}
+              {describeChange(change, t)}
             </li>
           ))}
         </ul>
@@ -103,7 +109,7 @@ function summary(changes: ProcessChanges, t: Translate) {
   ].join(" · ");
 }
 
-function describe(change: Change, t: Translate) {
+export function describeChange(change: Change, t: Translate) {
   const name =
     change.label?.trim() ||
     t(

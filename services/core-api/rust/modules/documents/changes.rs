@@ -46,7 +46,7 @@ pub(super) struct Change {
     pub aspects: Vec<&'static str>,
 }
 impl Change {
-    fn meaning(&self) -> bool {
+    pub(super) fn meaning(&self) -> bool {
         self.change != "changed" || self.aspects.iter().any(|a| *a != "layout")
     }
     fn json(&self) -> Value {
@@ -233,7 +233,26 @@ pub(crate) async fn changes(
     q: &Value,
     p: &Protocol,
 ) -> Result<Value> {
-    super::versions::draft_access(tx, a, process).await?;
+    let open = super::versions::draft_access(tx, a, process).await?;
+    // `proposal=true`: what the proposal in approval changes, for its validators.
+    let proposal = if q["proposal"] == "true" {
+        let open = open.ok_or_else(|| Error::new(409, "DRAFT_NOT_IN_APPROVAL"))?;
+        Some(
+            db::one(
+                tx,
+                "SELECT snapshot,responsibilities,links,metadata \
+             FROM process_versions WHERE org_id=$1 AND process_id=$2 AND id=$3",
+                &[
+                    id(a.org),
+                    id(process),
+                    id(crate::modules::authorization::public::uuid(&open["id"])?),
+                ],
+            )
+            .await?,
+        )
+    } else {
+        None
+    };
     let page = q["page"].as_i64().unwrap_or(1).max(1);
     let limit = q["limit"].as_i64().unwrap_or(50).clamp(1, MAXIMUM_PAGE);
     let base = db::rows(
@@ -247,10 +266,20 @@ pub(crate) async fn changes(
     .await?
     .into_iter()
     .next();
-    let current = snapshot(tx, a, process, false, p).await?;
-    let record = catalog::process_record(tx, a, process).await?;
-    let responsibilities = responsibility_snapshot(tx, a, process).await?;
-    let links = link_snapshot(tx, a, process).await?;
+    let (current, record, responsibilities, links) = match proposal {
+        Some(row) => (
+            row["snapshot"].clone(),
+            row["metadata"].clone(),
+            row["responsibilities"].clone(),
+            row["links"].clone(),
+        ),
+        None => (
+            snapshot(tx, a, process, false, p).await?,
+            catalog::process_record(tx, a, process).await?,
+            responsibility_snapshot(tx, a, process).await?,
+            link_snapshot(tx, a, process).await?,
+        ),
+    };
     let empty = json!({"nodes":[],"edges":[]});
     let none = json!([]);
     let before = match &base {
