@@ -171,24 +171,35 @@ pub(super) async fn execute(
             catalog::category_grant(tx, a, target.id()?, Some(target.child()?), None).await
         }
         Operation::CreateProcess => {
-            let value = input("processCreationInput")?;
+            let mut value = input("processCreationInput")?;
+            // An archived diagram is read only: it gets its empty diagram first.
+            let archived = value["diagram"] == true && value["status"] == "archived";
+            if archived {
+                value["status"] = serde_json::json!("draft");
+            }
             let created = catalog::process(tx, a, target.id()?, None, Some(&value)).await?;
             // An entry created "without diagram" stays a plain catalogue row;
             // otherwise its (empty) diagram exists from the start.
             if value["diagram"] == true {
                 documents::create_empty(tx, a, auth::uuid(&created["id"])?, p).await?;
             }
+            if archived {
+                catalog::archive_new(tx, a, auth::uuid(&created["id"])?).await?;
+            }
             Ok(created)
         }
         Operation::UpdateProcess => {
-            let value = catalog::process(
-                tx,
-                a,
-                target.id()?,
-                Some(target.child()?),
-                Some(&input("processUpdate")?),
-            )
-            .await?;
+            let update = input("processUpdate")?;
+            // Archiving drops the draft first, while the diagram can still be written.
+            if update["status"] == "archived" {
+                let record = catalog::process_record(tx, a, target.child()?).await?;
+                if record["status"] != "archived" {
+                    catalog::require_archive(tx, a, target.child()?).await?;
+                    documents::drop_draft(tx, a, target.child()?, p).await?;
+                }
+            }
+            let value =
+                catalog::process(tx, a, target.id()?, Some(target.child()?), Some(&update)).await?;
             // A renamed or re-described draft in approval moves its proposal (ADR 0043).
             documents::follow_draft(tx, a, target.child()?, p).await?;
             Ok(value)

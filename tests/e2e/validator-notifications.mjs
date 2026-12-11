@@ -199,10 +199,6 @@ try {
   await expect(chain.locator("li[aria-current=step]")).toHaveAccessibleName(
     "Qualité · Valérie · en attente",
   );
-  await expect(chain.locator("li[aria-current=step]")).toHaveAttribute(
-    "title",
-    "Qualité · Valérie · en attente",
-  );
   await shot(author, "auteur-avancement");
   await author.context().close();
 
@@ -282,11 +278,10 @@ try {
   await writer
     .getByRole("button", { name: "Toutes les versions", exact: true })
     .click();
-  const row = writer.getByRole("button", {
-    name: "Consulter la version 1",
-    exact: true,
-  });
-  await expect(row).toContainText("Valérie Valideuse");
+  // The versions table only says the number and the dates.
+  await expect(
+    writer.getByRole("gridcell", { name: "n°1", exact: true }),
+  ).toBeVisible();
   await shot(writer, "auteur-historique");
 
   assert.deepEqual(errors, []);

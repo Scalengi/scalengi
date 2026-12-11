@@ -212,7 +212,7 @@ try {
     .click();
   await page.getByRole("button", { name: "Publier", exact: true }).click();
   await page
-    .getByRole("button", { name: "Consulter la version 1", exact: true })
+    .getByRole("gridcell", { name: "n°1", exact: true })
     .waitFor();
   const version = (await request(`/processes/${processId}/history`))
     .versions[0];
@@ -338,11 +338,9 @@ try {
   await page
     .getByRole("button", { name: "Historique des versions", exact: true })
     .click();
+  await page.getByRole("gridcell", { name: "n°1", exact: true }).click();
   await page
-    .getByRole("button", {
-      name: "Restaurer cette version (n°1)",
-      exact: true,
-    })
+    .getByRole("button", { name: "Restaurer cette version", exact: true })
     .click();
   await page
     .getByRole("region", { name: "Aperçu de restauration", exact: true })

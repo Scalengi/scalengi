@@ -65,19 +65,15 @@
     pointer-events: auto;
     display: grid;
     gap: 8px;
-    width: min(420px, calc(100dvw - 40px));
-    max-height: min(46dvh, 360px);
-    overflow: auto;
+    width: max-content;
+    min-width: min(320px, calc(100dvw - 40px));
+    max-width: min(560px, calc(100dvw - 40px));
     box-sizing: border-box;
-    padding: 10px 12px;
+    padding: 8px 8px 10px 12px;
     border: 1px solid var(--line);
     border-radius: 12px;
     background: var(--surface);
     box-shadow: 0 2px 8px #0001;
-  }
-  .modeling-validation-menu.is-wide {
-    width: min(680px, calc(100dvw - 40px));
-    max-height: min(60dvh, 520px);
   }
   .modeling-validation-head {
     display: flex;
@@ -103,12 +99,18 @@
     align-items: center;
     gap: 2px;
   }
-  .modeling-validation-tools > button {
-    min-height: 28px;
-    gap: 4px;
+  .modeling-validation-primary {
+    display: flex;
+    gap: 2px;
   }
-  .modeling-validation-tools > button:not(:first-child) {
-    width: 28px;
+  .modeling-validation-primary:not(:empty) {
+    margin-right: 6px;
+    padding-right: 8px;
+    border-right: 1px solid var(--line);
+  }
+  .modeling-validation-tools button {
+    width: 30px;
+    min-height: 30px;
     padding: 0;
     justify-content: center;
   }
@@ -415,54 +417,93 @@
     margin: 0;
     padding: 0;
     display: flex;
-    gap: 4px;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 2px;
     min-width: 0;
   }
-  .approval-chain li {
-    flex: 1 1 0;
-    min-width: 0;
+  .approval-chain > li {
+    position: relative;
     display: flex;
     align-items: center;
-    gap: 6px;
-    padding: 4px 8px 4px 4px;
+    gap: 2px;
+    min-width: 0;
+    font-size: 12px;
+    outline: none;
+  }
+  .approval-chain-arrow {
+    flex: none;
+    color: var(--muted);
+  }
+  .approval-chain-step {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    max-width: 160px;
+    padding: 2px 8px 2px 2px;
     border: 1px solid var(--line);
     border-radius: 999px;
-    font-size: 11px;
+  }
+  .approval-chain-step strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 500;
   }
   .approval-chain-mark {
     flex: none;
     display: grid;
     place-items: center;
-    width: 20px;
-    height: 20px;
+    width: 18px;
+    height: 18px;
     border-radius: 50%;
     background: color-mix(in srgb, var(--line) 70%, transparent);
+    font-size: 11px;
     font-weight: 600;
   }
-  .approval-chain-text {
-    display: grid;
-    min-width: 0;
-    line-height: 1.2;
-  }
-  .approval-chain-text strong,
-  .approval-chain-text small {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .approval-chain-text small {
-    color: var(--muted);
-  }
-  .approval-chain li[data-state="approved"] .approval-chain-mark {
+  .approval-chain > li[data-state="approved"] .approval-chain-mark {
     background: #2e7d32;
     color: #fff;
   }
-  .approval-chain li[data-state="current"] {
+  .approval-chain > li[data-state="current"] .approval-chain-step {
     border-color: var(--accent);
   }
-  .approval-chain li[data-state="current"] .approval-chain-mark {
+  .approval-chain > li[data-state="current"] .approval-chain-mark {
     background: var(--accent);
     color: #fff;
+  }
+  .approval-chain > li:focus-visible .approval-chain-step {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  /* Who decides the step: a tooltip with one person or function per line. */
+  .approval-chain-tip {
+    position: absolute;
+    z-index: 5;
+    bottom: calc(100% + 6px);
+    left: 0;
+    display: none;
+    min-width: 160px;
+    max-width: 260px;
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+    box-shadow: 0 4px 14px #0002;
+    font-size: 12px;
+    line-height: 1.35;
+  }
+  .approval-chain > li:hover .approval-chain-tip,
+  .approval-chain > li:focus-visible .approval-chain-tip {
+    display: grid;
+    gap: 2px;
+  }
+  .approval-chain-tip small {
+    color: var(--muted);
+  }
+  .approval-chain-tip ul {
+    margin: 4px 0 0;
+    padding-left: 16px;
   }
   .proposal-review {
     display: grid;

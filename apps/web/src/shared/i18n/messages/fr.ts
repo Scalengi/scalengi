@@ -652,6 +652,12 @@ export const fr = {
     },
     versions: {
       compare: "Comparer",
+      column: {
+        number: "N°",
+        from: "Du",
+        to: "Au",
+      },
+      inForce: "En vigueur",
       contributorsShort: "Modifiée pendant la validation par {names}",
       short: "n°{number}",
       inForceSince: "En vigueur depuis le {from}",
@@ -698,6 +704,7 @@ export const fr = {
           in_progress: "En cours",
           in_approval: "En validation",
         },
+        refusedShort: "Renvoyée par {name} : {reason}",
         refused: "Renvoyée par {name} le {date} : {reason}",
       },
       close: "Fermer",
@@ -745,14 +752,14 @@ export const fr = {
       close: "Fermer l’examen",
       proposal: "Proposition n°{number} du {date}",
     },
+    archived: {
+      restore: "Remettre en publié",
+    },
     approvalMenu: {
       title: "Validation",
       open: "Validation du schéma",
       history: "Historique des versions",
       allVersions: "Toutes les versions",
-      widen: "Agrandir",
-      narrow: "Réduire",
-      close: "Fermer la validation",
       awaits: "Une décision vous attend",
     },
     chain: {

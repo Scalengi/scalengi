@@ -295,6 +295,8 @@ export function CompareChanges({
         <span aria-hidden="true">→</span>
         <span data-side="after">{targetLabel(target, t)}</span>
       </p>
+      {/* The decision (or the restore) stays on top, above a long list of changes. */}
+      {children}
       <ul
         className="compare-summary"
         aria-label={t("modeling.changes.summary")}
@@ -351,7 +353,6 @@ export function CompareChanges({
           </li>
         )}
       </ul>
-      {children}
     </div>
   );
 }

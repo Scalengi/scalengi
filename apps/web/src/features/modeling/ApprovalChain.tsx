@@ -1,5 +1,5 @@
 import type { ProcessDraft, validationConfigSchema } from "@scalengi/contracts";
-import { Check } from "lucide-react";
+import { Check, ChevronRight } from "lucide-react";
 import { useI18n } from "../../shared/i18n/public.js";
 
 type Config = ReturnType<typeof validationConfigSchema.parse>;
@@ -8,12 +8,15 @@ type Bubble = {
   name: string;
   /** Who decides it: first names or functions, or who approved it. */
   who: string;
+  /** The same people in full, one per line, for the tooltip. */
+  people: string[];
   state: "approved" | "current" | "upcoming";
 };
 
 /**
- * The approval chain on one line: one bubble per step, with who decides it or who
- * approved it. A long name is cut; the full text shows on hover.
+ * The approval chain on one line: a small numbered bubble per step with its name,
+ * an arrow between steps. Who decides it, or who approved it, shows in a tooltip
+ * on hover or focus. The line wraps on a narrow screen.
  */
 export function ApprovalChain({
   progress,
@@ -37,15 +40,21 @@ export function ApprovalChain({
           : index === progress.stage
             ? "current"
             : "upcoming";
-      const who = decision
+      const approvedBy = decision
         ? t("modeling.chain.approvedBy", {
             name: progress.names[decision.actorId] ?? "?",
             date: formatDate(decision.createdAt, { dateStyle: "short" }),
           })
-        : step.validators
-            .map((v) => firstName(progress.names[v.subjectId] ?? "?", v))
-            .join(", ");
-      return { name: step.name, who, state };
+        : null;
+      const who =
+        approvedBy ??
+        step.validators
+          .map((v) => firstName(progress.names[v.subjectId] ?? "?", v))
+          .join(", ");
+      const people = approvedBy
+        ? [approvedBy]
+        : step.validators.map((v) => progress.names[v.subjectId] ?? "?");
+      return { name: step.name, who, people, state };
     });
   } else if (config?.enabled) {
     const names = new Map(
@@ -59,6 +68,7 @@ export function ApprovalChain({
       who: step.validators
         .map((v) => firstName(names.get(v.subjectId) ?? "?", v))
         .join(", "),
+      people: step.validators.map((v) => names.get(v.subjectId) ?? "?"),
       state: "upcoming",
     }));
   }
@@ -72,16 +82,31 @@ export function ApprovalChain({
           <li
             key={index}
             data-state={bubble.state}
-            title={full}
+            tabIndex={0}
             aria-label={full}
             aria-current={bubble.state === "current" ? "step" : undefined}
           >
-            <span className="approval-chain-mark" aria-hidden="true">
-              {bubble.state === "approved" ? <Check size={12} /> : index + 1}
-            </span>
-            <span className="approval-chain-text" aria-hidden="true">
+            {index > 0 && (
+              <ChevronRight
+                className="approval-chain-arrow"
+                size={14}
+                aria-hidden="true"
+              />
+            )}
+            <span className="approval-chain-step" aria-hidden="true">
+              <span className="approval-chain-mark">
+                {bubble.state === "approved" ? <Check size={11} /> : index + 1}
+              </span>
               <strong>{bubble.name}</strong>
-              <small>{bubble.who}</small>
+            </span>
+            <span className="approval-chain-tip" aria-hidden="true">
+              <strong>{bubble.name}</strong>
+              <small>{status}</small>
+              <ul>
+                {bubble.people.map((person, i) => (
+                  <li key={i}>{person}</li>
+                ))}
+              </ul>
             </span>
           </li>
         );

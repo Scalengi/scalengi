@@ -974,3 +974,48 @@ pub(crate) async fn sync_status(tx: &mut Tx, a: &Actor, process: Uuid) -> Result
     .await?;
     Ok(())
 }
+
+/// Archiving a diagram drops its draft (owner review 2026-12-11): a proposal in
+/// approval is withdrawn and, under a workflow, the document goes back to the
+/// version in force. Without a workflow there is one document and nothing to drop.
+pub(crate) async fn drop_draft(tx: &mut Tx, a: &Actor, process: Uuid, p: &Protocol) -> Result<()> {
+    if !super::reviews::enabled(tx, a, process).await? {
+        return Ok(());
+    }
+    if let Some(open) = proposal(tx, a, process).await? {
+        change(
+            tx,
+            a,
+            process,
+            auth::uuid(&open["id"])?,
+            &open,
+            Transition {
+                action: "withdraw",
+                from: Some("review"),
+                to: "draft",
+                reason: "",
+                stage: None,
+            },
+        )
+        .await?;
+    }
+    let Some(force) = in_force(tx, a, process).await? else {
+        return Ok(());
+    };
+    let copy = db::one(
+        tx,
+        "SELECT snapshot,responsibilities,links \
+         FROM process_versions WHERE org_id=$1 AND process_id=$2 AND id=$3",
+        &[id(a.org), id(process), id(auth::uuid(&force["id"])?)],
+    )
+    .await?;
+    let current = snapshot(tx, a, process, true, p).await?;
+    if current["document"] == copy["snapshot"]["document"]
+        && responsibility_snapshot(tx, a, process).await? == copy["responsibilities"]
+        && link_snapshot(tx, a, process).await? == copy["links"]
+    {
+        return Ok(());
+    }
+    super::restores::replace_content(tx, a, process, &current, &copy, p).await?;
+    Ok(())
+}

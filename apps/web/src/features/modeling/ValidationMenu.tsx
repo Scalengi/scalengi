@@ -1,35 +1,21 @@
 import type { ProcessDraft } from "@scalengi/contracts";
 import { okSchema, validationConfigSchema } from "@scalengi/contracts";
-import { History, Maximize2, Minimize2, X } from "lucide-react";
-import { useCallback, useRef, useState } from "react";
+import {
+  ClipboardCheck,
+  Columns2,
+  History,
+  Send,
+  Undo2,
+  Upload,
+} from "lucide-react";
+import { useCallback, useRef, type ReactNode } from "react";
 import { ApiError, type ApiClient } from "../../shared/api.js";
 import { TooltipButton } from "../../shared/TooltipButton.js";
 import { useI18n } from "../../shared/i18n/public.js";
-import { Button, ErrorNotice } from "../../shared/ui.js";
+import { ErrorNotice } from "../../shared/ui.js";
 import { useMutation, useResource } from "../../shared/use-resource.js";
 import { ApprovalChain } from "./ApprovalChain.js";
 import type { CompareTarget } from "./Comparison.js";
-
-const sizeKey = "scalengi:validation-menu-size";
-/** Remembers whether the validation menu is wide; storage is optional. */
-export function useValidationMenuSize() {
-  const [wide, setWide] = useState(() => {
-    try {
-      return window.localStorage.getItem(sizeKey) === "wide";
-    } catch {
-      return false;
-    }
-  });
-  const change = (next: boolean) => {
-    setWide(next);
-    try {
-      window.localStorage.setItem(sizeKey, next ? "wide" : "compact");
-    } catch {
-      /* The size still applies to this editor. */
-    }
-  };
-  return [wide, change] as const;
-}
 
 /**
  * The validation menu (ADR 0043), above the toolbar like the shape library, in
@@ -42,8 +28,6 @@ export function ValidationMenu({
   draft,
   pending,
   reviewable,
-  wide,
-  onWideChange,
   onClose,
   onChanged,
   onCompare,
@@ -56,15 +40,13 @@ export function ValidationMenu({
   pending: boolean;
   /** A decision waits for this person. */
   reviewable: boolean;
-  wide: boolean;
-  onWideChange: (wide: boolean) => void;
   onClose: () => void;
   /** After an action: the draft is read again. */
   onChanged: () => void;
   onCompare: (target: CompareTarget) => void;
   onShowVersions: () => void;
 }) {
-  const { t, formatDate } = useI18n();
+  const { t } = useI18n();
   const requestId = useRef<string | null>(null);
   const loadCircuit = useCallback(
     (signal: AbortSignal) =>
@@ -118,12 +100,27 @@ export function ValidationMenu({
     });
   const inApproval = draft.state === "in_approval";
   const hasDraft = draft.changed || inApproval || !draft.published;
-  const date = (at: string) =>
-    formatDate(at, { dateStyle: "short", timeStyle: "short" });
+  const icon = (
+    label: string,
+    glyph: ReactNode,
+    onClick: () => void,
+    options: { primary?: boolean; disabled?: boolean } = {},
+  ) => (
+    <TooltipButton
+      className={options.primary ? "primary" : undefined}
+      aria-label={label}
+      tooltip={label}
+      disabled={options.disabled}
+      onClick={onClick}
+    >
+      {glyph}
+    </TooltipButton>
+  );
+  const busy = mutation.busy;
   return (
     <section
       id="process-validation-menu"
-      className={`modeling-validation-menu${wide ? " is-wide" : ""}`}
+      className="modeling-validation-menu"
       aria-label={t("modeling.approvalMenu.title")}
       onKeyDown={(event) => {
         if (event.key === "Escape") {
@@ -140,104 +137,61 @@ export function ValidationMenu({
             : t("modeling.versions.draft.none")}
         </span>
         <span className="modeling-validation-tools">
-          <Button onClick={onShowVersions}>
-            <History size={14} aria-hidden="true" />
-            {t("modeling.approvalMenu.allVersions")}
-          </Button>
-          <TooltipButton
-            aria-label={t(
-              wide
-                ? "modeling.approvalMenu.narrow"
-                : "modeling.approvalMenu.widen",
+          {/* The decision that moves the draft forward stands apart, on the left. */}
+          <span className="modeling-validation-primary">
+            {draft.canSubmit &&
+              icon(
+                t("modeling.versions.actions.submit"),
+                <Send size={15} />,
+                () => act("submit"),
+                {
+                  primary: true,
+                  disabled: busy || pending || blocked.length > 0,
+                },
+              )}
+            {draft.canPublish &&
+              icon(
+                t("modeling.versions.actions.publish"),
+                <Upload size={15} />,
+                () => act("publish"),
+                { primary: true, disabled: busy || pending },
+              )}
+            {reviewable &&
+              icon(
+                t("modeling.review.open"),
+                <ClipboardCheck size={15} />,
+                () => onCompare({ kind: "proposal" }),
+                { primary: true },
+              )}
+            {draft.canWithdraw &&
+              icon(
+                t("modeling.versions.actions.withdraw"),
+                <Undo2 size={15} />,
+                () => act("withdraw"),
+                { disabled: busy },
+              )}
+          </span>
+          {!reviewable &&
+            (draft.changed || inApproval) &&
+            icon(t("modeling.versions.compare"), <Columns2 size={15} />, () =>
+              onCompare({ kind: inApproval ? "proposal" : "draft" }),
             )}
-            tooltip={t(
-              wide
-                ? "modeling.approvalMenu.narrow"
-                : "modeling.approvalMenu.widen",
-            )}
-            onClick={() => onWideChange(!wide)}
-          >
-            {wide ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-          </TooltipButton>
-          <TooltipButton
-            aria-label={t("modeling.approvalMenu.close")}
-            tooltip={t("modeling.approvalMenu.close")}
-            onClick={onClose}
-          >
-            <X size={14} />
-          </TooltipButton>
+          {icon(
+            t("modeling.approvalMenu.allVersions"),
+            <History size={15} />,
+            onShowVersions,
+          )}
         </span>
       </header>
-      {hasDraft && draft.lastEdit && (
-        <p className="versions-meta">
-          {t("modeling.versions.draft.lastEdit", {
-            name: draft.lastEdit.actorName ?? "?",
-            date: date(draft.lastEdit.at),
-          })}
-        </p>
-      )}
       {!inApproval && draft.refusal && (
         <p className="versions-refused" role="note">
-          {t("modeling.versions.draft.refused", {
+          {t("modeling.versions.draft.refusedShort", {
             name: draft.refusal.actorName ?? "?",
-            date: date(draft.refusal.createdAt),
             reason: draft.refusal.reason,
           })}
         </p>
       )}
       <ApprovalChain progress={draft.progress} config={config} />
-      {wide && draft.progress && draft.progress.contributors.length > 0 && (
-        <p className="versions-meta">
-          {t("modeling.versions.contributorsShort", {
-            names: draft.progress.contributors
-              .map((c) => draft.progress!.names[c] ?? "?")
-              .join(", "),
-          })}
-        </p>
-      )}
-      <div className="versions-actions">
-        {reviewable ? (
-          <Button
-            className="primary"
-            onClick={() => onCompare({ kind: "proposal" })}
-          >
-            {t("modeling.review.open")}
-          </Button>
-        ) : (
-          (draft.changed || inApproval) && (
-            <Button
-              onClick={() =>
-                onCompare({ kind: inApproval ? "proposal" : "draft" })
-              }
-            >
-              {t("modeling.versions.compare")}
-            </Button>
-          )
-        )}
-        {draft.canSubmit && (
-          <Button
-            className="primary"
-            disabled={mutation.busy || pending || blocked.length > 0}
-            onClick={() => act("submit")}
-          >
-            {t("modeling.versions.actions.submit")}
-          </Button>
-        )}
-        {draft.canPublish && (
-          <Button
-            className="primary"
-            disabled={mutation.busy || pending}
-            onClick={() => act("publish")}
-          >
-            {t("modeling.versions.actions.publish")}
-          </Button>
-        )}
-        {draft.canWithdraw && (
-          <Button disabled={mutation.busy} onClick={() => act("withdraw")}>
-            {t("modeling.versions.actions.withdraw")}
-          </Button>
-        )}
-      </div>
       {pending && draft.canSubmit && (
         <p className="versions-meta" role="status">
           {t("modeling.versions.waitPending")}

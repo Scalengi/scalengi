@@ -918,6 +918,82 @@ it("writers land on the published version in reading mode and open the draft to 
     (await readingPublished(reader, `/processes/${id}/draft`)).statusCode,
   ).toBe(403);
 });
+it("archiving drops the draft, leaves the diagram read only and only managers bring it back", async () => {
+  const c = await circuitCatalog();
+  const { id, elementId } = await populated(c);
+  await captureVersion(id);
+  expect((await decide(id, "approve")).statusCode).toBe(200);
+  const current = await snapshot(id);
+  const renamed = renameNode(current.document, elementId, "Brouillon perdu");
+  expect(
+    (await post(id, tx(current.document, renamed, current.revision)))
+      .statusCode,
+  ).toBe(200);
+  // A delegated editor may edit, not archive someone else's diagram or restore it.
+  await request(owner, `/processes/${id}/permissions`, "POST", {
+    userId: reader.user.id,
+    permission: "edit",
+  });
+  const record = async () =>
+    (await request(owner, `/processes/${id}/context`)).json().process as {
+      version: number;
+      name: string;
+      description: string;
+      categoryId: string | null;
+      status: string;
+    };
+  const put = async (who: IdentitySession, status: string) => {
+    const r = await record();
+    return request(who, `/catalogs/${c}/processes/${id}`, "PUT", {
+      version: r.version,
+      name: r.name,
+      description: r.description,
+      status,
+      categoryId: r.categoryId,
+    });
+  };
+  expect((await put(reader, "archived")).statusCode).toBe(403);
+  expect((await snapshot(id)).document.nodes[0].label).toBe("Brouillon perdu");
+  const archived = await put(owner, "archived");
+  expect(archived.statusCode, archived.body).toBe(200);
+  // The draft is gone: the document is the version in force again.
+  expect((await snapshot(id)).document.nodes[0].label).toBe("Historique");
+  const context = (await request(owner, `/processes/${id}/context`)).json();
+  expect(context).toMatchObject({ editable: false });
+  const again = await snapshot(id);
+  expect(
+    (
+      await post(
+        id,
+        tx(
+          again.document,
+          renameNode(again.document, elementId, "Non"),
+          again.revision,
+        ),
+      )
+    ).statusCode,
+  ).toBe(403);
+  // Renaming an archived entry is refused; the editor cannot bring it back.
+  const r = await record();
+  expect(
+    (
+      await request(owner, `/catalogs/${c}/processes/${id}`, "PUT", {
+        version: r.version,
+        name: "Renommé",
+        description: r.description,
+        status: "archived",
+        categoryId: r.categoryId,
+      })
+    ).statusCode,
+  ).toBe(403);
+  expect((await put(reader, "active")).statusCode).toBe(403);
+  const back = await put(owner, "active");
+  expect(back.statusCode, back.body).toBe(200);
+  expect((await record()).status).toBe("active");
+  expect(
+    (await request(owner, `/processes/${id}/context`)).json(),
+  ).toMatchObject({ editable: true });
+});
 it("compares an earlier version in force with the published one", async () => {
   const id = await createProcessFixture();
   let current = await snapshot(id);

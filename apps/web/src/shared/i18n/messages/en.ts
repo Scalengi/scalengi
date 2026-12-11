@@ -631,6 +631,12 @@ export const en: Messages = {
     },
     versions: {
       compare: "Compare",
+      column: {
+        number: "No.",
+        from: "From",
+        to: "To",
+      },
+      inForce: "In force",
       contributorsShort: "Changed during approval by {names}",
       short: "No. {number}",
       inForceSince: "In force since {from}",
@@ -677,6 +683,7 @@ export const en: Messages = {
           in_progress: "In progress",
           in_approval: "In approval",
         },
+        refusedShort: "Sent back by {name}: {reason}",
         refused: "Sent back by {name} on {date}: {reason}",
       },
       close: "Close",
@@ -723,14 +730,14 @@ export const en: Messages = {
       close: "Close the review",
       proposal: "Proposal No. {number} of {date}",
     },
+    archived: {
+      restore: "Bring back to published",
+    },
     approvalMenu: {
       title: "Approval",
       open: "Diagram approval",
       history: "Version history",
       allVersions: "All versions",
-      widen: "Widen",
-      narrow: "Narrow",
-      close: "Close approval",
       awaits: "A decision awaits you",
     },
     chain: {

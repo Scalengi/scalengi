@@ -96,7 +96,8 @@ import { Loading } from "../../shared/ui.js";
 import type { CanvasBadge } from "./canvas-badges.js";
 import { DraftBanner } from "./DraftBanner.js";
 import { VersionPicker, type ShownVersion } from "./VersionPicker.js";
-import { ValidationMenu, useValidationMenuSize } from "./ValidationMenu.js";
+import { ValidationMenu } from "./ValidationMenu.js";
+import { Unarchive } from "./Unarchive.js";
 import {
   CompareCanvas,
   CompareChanges,
@@ -135,6 +136,11 @@ const ProcessSharing = lazy(() =>
 const ProcessVersions = lazy(() =>
   import("./ProcessVersions.js").then((module) => ({
     default: module.ProcessVersions,
+  })),
+);
+const RestoreFromComparison = lazy(() =>
+  import("./ProcessVersions.js").then((module) => ({
+    default: module.RestoreFromComparison,
   })),
 );
 const RaciMatrixPanel = lazy(() =>
@@ -561,8 +567,17 @@ export function Editor({
   const reviewable = draft?.progress?.canDecide === true;
   /** The validation menu, above the toolbar in both modes (owner review 2026-12-11). */
   const [validationOpen, setValidationOpen] = useState(false);
-  const [menuWide, setMenuWide] = useValidationMenuSize();
   /** Comparing reads: from edit mode it goes back to reading first. */
+  // The version a comparison may restore: the one compared, or the version in
+  // force when the changed draft is compared with it.
+  const restorable = (target: CompareTarget) =>
+    target.kind === "version"
+      ? target
+      : target.kind === "draft" &&
+          draft?.changed &&
+          context?.published?.status === "published"
+        ? context.published
+        : null;
   const consult = (target: CompareTarget) => {
     if (mode.editing) setRequestedMode("view");
     setValidationOpen(false);
@@ -919,6 +934,36 @@ export function Editor({
                   target={comparing}
                   revision={state.revision}
                 >
+                  {restorable(comparing) &&
+                    draft?.editable &&
+                    can("process.versions") && (
+                      <Suspense fallback={null}>
+                        <RestoreFromComparison
+                          key={restorable(comparing)!.id}
+                          api={api}
+                          processId={context.process.id}
+                          versionId={restorable(comparing)!.id}
+                          number={restorable(comparing)!.number}
+                          sessionId={live.sessionId}
+                          circuit={context.circuit}
+                          inApproval={draft.state === "in_approval"}
+                          onRestored={(revision) => {
+                            setComparing(null);
+                            setRestoreTarget(revision);
+                            connection.publishPresence({
+                              selectedElementIds: [],
+                            });
+                            selection.current = [];
+                            setSelected([]);
+                            setPanel(null);
+                            setInspectedElement(null);
+                            draftResource.reload();
+                            void refreshContext();
+                            refreshResponsibilities();
+                          }}
+                        />
+                      </Suspense>
+                    )}
                   {comparing.kind === "proposal" && draft && reviewable && (
                     <ProposalReview
                       api={api}
@@ -981,19 +1026,6 @@ export function Editor({
                         onChanged={() => {
                           draftResource.reload();
                           void refreshContext();
-                        }}
-                        sessionId={live.sessionId}
-                        onRestored={(revision) => {
-                          setRestoreTarget(revision);
-                          connection.publishPresence({
-                            selectedElementIds: [],
-                          });
-                          selection.current = [];
-                          setSelected([]);
-                          setPanel(null);
-                          setInspectedElement(null);
-                          void refreshContext();
-                          refreshResponsibilities();
                         }}
                         revision={state.revision}
                         onCompare={consult}
@@ -1284,7 +1316,7 @@ export function Editor({
       </TooltipButton>
       {!policy?.hideToolbar &&
         draft &&
-        (context.circuit ? (
+        (context.circuit && context.process.status !== "archived" ? (
           <TooltipButton
             className={`is-toggle${reviewable ? " modeling-review-trigger" : ""}`}
             aria-label={
@@ -1510,6 +1542,14 @@ export function Editor({
                     {t(statusLabels[context.process.status])}
                   </span>
                 )}
+                {context.process.status === "archived" &&
+                  context.level === "manage" && (
+                    <Unarchive
+                      api={api}
+                      context={context}
+                      onDone={() => void refreshContext()}
+                    />
+                  )}
                 {!denied && (
                   <ProcessFavorite
                     api={api}
@@ -1849,8 +1889,6 @@ export function Editor({
                                 draft={draft}
                                 pending={state.pending.length > 0}
                                 reviewable={reviewable}
-                                wide={menuWide}
-                                onWideChange={setMenuWide}
                                 onClose={() => setValidationOpen(false)}
                                 onChanged={() => {
                                   draftResource.reload();

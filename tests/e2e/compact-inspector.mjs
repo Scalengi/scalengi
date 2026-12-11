@@ -414,7 +414,7 @@ try {
   await pane.getByRole("button", { name: "Publier", exact: true }).click();
   // Opening a version splits the canvas; the panel lists the changes.
   await pane
-    .getByRole("button", { name: "Consulter la version 1", exact: true })
+    .getByRole("gridcell", { name: "n°1", exact: true })
     .click();
   await expect(pane).toHaveAttribute("aria-label", "Changements");
   const sides = page.locator(".compare-side");
@@ -459,11 +459,10 @@ try {
     .getByRole("button", { name: "Mode visualisation", exact: true })
     .click();
   await versions.click();
-  await pane
-    .getByRole("button", {
-      name: "Restaurer cette version (n°1)",
-      exact: true,
-    })
+  // A version opens its comparison; restoring is offered there, with a reason.
+  await pane.getByRole("gridcell", { name: "n°1", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Restaurer cette version", exact: true })
     .click();
   const restore = page.getByRole("dialog", {
     name: "Restaurer la version 1 dans le brouillon",

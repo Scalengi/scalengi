@@ -652,6 +652,12 @@ export const es: Messages = {
     },
     versions: {
       compare: "Comparar",
+      column: {
+        number: "N.º",
+        from: "Desde",
+        to: "Hasta",
+      },
+      inForce: "En vigor",
       contributorsShort: "Modificada durante la validación por {names}",
       short: "n.º {number}",
       inForceSince: "Vigente desde el {from}",
@@ -697,6 +703,7 @@ export const es: Messages = {
           in_progress: "En curso",
           in_approval: "En validación",
         },
+        refusedShort: "Devuelta por {name}: {reason}",
         refused: "Devuelta por {name} el {date}: {reason}",
       },
       close: "Cerrar",
@@ -744,14 +751,14 @@ export const es: Messages = {
       close: "Cerrar la revisión",
       proposal: "Propuesta n.º {number} del {date}",
     },
+    archived: {
+      restore: "Volver a publicar",
+    },
     approvalMenu: {
       title: "Validación",
       open: "Validación del diagrama",
       history: "Historial de versiones",
       allVersions: "Todas las versiones",
-      widen: "Ampliar",
-      narrow: "Reducir",
-      close: "Cerrar la validación",
       awaits: "Una decisión le espera",
     },
     chain: {

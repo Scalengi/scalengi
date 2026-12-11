@@ -207,35 +207,7 @@ pub(crate) async fn restore_version(
         .ok_or_else(Error::internal)?
         .remove("reason");
     let backup = documents::capture_backup(tx, a, process, &capture, p).await?;
-    // Ordinary native mutations preserve protocol compatibility, element order and peer replay.
-    let rev = current["revision"].as_u64().ok_or_else(Error::internal)?;
-    let mut removals = Vec::new();
-    for (kind, key) in [("edge", "edges"), ("node", "nodes")] {
-        for e in current["document"][key]
-            .as_array()
-            .ok_or_else(Error::internal)?
-        {
-            removals.push(json!({"type":"remove","kind":kind,"element":e}))
-        }
-    }
-    if removals.is_empty() {
-        removals.push(json!({"type":"title","before":current["document"]["title"],"after":current["document"]["title"]}))
-    }
-    let remove = json!({"protocolVersion":1,"id":Uuid::new_v4(),"documentId":process,"baseRevision":rev,"mutations":removals});
-    documents::persist(tx, a, process, &current, &remove, p).await?;
-    let empty = documents::snapshot(tx, a, process, true, p).await?;
-    let mut additions = Vec::new();
-    for (kind, key) in [("node", "nodes"), ("edge", "edges")] {
-        for e in copy["snapshot"]["document"][key]
-            .as_array()
-            .ok_or_else(Error::internal)?
-        {
-            additions.push(json!({"type":"add","kind":kind,"element":e}))
-        }
-    }
-    additions.push(json!({"type":"title","before":empty["document"]["title"],"after":copy["snapshot"]["document"]["title"]}));
-    let add = json!({"protocolVersion":1,"id":Uuid::new_v4(),"documentId":process,"baseRevision":rev+1,"mutations":additions});
-    documents::persist(tx, a, process, &empty, &add, p).await?;
+    let rev = replace_content(tx, a, process, &current, &copy, p).await?;
     let record = catalog::process_record(tx, a, process).await?;
     let metadata = json!({"name":copy["metadata"]["name"],"description":copy["metadata"]["description"],"status":record["status"],"categoryId":copy["metadata"]["categoryId"],"version":record["version"]});
     catalog::process(
@@ -246,8 +218,6 @@ pub(crate) async fn restore_version(
         Some(&metadata),
     )
     .await?;
-    documents::restore_responsibilities(tx, a, process, &copy["responsibilities"]).await?;
-    documents::restore_links(tx, a, process, &copy["links"]).await?;
     let result = json!({"documentRevision":rev+2,"processVersion":record["version"].as_u64().ok_or_else(Error::internal)?+1,"responsibilityRevision":documents::responsibility_revision(tx,a,process).await?,"linkRevision":documents::link_revision(tx,a,process).await?,"backupVersionId":backup["id"]});
     db::execute(
         tx,
@@ -311,4 +281,48 @@ pub(crate) async fn restoration_receipt(
         return Err(Error::new(409, "RESTORE_REQUEST_REUSED"));
     }
     Ok(Some(row["result"].clone()))
+}
+
+/// Replace the document, its responsibilities and its links by those of a saved copy.
+/// Returns the revision before the change; the document ends two revisions later.
+pub(super) async fn replace_content(
+    tx: &mut Tx,
+    a: &Actor,
+    process: Uuid,
+    current: &Value,
+    copy: &Value,
+    p: &Protocol,
+) -> Result<u64> {
+    // Ordinary native mutations preserve protocol compatibility, element order and peer replay.
+    let rev = current["revision"].as_u64().ok_or_else(Error::internal)?;
+    let mut removals = Vec::new();
+    for (kind, key) in [("edge", "edges"), ("node", "nodes")] {
+        for e in current["document"][key]
+            .as_array()
+            .ok_or_else(Error::internal)?
+        {
+            removals.push(json!({"type":"remove","kind":kind,"element":e}))
+        }
+    }
+    if removals.is_empty() {
+        removals.push(json!({"type":"title","before":current["document"]["title"],"after":current["document"]["title"]}))
+    }
+    let remove = json!({"protocolVersion":1,"id":Uuid::new_v4(),"documentId":process,"baseRevision":rev,"mutations":removals});
+    documents::persist(tx, a, process, current, &remove, p).await?;
+    let empty = documents::snapshot(tx, a, process, true, p).await?;
+    let mut additions = Vec::new();
+    for (kind, key) in [("node", "nodes"), ("edge", "edges")] {
+        for e in copy["snapshot"]["document"][key]
+            .as_array()
+            .ok_or_else(Error::internal)?
+        {
+            additions.push(json!({"type":"add","kind":kind,"element":e}))
+        }
+    }
+    additions.push(json!({"type":"title","before":empty["document"]["title"],"after":copy["snapshot"]["document"]["title"]}));
+    let add = json!({"protocolVersion":1,"id":Uuid::new_v4(),"documentId":process,"baseRevision":rev+1,"mutations":additions});
+    documents::persist(tx, a, process, &empty, &add, p).await?;
+    documents::restore_responsibilities(tx, a, process, &copy["responsibilities"]).await?;
+    documents::restore_links(tx, a, process, &copy["links"]).await?;
+    Ok(rev)
 }

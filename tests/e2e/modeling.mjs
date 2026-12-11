@@ -1223,8 +1223,8 @@ try {
   const versions = await request(`/processes/${processId}/history`);
   assert.equal(versions.total, 1);
   assert.equal(versions.versions[0].status, "published");
-  const versionRow = page.getByRole("button", {
-    name: `Consulter la version ${versions.versions[0].number}`,
+  const versionRow = page.getByRole("gridcell", {
+    name: `n°${versions.versions[0].number}`,
     exact: true,
   });
   await versionRow.waitFor();

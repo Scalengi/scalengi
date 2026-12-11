@@ -18,8 +18,26 @@ use uuid::Uuid;
 /// "create" or category "create"/"edit"), within the access role ceiling. Owning an entry
 /// no longer gives Gérer.
 fn writes(a: &Actor, row: &Value) -> bool {
-    (row["manageable"] == true || row["delegated"] == true || row["own"] == true)
+    // An archived diagram is read only (owner review 2026-12-11).
+    row["status"] != "archived"
+        && (row["manageable"] == true || row["delegated"] == true || row["own"] == true)
         && a.can("process.edit")
+}
+/// Archiving needs the same right as the status change itself: checked before the
+/// draft is dropped, so a refused archive changes nothing.
+pub(crate) async fn require_archive(tx: &mut Tx, a: &Actor, process: Uuid) -> Result<()> {
+    allowed_status(tx, a, process, "archived").await.map(|_| ())
+}
+/// An entry created archived gets its empty diagram first, then its status.
+pub(crate) async fn archive_new(tx: &mut Tx, a: &Actor, process: Uuid) -> Result<()> {
+    let status = allowed_status(tx, a, process, "archived").await?;
+    db::execute(
+        tx,
+        "UPDATE processes SET status=$3 WHERE org_id=$1 AND id=$2",
+        &[id(a.org), id(process), text(&status)],
+    )
+    .await
+    .map(|_| ())
 }
 /// Level of the actor on a process: "manage", "edit", "create" (own entry) or "view".
 pub(crate) async fn level(tx: &mut Tx, a: &Actor, process: Uuid) -> Result<&'static str> {
@@ -92,6 +110,10 @@ pub(crate) async fn allowed_status(
             string(&row, "derived")?.to_owned()
         });
     }
+    // Bringing an archived entry back is a management decision.
+    if current == "archived" && !manage {
+        return Err(Error::new(403, "PROCESS_STATUS_FORBIDDEN"));
+    }
     let own = row["ownerId"] == a.user.to_string();
     if archiving && !own && !manage
         || ["active", "review"].contains(&wanted) && !(manage || level == "edit")
@@ -106,7 +128,7 @@ async fn rights(tx: &mut Tx, a: &Actor, process: Uuid, write: bool) -> Result<Va
         tx,
         crate::infrastructure::database::Statement::new("")
             .push(
-                "SELECT p.name,p.catalog_id AS \"catalogId\",p.owner_id AS \"ownerId\",\
+                "SELECT p.name,p.status,p.catalog_id AS \"catalogId\",p.owner_id AS \"ownerId\",\
                  scalengi_can_read_process(p.org_id,p.id,$3) AS readable,\
                  ($4::boolean OR c.owner_id=$3 \
                  OR EXISTS(SELECT 1 FROM catalog_permissions cp \
