@@ -569,16 +569,10 @@ export function Editor({
   /** The validation menu, above the toolbar in both modes (owner review 2026-12-11). */
   const [validationOpen, setValidationOpen] = useState(false);
   /** Comparing reads: from edit mode it goes back to reading first. */
-  // The version a comparison may restore: the one compared, or the version in
-  // force when the changed draft is compared with it.
+  // Only a saved version offers its restore; comparing the draft with the
+  // published version is just a comparison (owner review 2026-12-11).
   const restorable = (target: CompareTarget) =>
-    target.kind === "version"
-      ? target
-      : target.kind === "draft" &&
-          draft?.changed &&
-          context?.published?.status === "published"
-        ? context.published
-        : null;
+    target.kind === "version" ? target : null;
   const consult = (target: CompareTarget) => {
     if (mode.editing) setRequestedMode("view");
     setValidationOpen(false);
@@ -936,8 +930,11 @@ export function Editor({
                   revision={state.revision}
                 >
                   {restorable(comparing) &&
-                    draft?.editable &&
-                    can("process.versions") && (
+                    draft &&
+                    ((draft.editable && can("process.versions")) ||
+                      (administrator &&
+                        context.published?.id !==
+                          restorable(comparing)!.id)) && (
                       <Suspense fallback={null}>
                         <RestoreFromComparison
                           key={restorable(comparing)!.id}
@@ -948,6 +945,7 @@ export function Editor({
                           sessionId={live.sessionId}
                           circuit={context.circuit}
                           inApproval={draft.state === "in_approval"}
+                          restorable={draft.editable && can("process.versions")}
                           removable={
                             administrator &&
                             comparing.kind === "version" &&
@@ -1326,7 +1324,9 @@ export function Editor({
       </TooltipButton>
       {!policy?.hideToolbar &&
         draft &&
-        (context.circuit && context.process.status !== "archived" ? (
+        // A proposal outlives a workflow removed meanwhile: keep its menu.
+        ((context.circuit || draft.proposal) &&
+        context.process.status !== "archived" ? (
           <TooltipButton
             className={`is-toggle${reviewable ? " modeling-review-trigger" : ""}`}
             aria-label={
@@ -1560,6 +1560,15 @@ export function Editor({
                       onDone={() => void refreshContext()}
                     />
                   )}
+                {context.process.status === "archived" && (
+                  <ProcessDeletion
+                    compact
+                    api={api}
+                    context={context}
+                    returnTo={returnTo}
+                    onDeleted={() => undefined}
+                  />
+                )}
                 {!denied && (
                   <ProcessFavorite
                     api={api}

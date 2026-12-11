@@ -606,7 +606,7 @@ export const fr = {
       action: {
         added: { node: "Forme ajoutée", edge: "Lien ajouté" },
         removed: { node: "Forme supprimée", edge: "Lien supprimé" },
-        layout: "Déplacé ou redimensionné",
+        layout: "Position ou taille",
       },
       title: "Changements du brouillon",
       none: "Aucun changement depuis la version en vigueur.",
@@ -2840,6 +2840,8 @@ export const fr = {
         "Ce type de responsable n’est plus proposé par l’organisation. Choisissez-en un autre.",
       VERSION_IN_FORCE:
         "On ne retire ni la version en vigueur ni une proposition en validation.",
+      VALIDATION_WORKFLOW_CONFLICT:
+        "Ce circuit appartient à un autre catalogue : rechargez la page et réessayez.",
       VERSION_SHARED:
         "Un lien public montre cette version : révoquez-le avant de la retirer.",
       RESTORE_CONFLICT:

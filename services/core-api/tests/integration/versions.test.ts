@@ -1072,6 +1072,130 @@ it("validators compare the proposal, not the draft edited after it", async () =>
     ).statusCode,
   ).toBe(404);
 });
+it("a decision names its proposal, a restore during approval moves it, and archiving withdraws it even without a workflow", async () => {
+  const c = await circuitCatalog([
+    { name: "Métier", validators: [user(reader)], backups: [] },
+  ]);
+  const { id, elementId } = await populated(c);
+  const first = await captureVersion(id);
+  // A validator who only reads sees the proposal, never the live draft or the history.
+  for (const query of ["", `?version=${first.id}`]) {
+    const refused = await request(reader, `/processes/${id}/changes${query}`);
+    expect(refused.statusCode, query).toBe(403);
+    expect(refused.json().error).toBe("PUBLISHED_VERSION_ONLY");
+  }
+  await readChanges(id, reader, "?proposal=true");
+  // A change of meaning freezes a new proposal with the same state version.
+  const reviewed = (await readDraft(id, reader)).proposal!;
+  let current = await snapshot(id);
+  expect(
+    (
+      await post(
+        id,
+        tx(
+          current.document,
+          renameNode(current.document, elementId, "Revu après"),
+          current.revision,
+        ),
+      )
+    ).statusCode,
+  ).toBe(200);
+  const revised = (await readDraft(id, reader)).proposal!;
+  expect(revised.id).not.toBe(reviewed.id);
+  expect(revised.stateVersion).toBe(reviewed.stateVersion);
+  const stale = await request(
+    reader,
+    `/processes/${id}/draft/decisions`,
+    "POST",
+    {
+      action: "approve",
+      stateVersion: reviewed.stateVersion,
+      versionId: reviewed.id,
+      reason: "",
+    },
+  );
+  expect(stale.statusCode).toBe(409);
+  expect(stale.json().error).toBe("DRAFT_STATE_CONFLICT");
+  const approved = await request(
+    reader,
+    `/processes/${id}/draft/decisions`,
+    "POST",
+    {
+      action: "approve",
+      stateVersion: revised.stateVersion,
+      versionId: revised.id,
+      reason: "",
+    },
+  );
+  expect(approved.statusCode, approved.body).toBe(200);
+  const published = (await readDraft(id)).published!;
+  // Restoring during approval: the restored content becomes the proposal.
+  current = await snapshot(id);
+  expect(
+    (
+      await post(
+        id,
+        tx(
+          current.document,
+          renameNode(current.document, elementId, "Proposé ensuite"),
+          current.revision,
+        ),
+      )
+    ).statusCode,
+  ).toBe(200);
+  await captureVersion(id);
+  const before = (await readDraft(id)).proposal!.id;
+  const restored = await request(
+    owner,
+    `/processes/${id}/history/${published.id}/restore`,
+    "POST",
+    await restorationInput(
+      id,
+      published.id,
+      editors.get(owner.user.id + organization + `/processes/${id}/document`)!
+        .id,
+    ),
+  );
+  expect(restored.statusCode, restored.body).toBe(200);
+  const moved = (await readDraft(id)).proposal!;
+  expect(moved.id).not.toBe(before);
+  expect(
+    (await readVersion(id, moved.id)).snapshot.document.nodes[0]!.label,
+  ).toBe("Revu après");
+  // The workflow removed meanwhile: archiving still withdraws the proposal.
+  expect(
+    (
+      await request(
+        owner,
+        `/catalogs/${c}/validation`,
+        "PUT",
+        circuitBody({ ...circuitInput([]), enabled: false, revision: 1 }),
+      )
+    ).statusCode,
+  ).toBe(200);
+  expect((await readDraft(id)).proposal?.id).toBe(moved.id);
+  const record = (await request(owner, `/processes/${id}/context`)).json()
+    .process as {
+    version: number;
+    name: string;
+    description: string;
+    categoryId: string | null;
+  };
+  const archived = await request(
+    owner,
+    `/catalogs/${c}/processes/${id}`,
+    "PUT",
+    {
+      version: record.version,
+      name: record.name,
+      description: record.description,
+      categoryId: record.categoryId,
+      status: "archived",
+    },
+  );
+  expect(archived.statusCode, archived.body).toBe(200);
+  expect((await readDraft(id)).proposal).toBeNull();
+});
 async function notices(user: IdentitySession, kind: string) {
   const rows = await admin.query(
     "SELECT count(*)::int AS n FROM notifications WHERE recipient_id=$1 AND kind=$2",
@@ -1729,6 +1853,28 @@ it("without a workflow a restore is published at once and names its source; admi
   expect((await request(owner, path(second.id), "DELETE")).statusCode).toBe(
     404,
   );
+  // A deleted version is gone for every route: read, compare, restore.
+  expect((await request(owner, path(second.id))).statusCode).toBe(404);
+  expect(
+    (await request(owner, `/processes/${id}/changes?version=${second.id}`))
+      .statusCode,
+  ).toBe(404);
+  expect(
+    (
+      await request(
+        owner,
+        `${path(second.id)}/restore`,
+        "POST",
+        await restorationInput(
+          id,
+          first.id,
+          editors.get(
+            owner.user.id + organization + `/processes/${id}/document`,
+          )!.id,
+        ),
+      )
+    ).statusCode,
+  ).toBe(404);
 });
 it("restores graph, metadata, responsibilities and links atomically with a backup, native peer replay and an idempotent receipt", async () => {
   const { id, elementId } = await populated();

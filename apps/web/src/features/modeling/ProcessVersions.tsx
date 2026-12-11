@@ -1,7 +1,7 @@
 import type { ProcessDraft, ProcessHistory } from "@scalengi/contracts";
 import { okSchema, processHistorySchema } from "@scalengi/contracts";
 import { useCallback, useEffect, useState } from "react";
-import type { ApiClient } from "../../shared/api.js";
+import { ApiError, type ApiClient } from "../../shared/api.js";
 import {
   DataTable,
   type ColumnDef,
@@ -157,11 +157,7 @@ export function ProcessVersions({
           columns={columns}
           getRowId={(v) => v.id}
           onOpen={(v) =>
-            onCompare(
-              v.supersededAt === null
-                ? { kind: "draft" }
-                : { kind: "version", id: v.id, number: v.number },
-            )
+            onCompare({ kind: "version", id: v.id, number: v.number })
           }
           loading={loading}
           hasMore={rows.length < total}
@@ -186,6 +182,7 @@ export function RestoreFromComparison({
   sessionId,
   circuit,
   inApproval,
+  restorable = true,
   removable,
   onRestored,
   onRemoved,
@@ -198,6 +195,8 @@ export function RestoreFromComparison({
   circuit: boolean;
   /** A proposal already waits: the restored draft restarts its round by itself. */
   inApproval: boolean;
+  /** Restoring needs to write: an archived diagram only offers the deletion. */
+  restorable?: boolean;
   /** An administrator may delete a version no longer in force. */
   removable: boolean;
   onRestored: (revision: number) => void;
@@ -213,9 +212,11 @@ export function RestoreFromComparison({
     : t("modeling.versions.restoreDirect");
   return (
     <div className="versions-actions">
-      <Button className="primary" onClick={() => setOpen(true)}>
-        {label}
-      </Button>
+      {restorable && (
+        <Button className="primary" onClick={() => setOpen(true)}>
+          {label}
+        </Button>
+      )}
       {removable && !confirming && (
         <Button className="danger" onClick={() => setConfirming(true)}>
           {t("modeling.versions.remove")}
@@ -268,8 +269,15 @@ export function RestoreFromComparison({
                       },
                     );
                   } catch (cause) {
-                    setError(cause);
-                    return;
+                    // Restoring the version in force leaves nothing to submit.
+                    if (!(
+                      cause instanceof ApiError &&
+                      cause.code === "DRAFT_UNCHANGED"
+                    )) {
+                      setError(cause);
+                      onRestored(next);
+                      return;
+                    }
                   }
                 setOpen(false);
                 onRestored(next);

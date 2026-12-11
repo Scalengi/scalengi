@@ -688,6 +688,16 @@ pub(super) async fn restart(
 /// circuit on the review round, the catalogue manager does.
 pub(super) async fn authorize(tx: &mut Tx, a: &Actor, process: Uuid, version: Uuid) -> Result<()> {
     catalog::process_access(tx, a, process, false).await?;
+    // An archived diagram is read only: no decision publishes a new version of it.
+    let state = db::one(
+        tx,
+        "SELECT status FROM processes WHERE org_id=$1 AND id=$2",
+        &[id(a.org), id(process)],
+    )
+    .await?;
+    if state["status"] == "archived" {
+        return Err(Error::new(403, "MODELING_READ_ONLY"));
+    }
     if let Some(row) = current(tx, a, process, version).await?
         && !row["steps"]
             .as_array()

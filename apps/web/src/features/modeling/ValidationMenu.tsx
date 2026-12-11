@@ -17,6 +17,15 @@ import { useMutation, useResource } from "../../shared/use-resource.js";
 import { ApprovalChain } from "./ApprovalChain.js";
 import type { CompareTarget } from "./Comparison.js";
 
+/** The draft moved under this person's feet: read it again. */
+export const stale = (cause: unknown) =>
+  cause instanceof ApiError &&
+  [
+    "DRAFT_STATE_CONFLICT",
+    "DRAFT_NOT_IN_APPROVAL",
+    "DRAFT_IN_APPROVAL",
+  ].includes(cause.code);
+
 /**
  * The validation menu (ADR 0043), above the toolbar like the shape library, in
  * reading and edit modes: the state of the shared draft, the workflow chain, and
@@ -90,13 +99,22 @@ export function ValidationMenu({
         publish: `/api/v1/processes/${id}/draft/publish`,
         withdraw: `/api/v1/processes/${id}/draft/withdraw`,
       }[action];
-      return api.request(path, okSchema, {
-        method: "POST",
-        body:
-          action === "withdraw"
-            ? { stateVersion: draft.proposal?.stateVersion }
-            : { requestId: requestId.current },
-      });
+      return api
+        .request(path, okSchema, {
+          method: "POST",
+          body:
+            action === "withdraw"
+              ? {
+                  stateVersion: draft.proposal?.stateVersion,
+                  versionId: draft.proposal?.id,
+                }
+              : { requestId: requestId.current },
+        })
+        .catch((cause: unknown) => {
+          // Someone else moved the draft meanwhile: show its state as it is now.
+          if (stale(cause)) onChanged();
+          throw cause;
+        });
     });
   const inApproval = draft.state === "in_approval";
   const hasDraft = draft.changed || inApproval || !draft.published;
@@ -176,11 +194,13 @@ export function ValidationMenu({
             icon(t("modeling.versions.compare"), <Columns2 size={15} />, () =>
               onCompare({ kind: inApproval ? "proposal" : "draft" }),
             )}
-          {icon(
-            t("modeling.approvalMenu.allVersions"),
-            <History size={15} />,
-            onShowVersions,
-          )}
+          {/* A validator who only reads sees the proposal, not the history. */}
+          {(draft.editable || draft.manageable) &&
+            icon(
+              t("modeling.approvalMenu.allVersions"),
+              <History size={15} />,
+              onShowVersions,
+            )}
         </span>
       </header>
       {!inApproval && draft.refusal && (

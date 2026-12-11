@@ -19,6 +19,7 @@ services:
       - ../db/migrations/005-validation-workflows.sql:/docker-entrypoint-initdb.d/005-validation-workflows.sql:ro
       - ../db/migrations/006-one-document-without-workflow.sql:/docker-entrypoint-initdb.d/006-one-document-without-workflow.sql:ro
       - ../db/migrations/007-version-restore-and-removal.sql:/docker-entrypoint-initdb.d/007-version-restore-and-removal.sql:ro
+      - ../db/migrations/008-contributors-await-no-decision.sql:/docker-entrypoint-initdb.d/008-contributors-await-no-decision.sql:ro
       - ./init-migration-checksums.sql:/docker-entrypoint-initdb.d/999-checksums.sql:ro
     read_only: true
     tmpfs:

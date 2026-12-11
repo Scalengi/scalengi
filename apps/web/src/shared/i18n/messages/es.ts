@@ -606,7 +606,7 @@ export const es: Messages = {
       action: {
         added: { node: "Forma añadida", edge: "Enlace añadido" },
         removed: { node: "Forma eliminada", edge: "Enlace eliminado" },
-        layout: "Movido o redimensionado",
+        layout: "Posición o tamaño",
       },
       title: "Cambios del borrador",
       none: "Ningún cambio desde la versión vigente.",
@@ -2830,6 +2830,8 @@ export const es: Messages = {
         "La organización ya no ofrece este tipo de responsable. Elija otro.",
       VERSION_IN_FORCE:
         "No se puede quitar la versión vigente ni una propuesta en validación.",
+      VALIDATION_WORKFLOW_CONFLICT:
+        "Este circuito pertenece a otro catálogo: recargue la página y vuelva a intentarlo.",
       VERSION_SHARED:
         "Un enlace público muestra esta versión: revóquelo antes de quitarla.",
       RESTORE_CONFLICT:

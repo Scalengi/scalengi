@@ -588,7 +588,7 @@ export const en: Messages = {
       action: {
         added: { node: "Shape added", edge: "Link added" },
         removed: { node: "Shape removed", edge: "Link removed" },
-        layout: "Moved or resized",
+        layout: "Position or size",
       },
       title: "Draft changes",
       none: "No change since the version in force.",
@@ -2793,6 +2793,8 @@ export const en: Messages = {
         "The organization no longer offers this kind of responsible. Choose another one.",
       VERSION_IN_FORCE:
         "Neither the version in force nor a proposal in approval can be removed.",
+      VALIDATION_WORKFLOW_CONFLICT:
+        "This workflow belongs to another catalogue: reload the page and try again.",
       VERSION_SHARED:
         "A public link shows this version: revoke it before removing the version.",
       RESTORE_CONFLICT:

@@ -1,3 +1,4 @@
+import { stale } from "./ValidationMenu.js";
 import type { ProcessDraft } from "@scalengi/contracts";
 import { okSchema } from "@scalengi/contracts";
 import { useState } from "react";
@@ -38,14 +39,21 @@ export function ProposalReview({
   const last = progress.stage + 1 >= progress.steps.length;
   const decide = (action: "approve" | "reject") =>
     void mutation.run(() =>
-      api.request(`/api/v1/processes/${id}/draft/decisions`, okSchema, {
-        method: "POST",
-        body: {
-          action,
-          stateVersion: proposal.stateVersion,
-          reason: reason.trim(),
-        },
-      }),
+      api
+        .request(`/api/v1/processes/${id}/draft/decisions`, okSchema, {
+          method: "POST",
+          body: {
+            action,
+            stateVersion: proposal.stateVersion,
+            versionId: proposal.id,
+            reason: reason.trim(),
+          },
+        })
+        .catch((cause: unknown) => {
+          // Another decision or a revision came first: show the draft as it is now.
+          if (stale(cause)) onDecided();
+          throw cause;
+        }),
     );
   return (
     <div className="proposal-review">

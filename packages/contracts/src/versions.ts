@@ -21,6 +21,8 @@ export const processDraftInputSchema = z.strictObject({
   requestId: idSchema.optional(),
   /** The state of the proposal in approval, to withdraw it. */
   stateVersion: z.number().int().min(1).max(199).optional(),
+  /** The proposal this decision is about: refused once another one replaced it. */
+  versionId: idSchema.optional(),
   reason: z.string().trim().max(2000).default(""),
 });
 /** A validator's decision on the proposal in approval. */
@@ -28,6 +30,8 @@ export const processDraftDecisionInputSchema = z
   .strictObject({
     action: z.enum(["approve", "reject"]),
     stateVersion: z.number().int().min(1).max(199),
+    /** The proposal the validator reviewed: refused once another one replaced it. */
+    versionId: idSchema.optional(),
     reason: z.string().trim().max(2000).default(""),
   })
   .refine((v) => v.action !== "reject" || v.reason.length > 0);

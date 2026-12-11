@@ -234,6 +234,18 @@ pub(crate) async fn changes(
     p: &Protocol,
 ) -> Result<Value> {
     let open = super::versions::draft_access(tx, a, process).await?;
+    // A validator who only reads sees the proposal waiting for them, nothing else.
+    if q["proposal"] != "true" {
+        super::reviews::history_access(tx, a, process, None)
+            .await
+            .map_err(|e| {
+                if e.kind == crate::error::Kind::Forbidden {
+                    Error::new(403, "PUBLISHED_VERSION_ONLY")
+                } else {
+                    e
+                }
+            })?;
+    }
     // `proposal=true`: what the proposal in approval changes, for its validators.
     let proposal = if q["proposal"] == "true" {
         let open = open.ok_or_else(|| Error::new(409, "DRAFT_NOT_IN_APPROVAL"))?;
@@ -259,7 +271,8 @@ pub(crate) async fn changes(
                 tx,
                 "SELECT snapshot,responsibilities,links,metadata \
              FROM process_versions \
-             WHERE org_id=$1 AND process_id=$2 AND id=$3 AND published_at IS NOT NULL",
+             WHERE org_id=$1 AND process_id=$2 AND id=$3 AND published_at IS NOT NULL \
+             AND removed_at IS NULL",
                 &[id(a.org), id(process), id(version)],
             )
             .await?

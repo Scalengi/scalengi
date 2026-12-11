@@ -86,7 +86,7 @@ pub(crate) async fn version(
         tx,
         "SELECT 1 FROM process_versions \
          WHERE org_id=$1 AND process_id=$2 AND id=$3 \
-         AND (published_at IS NOT NULL OR status='review')",
+         AND (published_at IS NOT NULL OR status='review') AND removed_at IS NULL",
         &[id(a.org), id(process), id(version)],
     )
     .await?;
@@ -368,22 +368,28 @@ async fn change(
     if state >= 200 {
         return Err(Error::new(409, "CAPACITY_REACHED"));
     }
-    db::execute(
+    // Only from the state read: of two people acting at once, the second is told
+    // the proposal moved instead of hitting the event key.
+    let changed = db::execute(
         tx,
         "UPDATE process_versions \
          SET status=$4,state_version=state_version+1,updated_at=now(),\
          published_at=CASE WHEN $4='published' THEN now() ELSE published_at END,\
          superseded_at=CASE WHEN $5 THEN now() ELSE superseded_at END \
-         WHERE org_id=$1 AND process_id=$2 AND id=$3",
+         WHERE org_id=$1 AND process_id=$2 AND id=$3 AND state_version=$6",
         &[
             id(a.org),
             id(process),
             id(version),
             text(transition.to),
             Param::Bool(transition.action == "supersede" && transition.from == Some("published")),
+            Param::Int(state),
         ],
     )
     .await?;
+    if changed == 0 {
+        return Err(Error::new(409, "DRAFT_STATE_CONFLICT"));
+    }
     event(tx, a, process, version, state + 1, &transition).await
 }
 /// The copy given to approval, while the draft is in approval.
@@ -845,7 +851,14 @@ async fn act(
             } else {
                 super::reviews::authorize(tx, a, process, version).await?;
             }
-            if row["stateVersion"] != input["stateVersion"] {
+            // Each proposal ends at the same state version: the id tells a revision
+            // frozen meanwhile from the proposal the person reviewed.
+            if row["stateVersion"] != input["stateVersion"]
+                || input
+                    .get("versionId")
+                    .filter(|v| !v.is_null())
+                    .is_some_and(|v| *v != row["id"])
+            {
                 return Err(Error::new(409, "DRAFT_STATE_CONFLICT"));
             }
             if action == "reject" && reason.trim().is_empty() {
@@ -994,9 +1007,7 @@ pub(crate) async fn sync_status(tx: &mut Tx, a: &Actor, process: Uuid) -> Result
 /// approval is withdrawn and, under a workflow, the document goes back to the
 /// version in force. Without a workflow there is one document and nothing to drop.
 pub(crate) async fn drop_draft(tx: &mut Tx, a: &Actor, process: Uuid, p: &Protocol) -> Result<()> {
-    if !super::reviews::enabled(tx, a, process).await? {
-        return Ok(());
-    }
+    // A proposal outlives a workflow removed meanwhile: withdraw it in every case.
     if let Some(open) = proposal(tx, a, process).await? {
         change(
             tx,
@@ -1013,6 +1024,9 @@ pub(crate) async fn drop_draft(tx: &mut Tx, a: &Actor, process: Uuid, p: &Protoc
             },
         )
         .await?;
+    }
+    if !super::reviews::enabled(tx, a, process).await? {
+        return Ok(());
     }
     let Some(force) = in_force(tx, a, process).await? else {
         return Ok(());

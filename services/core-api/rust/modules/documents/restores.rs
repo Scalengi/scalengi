@@ -25,7 +25,7 @@ async fn source(
         tx,
         "SELECT snapshot,metadata,responsibilities,links \
          FROM process_versions \
-         WHERE org_id=$1 AND process_id=$2 AND id=$3",
+         WHERE org_id=$1 AND process_id=$2 AND id=$3 AND removed_at IS NULL",
         &[id(a.org), id(process), id(version)],
     )
     .await?;

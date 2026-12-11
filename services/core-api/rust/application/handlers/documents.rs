@@ -142,6 +142,8 @@ pub(super) async fn execute(
                 hook.finish_version_restore(tx, a, target.id()?, state)
                     .await?;
             }
+            // During approval the restored content becomes the proposal (ADR 0043).
+            documents::follow_draft(tx, a, target.id()?, p).await?;
             Ok(result)
         }
         Operation::RemoveProcessVersion => {
