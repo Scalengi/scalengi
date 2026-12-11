@@ -211,9 +211,7 @@ try {
     .getByRole("button", { name: "Historique des versions", exact: true })
     .click();
   await page.getByRole("button", { name: "Publier", exact: true }).click();
-  await page
-    .getByRole("gridcell", { name: "n°1", exact: true })
-    .waitFor();
+  await page.getByRole("gridcell", { name: "n°1", exact: true }).waitFor();
   const version = (await request(`/processes/${processId}/history`))
     .versions[0];
   await page.keyboard.press("Escape");

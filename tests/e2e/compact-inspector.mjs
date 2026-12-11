@@ -413,9 +413,7 @@ try {
   );
   await pane.getByRole("button", { name: "Publier", exact: true }).click();
   // Opening a version splits the canvas; the panel lists the changes.
-  await pane
-    .getByRole("gridcell", { name: "n°1", exact: true })
-    .click();
+  await pane.getByRole("gridcell", { name: "n°1", exact: true }).click();
   await expect(pane).toHaveAttribute("aria-label", "Changements");
   const sides = page.locator(".compare-side");
   await expect(sides).toHaveCount(2);

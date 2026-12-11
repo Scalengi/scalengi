@@ -15,9 +15,9 @@ pub(crate) use super::link_targets::{
     search_link_targets,
 };
 pub(crate) use super::process_access::{
-    import_receipt, level as process_level, manage as manage_process, manages, process_access,
-    process_context, process_directory, process_grant, process_permissions, record_import,
-    archive_new, require_archive, validate_creation,
+    archive_new, import_receipt, level as process_level, manage as manage_process, manages,
+    process_access, process_context, process_directory, process_grant, process_permissions,
+    record_import, require_archive, validate_creation,
 };
 
 #[cfg(feature = "feedback")]
