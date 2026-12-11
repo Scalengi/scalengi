@@ -1425,7 +1425,16 @@
        ]
       }
      ],
-     "versions": []
+     "versions": [
+      {
+       "action": "publish",
+       "text": ""
+      },
+      {
+       "action": "describe",
+       "text": "From the operator’s alert to the restart. A breakdown longer than two hours is reported to the plant manager."
+      }
+     ]
     },
     {
      "ref": "bpmn/Diagnostiquer la panne",

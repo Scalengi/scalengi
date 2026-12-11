@@ -223,6 +223,18 @@ export const versions = {
     ],
   ],
   "bpmn/Acheter des matières premières": [],
+  // Waits for approval with a real change: its proposal describes the escalation.
+  "bpmn/Traiter une panne machine": [
+    ["publish"],
+    [
+      "describe",
+      T(
+        "De l’alerte de l’opérateur à la remise en service. Une panne de plus de deux heures est signalée au directeur d’usine.",
+        "From the operator’s alert to the restart. A breakdown longer than two hours is reported to the plant manager.",
+        "De la alerta del operario a la puesta en marcha. Una avería de más de dos horas se comunica al director de planta.",
+      ),
+    ],
+  ],
   "procedures/Consigner une machine": [["publish"]],
 };
 

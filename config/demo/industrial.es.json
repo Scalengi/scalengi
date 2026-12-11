@@ -1425,7 +1425,16 @@
        ]
       }
      ],
-     "versions": []
+     "versions": [
+      {
+       "action": "publish",
+       "text": ""
+      },
+      {
+       "action": "describe",
+       "text": "De la alerta del operario a la puesta en marcha. Una avería de más de dos horas se comunica al director de planta."
+      }
+     ]
     },
     {
      "ref": "bpmn/Diagnostiquer la panne",

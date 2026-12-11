@@ -1425,7 +1425,16 @@
        ]
       }
      ],
-     "versions": []
+     "versions": [
+      {
+       "action": "publish",
+       "text": ""
+      },
+      {
+       "action": "describe",
+       "text": "De l’alerte de l’opérateur à la remise en service. Une panne de plus de deux heures est signalée au directeur d’usine."
+      }
+     ]
     },
     {
      "ref": "bpmn/Diagnostiquer la panne",
