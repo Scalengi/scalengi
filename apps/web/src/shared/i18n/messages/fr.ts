@@ -599,6 +599,15 @@ export const fr = {
     },
     changes: {
       summary: "Résumé des changements",
+      column: {
+        change: "Changement",
+        element: "Élément",
+      },
+      action: {
+        added: { node: "Forme ajoutée", edge: "Lien ajouté" },
+        removed: { node: "Forme supprimée", edge: "Lien supprimé" },
+        layout: "Déplacé ou redimensionné",
+      },
       title: "Changements du brouillon",
       none: "Aucun changement depuis la version en vigueur.",
       count: {
@@ -629,13 +638,6 @@ export const fr = {
         description: "description",
         categoryId: "catégorie",
       },
-      added: { node: "Forme ajoutée : {name}", edge: "Lien ajouté : {name}" },
-      removed: {
-        node: "Forme supprimée : {name}",
-        edge: "Lien supprimé : {name}",
-      },
-      changed: "{name} : {what}",
-      layoutOnly: "{name} : déplacé ou redimensionné, sans changement de sens",
       aspect: {
         label: "renommé (avant : « {before} »)",
         type: "type changé",

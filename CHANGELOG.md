@@ -16,6 +16,7 @@ All notable changes to Scalengi are recorded here. Versions follow [Semantic Ver
 - **Simpler version rights.** Submitting and withdrawing follow the right to edit the diagram, publishing without a workflow follows Manage, and approving follows the designation in the workflow. The former "Manage versions" right is now "Restore a version" and only covers putting an earlier version back into the draft. The Edit level no longer includes it; existing roles keep their rights.
 - **Published and draft, plainly.** « Actif » is now « Publié ». Without an approval workflow, reading and editing share one document. Under a workflow, one badge at the top left says what the canvas shows (published, draft or in approval) and switches between the published version and the draft in reading mode. Fixed: a diagram could no longer open after editing its draft and coming back.
 - **Restore without a workflow.** Restoring a version publishes it at once; the versions table says which version it came from.
+- **Comparison.** Changed shapes are framed and labelled inside the canvas, at the scale of the diagram; the changes are listed in a compact table (change, element).
 - **Delete a version.** Administrators delete an old version from the history, from its comparison; it stays in the audit log.
 - **Archived diagrams.** Archiving drops the draft; an archived diagram is read only, and only managers bring it back to Published.
 - **Versions table.** The versions are listed in a compact table; a version opens its comparison, where it can be restored with a reason.

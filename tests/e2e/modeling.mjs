@@ -1304,13 +1304,7 @@ try {
     .first()
     .click();
   await changesPanel.getByText("Fiche modifiée : description.").waitFor();
-  assert.equal(
-    await changesPanel
-      .getByRole("list", { name: "Changements du brouillon" })
-      .getByRole("button")
-      .count(),
-    0,
-  );
+  assert.equal(await changesPanel.getByRole("grid").count(), 0);
   await changesPanel
     .getByRole("button", { name: "Fermer la comparaison", exact: true })
     .click();
@@ -1335,6 +1329,10 @@ try {
     throw error;
   }
   await expect(reviewButton).toHaveCount(0);
+  // The decision is saved after the panel closes: wait for the publication.
+  await expect
+    .poll(async () => (await request(`/processes/${processId}/history`)).total)
+    .toBe(2);
   const nextVersions = await request(`/processes/${processId}/history`);
   assert.deepEqual(
     nextVersions.versions.map((v) => v.status),

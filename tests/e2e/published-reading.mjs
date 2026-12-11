@@ -268,15 +268,11 @@ try {
     name: "Changements",
     exact: true,
   });
-  const changeList = compare.getByRole("list", {
-    name: "Changements du brouillon",
+  // The changes are a compact table: what happened, and to which element.
+  const changeRow = compare.getByRole("row", {
+    name: /Forme ajoutée.*Contrôle en préparation/,
   });
-  await changeList
-    .getByRole("button", {
-      name: "Forme ajoutée : Contrôle en préparation",
-      exact: true,
-    })
-    .click();
+  await changeRow.click();
   await expect(compare).toContainText("Fiche modifiée : nom.");
   const published = landing.getByRole("region", {
     name: "Version publiée n°1",

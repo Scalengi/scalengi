@@ -599,6 +599,15 @@ export const es: Messages = {
     },
     changes: {
       summary: "Resumen de los cambios",
+      column: {
+        change: "Cambio",
+        element: "Elemento",
+      },
+      action: {
+        added: { node: "Forma añadida", edge: "Enlace añadido" },
+        removed: { node: "Forma eliminada", edge: "Enlace eliminado" },
+        layout: "Movido o redimensionado",
+      },
       title: "Cambios del borrador",
       none: "Ningún cambio desde la versión vigente.",
       count: {
@@ -629,13 +638,6 @@ export const es: Messages = {
         description: "descripción",
         categoryId: "categoría",
       },
-      added: { node: "Forma añadida: {name}", edge: "Enlace añadido: {name}" },
-      removed: {
-        node: "Forma eliminada: {name}",
-        edge: "Enlace eliminado: {name}",
-      },
-      changed: "{name}: {what}",
-      layoutOnly: "{name}: movido o redimensionado, sin cambio de sentido",
       aspect: {
         label: "renombrado (antes: «{before}»)",
         type: "tipo cambiado",

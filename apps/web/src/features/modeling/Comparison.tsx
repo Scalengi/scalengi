@@ -1,8 +1,9 @@
 import { validateDocument } from "@scalengi/modeling/core";
 import type { DiagramDocument } from "@scalengi/modeling/core";
 import type {
-  DiagramPresence,
   DiagramViewportRequest,
+  ElementDecoration,
+  ElementDecorationSource,
 } from "@scalengi/modeling/react";
 import type { ProcessChanges } from "@scalengi/contracts";
 import {
@@ -16,6 +17,8 @@ import type { ApiClient } from "../../shared/api.js";
 import { useI18n } from "../../shared/i18n/public.js";
 import { Button, ErrorNotice, Loading } from "../../shared/ui.js";
 import { useResource } from "../../shared/use-resource.js";
+import { DataTable } from "../../shared/data-table/DataTable.js";
+import { HostSlot } from "../../shared/package-ui.js";
 import { ReadOnlyDiagram } from "./ReadOnlyDiagram.js";
 import { registry } from "./registry.js";
 
@@ -223,35 +226,49 @@ function CompareSide({
   focus: DiagramViewportRequest | undefined;
 }) {
   const { t } = useI18n();
-  const presence = useMemo<DiagramPresence[]>(() => {
-    const ids = (kind: "added" | "removed" | "changed") =>
-      changes
-        .filter(
-          (c) => c.change === kind && !(kind === "changed" && c.layoutOnly),
-        )
-        .map((c) => c.elementId);
-    return [
-      {
-        sessionId: "changed",
-        name: t("modeling.compare.legend.changed"),
-        color: changeColors.changed,
-        selectedElementIds: ids("changed"),
-      },
-      side === "before"
-        ? {
-            sessionId: "removed",
-            name: t("modeling.compare.legend.removed"),
-            color: changeColors.removed,
-            selectedElementIds: ids("removed"),
-          }
-        : {
-            sessionId: "added",
-            name: t("modeling.compare.legend.added"),
-            color: changeColors.added,
-            selectedElementIds: ids("added"),
+  // The marks are drawn by Scalengi as element decorations, inside the canvas:
+  // they scale with the zoom like the shapes they frame (owner review 2026-12-11).
+  const decorations = useMemo<ElementDecorationSource>(() => {
+    const nodes = new Map(document.nodes.map((node) => [node.id, node]));
+    const marks = new Map<string, readonly ElementDecoration[]>();
+    for (const change of changes) {
+      const kind = change.change;
+      if (kind === "changed" && change.layoutOnly) continue;
+      if (side === "before" ? kind === "added" : kind === "removed") continue;
+      const node = nodes.get(change.elementId);
+      if (!node) continue;
+      marks.set(
+        node.id,
+        Object.freeze([
+          {
+            id: `compare:${kind}`,
+            placement: "top-left",
+            content: (
+              <HostSlot>
+                <span
+                  className="compare-mark"
+                  data-change={kind}
+                  style={{
+                    width: node.size.width + 6,
+                    height: node.size.height + 6,
+                  }}
+                >
+                  <span className="compare-mark-tag">
+                    {t(`modeling.compare.legend.${kind}`)}
+                  </span>
+                </span>
+              </HostSlot>
+            ),
           },
-    ];
-  }, [changes, side, t]);
+        ]),
+      );
+    }
+    const none: readonly ElementDecoration[] = Object.freeze([]);
+    return {
+      getSnapshot: (reference) => marks.get(reference.elementId) ?? none,
+      subscribe: () => () => undefined,
+    };
+  }, [changes, document, side, t]);
   return (
     <section className="compare-side" data-side={side} aria-label={label}>
       <span className="compare-side-label" data-side={side}>
@@ -260,7 +277,7 @@ function CompareSide({
       <ReadOnlyDiagram
         minimap={false}
         document={document}
-        presence={presence}
+        decorations={decorations}
         {...(focus ? { viewportRequest: focus } : {})}
       />
     </section>
@@ -329,36 +346,63 @@ export function CompareChanges({
           })}
         </p>
       )}
-      <ul className="compare-list" aria-label={t("modeling.changes.title")}>
-        {changes.changes.length === 0 && changes.record.length === 0 && (
-          <li className="muted">{t("modeling.changes.none")}</li>
-        )}
-        {changes.changes.map((change) => (
-          <li key={change.elementId}>
-            <button
-              type="button"
-              data-change={change.layoutOnly ? "layout" : change.change}
-              onClick={() => center(change.elementId)}
-            >
-              <span className="compare-dot" aria-hidden="true" />
-              <span>{describeChange(change, t)}</span>
-            </button>
-          </li>
-        ))}
-        {changes.total > changes.changes.length && (
-          <li className="muted">
-            {t("modeling.compare.more", {
-              count: changes.total - changes.changes.length,
-            })}
-          </li>
-        )}
-      </ul>
+      {changes.changes.length > 0 ? (
+        <DataTable
+          caption={t("modeling.changes.title")}
+          data={changes.changes}
+          columns={[
+            {
+              id: "change",
+              header: t("modeling.changes.column.change"),
+              accessorFn: (change) => changeParts(change, t).action,
+              cell: ({ row }) => (
+                <span
+                  className="compare-change"
+                  data-change={
+                    row.original.layoutOnly ? "layout" : row.original.change
+                  }
+                >
+                  <span className="compare-dot" aria-hidden="true" />
+                  {changeParts(row.original, t).action}
+                </span>
+              ),
+              size: 150,
+              meta: { filter: false },
+            },
+            {
+              id: "element",
+              header: t("modeling.changes.column.element"),
+              accessorFn: (change) => changeParts(change, t).name,
+              size: 150,
+              meta: { filter: false },
+            },
+          ]}
+          getRowId={(change) => change.elementId}
+          onOpen={(change) => center(change.elementId)}
+          loading={false}
+          hasMore={false}
+          onLoadMore={() => undefined}
+          density="compact"
+          empty={null}
+        />
+      ) : (
+        changes.record.length === 0 && (
+          <p className="muted">{t("modeling.changes.none")}</p>
+        )
+      )}
+      {changes.total > changes.changes.length && (
+        <p className="muted">
+          {t("modeling.compare.more", {
+            count: changes.total - changes.changes.length,
+          })}
+        </p>
+      )}
     </div>
   );
 }
 
-/** One line per change, in the reader's language. */
-export function describeChange(change: ProcessChange, t: Translate) {
+/** A change as two texts: what happened, and to which element. */
+export function changeParts(change: ProcessChange, t: Translate) {
   const name =
     change.label?.trim() ||
     t(
@@ -367,9 +411,13 @@ export function describeChange(change: ProcessChange, t: Translate) {
         : "modeling.changes.unnamedShape",
     );
   if (change.change !== "changed")
-    return t(`modeling.changes.${change.change}.${change.kind}`, { name });
-  if (change.layoutOnly) return t("modeling.changes.layoutOnly", { name });
-  const parts = change.aspects
+    return {
+      action: t(`modeling.changes.action.${change.change}.${change.kind}`),
+      name,
+    };
+  if (change.layoutOnly)
+    return { action: t("modeling.changes.action.layout"), name };
+  const what = change.aspects
     .filter((aspect) => aspect !== "layout")
     .map((aspect) =>
       aspect === "label"
@@ -378,6 +426,7 @@ export function describeChange(change: ProcessChange, t: Translate) {
               change.labelBefore?.trim() || t("modeling.changes.emptyLabel"),
           })
         : t(`modeling.changes.aspect.${aspect}`),
-    );
-  return t("modeling.changes.changed", { name, what: parts.join(", ") });
+    )
+    .join(", ");
+  return { action: what.charAt(0).toUpperCase() + what.slice(1), name };
 }

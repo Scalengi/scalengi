@@ -581,6 +581,15 @@ export const en: Messages = {
     },
     changes: {
       summary: "Summary of the changes",
+      column: {
+        change: "Change",
+        element: "Element",
+      },
+      action: {
+        added: { node: "Shape added", edge: "Link added" },
+        removed: { node: "Shape removed", edge: "Link removed" },
+        layout: "Moved or resized",
+      },
       title: "Draft changes",
       none: "No change since the version in force.",
       count: {
@@ -611,10 +620,6 @@ export const en: Messages = {
         description: "description",
         categoryId: "category",
       },
-      added: { node: "Shape added: {name}", edge: "Link added: {name}" },
-      removed: { node: "Shape removed: {name}", edge: "Link removed: {name}" },
-      changed: "{name}: {what}",
-      layoutOnly: "{name}: moved or resized, meaning unchanged",
       aspect: {
         label: "renamed (was “{before}”)",
         type: "type changed",
