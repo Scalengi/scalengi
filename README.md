@@ -136,6 +136,10 @@ make check
 
 PostgreSQL integration tests and browser recipes are described in [Running the workspace](docs/foundations/running-workspace.md). Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 
+## Community
+
+Questions, bug reports, ideas and feedback all go to [GitHub Discussions](https://github.com/Scalengi/scalengi/discussions): Q&A for help and bugs, Ideas for features. The repository has no public issue tracker.
+
 ## License
 
 Scalengi is **source-available** under the [Business Source License 1.1](LICENSE). Each version converts to the GNU Affero General Public License v3 four years after its first public release. The Additional Use Grant in the license says which production uses are allowed before that date.
@@ -144,4 +148,4 @@ Extensions such as Telemetry are distributed separately under a commercial licen
 
 ## Security
 
-Please do not open a public issue for a vulnerability. See [SECURITY.md](SECURITY.md).
+Please do not post a vulnerability in a public discussion. See [SECURITY.md](SECURITY.md).
