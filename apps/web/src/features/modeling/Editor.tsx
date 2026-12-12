@@ -53,6 +53,7 @@ import {
   WorkspaceModeControl,
   workspaceModePolicy,
 } from "../../shared/workspace-mode/public.js";
+import { autoLayout } from "./auto-layout.js";
 import { DrawingToolbar } from "./DrawingToolbar.js";
 import { EmptyCanvasHint } from "./EmptyCanvasHint.js";
 import { ElementInspector } from "./ElementInspector.js";
@@ -1823,6 +1824,7 @@ export function Editor({
               // the renderer's own stack would repeat it. The overview map only
               // helps once there is something to navigate.
               bpmnGuidance={context.modelingGuidance.bpmn}
+              autoLayout={autoLayout}
               controls={false}
               // Profile preferences (alpha.24): guides and starred palette shapes.
               alignmentGuides={alignmentGuides}

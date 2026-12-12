@@ -55,8 +55,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/contracts
       '@scalengi/modeling':
-        specifier: file:../../vendor/scalengi-modeling-1.0.1.tgz
-        version: file:vendor/scalengi-modeling-1.0.1.tgz(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+        specifier: file:../../vendor/scalengi-modeling-1.1.0.tgz
+        version: file:vendor/scalengi-modeling-1.1.0.tgz(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@xyflow/react':
         specifier: 12.12.0
         version: 12.12.0(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -110,8 +110,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/contracts
       '@scalengi/modeling':
-        specifier: file:../../vendor/scalengi-modeling-1.0.1.tgz
-        version: file:vendor/scalengi-modeling-1.0.1.tgz(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+        specifier: file:../../vendor/scalengi-modeling-1.1.0.tgz
+        version: file:vendor/scalengi-modeling-1.1.0.tgz(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@types/pg':
         specifier: 8.23.1
         version: 8.23.1
@@ -483,9 +483,9 @@ packages:
   '@rolldown/pluginutils@1.0.1':
     resolution: {integrity: sha512-2j9bGt5Jh8hj+vPtgzPtl72j0yRxHAyumoo6TNfAjsLB04UtpSvPbPcDcBMxz7n+9CYB0c1GxQFxYRg2jimqGw==}
 
-  '@scalengi/modeling@file:vendor/scalengi-modeling-1.0.1.tgz':
-    resolution: {integrity: sha512-WFYYrpwME+TqS3++AjTjFm6JLKQ7wZTV2nDWwQMdY5tME8VyCb8qWMOVo5OGco6VRFSZ43jnKY/SkWiEMGXC/w==, tarball: file:vendor/scalengi-modeling-1.0.1.tgz}
-    version: 1.0.1
+  '@scalengi/modeling@file:vendor/scalengi-modeling-1.1.0.tgz':
+    resolution: {integrity: sha512-XA3mnS3arSbkhoPOhm2KPLr0ekOuobhsXzu8IOxbFmYMyVWn0R9Yn7MEckwvNVrnw4SrNRBvc6SXPFfIKqbkxg==, tarball: file:vendor/scalengi-modeling-1.1.0.tgz}
+    version: 1.1.0
     peerDependencies:
       react: ^19.0.0
       react-dom: ^19.0.0
@@ -1634,7 +1634,7 @@ snapshots:
 
   '@rolldown/pluginutils@1.0.1': {}
 
-  '@scalengi/modeling@file:vendor/scalengi-modeling-1.0.1.tgz(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
+  '@scalengi/modeling@file:vendor/scalengi-modeling-1.1.0.tgz(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
     dependencies:
       '@xmldom/xmldom': 0.9.12
       '@xyflow/react': 12.12.0(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
