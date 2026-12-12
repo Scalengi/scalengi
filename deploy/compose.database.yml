@@ -32,7 +32,7 @@ services:
     mem_limit: 512m
     pids_limit: 100
     healthcheck:
-      test: [CMD-SHELL, "pg_isready -U scalengi_migrator -d scalengi"]
+      test: [CMD-SHELL, "pg_isready -h 127.0.0.1 -U scalengi_migrator -d scalengi"]
       interval: 2s
       timeout: 3s
       retries: 30
