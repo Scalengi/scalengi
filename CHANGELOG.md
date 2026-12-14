@@ -2,6 +2,20 @@
 
 All notable changes to Scalengi are recorded here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- **Security log.** Administration → Security log shows instance administrators who signed in, every refused sign-in and why, locked accounts, password, account and SSO changes, with the date, the author and the IP address. Filter, export to CSV, choose how long events are kept (365 days by default).
+
+### Fixed
+
+- A wrong password while linking an account to SSO now counts toward the account lock, like the other password checks.
+
+### Upgrade
+
+- The identity database gets migration 003, applied by the usual upgrade. The log starts empty.
+
 ## 1.1.1 — 2026-12-14
 
 ### Added

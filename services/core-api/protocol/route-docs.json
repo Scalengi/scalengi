@@ -833,6 +833,30 @@
       "summary": "Save single sign-on settings",
       "description": "Instance administrators only. The client secret is write-only."
     },
+    "SecurityEvents": {
+      "operationId": "listSecurityEvents",
+      "tag": "Authentication",
+      "summary": "List the instance's security events",
+      "description": "Instance administrators only. Sign-ins, refusals, locks, password, account and sign-in setting changes of every organization, newest first. No password, token or secret is ever recorded."
+    },
+    "ExportSecurityEvents": {
+      "operationId": "exportSecurityEvents",
+      "tag": "Authentication",
+      "summary": "Export filtered security events",
+      "description": "Instance administrators only. At most 10,000 events, the newest ones. The export is itself recorded in the journal."
+    },
+    "SecurityRetention": {
+      "operationId": "getSecurityRetention",
+      "tag": "Authentication",
+      "summary": "Get the security journal retention in days",
+      "description": "Instance administrators only. 0 keeps events forever."
+    },
+    "SaveSecurityRetention": {
+      "operationId": "saveSecurityRetention",
+      "tag": "Authentication",
+      "summary": "Set the security journal retention in days",
+      "description": "Instance administrators only. 0, or 30 to 3650 days: the last 30 days can never be removed. The change is recorded in the journal."
+    },
     "OidcStart": {
       "operationId": "startOidc",
       "tag": "Authentication",

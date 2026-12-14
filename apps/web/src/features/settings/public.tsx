@@ -10,6 +10,7 @@ import { ModulesSettings } from "./ModulesSettings.js";
 import { GeneralSettings, generalCards } from "./GeneralSettings.js";
 import { ModelingSettings } from "./ModelingSettings.js";
 import { AuditSettings } from "./AuditSettings.js";
+import { SecuritySettings } from "./SecuritySettings.js";
 import { OdataFeedSettings } from "./OdataFeedSettings.js";
 import { AccountPopover } from "./AccountPopover.js";
 import { ProfileSettings } from "./ProfileSettings.js";
@@ -41,6 +42,7 @@ const adminLabels = {
   "access-roles": "settings.admin.sections.accessRoles",
   functions: "settings.admin.sections.functions",
   audit: "settings.admin.sections.audit",
+  security: "settings.admin.sections.security",
   authentication: "settings.admin.sections.authentication",
 } as const satisfies Record<AdminSection, string>;
 
@@ -176,7 +178,7 @@ export function Settings({
       )}
       <div className="settings-content">
         {area === "admin" &&
-        section === "authentication" &&
+        (section === "authentication" || section === "security") &&
         identityAccess.state.status !== "ready" ? (
           identityAccess.state.status === "error" ? (
             <ErrorNotice
@@ -208,6 +210,7 @@ export function Settings({
             {section === "audit" && (
               <AuditSettings api={api} canChangeRetention={isAdmin} />
             )}
+            {section === "security" && <SecuritySettings api={api} />}
             {section === "authentication" && (
               <AuthenticationSettings api={api} userId={workspace.user.id} />
             )}

@@ -17,6 +17,7 @@ export const adminSections = [
   "access-roles",
   "functions",
   "audit",
+  "security",
   "authentication",
 ] as const;
 export type AdminSection = (typeof adminSections)[number];
@@ -26,8 +27,8 @@ export const isAdminSection = (id: string): id is AdminSection =>
 type Can = (permission: string) => boolean;
 
 /**
- * Whether an administration tab is shown. Authentication configures the whole
- * installation: the identity service says who may change it.
+ * Whether an administration tab is shown. Authentication and the security log concern
+ * the whole installation: the identity service says who may open them.
  */
 export function adminSectionVisible(
   id: AdminSection,
@@ -43,6 +44,7 @@ export function adminSectionVisible(
       return can("functions.manage");
     case "audit":
       return can("audit.read");
+    case "security":
     case "authentication":
       return identityAdministrator;
   }

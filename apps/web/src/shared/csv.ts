@@ -9,3 +9,22 @@ export function spreadsheetCell(value: string | number | boolean): string {
     : value;
   return `"${text.replaceAll('"', '""')}"`;
 }
+
+/** The lines as one file that spreadsheets open with its accents and columns. */
+export const csvFile = (
+  lines: readonly (readonly (string | number | boolean)[])[],
+): string =>
+  "\uFEFF" +
+  lines.map((line) => line.map(spreadsheetCell).join(";")).join("\r\n");
+
+/** Saves a CSV text as `<name>-<today>.csv`. */
+export function downloadCsv(name: string, text: string): void {
+  const link = document.createElement("a");
+  const url = URL.createObjectURL(
+    new Blob([text], { type: "text/csv;charset=utf-8" }),
+  );
+  link.href = url;
+  link.download = `${name}-${new Date().toISOString().slice(0, 10)}.csv`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

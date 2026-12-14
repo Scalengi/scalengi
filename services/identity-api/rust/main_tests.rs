@@ -1219,3 +1219,6 @@ async fn oidc_configuration_refreshes_between_instances_and_invalid_storage_fail
         assert_eq!(router.oneshot(json_request("POST","/api/auth/login",serde_json::json!({"email":"admin@example.com","password":strong_test_password()}))).await.unwrap().status(),StatusCode::SERVICE_UNAVAILABLE);
     }
 }
+
+#[path = "journal_tests.rs"]
+mod journal_tests;

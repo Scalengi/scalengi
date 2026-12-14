@@ -9,6 +9,8 @@ mod create_admin;
 mod db;
 mod error;
 mod installation;
+mod journal;
+mod journal_api;
 mod migrate;
 mod models;
 mod observability;
@@ -174,6 +176,7 @@ async fn app(state: AppState) -> Result<Router, String> {
         .await
         .map_err(|_| "identity schema unavailable")?;
     let store = PostgresStore::new(state.pool.clone()).with_schema_name(schema)?;
+    tokio::spawn(journal::watch_retention(state.pool.clone()));
     tokio::spawn(
         store
             .clone()
@@ -223,6 +226,9 @@ async fn app(state: AppState) -> Result<Router, String> {
         .route("/api/auth/oidc/callback", get(oidc::callback))
         .route("/api/admin/users", get(admin::list_users).post(admin::create_user))
         .route("/api/admin/users/{id}", patch(admin::update_user).delete(admin::delete_user))
+        .route("/api/admin/security-events", get(journal_api::list))
+        .route("/api/admin/security-events/export", post(journal_api::export))
+        .route("/api/admin/settings/security-retention", get(journal_api::retention).patch(journal_api::save_retention))
         .route("/api/admin/settings/registration", get(admin::registration_setting).patch(admin::update_registration_setting))
         .route("/api/admin/settings/oidc", get(oidc::admin_configuration).patch(oidc::update_admin_configuration))
         .fallback(|| async { (axum::http::StatusCode::NOT_FOUND, axum::Json(serde_json::json!({"error":{"code":"not_found","message":"Ressource introuvable."}}))) })
@@ -233,7 +239,10 @@ async fn app(state: AppState) -> Result<Router, String> {
         .layer(axum::extract::DefaultBodyLimit::max(16 * 1024))
         // Inside the authentication layer, which provides the session.
         .layer(axum::middleware::from_fn_with_state(
-            session_age::max_age_seconds()?,
+            session_age::Limits {
+                max_age: session_age::max_age_seconds()?,
+                pool: state.pool.clone(),
+            },
             session_age::enforce,
         ))
         .layer(auth_layer)

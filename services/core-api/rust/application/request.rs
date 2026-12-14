@@ -12,6 +12,10 @@ pub(crate) enum Operation {
     OidcStart,
     OidcCallback,
     LinkOidc,
+    SecurityEvents,
+    ExportSecurityEvents,
+    SecurityRetention,
+    SaveSecurityRetention,
     CreateOrganization,
     Preferences,
     RenameOrganization,
@@ -298,6 +302,9 @@ impl Operation {
                 | Self::AuthenticationConfig
                 | Self::IdentityAdministration
                 | Self::OidcSettings
+                | Self::SecurityEvents
+                | Self::ExportSecurityEvents
+                | Self::SecurityRetention
                 | Self::OidcStart
                 | Self::OidcCallback
                 | Self::ModelingGuidance
