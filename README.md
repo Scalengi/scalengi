@@ -88,7 +88,7 @@ docker compose exec identity scalengi-identity-api create-admin --email you@exam
 
 If you installed Scalengi on a server or a virtual machine, open `http://<server address>:8080` from any computer of the same network, for example `http://192.168.1.50:8080`. There is nothing to configure, and each person signs in with their own account. For another port, set `SCALENGI_PORT` rather than editing `compose.yml`.
 
-> **Plain HTTP, open to the network.** Passwords travel unencrypted and everyone on the network can reach the sign-in page. Docker opens the port even when a firewall such as `ufw` runs on the machine, so never install it this way on a machine reachable from the Internet. Use it for a trial on a network you trust; for real use, turn HTTPS on.
+> **Plain HTTP, open to the network.** Passwords travel unencrypted and everyone on the network can reach the sign-in page. Docker opens the port even when a firewall such as `ufw` runs on the machine, so never install it this way on a machine reachable from the Internet. Use it for a trial on a network you trust; for real use, [turn HTTPS on](#https-in-one-line).
 
 To keep Scalengi on the machine it runs on, write `SCALENGI_LISTEN=127.0.0.1` in a `.env` file next to `compose.yml`, then run `docker compose up -d`. Single sign-on needs one fixed address: set it with `SCALENGI_URL`, for example `SCALENGI_URL=http://192.168.1.50:8080`.
 

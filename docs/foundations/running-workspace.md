@@ -10,7 +10,7 @@ pnpm build
 cargo build --locked --manifest-path services/identity-api/Cargo.toml
 ```
 
-To explore the application with real sign-in and optional demonstration data, run `docker compose up -d --build` from the root (see the README). It creates its own containers and volumes; its HTTP settings are for one machine.
+To explore the application with real sign-in and optional demonstration data, run `docker compose up -d --build` from the root (see the README). It creates its own containers and volumes; it serves plain HTTP on the local network, and HTTPS if you set `SCALENGI_DOMAIN` (see the [README](../../README.md#https-in-one-line)).
 
 ## Run the integration tests
 
