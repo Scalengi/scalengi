@@ -39,6 +39,19 @@ On every start, two one-shot services apply the schemas with the migrator roles 
 
 Only `127.0.0.1:${SCALENGI_PORT}` is published. The database and the identity service are never published. Each database has a migrator role that owns it and a restricted runtime role, and no role can connect to the other database: the Core never reaches the accounts.
 
+## HTTPS included in compose.yml
+
+The root `compose.yml` can serve HTTPS by itself: set `SCALENGI_DOMAIN` (a host name, without `https://`) in the `.env` file next to it and run `docker compose up -d`. It starts a Caddy proxy on ports 80 and 443, switches the Core to production mode with `Secure` cookies and an exact origin, and keeps the plain HTTP port on `127.0.0.1`. Remove the line and run the same command to go back.
+
+- **Public name:** the certificate comes from Let's Encrypt and renews itself. Ports 80 and 443 must be reachable from the Internet for the validation; the [Exposure](#exposure) advice still applies to everything else.
+- **Internal name or IP address:** add `SCALENGI_TLS=internal`. Caddy signs the certificate with its own authority. Export it and install it on the computers that open Scalengi, so that browsers stop warning:
+
+  ```bash
+  docker compose cp https:/data/caddy/pki/authorities/local/root.crt scalengi-root.crt
+  ```
+
+Certificates live in the `https-data` volume. Use `deploy/compose.production.yml`, below, when you already run a reverse proxy or want to manage the secrets yourself.
+
 ## HTTPS reverse proxy
 
 Point the proxy (on the same host) at `127.0.0.1:${SCALENGI_PORT}`, terminate TLS and forward the original `Host` header. For example with Caddy:

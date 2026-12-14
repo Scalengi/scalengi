@@ -1972,6 +1972,9 @@ export const fr = {
     list: "Vos organisations",
   },
   session: {
+    addressMismatch:
+      "Vous avez ouvert {opened}, mais ce Scalengi est configuré pour {configured} : la connexion ne fonctionne qu’à cette adresse. Ouvrez-la, ou demandez à l’opérateur de la changer.",
+    openAddress: "Ouvrir {configured}",
     forcedTitle: "Choisissez votre mot de passe",
     forcedIntro:
       "Bonjour {name}, un administrateur a défini votre mot de passe. Choisissez-en un nouveau avant de continuer.",
@@ -2942,6 +2945,8 @@ export const fr = {
         "Ce module est désactivé pour votre organisation. Un administrateur peut le réactiver dans les paramètres.",
       FORBIDDEN: "Vous n’avez pas les droits pour cette action.",
       CSRF_REJECTED: "Cette session doit être actualisée avant de continuer.",
+      ORIGIN_MISMATCH:
+        "Cette adresse n’est pas celle configurée pour Scalengi : la connexion est refusée. Ouvrez l’adresse configurée, ou demandez à l’opérateur de configurer celle-ci.",
       RATE_LIMITED: "Trop de tentatives. Patientez avant de réessayer.",
       ALREADY_EXISTS: "Ce nom ou cette appartenance existe déjà.",
       RESOURCE_IN_USE:

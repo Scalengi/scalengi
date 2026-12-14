@@ -14,7 +14,7 @@ Scalengi is in its first public version. Only the latest release receives securi
 
 In scope: the web application, the Core API, the identity service, the database migrations and the deployment files of this repository.
 
-Out of scope: the one-machine settings of `compose.yml` (plain HTTP on 127.0.0.1), denial of service by volume, and findings that need an already compromised server or administrator account.
+Out of scope: the one-machine settings of `compose.yml` (plain HTTP, open to the local network), denial of service by volume, and findings that need an already compromised server or administrator account.
 
 ## How Scalengi is built
 

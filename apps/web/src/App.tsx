@@ -104,11 +104,13 @@ function AuthenticatedApp() {
         { signal },
       );
       setInstanceLocale(capabilities.defaultLocale);
+      const { publicOrigin } = capabilities;
       if (!capabilities.workspace)
-        return { configured: false, workspace: null };
+        return { configured: false, workspace: null, publicOrigin };
       try {
         return {
           configured: true,
+          publicOrigin,
           workspace: await connection.request(
             "/api/v1/workspace",
             workspaceSchema,
@@ -117,7 +119,7 @@ function AuthenticatedApp() {
         };
       } catch (error) {
         if (error instanceof ApiError && error.status === 401)
-          return { configured: true, workspace: null };
+          return { configured: true, workspace: null, publicOrigin };
         throw error;
       }
     },
@@ -169,7 +171,11 @@ function Standalone({
   reload,
   api,
 }: {
-  state: Resource<{ configured: boolean; workspace: Workspace | null }>;
+  state: Resource<{
+    configured: boolean;
+    workspace: Workspace | null;
+    publicOrigin: string | null;
+  }>;
   reload: () => void;
   api: ApiClient;
 }) {
@@ -196,7 +202,11 @@ function Standalone({
       ) : (
         <div className="standalone login-shell">
           <Brand />
-          <Login api={api} onSuccess={reload} />
+          <Login
+            api={api}
+            onSuccess={reload}
+            publicOrigin={state.data.publicOrigin}
+          />
         </div>
       )}
     </>

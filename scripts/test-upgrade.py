@@ -102,26 +102,27 @@ def snapshot(client):
 
 
 def drafts(client):
-    """Each diagram has its draft in progress, and the publications became the history.
+    """The state of each diagram's draft, and how many versions are in force.
 
-    Fails only on what every upgrade must keep: readable drafts with no open approval
-    (open reviews are closed by the 1.1 migration) and at least one version in force.
+    Fails only on what every upgrade must keep: readable drafts, at least one version in
+    force, and each approval where it was. A source older than 1.1 has no draft routes
+    (None here): its open reviews are closed by the 1.1 migration.
     Older targets without the draft routes are skipped.
     """
     status, processes = client.call('/api/v1/processes?page=1&limit=50')
     assert status == 200, ('processes', status)
-    in_force = 0
+    states, in_force = {}, 0
     for process in processes['processes']:
         status, draft = client.call(f"/api/v1/processes/{process['id']}/draft")
         if status == 404:
             return None
         assert status == 200, ('draft', process['name'], status)
-        assert draft['state'] == 'in_progress', ('open approval after upgrade', process['name'])
+        states[process['id']] = draft['state']
         status, history = client.call(f"/api/v1/processes/{process['id']}/history?page=1&limit=10")
         assert status == 200, ('history', process['name'], status)
         in_force += sum(1 for v in history['versions'] if v['supersededAt'] is None)
-    assert in_force, 'No version in force after the upgrade'
-    return in_force
+    assert in_force, 'No version in force'
+    return states, in_force
 
 
 def applied_migrations():
@@ -172,6 +173,7 @@ def main():
         client.organization = org['id']
         before = snapshot(client)
         assert before['processes'], 'The demonstration data brought no diagram'
+        before_drafts = drafts(client)
 
         print('Upgrading to the new images', flush=True)
         compose(BOTH, 'up', '-d', '--wait', '--wait-timeout', '180')
@@ -182,10 +184,15 @@ def main():
         client.organization = org['id']
         after = snapshot(client)
         assert after == before, ('Data changed across the upgrade', before, after)
-        published = drafts(client)
+        after_drafts = drafts(client)
+        if after_drafts:
+            states = after_drafts[0]
+            expected_states = before_drafts[0] if before_drafts else dict.fromkeys(states, 'in_progress')
+            assert states == expected_states, ('Approvals changed across the upgrade', expected_states, states)
+            assert not before_drafts or after_drafts[1] == before_drafts[1], 'Versions in force changed'
         print(f'Upgrade passed: {len(expected)} migrations, {len(after["processes"])} diagrams kept, '
               'administrator signed in with the password set before the upgrade'
-              + (f', {published} versions in force.' if published else '.'))
+              + (f', {after_drafts[1]} versions in force.' if after_drafts else '.'))
     finally:
         subprocess.run(['docker', 'compose', '-p', PROJECT, '-f', str(old), 'down', '-v'],
                        env={**os.environ, 'SCALENGI_PORT': PORT}, capture_output=True, timeout=300)

@@ -343,11 +343,12 @@ async fn native_http_contract_routes_and_error_correlation()
         host: "127.0.0.1".into(),
         port: 0,
         origin: Some("http://localhost".into()),
+        any_address: false,
         protocol,
         web_root: None,
         remote: None,
         production: true,
-        trusted_proxies: vec![],
+        trusted_proxies: crate::infrastructure::proxies::TrustedProxies::fixed(vec![]),
         limits: Arc::new(Mutex::new(
             crate::infrastructure::rate_limit::Fallback::new(std::time::Instant::now()),
         )),
@@ -356,6 +357,10 @@ async fn native_http_contract_routes_and_error_correlation()
         extension_tasks: Arc::new(Mutex::new(Vec::new())),
         default_locale: "en",
     };
+    // The same instance as the one-machine install runs it: any address signs in.
+    let mut open_state = state.clone();
+    open_state.any_address = true;
+    let open = crate::http::router(open_state).map_err(|e| e.code.to_owned())?;
     let router = crate::http::router(state).map_err(|e| e.code.to_owned())?;
     // The screens before sign-in take the instance language: English on a fresh install.
     let capabilities = router
@@ -368,7 +373,77 @@ async fn native_http_contract_routes_and_error_correlation()
         .await?;
     assert_eq!(capabilities.status(), 200);
     let body: Value = serde_json::from_slice(&to_bytes(capabilities.into_body(), 1 << 16).await?)?;
-    assert_eq!(body, json!({"workspace": true, "defaultLocale": "en"}));
+    assert_eq!(
+        body,
+        json!({"workspace": true, "defaultLocale": "en", "publicOrigin": "http://localhost"})
+    );
+    // Signing in from another address names the cause; a missing Origin stays a CSRF refusal.
+    for (path, origin, code) in [
+        (
+            "/api/auth/login",
+            Some("http://192.168.1.50:8080"),
+            "ORIGIN_MISMATCH",
+        ),
+        ("/api/auth/login", None, "CSRF_REJECTED"),
+        (
+            "/api/auth/logout",
+            Some("http://192.168.1.50:8080"),
+            "CSRF_REJECTED",
+        ),
+    ] {
+        let mut request = Request::builder()
+            .method("POST")
+            .uri(path)
+            .header("content-type", "application/json");
+        if let Some(origin) = origin {
+            request = request.header("origin", origin);
+        }
+        let refused = router
+            .clone()
+            .oneshot(request.body(Body::from(r#"{"email":"a@example.org","password":"x"}"#))?)
+            .await?;
+        assert_eq!(refused.status(), 403, "{path} {origin:?}");
+        let body: Value = serde_json::from_slice(&to_bytes(refused.into_body(), 1 << 16).await?)?;
+        assert_eq!(body["error"], code, "{path} {origin:?}");
+    }
+    let capabilities = open
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/capabilities")
+                .body(Body::empty())?,
+        )
+        .await?;
+    let body: Value = serde_json::from_slice(&to_bytes(capabilities.into_body(), 1 << 16).await?)?;
+    assert_eq!(body["publicOrigin"], Value::Null);
+    for (host, origin, accepted) in [
+        ("192.168.1.50:8080", "http://192.168.1.50:8080", true),
+        ("scalengi.lan", "http://scalengi.lan", true),
+        ("192.168.1.50:8080", "http://localhost", true),
+        // Another site, another port or another scheme is still another origin.
+        ("192.168.1.50:8080", "http://evil.example", false),
+        ("192.168.1.50:8080", "http://192.168.1.50:9090", false),
+        ("192.168.1.50:8080", "https://192.168.1.50:8080", false),
+        ("192.168.1.50:8080", "null", false),
+    ] {
+        // An empty body passes the origin check, then fails on its content.
+        let answer = open
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/auth/login")
+                    .header("host", host)
+                    .header("origin", origin)
+                    .body(Body::empty())?,
+            )
+            .await?;
+        assert_eq!(
+            answer.status(),
+            if accepted { 400 } else { 403 },
+            "{host} {origin}"
+        );
+    }
     let contract: Value =
         serde_json::from_str(include_str!("../../../docs/contracts/core-openapi.json"))?;
     // The instance serves the very document generated from the manifest, without a session.
@@ -702,6 +777,36 @@ fn configuration_is_native_complete_and_secret_free() {
         ("PUBLIC_ORIGIN", "https://scalengi.invalid"),
     ]);
     assert!(parse(&single).is_ok());
+    // Any address is for the one-machine install: an HTTPS origin stays exact.
+    let any = ("SCALENGI_ANY_ADDRESS", "true");
+    assert!(matches!(parse(&full), Ok(config) if !config.any_address));
+    assert!(matches!(parse(&[&full[..], &[any]].concat()), Ok(config) if config.any_address));
+    assert!(matches!(parse(&[&single[..], &[any]].concat()), Ok(config) if !config.any_address));
+    // The one-machine compose.yml: production follows the HTTPS address.
+    let with = |extra: &[(&'static str, &'static str)]| parse(&[&full[..2], extra].concat());
+    let auto = ("NODE_ENV", "auto");
+    assert!(matches!(
+        with(&[auto, any, ("PUBLIC_ORIGIN", "http://localhost")]),
+        Ok(config) if !config.production && config.any_address
+    ));
+    assert!(matches!(
+        with(&[auto, any, ("PUBLIC_ORIGIN", "https://scalengi.invalid")]),
+        Ok(config) if config.production && !config.any_address
+    ));
+    // Trusted proxies are addresses or host names, never a mistyped address.
+    assert!(matches!(
+        parse(&[("TRUSTED_PROXY_IPS", "10.0.0.2, caddy")]),
+        Ok(config) if config.trusted_proxies.len() == 1 && config.proxy_names == ["caddy"]
+    ));
+    for wrong in [
+        "10.0.0.256",
+        "0.0.0.0",
+        "10.0.0.0/8",
+        "caddy:80",
+        "http://caddy",
+    ] {
+        assert!(parse(&[("TRUSTED_PROXY_IPS", wrong)]).is_err(), "{wrong}");
+    }
     // One Core process: asking for several, or for a shared store, is refused.
     for (key, value) in [
         ("SCALENGI_MULTI_INSTANCE", "true"),

@@ -1937,6 +1937,9 @@ export const en: Messages = {
     list: "Your organizations",
   },
   session: {
+    addressMismatch:
+      "You opened {opened}, but this Scalengi is configured for {configured}: sign-in works only there. Open that address, or ask the operator to change it.",
+    openAddress: "Open {configured}",
     forcedTitle: "Choose your password",
     forcedIntro:
       "Hello {name}, an administrator set your password. Choose a new one before you continue.",
@@ -2891,6 +2894,8 @@ export const en: Messages = {
         "This module is disabled for your organization. An administrator can enable it again in the settings.",
       FORBIDDEN: "You do not have permission for this action.",
       CSRF_REJECTED: "This session must be refreshed before continuing.",
+      ORIGIN_MISMATCH:
+        "This is not the address Scalengi is configured for, so sign-in is refused. Open the configured address, or ask the operator to set this one.",
       RATE_LIMITED: "Too many attempts. Wait before trying again.",
       ALREADY_EXISTS: "This name or membership already exists.",
       RESOURCE_IN_USE:

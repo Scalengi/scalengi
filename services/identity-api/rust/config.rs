@@ -105,7 +105,12 @@ impl Config {
             .map(str::trim)
             .map(str::to_owned)
             .collect::<Vec<_>>();
-        let cookie_secure = parse_bool("SCALENGI_AUTH_COOKIE_SECURE", true)?;
+        // `auto`, for the one-machine compose.yml: Secure as soon as every origin is HTTPS.
+        let cookie_secure = if optional("SCALENGI_AUTH_COOKIE_SECURE").as_deref() == Some("auto") {
+            https_only(&allowed_origins)
+        } else {
+            parse_bool("SCALENGI_AUTH_COOKIE_SECURE", true)?
+        };
         let private_network = parse_bool("SCALENGI_AUTH_PRIVATE_NETWORK", false)?;
         validate_transport(bind, &allowed_origins, cookie_secure, private_network)?;
         let session_lifetime_seconds = env::var("SCALENGI_AUTH_SESSION_HOURS")
@@ -278,9 +283,15 @@ fn validate_database_url(value: &str) -> Result<(), String> {
     Ok(())
 }
 
+fn https_only(origins: &[String]) -> bool {
+    origins.iter().all(|origin| origin.starts_with("https://"))
+}
+
 /// Plain HTTP stays on loopback, except inside a private container network
 /// (`SCALENGI_AUTH_PRIVATE_NETWORK`): the service is then reachable only from the
-/// Core on that network, and browsers still come from a loopback origin.
+/// Core on that network, and the operator may name a plain HTTP origin of the local
+/// network (`SCALENGI_URL` of the one-machine `compose.yml`). `Secure` cookies, the
+/// default and the production setting, always require HTTPS.
 fn validate_transport(
     bind: SocketAddr,
     origins: &[String],
@@ -300,9 +311,15 @@ fn validate_transport(
             || url.fragment().is_some()
             || url.origin().ascii_serialization() != *origin
             || (secure && url.scheme() != "https")
-            || (!secure && !matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]")))
+            || (!secure
+                && !matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"))
+                && !(private_network && url.scheme() == "http"))
         {
-            return Err("origine exacte HTTPS requise, ou loopback de développement".into());
+            return Err(if private_network && !secure {
+                "SCALENGI_URL must be an exact http:// address, without path or trailing slash (http://192.168.1.50:8080); for HTTPS, set SCALENGI_DOMAIN instead".into()
+            } else {
+                "origine exacte HTTPS requise, ou loopback de développement".into()
+            });
         }
     }
     Ok(())
@@ -345,13 +362,44 @@ mod storage_config_tests {
             true
         )
         .is_ok());
-        assert!(validate_transport(
-            "0.0.0.0:8788".parse().unwrap(),
-            &["http://app.example.com".into()],
-            false,
-            true
-        )
-        .is_err());
+        assert!(https_only(&["https://scalengi.example.org".into()]));
+        assert!(!https_only(&["http://192.168.1.50:8080".into()]));
+        assert!(!https_only(&[
+            "https://scalengi.example.org".into(),
+            "http://scalengi.example.org".into()
+        ]));
+        // The one-machine install: plain HTTP on the local network, named by the operator.
+        for origin in ["http://192.168.1.50:8080", "http://scalengi.lan:8080"] {
+            let check = |secure, private_network| {
+                validate_transport(
+                    "0.0.0.0:8788".parse().unwrap(),
+                    &[origin.into()],
+                    secure,
+                    private_network,
+                )
+            };
+            assert!(check(false, true).is_ok());
+            assert!(check(false, false).is_err());
+            // Secure cookies, as in production: never plain HTTP.
+            assert!(check(true, true).is_err());
+            assert!(check(true, false).is_err());
+        }
+        for origin in [
+            "http://192.168.1.50:8080/",
+            "http://192.168.1.50:8080/app",
+            "http://user@192.168.1.50:8080",
+            "https://scalengi.example.com",
+            "ftp://192.168.1.50",
+            "192.168.1.50:8080",
+        ] {
+            assert!(validate_transport(
+                "0.0.0.0:8788".parse().unwrap(),
+                &[origin.into()],
+                false,
+                true
+            )
+            .is_err());
+        }
         for (bind, origin, secure) in [
             ("0.0.0.0:8788", "http://127.0.0.1:8090", false),
             ("127.0.0.1:8788", "http://evil.example", false),

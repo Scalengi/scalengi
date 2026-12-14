@@ -31,7 +31,7 @@ async fn answer(s: &State, req: Request) -> Response {
     let Some(secret) = credential(req.headers()) else {
         return unauthorized();
     };
-    let (Ok(service), Some(origin)) = (s.service(), s.origin.as_deref()) else {
+    let (Ok(service), Some(origin)) = (s.service(), super::site(s, req.headers())) else {
         return failure(500, "INTERNAL_ERROR", "INTERNAL_ERROR");
     };
     let principal = match service.odata_principal(&secret).await {
