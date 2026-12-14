@@ -36,7 +36,7 @@ uuid = { version = "=1.28.0", features = ["v4", "serde"] }
 subtle = "=2.6.1"
 sha2 = "=0.11.1"
 hmac = "=0.13.0"
-getrandom = "=0.4.3"
+getrandom = "=0.4.4"
 ring = "=0.17.14"
 percent-encoding = "=2.3.2"
 futures-util = "=0.3.34"
