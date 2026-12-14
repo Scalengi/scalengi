@@ -1,12 +1,12 @@
 # Scalengi Core: API and web interface in one image. Build context: repository root.
-FROM --platform=$BUILDPLATFORM node:24.21.0-alpine@sha256:ebfe2f90462722a7a4de65e91990e97fe0d401c70e0e762c5b53302f905ec1c1 AS web
+FROM --platform=$BUILDPLATFORM node:24.24.0-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS web
 WORKDIR /workspace
 RUN npm install --global pnpm@10.32.1 && chown node:node /workspace
 COPY --chown=node:node . .
 USER node
 RUN pnpm install --frozen-lockfile && pnpm --filter @scalengi/contracts build && pnpm --filter @scalengi/web build
 
-FROM --platform=$BUILDPLATFORM rust:1.99.1-bookworm@sha256:e6f2cff35d0f309acf8433b4f05878ed77092602c5065cc81801177da0bb3a9c AS api
+FROM --platform=$BUILDPLATFORM rust:1.100.1-bookworm@sha256:e8e9a26557403bec5a37ba8b0c3f57ec0992f984ade7dee820071ab418a86b85 AS api
 # cargo-auditable records the crate list in the binary, so image scanners and SBOMs see it.
 RUN cargo install cargo-auditable --version 0.7.8 --locked
 ARG TARGETARCH

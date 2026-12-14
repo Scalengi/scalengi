@@ -31,7 +31,7 @@ Inputs are validated by versioned schemas and native refinements; limits on payl
 
 ## Build and check
 
-Rust 1.99.1, exact dependencies and Cargo.lock. From this folder:
+Rust 1.100.1, exact dependencies and Cargo.lock. From this folder:
 
 ```sh
 cargo build --locked

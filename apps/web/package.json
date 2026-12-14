@@ -24,24 +24,24 @@
     "build:core": "tsc --noEmit -p tsconfig.core.json && vite build --mode core --outDir dist-core"
   },
   "dependencies": {
-    "@ag-grid-community/locale": "36.3.0",
+    "@ag-grid-community/locale": "37.0.0",
     "@internationalized/date": "3.12.4",
     "@scalengi/contracts": "workspace:*",
     "@scalengi/modeling": "file:../../vendor/scalengi-modeling-1.1.0.tgz",
     "@xyflow/react": "12.12.0",
-    "ag-grid-community": "36.3.0",
-    "ag-grid-react": "36.3.0",
-    "lucide-react": "1.52.0",
-    "react": "19.3.0",
-    "react-aria": "3.53.1",
-    "react-aria-components": "1.22.1",
-    "react-dom": "19.3.0",
-    "yaml": "2.9.0"
+    "ag-grid-community": "37.0.0",
+    "ag-grid-react": "37.0.0",
+    "lucide-react": "1.91.0",
+    "react": "19.3.1",
+    "react-aria": "3.54.0",
+    "react-aria-components": "1.23.0",
+    "react-dom": "19.3.1",
+    "yaml": "2.9.1"
   },
   "devDependencies": {
-    "@types/react": "19.3.0",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
-    "@vitejs/plugin-react": "6.1.2",
-    "vite": "8.3.4"
+    "@vitejs/plugin-react": "6.3.1",
+    "vite": "8.4.3"
   }
 }
