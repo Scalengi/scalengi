@@ -6870,7 +6870,7 @@
             "properties": {
               "targetType": {
                 "type": "string",
-                "enum": ["process", "inventory"]
+                "enum": ["process", "inventory", "external"]
               },
               "targetId": {
                 "type": "string",
@@ -6883,6 +6883,11 @@
                 "maxLength": 120
               },
               "label": { "type": "string", "maxLength": 120 },
+              "url": {
+                "type": "string",
+                "maxLength": 2000,
+                "pattern": "^[hH][tT][tT][pP][sS]?:\\/\\/[^\\s]+$"
+              },
               "catalogId": {
                 "type": "string",
                 "format": "uuid",
@@ -7699,7 +7704,7 @@
             "properties": {
               "targetType": {
                 "type": "string",
-                "enum": ["process", "inventory"]
+                "enum": ["process", "inventory", "external"]
               },
               "targetId": {
                 "type": "string",
@@ -7712,6 +7717,11 @@
                 "maxLength": 120
               },
               "label": { "type": "string", "maxLength": 120 },
+              "url": {
+                "type": "string",
+                "maxLength": 2000,
+                "pattern": "^[hH][tT][tT][pP][sS]?:\\/\\/[^\\s]+$"
+              },
               "catalogId": {
                 "type": "string",
                 "format": "uuid",
@@ -7752,7 +7762,7 @@
             "properties": {
               "targetType": {
                 "type": "string",
-                "enum": ["process", "inventory"]
+                "enum": ["process", "inventory", "external"]
               },
               "targetId": {
                 "type": "string",
@@ -7763,6 +7773,12 @@
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 120
+              },
+              "label": { "type": "string", "minLength": 1, "maxLength": 120 },
+              "url": {
+                "type": "string",
+                "maxLength": 2000,
+                "pattern": "^[hH][tT][tT][pP][sS]?:\\/\\/[^\\s]+$"
               }
             },
             "required": ["targetType", "targetId"],
@@ -7815,7 +7831,7 @@
             "properties": {
               "targetType": {
                 "type": "string",
-                "enum": ["process", "inventory"]
+                "enum": ["process", "inventory", "external"]
               },
               "targetId": {
                 "type": "string",
@@ -7828,6 +7844,11 @@
                 "maxLength": 120
               },
               "label": { "type": "string", "maxLength": 120 },
+              "url": {
+                "type": "string",
+                "maxLength": 2000,
+                "pattern": "^[hH][tT][tT][pP][sS]?:\\/\\/[^\\s]+$"
+              },
               "catalogId": {
                 "type": "string",
                 "format": "uuid",
@@ -9375,7 +9396,7 @@
             "properties": {
               "targetType": {
                 "type": "string",
-                "enum": ["process", "inventory"]
+                "enum": ["process", "inventory", "external"]
               },
               "targetId": {
                 "type": "string",
@@ -9387,12 +9408,17 @@
                 "minLength": 1,
                 "maxLength": 120
               },
+              "label": { "type": "string", "maxLength": 120 },
+              "url": {
+                "type": "string",
+                "maxLength": 2000,
+                "pattern": "^[hH][tT][tT][pP][sS]?:\\/\\/[^\\s]+$"
+              },
               "elementId": {
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 120
               },
-              "label": { "type": "string", "maxLength": 120 },
               "catalogId": {
                 "type": "string",
                 "format": "uuid",
@@ -9407,7 +9433,7 @@
               "targetElementLabel": { "type": "string", "maxLength": 120 },
               "targetElementMissing": { "type": "boolean", "const": true }
             },
-            "required": ["targetType", "targetId", "elementId", "label"],
+            "required": ["targetType", "targetId", "label", "elementId"],
             "additionalProperties": false
           }
         },

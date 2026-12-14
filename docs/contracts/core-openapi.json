@@ -6399,7 +6399,8 @@
                   "type": "string",
                   "enum": [
                     "process",
-                    "inventory"
+                    "inventory",
+                    "external"
                   ]
                 },
                 "targetId": {
@@ -6415,6 +6416,11 @@
                 "label": {
                   "type": "string",
                   "maxLength": 120
+                },
+                "url": {
+                  "type": "string",
+                  "maxLength": 2000,
+                  "pattern": "^[hH][tT][tT][pP][sS]?:\\/\\/[^\\s]+$"
                 },
                 "catalogId": {
                   "type": "string",
@@ -7575,7 +7581,8 @@
                   "type": "string",
                   "enum": [
                     "process",
-                    "inventory"
+                    "inventory",
+                    "external"
                   ]
                 },
                 "targetId": {
@@ -7591,6 +7598,11 @@
                 "label": {
                   "type": "string",
                   "maxLength": 120
+                },
+                "url": {
+                  "type": "string",
+                  "maxLength": 2000,
+                  "pattern": "^[hH][tT][tT][pP][sS]?:\\/\\/[^\\s]+$"
                 },
                 "catalogId": {
                   "type": "string",
@@ -7656,7 +7668,8 @@
                   "type": "string",
                   "enum": [
                     "process",
-                    "inventory"
+                    "inventory",
+                    "external"
                   ]
                 },
                 "targetId": {
@@ -7668,6 +7681,16 @@
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 120
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "url": {
+                  "type": "string",
+                  "maxLength": 2000,
+                  "pattern": "^[hH][tT][tT][pP][sS]?:\\/\\/[^\\s]+$"
                 }
               },
               "required": [
@@ -7735,7 +7758,8 @@
                   "type": "string",
                   "enum": [
                     "process",
-                    "inventory"
+                    "inventory",
+                    "external"
                   ]
                 },
                 "targetId": {
@@ -7751,6 +7775,11 @@
                 "label": {
                   "type": "string",
                   "maxLength": 120
+                },
+                "url": {
+                  "type": "string",
+                  "maxLength": 2000,
+                  "pattern": "^[hH][tT][tT][pP][sS]?:\\/\\/[^\\s]+$"
                 },
                 "catalogId": {
                   "type": "string",
@@ -9859,7 +9888,8 @@
                   "type": "string",
                   "enum": [
                     "process",
-                    "inventory"
+                    "inventory",
+                    "external"
                   ]
                 },
                 "targetId": {
@@ -9872,13 +9902,18 @@
                   "minLength": 1,
                   "maxLength": 120
                 },
+                "label": {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                "url": {
+                  "type": "string",
+                  "maxLength": 2000,
+                  "pattern": "^[hH][tT][tT][pP][sS]?:\\/\\/[^\\s]+$"
+                },
                 "elementId": {
                   "type": "string",
                   "minLength": 1,
-                  "maxLength": 120
-                },
-                "label": {
-                  "type": "string",
                   "maxLength": 120
                 },
                 "catalogId": {
@@ -9907,8 +9942,8 @@
               "required": [
                 "targetType",
                 "targetId",
-                "elementId",
-                "label"
+                "label",
+                "elementId"
               ],
               "additionalProperties": false
             }

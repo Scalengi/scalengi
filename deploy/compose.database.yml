@@ -22,6 +22,7 @@ services:
       - ../db/migrations/008-contributors-await-no-decision.sql:/docker-entrypoint-initdb.d/008-contributors-await-no-decision.sql:ro
       - ../db/migrations/009-parallel-approval.sql:/docker-entrypoint-initdb.d/009-parallel-approval.sql:ro
       - ../db/migrations/010-function-aliases.sql:/docker-entrypoint-initdb.d/010-function-aliases.sql:ro
+      - ../db/migrations/011-external-links.sql:/docker-entrypoint-initdb.d/011-external-links.sql:ro
       - ./init-migration-checksums.sql:/docker-entrypoint-initdb.d/999-checksums.sql:ro
     read_only: true
     tmpfs:

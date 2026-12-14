@@ -126,7 +126,7 @@ fn field_aspects(before: &Value, after: &Value) -> BTreeSet<&'static str> {
 /// meaning first, each by label.
 pub(super) fn compare(before: &Side, after: &Side) -> Vec<Change> {
     let roles = ["type", "subjectType", "subjectId"];
-    let targets = ["targetType", "targetId", "targetElementId"];
+    let targets = ["targetType", "targetId", "targetElementId", "label", "url"];
     let (rb, ra) = (
         per_element(before.responsibilities, &roles),
         per_element(after.responsibilities, &roles),

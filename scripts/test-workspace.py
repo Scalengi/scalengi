@@ -58,6 +58,7 @@ BROWSER = {
     'function-tree': ('function-tree.mjs', 'business functions as a tree'),
     'audit-log': ('audit-log.mjs', 'audit log: worded actions, filters, retention'),
     'presentation': ('presentation-links.mjs', 'presentation cards and linked diagrams'),
+    'external-links': ('external-links.mjs', 'external links of an element, read and presented'),
     'access-escalation': ('access-escalation.mjs', 'no right gained by a side door'),
     'access-levels-circuit': ('access-levels-circuit.mjs', 'approval circuit and access levels'),
     'published-reading': ('published-reading.mjs', 'readers read the published version'),

@@ -2,6 +2,12 @@
 
 All notable changes to Scalengi are recorded here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- **External links on diagram elements.** An element can point to a work instruction, a form or any web page, next to its linked diagrams and inventory objects. Readers open it in a new tab, from the diagram or the presentation.
+
 ## 1.1.1 — 2026-12-14
 
 ### Added

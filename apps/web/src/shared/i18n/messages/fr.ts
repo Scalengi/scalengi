@@ -408,6 +408,18 @@ export const fr = {
       processNoScope: "Aucun catalogue accessible.",
       inventoryNoScope: "Aucun inventaire accessible.",
       inventoryOpen: "{name} : afficher ses propriétés",
+      external: "Lien externe {name}, dans un nouvel onglet",
+      externalKind: "Lien externe",
+      externalSection: "Liens externes",
+      externalAdd: "Ajouter un lien externe",
+      externalEdit: "Modifier le lien {name}",
+      externalUrl: "Adresse (URL)",
+      externalUrlPlaceholder: "https://…",
+      externalLabel: "Texte affiché (facultatif)",
+      externalInvalid:
+        "Saisissez une adresse qui commence par https:// ou http://.",
+      externalSave: "Enregistrer",
+      externalCancel: "Annuler",
     },
     inventoryObject: {
       openInInventory: "Ouvrir dans l’inventaire",
@@ -845,6 +857,7 @@ export const fr = {
       viewer: "Informé",
       process: "Sous-processus",
       inventory: "Objets d’inventaire",
+      external: "Liens externes",
     },
     editor: {
       versions: "Versions du schéma",
