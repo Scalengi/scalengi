@@ -284,6 +284,41 @@ try {
     .toBe("Processus métier");
   await expect(page).toHaveURL(/#settings\/catalogs$/);
 
+  // Typing while data arrives: a render waiting behind the keystroke must not put the
+  // old value back. React's scheduler is slowed down so that the render does wait.
+  const slow = await context.newPage();
+  slow.on("pageerror", (error) => errors.push(error.message));
+  await slow.addInitScript(() => {
+    const post = MessagePort.prototype.postMessage;
+    MessagePort.prototype.postMessage = function (...values) {
+      if (window.slowScheduler) setTimeout(() => post.apply(this, values), 1000);
+      else post.apply(this, values);
+    };
+  });
+  let release;
+  const held = new Promise((done) => (release = done));
+  await slow.route(`**/api/v1/catalogs/${catalog}/subjects`, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await slow.goto(origin + `/#settings/catalogs/${catalog}`);
+  const typed = slow
+    .getByRole("complementary", { name: "Processus métier", exact: true })
+    .getByLabel("Nom", { exact: true });
+  await expect(typed).toHaveValue("Processus métier");
+  await slow.evaluate(() => {
+    window.slowScheduler = true;
+  });
+  const arrived = slow.waitForEvent("requestfinished", (r) =>
+    r.url().endsWith("/subjects"),
+  );
+  release();
+  await arrived;
+  await typed.fill("Processus saisis");
+  await slow.waitForTimeout(1500);
+  await expect(typed).toHaveValue("Processus saisis");
+  await slow.close();
+
   assert.deepEqual(errors, []);
   console.log("unsaved changes: ok");
 } finally {
