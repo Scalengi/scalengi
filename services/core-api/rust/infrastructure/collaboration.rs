@@ -67,6 +67,10 @@ impl Temporary {
         self.0.notify(org, doc).await;
         Ok(())
     }
+    pub async fn notify_presence(&self, room: EditorContext) -> Result<()> {
+        self.0.notify_presence(room).await;
+        Ok(())
+    }
     pub async fn subscribe(&self, room: EditorContext) -> Result<Subscription> {
         self.0.subscribe(room).await
     }
@@ -87,11 +91,18 @@ fn overlay_values(peers: &mut [Value], values: Vec<Option<String>>) -> Result<()
                 return Err(unavailable());
             }
             let value: Value = serde_json::from_str(&raw).map_err(|_| unavailable())?;
-            // Temporary writes precede the SQL commit: a rolled-back or newer version is invisible.
-            if value["sequence"] == seq {
-                peer["presence"] =
-                    serde_json::from_str(value["presence"].as_str().ok_or_else(unavailable)?)
-                        .map_err(|_| unavailable())?;
+            // Temporary writes precede the SQL commit: a rolled-back or newer version is
+            // invisible, and the last accepted one stays shown meanwhile.
+            let accepted = if value["sequence"] == seq {
+                Some(&value["presence"])
+            } else if value["previous"]["sequence"] == seq {
+                Some(&value["previous"]["presence"])
+            } else {
+                None
+            };
+            if let Some(presence) = accepted {
+                peer["presence"] = serde_json::from_str(presence.as_str().ok_or_else(unavailable)?)
+                    .map_err(|_| unavailable())?;
                 if active && value["interactionSequence"] == i_seq {
                     peer["interaction"] = if let Some(raw) = value["interaction"].as_str() {
                         serde_json::from_str(raw).map_err(|_| unavailable())?

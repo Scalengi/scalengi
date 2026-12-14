@@ -14,6 +14,11 @@ All notable changes to Scalengi are recorded here. Versions follow [Semantic Ver
 
 - **One Cargo workspace.** The Core and the identity service share one `Cargo.toml` at the root, one `Cargo.lock`, one `target/` folder and one toolchain file. The identity service moves to the 2024 edition, and the Core to uuid 1.29.3 like the identity service.
 - **Large installations.** The Users and instance administrator screens no longer load every account of the installation: the identity service answers by pages, and the Core asks only for the accounts of the organization it shows.
+- **Lighter live sessions.** People who keep a diagram open without moving no longer cause any traffic to the others. With 50 people on one diagram, the database load at rest falls about eight times.
+
+### Fixed
+
+- Another person's cursor and selection no longer vanish for an instant while their next position is being saved.
 
 ### Upgrade
 

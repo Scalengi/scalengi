@@ -58,17 +58,26 @@ const identity = {
   },
 };
 let active;
-const databases = [
-  createDatabase(TEST_DATABASE_URL),
-  createDatabase(TEST_DATABASE_URL),
-];
+// One Core API process, as in production: live sessions live in its memory (ADR 0042).
+const databases = [createDatabase(TEST_DATABASE_URL)];
 const apps = await Promise.all(
-  databases.map((database) => createApp({}, { database, origin, identity })),
+  databases.map((database) =>
+    createApp(
+      { TRUSTED_PROXY_IPS: "127.0.0.1" },
+      { database, origin, identity },
+    ),
+  ),
 );
+/** Diagrams of 1,000 shapes in each organization, for people spread over several. */
+const DIAGRAMS = 10;
+/** Length of one measure. */
+const SECONDS = process.argv.includes("--smoke") ? 4 : 10;
 const organizations = [];
 const rows = [];
+/** Each person comes from an address of their own, given by the trusted local proxy. */
 function headers(user, organization) {
   return {
+    "x-forwarded-for": `10.0.0.${users.indexOf(user) + 1}`,
     cookie: `scalengi_session=${user.user.id}`,
     origin,
     "x-csrf-token": user.csrfToken,
@@ -114,12 +123,12 @@ async function workspace() {
     )
   ).id;
   const documents = [];
-  for (const count of [0, 1000]) {
+  for (const [index, count] of [0, ...Array(DIAGRAMS).fill(1000)].entries()) {
     const id = (
       await fixture(
         `/catalogs/${catalog}/processes`,
         "POST",
-        { name: `Schéma ${count}` },
+        { name: `Schéma ${index} (${count})` },
         organization,
       )
     ).id;
@@ -180,7 +189,25 @@ function percentile(values, p) {
   const sorted = [...values].sort((a, b) => a - b);
   return Math.round(sorted[Math.ceil(sorted.length * p) - 1] * 10) / 10;
 }
-async function scenario(name, count, documentIndex, moving, workspaces) {
+/** Committed transactions of the database, from its own statistics. */
+async function committed() {
+  const { rows } = await admin.query(
+    "SELECT xact_commit::float8 AS n FROM pg_stat_database WHERE datname=current_database()",
+  );
+  return rows[0].n;
+}
+/**
+ * `moving`: how many people move their cursor all the time; the others only keep
+ * their session alive. `diagrams`: how many diagrams they are spread over.
+ */
+async function scenario(
+  name,
+  count,
+  documentIndex,
+  moving,
+  workspaces,
+  diagrams = 1,
+) {
   const peers = [],
     controllers = [],
     readers = [],
@@ -202,12 +229,13 @@ async function scenario(name, count, documentIndex, moving, workspaces) {
   const failure = (status) => {
     sample.errors[status] = (sample.errors[status] ?? 0) + 1;
   };
-  let seconds;
+  let seconds, transactions;
   try {
+    // A session is dropped without news for a few seconds: each starts as it opens.
     for (let i = 0; i < count; i++) {
       const workspace = workspaces[i % workspaces.length],
-        instance = i % 2;
-      const id = workspace.documents[documentIndex],
+        id =
+          workspace.documents[documentIndex && documentIndex + (i % diagrams)],
         user = users[i];
       const sessionId = (
         await fixture(
@@ -218,19 +246,18 @@ async function scenario(name, count, documentIndex, moving, workspaces) {
           user,
         )
       ).sessionId;
-      peers.push({
+      const peer = {
         user,
         organization: workspace.organization,
         id,
         sessionId,
-        instance,
+        moving: i < moving,
         sequence: 0,
-      });
-    }
-    for (const peer of peers) {
+      };
+      peers.push(peer);
       const controller = new AbortController();
       controllers.push(controller);
-      const url = `${apps[peer.instance].base}/api/v1/processes/${peer.id}/document/live/${peer.sessionId}`;
+      const url = `${apps[0].base}/api/v1/processes/${peer.id}/document/live/${peer.sessionId}`;
       const response = await fetch(url + `?after=${documentIndex ? 1 : 0}`, {
         headers: headers(peer.user, peer.organization),
         signal: controller.signal,
@@ -281,7 +308,8 @@ async function scenario(name, count, documentIndex, moving, workspaces) {
                   sequence: ++peer.sequence,
                   presence: {
                     selectedElementIds: [],
-                    cursor: { x: peer.sequence, y: 0 },
+                    // A heartbeat repeats the same place: nothing to tell the others.
+                    cursor: { x: peer.moving ? peer.sequence : 0, y: 0 },
                   },
                 }),
                 signal: controller.signal,
@@ -296,17 +324,23 @@ async function scenario(name, count, documentIndex, moving, workspaces) {
               if (!run.stopped && active === sample) failure(error.name);
             }
             await delay(
-              Math.max(0, (moving ? 80 : 2000) - (performance.now() - started)),
+              Math.max(
+                0,
+                (peer.moving ? 80 : 2000) - (performance.now() - started),
+              ),
             );
           }
         })(),
       );
     }
     await delay(1000);
+    const before = await committed();
     active = sample;
     const started = performance.now();
-    await delay(4000);
+    await delay(SECONDS * 1000);
     seconds = (performance.now() - started) / 1000;
+    // The statistics follow about a second later, the load being steady.
+    transactions = (await committed()) - before;
   } finally {
     active = undefined;
     run.stopped = true;
@@ -325,10 +359,11 @@ async function scenario(name, count, documentIndex, moving, workspaces) {
     name,
     clients: count,
     nodes: documentIndex ? 1000 : 0,
-    instances: 2,
+    diagrams,
+    moving,
     seconds: Math.round(seconds * 100) / 100,
     sqlPerSecond: null,
-    transactionsPerSecond: null,
+    transactionsPerSecond: Math.round(transactions / seconds),
     graphReadsPerSecond: null,
     framesPerClientPerSecond:
       Math.round((sample.frames / count / seconds) * 100) / 100,
@@ -354,14 +389,17 @@ try {
     apps.map((app) => app.listen({ host: "127.0.0.1", port: 0 })),
   );
   if (process.argv.includes("--smoke")) {
-    await scenario("cursor-smoke", 2, 1, true, [first]);
+    await scenario("cursor-smoke", 2, 1, 2, [first]);
   } else {
-    for (const count of [1, 8, 32, 80])
-      await scenario("idle", count, 1, false, [first]);
+    for (const count of [1, 8, 32, 50, 80])
+      await scenario("idle", count, 1, 0, [first]);
+    await scenario("idle-spread", 50, 1, 0, [first], DIAGRAMS);
+    await scenario("working", 50, 1, 5, [first]);
+    await scenario("working-spread", 50, 1, 10, [first], DIAGRAMS);
     for (const nodes of [0, 1])
       for (const count of [1, 8, 32])
-        await scenario("cursor", count, nodes, true, [first]);
-    await scenario("cursor-two-organizations", 32, 1, true, [first, second]);
+        await scenario("cursor", count, nodes, count, [first]);
+    await scenario("cursor-two-organizations", 32, 1, 32, [first, second]);
   }
   if (process.env.BENCHMARK_OUTPUT)
     await writeFile(
@@ -373,7 +411,7 @@ try {
           clientNode: process.version,
           postgresImage: "18.6-alpine",
           limitations:
-            "Two native Rust API processes; Node clients and identity fixture; local Docker database with 512 MiB limit; four-second samples; excludes real identity, WAN and rendering. SQL/lock metrics are unavailable. All clients share the real loopback IP and its server rate budget; no proxy headers are trusted.",
+            "One native Rust API process; Node clients and identity fixture; local Docker database with 512 MiB limit; ten-second samples; excludes real identity, WAN and rendering. Query and lock metrics are unavailable. Each client has its own address and rate budget.",
           rows,
         },
         null,

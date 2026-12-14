@@ -750,7 +750,7 @@ it("hides a temporary payload when SQL commit rolls back, and recovers with the 
       old.participants.find(
         (p: { sessionId: string }) => p.sessionId === sessionId,
       ).presence.cursor,
-    ).toBeUndefined();
+    ).toEqual({ x: 30, y: 40 }); // the last accepted place, never the refused one
     await admin.query(
       `DROP TRIGGER ${name} ON modeling_sessions; DROP FUNCTION ${name}();`,
     );
