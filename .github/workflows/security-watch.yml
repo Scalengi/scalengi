@@ -47,11 +47,15 @@ jobs:
             services/core-api/target
             services/identity-api/target
             .tools/rust-audit
-          key: rust-${{ runner.os }}-${{ runner.arch }}-1.99.1-audit-0.22.2-${{ hashFiles('services/**/Cargo.lock') }}-${{ github.job }}
-          restore-keys: rust-${{ runner.os }}-${{ runner.arch }}-1.99.1-audit-0.22.2-${{ hashFiles('services/**/Cargo.lock') }}
+          key: rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}-audit-0.22.2-${{ hashFiles('services/**/Cargo.lock') }}-${{ github.job }}
+          # A dependency update starts from the previous build: Cargo rebuilds what changed.
+          restore-keys: |
+            rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}-audit-0.22.2-${{ hashFiles('services/**/Cargo.lock') }}-
+            rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}-audit-0.22.2-
       - run: |
-          rustup toolchain install 1.99.1 --profile minimal
-          rustup default 1.99.1
+          toolchain=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)
+          rustup toolchain install "$toolchain" --profile minimal
+          rustup default "$toolchain"
           cargo install cargo-audit --version 0.22.2 --locked --root .tools/rust-audit
           echo "$GITHUB_WORKSPACE/.tools/rust-audit/bin" >> "$GITHUB_PATH"
       - run: pnpm install --frozen-lockfile

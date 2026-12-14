@@ -6,7 +6,7 @@ Registered components: contracts, web app, Rust Core and Rust identity (`config/
 
 The CI workflow runs with `contents: read`, without production secrets or persisted Git credentials. Trivy is installed from the official GitHub archive with a pinned SHA-256 and bounded network retries. Actions are pinned by SHA; runtimes, tools and dependencies are locked. `gate` requires every job to succeed, including when one fails or is cancelled.
 
-- `foundation`: build, lint, types, contracts, Rust/TS AST boundaries, styles, migration manifest and checksums, versions and the real checks of each component.
+- `foundation`: build, lint, types, contracts, Rust/TS AST boundaries, styles, migration manifest and checksums, versions and the real checks of each component. Every license of what ships is checked on each change; `THIRD-PARTY-NOTICES.md` is regenerated when `VERSION` changes, and the release refuses a file that does not match the lockfiles.
 - Core edition ([ADR 0030](adr/0030-open-core-and-compiled-extensions.md)): `build:core`, clippy and Rust tests with `--no-default-features`; the `workspace` job replays `--core-edition` and `--core-browser` on the Core binary.
 - `secrets`: Gitleaks on the history.
 - `security`: Trivy on sources, configuration and secrets; HIGH and CRITICAL block.
@@ -29,7 +29,7 @@ An interrupted run leaves untagged digests only, which nothing installs. The rel
 
 ## Monitoring
 
-`Security watch` checks pnpm dependencies daily (from moderate), the Cargo lockfiles, the sources and the images of the latest stable and candidate. `DAST isolated` also replays the scan on Tuesdays and on demand. Dependabot proposes updates; they go through the checks again.
+`Security watch` checks pnpm dependencies daily (from moderate), the Cargo lockfiles, the sources and the images of the latest stable and candidate. `DAST isolated` also replays the scan on Tuesdays and on demand. Dependabot proposes updates each week, compatible ones grouped by ecosystem and major ones apart; they go through the same checks.
 
 Trivy and dependency audits do not replace semantic SAST or a penetration test. The ZAP scan is passive and fed by synthetic flows; it does not cover every interactive gesture.
 
