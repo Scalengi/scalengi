@@ -4,7 +4,6 @@ check:
 	python3 scripts/check-version.py
 	python3 scripts/repo.py check
 	python3 scripts/control.py
-	node scripts/third-party-notices.mjs --check
 	python3 -m unittest discover -s tests/pipeline -v
 test: check
 setup:
@@ -17,6 +16,7 @@ secrets:
 release-check:
 	python3 scripts/repo.py check
 	python3 scripts/control.py --release
+	node scripts/third-party-notices.mjs --check
 
 map:
 	python3 scripts/repo.py list

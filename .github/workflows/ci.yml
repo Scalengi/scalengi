@@ -16,6 +16,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          # The parent commit tells whether this change prepares a release (VERSION).
+          fetch-depth: 2
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
@@ -37,12 +39,16 @@ jobs:
             services/core-api/target
             services/identity-api/target
             .tools/rust-audit
-          key: rust-${{ runner.os }}-${{ runner.arch }}-1.99.1-audit-0.22.2-${{ hashFiles('services/**/Cargo.lock') }}-${{ github.job }}
-          restore-keys: rust-${{ runner.os }}-${{ runner.arch }}-1.99.1-audit-0.22.2-${{ hashFiles('services/**/Cargo.lock') }}
+          key: rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}-audit-0.22.2-${{ hashFiles('services/**/Cargo.lock') }}-${{ github.job }}
+          # A dependency update starts from the previous build: Cargo rebuilds what changed.
+          restore-keys: |
+            rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}-audit-0.22.2-${{ hashFiles('services/**/Cargo.lock') }}-
+            rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}-audit-0.22.2-
       - name: Rust toolchain and audit
         run: |
-          rustup toolchain install 1.99.1 --profile minimal --component clippy --component rustfmt
-          rustup default 1.99.1
+          toolchain=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)
+          rustup toolchain install "$toolchain" --profile minimal --component clippy --component rustfmt
+          rustup default "$toolchain"
           cargo install cargo-audit --version 0.22.2 --locked --root .tools/rust-audit
           echo "$GITHUB_WORKSPACE/.tools/rust-audit/bin" >> "$GITHUB_PATH"
       - run: pnpm install --frozen-lockfile
@@ -55,6 +61,12 @@ jobs:
       - run: cargo clippy --locked --manifest-path services/core-api/Cargo.toml --no-default-features --all-targets -- -D warnings
       - run: cargo test --locked --manifest-path services/core-api/Cargo.toml --no-default-features
       - run: test "$(cargo tree --locked --manifest-path services/core-api/Cargo.toml --no-default-features -e normal | grep -c scalengi-telemetry)" = 0
+      - name: Licenses of everything that ships
+        run: node scripts/third-party-notices.mjs --licenses
+      # A dependency update cannot write the notices itself: they are regenerated with the
+      # version, and the release refuses a file that does not match the lockfiles.
+      - name: Third-party notices of a release
+        run: git diff --quiet HEAD^1 HEAD -- VERSION || node scripts/third-party-notices.mjs --check
       - run: make check
       - run: python3 scripts/check-components.py
   secrets:
@@ -122,12 +134,16 @@ jobs:
             services/core-api/target
             services/identity-api/target
             .tools/rust-audit
-          key: rust-${{ runner.os }}-${{ runner.arch }}-1.99.1-audit-0.22.2-${{ hashFiles('services/**/Cargo.lock') }}-${{ github.job }}
-          restore-keys: rust-${{ runner.os }}-${{ runner.arch }}-1.99.1-audit-0.22.2-${{ hashFiles('services/**/Cargo.lock') }}
+          key: rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}-audit-0.22.2-${{ hashFiles('services/**/Cargo.lock') }}-${{ github.job }}
+          # A dependency update starts from the previous build: Cargo rebuilds what changed.
+          restore-keys: |
+            rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}-audit-0.22.2-${{ hashFiles('services/**/Cargo.lock') }}-
+            rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}-audit-0.22.2-
       - name: Rust toolchain
         run: |
-          rustup toolchain install 1.99.1 --profile minimal --component clippy --component rustfmt
-          rustup default 1.99.1
+          toolchain=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)
+          rustup toolchain install "$toolchain" --profile minimal --component clippy --component rustfmt
+          rustup default "$toolchain"
       - run: python3 scripts/test-identity.py --container
   workspace:
     runs-on: ubuntu-24.04
@@ -151,12 +167,16 @@ jobs:
             services/core-api/target
             services/identity-api/target
             .tools/rust-audit
-          key: rust-${{ runner.os }}-${{ runner.arch }}-1.99.1-audit-0.22.2-${{ hashFiles('services/**/Cargo.lock') }}-${{ github.job }}
-          restore-keys: rust-${{ runner.os }}-${{ runner.arch }}-1.99.1-audit-0.22.2-${{ hashFiles('services/**/Cargo.lock') }}
+          key: rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}-audit-0.22.2-${{ hashFiles('services/**/Cargo.lock') }}-${{ github.job }}
+          # A dependency update starts from the previous build: Cargo rebuilds what changed.
+          restore-keys: |
+            rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}-audit-0.22.2-${{ hashFiles('services/**/Cargo.lock') }}-
+            rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}-audit-0.22.2-
       - name: Rust toolchain and audit
         run: |
-          rustup toolchain install 1.99.1 --profile minimal --component clippy --component rustfmt
-          rustup default 1.99.1
+          toolchain=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)
+          rustup toolchain install "$toolchain" --profile minimal --component clippy --component rustfmt
+          rustup default "$toolchain"
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: python3 scripts/prepare-database.py

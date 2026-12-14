@@ -28,7 +28,11 @@ class Stack:
         self.compose=['docker','compose','-p',PROJECT,'-f',str(WORK/'compose.json')]
     def run(self,args,**kwargs):
         with (WORK/'commands.log').open('ab') as log:
+            start=log.tell()
             result=subprocess.run(args,cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,**kwargs)
+        if result.returncode and args[:2]==['docker','build']:
+            # An image build handles no secret: its end tells why a dependency update fails.
+            print('\n'.join((WORK/'commands.log').read_bytes()[start:].decode(errors='replace').splitlines()[-60:]),flush=True)
         if result.returncode: raise RuntimeError(f'Isolated stack command failed: {args[0]} {args[1]} (private log in .tools/stack-review)')
     def prepare(self):
         dbpw,apppw,idpw,idapppw=self.secrets[:4]
