@@ -751,7 +751,8 @@ pub(crate) async fn link_sources(tx: &mut Tx, a: &Actor, process: Uuid) -> Resul
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{valid_external_fields, web_address};
+    use serde_json::{Value, json};
 
     #[test]
     fn external_links_open_web_addresses_only() {
