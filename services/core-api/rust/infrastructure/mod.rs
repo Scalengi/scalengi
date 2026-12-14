@@ -5,6 +5,7 @@ pub(crate) mod extensions;
 pub mod identity;
 pub(crate) mod migrations;
 pub(crate) mod odata;
+pub mod proxies;
 pub(crate) mod rate_limit;
 pub(crate) mod releases;
 pub(crate) mod secrets;

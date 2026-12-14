@@ -2,7 +2,9 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { loadRuntimeExtensions } from "./extensions/runtime.js";
 import { activeCatalog } from "./shared/i18n/catalog.js";
+import { completeInsecureContext } from "./shared/insecure-context.js";
 import "./style.css";
+completeInsecureContext(window);
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing application root");
 // A public share is read by anonymous visitors: it never loads the code of an extension.

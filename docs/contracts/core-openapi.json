@@ -12847,11 +12847,19 @@
               "en",
               "es"
             ]
+          },
+          "publicOrigin": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
           "workspace",
-          "defaultLocale"
+          "defaultLocale",
+          "publicOrigin"
         ],
         "additionalProperties": false
       },

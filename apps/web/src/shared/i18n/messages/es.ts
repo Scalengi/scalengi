@@ -1966,6 +1966,9 @@ export const es: Messages = {
     list: "Sus organizaciones",
   },
   session: {
+    addressMismatch:
+      "Ha abierto {opened}, pero este Scalengi está configurado para {configured}: el inicio de sesión solo funciona en esa dirección. Ábrala, o pida al operador que la cambie.",
+    openAddress: "Abrir {configured}",
     forcedTitle: "Elija su contraseña",
     forcedIntro:
       "Hola {name}, un administrador definió su contraseña. Elija una nueva antes de continuar.",
@@ -2930,6 +2933,8 @@ export const es: Messages = {
         "Este módulo está desactivado para su organización. Un administrador puede reactivarlo en los ajustes.",
       FORBIDDEN: "No tiene permisos para esta acción.",
       CSRF_REJECTED: "Hay que actualizar esta sesión antes de continuar.",
+      ORIGIN_MISMATCH:
+        "Esta dirección no es la configurada para Scalengi: se rechaza el inicio de sesión. Abra la dirección configurada, o pida al operador que configure esta.",
       RATE_LIMITED: "Demasiados intentos. Espere antes de volver a intentarlo.",
       ALREADY_EXISTS: "Este nombre o esta pertenencia ya existe.",
       RESOURCE_IN_USE:

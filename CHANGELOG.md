@@ -2,6 +2,26 @@
 
 All notable changes to Scalengi are recorded here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.1.1 — unreleased
+
+### Added
+
+- **HTTPS in one line.** `SCALENGI_DOMAIN=scalengi.example.org` in a `.env` file next to `compose.yml` starts an included Caddy proxy, with a Let's Encrypt certificate, or its own with `SCALENGI_TLS=internal`. Production settings turn on with it.
+
+### Changed
+
+- **Open Scalengi from another machine, with nothing to configure.** `compose.yml` now opens the port to the network, and sign-in works at whatever address you type, such as `http://192.168.1.50:8080`. This is plain HTTP, for a trial on an internal network.
+
+### Fixed
+
+- Signing in from another address than `localhost` no longer ends with "This session must be refreshed". In production, opening another address than the configured one says so on the sign-in screen.
+- The editor, the forms and the copy buttons also work over plain HTTP on a local network.
+
+### Upgrade
+
+- With the new `compose.yml`, an existing one-machine installation becomes reachable from the network. To keep it on its own machine, write `SCALENGI_LISTEN=127.0.0.1` in a `.env` file next to it before you run `docker compose up -d`.
+- `deploy/compose.production.yml` does not change.
+
 ## 1.1.0 — 2026-12-12
 
 ### Added

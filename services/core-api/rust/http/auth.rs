@@ -16,15 +16,23 @@ pub async fn relay(ExtractState(s): ExtractState<State>, req: Request) -> Result
     }
     let origin = s.origin.as_deref().ok_or_else(Error::internal)?;
     let identity = s.identity.as_ref().ok_or_else(Error::internal)?;
-    if req
+    let path = req.uri().path().to_owned();
+    let asked = req
         .headers()
         .get(header::ORIGIN)
-        .and_then(|v| v.to_str().ok())
-        != Some(origin)
-    {
-        return Err(Error::new(403, "CSRF_REJECTED"));
+        .and_then(|v| v.to_str().ok());
+    if asked != Some(origin) {
+        // Signing in from another address than PUBLIC_ORIGIN is a setting to fix,
+        // not a session to refresh: say so.
+        return Err(Error::new(
+            403,
+            if asked.is_some() && path == "/api/auth/login" {
+                "ORIGIN_MISMATCH"
+            } else {
+                "CSRF_REJECTED"
+            },
+        ));
     }
-    let path = req.uri().path().to_owned();
     let method = req.method().as_str().to_owned();
     let headers = req.headers().clone();
     let client = req

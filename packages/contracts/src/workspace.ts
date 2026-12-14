@@ -496,6 +496,8 @@ export const capabilitiesSchema = z.strictObject({
   workspace: z.boolean(),
   /** Language of the screens before sign-in (`SCALENGI_DEFAULT_LANGUAGE`, English unless set). */
   defaultLocale: localeSchema.default("en"),
+  /** The one address sign-in works at (`PUBLIC_ORIGIN`); null when any address does. */
+  publicOrigin: z.string().nullable().default(null),
 });
 export const overviewSchema = z.strictObject({
   catalogCount: z.number().int().nonnegative(),

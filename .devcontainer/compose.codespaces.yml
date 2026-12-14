@@ -6,6 +6,7 @@
 services:
   core:
     environment:
+      NODE_ENV: development
       PUBLIC_ORIGIN: ${SCALENGI_PUBLIC_ORIGIN:?run .devcontainer/setup-demo.sh}
   identity:
     environment:

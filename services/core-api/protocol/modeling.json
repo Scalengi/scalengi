@@ -11509,9 +11509,10 @@
           "default": "en",
           "type": "string",
           "enum": ["fr", "en", "es"]
-        }
+        },
+        "publicOrigin": { "default": null, "type": ["string", "null"] }
       },
-      "required": ["workspace", "defaultLocale"],
+      "required": ["workspace", "defaultLocale", "publicOrigin"],
       "additionalProperties": false
     },
     "organizationInput": {

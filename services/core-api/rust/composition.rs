@@ -12,12 +12,13 @@ use std::{sync::Arc, time::Instant};
 use tokio::sync::{Mutex, Semaphore, watch};
 #[derive(Clone)]
 pub struct State {
-    pub(crate) trusted_proxies: Vec<std::net::IpAddr>,
+    pub(crate) trusted_proxies: crate::infrastructure::proxies::TrustedProxies,
     pub(crate) workspace: Option<crate::application::workspace::Workspace>,
     pub(crate) identity: Option<Identity>,
     pub(crate) host: String,
     pub(crate) port: u16,
     pub origin: Option<String>,
+    pub(crate) any_address: bool,
     pub(crate) protocol: Arc<Protocol>,
     pub web_root: Option<std::path::PathBuf>,
     pub production: bool,
@@ -135,6 +136,12 @@ impl State {
         }
         let shutdown = watch::channel(false).0;
         let mut extension_tasks = Vec::new();
+        let (trusted_proxies, following) = crate::infrastructure::proxies::TrustedProxies::follow(
+            config.trusted_proxies,
+            config.proxy_names,
+            shutdown.subscribe(),
+        );
+        extension_tasks.extend(following);
         for extension in protocol.extensions() {
             let context = StartContext {
                 production,
@@ -221,10 +228,11 @@ impl State {
         let web_root = config.web_root;
         Ok(Self {
             remote,
-            trusted_proxies: config.trusted_proxies,
+            trusted_proxies,
             workspace,
             identity,
             origin,
+            any_address: config.any_address,
             host: config.host,
             port: config.port,
             protocol,

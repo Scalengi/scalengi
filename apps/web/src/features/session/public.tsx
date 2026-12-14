@@ -9,12 +9,34 @@ import type { ApiClient } from "../../shared/api.js";
 import { useMutation, useResource } from "../../shared/use-resource.js";
 import { ErrorNotice, Form, Field, Loading, Panel } from "../../shared/ui.js";
 import { useI18n } from "../../shared/i18n/public.js";
+/**
+ * Sign-in is refused at any address but the configured one. Say so before the
+ * person types a password, with both addresses.
+ */
+export function AddressNotice({
+  opened,
+  configured,
+}: {
+  opened: string;
+  configured: string | null;
+}) {
+  const { t } = useI18n();
+  if (!configured || configured === opened) return null;
+  return (
+    <div role="alert" className="notice error">
+      <p>{t("session.addressMismatch", { opened, configured })}</p>
+      <a href={configured}>{t("session.openAddress", { configured })}</a>
+    </div>
+  );
+}
 export function Login({
   api,
   onSuccess,
+  publicOrigin,
 }: {
   api: ApiClient;
   onSuccess: () => void;
+  publicOrigin: string | null;
 }) {
   const { t } = useI18n();
   const mutation = useMutation(onSuccess);
@@ -34,6 +56,7 @@ export function Login({
   return (
     <div className="login">
       <Panel title={t("session.title")}>
+        <AddressNotice opened={location.origin} configured={publicOrigin} />
         {new URLSearchParams(location.search).has("ssoError") && (
           <p role="alert">{t("authentication.ssoError")}</p>
         )}

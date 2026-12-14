@@ -10,6 +10,10 @@ When a new release is published, members who have the "See available updates" ri
 4. Check that the stack is healthy, then sign in and open a diagram.
 5. The notification disappears by itself: the Core shows a release only if it is newer than the installed version.
 
+## Upgrading to 1.1.1
+
+With the root `compose.yml`, 1.1.1 opens Scalengi to the network, in plain HTTP; earlier releases answered only on the machine itself. To keep it there, write `SCALENGI_LISTEN=127.0.0.1` in the `.env` file next to `compose.yml` before `docker compose up -d`. To turn HTTPS on, set `SCALENGI_DOMAIN` ([README](../../README.md#https-in-one-line)). `deploy/compose.production.yml` does not change.
+
 ## Skipping versions
 
 You can go straight from any release to a later one, for example from 1.0.0 to 1.10.0. Migrations are numbered and the migration services apply every one you are missing, in order, exactly as if you had installed each release in turn: there is a single path for the schema. Before applying anything, they check the fingerprint of every migration already applied. Each Core migration runs in its own transaction, and the identity migrations run in one: a failed migration leaves the database at the last one that succeeded, and the service does not start. Restore the backup, or fix the cause and start again.

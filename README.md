@@ -48,7 +48,7 @@ That is the whole installation. The first start generates every database passwor
 
 > **First sign-in**
 >
-> 1. **Address:** http://localhost:8080
+> 1. **Address:** http://localhost:8080, or `http://<server address>:8080` from another computer of the network
 > 2. **E-mail:** `admin@scalengi.localhost`
 > 3. **Password:** a one-time password; print it, from the folder of `compose.yml`, with
 >
@@ -84,6 +84,35 @@ If you lose access, create another administrator; it prints its own one-time pas
 docker compose exec identity scalengi-identity-api create-admin --email you@example.org
 ```
 
+### Open Scalengi from another machine
+
+If you installed Scalengi on a server or a virtual machine, open `http://<server address>:8080` from any computer of the same network, for example `http://192.168.1.50:8080`. There is nothing to configure, and each person signs in with their own account. For another port, set `SCALENGI_PORT` rather than editing `compose.yml`.
+
+> **Plain HTTP, open to the network.** Passwords travel unencrypted and everyone on the network can reach the sign-in page. Docker opens the port even when a firewall such as `ufw` runs on the machine, so never install it this way on a machine reachable from the Internet. Use it for a trial on a network you trust; for real use, [turn HTTPS on](#https-in-one-line).
+
+To keep Scalengi on the machine it runs on, write `SCALENGI_LISTEN=127.0.0.1` in a `.env` file next to `compose.yml`, then run `docker compose up -d`. Single sign-on needs one fixed address: set it with `SCALENGI_URL`, for example `SCALENGI_URL=http://192.168.1.50:8080`.
+
+### HTTPS in one line
+
+Point a domain name at the server, then, in the folder of `compose.yml`:
+
+```bash
+echo "SCALENGI_DOMAIN=scalengi.example.org" >> .env
+docker compose up -d
+```
+
+Open `https://scalengi.example.org`. An included [Caddy](https://caddyserver.com) proxy listens on ports 80 and 443 and gets its certificate from Let's Encrypt, which needs a public name and these ports reachable from the Internet. Sign-in then works only at that address, with production settings, and the plain HTTP port stays on the machine. Ports 80 and 443 must be free: if another web server uses them, put Scalengi behind it with [Production](docs/operations/production.md).
+
+Without a public name, use the server's internal name or its IP address, and add a second line, `SCALENGI_TLS=internal`:
+
+```bash
+echo "SCALENGI_DOMAIN=192.168.1.50" >> .env
+echo "SCALENGI_TLS=internal" >> .env
+docker compose up -d
+```
+
+The certificate is then signed by the proxy itself, and browsers warn until you [trust its authority](docs/operations/production.md#https-included-in-composeyml). If you already run a reverse proxy, follow [Production](docs/operations/production.md) instead. To go back to plain HTTP, remove these lines from `.env` and run `docker compose up -d` again.
+
 ### Back up and upgrade
 
 Back up both databases and the connector key, from the folder of `compose.yml`:
@@ -105,7 +134,7 @@ The migrations run before the services restart, and you can skip versions. Resto
 
 From a clone of this repository, `docker compose up -d --build` builds the images from these sources instead of pulling them.
 
-This setup serves plain HTTP on 127.0.0.1, with one API instance. For a server other people use, follow [Production](docs/operations/production.md).
+This setup runs one API instance. For a server other people use, turn HTTPS on and read [Production](docs/operations/production.md).
 
 > **Scalengi is an internal tool.** Do not expose it directly on the Internet: run it on a private network, behind a TLS reverse proxy and a VPN or zero-trust access proxy, with single sign-on. See [Exposure](docs/operations/production.md#exposure).
 
