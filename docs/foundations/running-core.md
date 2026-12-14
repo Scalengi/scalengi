@@ -1,6 +1,6 @@
 # Running the core
 
-Node **24.21.0**, pnpm **10.32.1**, Rust (pinned in `rust-toolchain.toml`) and Python 3.9+ for the foundation checks. Versions are in `.node-version` and package.json; dependencies are pinned in pnpm-lock.yaml and the Cargo lockfiles.
+Node **24.24.0**, pnpm **10.32.1**, Rust (pinned in `rust-toolchain.toml`) and Python 3.9+ for the foundation checks. Versions are in `.node-version` and package.json; dependencies are pinned in pnpm-lock.yaml and the Cargo lockfiles.
 
 ## Development
 
