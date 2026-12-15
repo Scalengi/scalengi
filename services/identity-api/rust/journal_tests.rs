@@ -344,7 +344,7 @@ async fn guessing_a_password_from_a_session_or_the_sign_in_leaves_its_trace() {
         .await;
     }
     for _ in 0..45 {
-        send(&router, login("ada@example.com", "Wrong-password-1")).await;
+        send(&router, login("ada@example.com", &strong_test_password())).await;
     }
     assert_eq!(
         journal(&router, &admin, "?family=password&outcome=failure")
