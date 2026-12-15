@@ -3,7 +3,6 @@ use axum::{
     http::{header, HeaderMap, StatusCode},
     Json,
 };
-use axum_login::AuthSession;
 use serde::Serialize;
 use time::OffsetDateTime;
 use uuid::Uuid;
@@ -18,6 +17,7 @@ use crate::{
         constant_time_value_matches, hash_password, normalize_email, random_token,
         validate_display_name, validate_password, verify_password,
     },
+    session::AuthSession,
     state::AppState,
 };
 
@@ -42,9 +42,9 @@ pub struct SessionResponse {
 
 pub async fn administration_access(
     State(state): State<AppState>,
-    auth_session: AuthSession<AuthBackend>,
+    auth_session: AuthSession,
 ) -> Result<Json<serde_json::Value>, ApiError> {
-    let user = authenticated_user(&auth_session)?;
+    let user = authenticated_user(&auth_session).await?;
     Ok(Json(
         serde_json::json!({"canManageIdentity": user.role == "admin", "canLinkSso": state.oidc_service().await.is_some() && matches!(user.auth_provider.as_str(), "local" | "both")}),
     ))
@@ -67,7 +67,7 @@ pub async fn bootstrap(State(state): State<AppState>) -> Result<Json<BootstrapRe
 
 pub async fn register(
     State(state): State<AppState>,
-    mut auth_session: AuthSession<AuthBackend>,
+    auth_session: AuthSession,
     headers: HeaderMap,
     Json(body): Json<RegisterInput>,
 ) -> Result<Json<SessionResponse>, ApiError> {
@@ -151,7 +151,7 @@ pub async fn register(
         .write(&mut transaction)
         .await?;
     transaction.commit().await?;
-    if auth_session.user.is_some() {
+    if auth_session.user().await.is_some() {
         auth_session
             .session
             .cycle_id()
@@ -196,7 +196,7 @@ fn setup_token_refused() -> ApiError {
 
 pub async fn login(
     State(state): State<AppState>,
-    mut auth_session: AuthSession<AuthBackend>,
+    auth_session: AuthSession,
     headers: HeaderMap,
     Json(body): Json<Credentials>,
 ) -> Result<Json<SessionResponse>, ApiError> {
@@ -215,7 +215,7 @@ pub async fn login(
         .await
         .map_err(auth_error)?
         .ok_or_else(invalid_credentials)?;
-    if auth_session.user.is_some() {
+    if auth_session.user().await.is_some() {
         auth_session
             .session
             .cycle_id()
@@ -232,20 +232,20 @@ pub async fn login(
 
 pub async fn me(
     State(state): State<AppState>,
-    auth_session: AuthSession<AuthBackend>,
+    auth_session: AuthSession,
 ) -> Result<Json<SessionResponse>, ApiError> {
-    let user = authenticated_user(&auth_session)?;
+    let user = authenticated_user(&auth_session).await?;
     session_response(&state, &auth_session, user).await
 }
 
 pub async fn logout(
     State(state): State<AppState>,
-    mut auth_session: AuthSession<AuthBackend>,
+    auth_session: AuthSession,
     headers: HeaderMap,
 ) -> Result<StatusCode, ApiError> {
     require_allowed_origin(&state, &headers)?;
     authenticate_mutation(&auth_session, &headers).await?;
-    let actor = authenticated_user(&auth_session)?;
+    let actor = authenticated_user(&auth_session).await?;
     auth_session.logout().await.map_err(auth_error)?;
     Event::own("session.signed_out", &actor)
         .record(&state.pool)
@@ -255,7 +255,7 @@ pub async fn logout(
 
 pub async fn update_profile(
     State(state): State<AppState>,
-    auth_session: AuthSession<AuthBackend>,
+    auth_session: AuthSession,
     headers: HeaderMap,
     Json(body): Json<ProfileInput>,
 ) -> Result<Json<SessionResponse>, ApiError> {
@@ -288,7 +288,7 @@ const MAX_PASSWORD_FAILURES: i64 = 5;
 
 pub async fn change_password(
     State(state): State<AppState>,
-    mut auth_session: AuthSession<AuthBackend>,
+    auth_session: AuthSession,
     headers: HeaderMap,
     Json(body): Json<PasswordInput>,
 ) -> Result<Json<SessionResponse>, ApiError> {
@@ -389,10 +389,10 @@ pub async fn change_password(
 }
 
 pub async fn authenticate_mutation(
-    auth_session: &AuthSession<AuthBackend>,
+    auth_session: &AuthSession,
     headers: &HeaderMap,
 ) -> Result<UserRecord, ApiError> {
-    let user = authenticated_user(auth_session)?;
+    let user = authenticated_user(auth_session).await?;
     let expected = auth_session
         .session
         .get::<String>(CSRF_SESSION_KEY)
@@ -411,8 +411,8 @@ pub async fn authenticate_mutation(
     Ok(user)
 }
 
-pub fn authenticated_user(auth_session: &AuthSession<AuthBackend>) -> Result<UserRecord, ApiError> {
-    auth_session.user.clone().ok_or_else(ApiError::unauthorized)
+pub async fn authenticated_user(auth_session: &AuthSession) -> Result<UserRecord, ApiError> {
+    auth_session.user().await.ok_or_else(ApiError::unauthorized)
 }
 
 pub fn require_admin(user: &UserRecord) -> Result<(), ApiError> {
@@ -422,9 +422,7 @@ pub fn require_admin(user: &UserRecord) -> Result<(), ApiError> {
     Ok(())
 }
 
-pub async fn ensure_csrf_token(
-    auth_session: &AuthSession<AuthBackend>,
-) -> Result<String, ApiError> {
+pub async fn ensure_csrf_token(auth_session: &AuthSession) -> Result<String, ApiError> {
     if let Some(token) = auth_session
         .session
         .get::<String>(CSRF_SESSION_KEY)
@@ -462,7 +460,7 @@ pub fn require_allowed_origin(state: &AppState, headers: &HeaderMap) -> Result<(
 
 async fn session_response(
     state: &AppState,
-    auth_session: &AuthSession<AuthBackend>,
+    auth_session: &AuthSession,
     user: UserRecord,
 ) -> Result<Json<SessionResponse>, ApiError> {
     Ok(Json(SessionResponse {
