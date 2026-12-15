@@ -19,6 +19,7 @@ mod oidc_refresh;
 mod oidc_transport;
 mod postgres;
 mod security;
+mod session;
 mod session_age;
 mod session_store;
 mod state;

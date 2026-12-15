@@ -5,10 +5,9 @@ use axum::{
     middleware::Next,
     response::Response,
 };
-use axum_login::AuthSession;
 use time::OffsetDateTime;
 
-use crate::backend::AuthBackend;
+use crate::session::AuthSession;
 
 /// Session key of the first request seen signed in, in Unix seconds.
 const SIGNED_IN_AT: &str = "signed_in_at";
@@ -49,12 +48,9 @@ fn expired(since: i64, now: i64, max_age: i64) -> bool {
 
 /// Stamps a signed-in session once, then signs it out past the maximum age. The handler
 /// then sees an anonymous session; reading the clock or the session failing also signs out.
-pub async fn enforce(State(limits): State<Limits>, mut request: Request, next: Next) -> Response {
-    if let Some(auth_session) = request
-        .extensions_mut()
-        .get_mut::<AuthSession<AuthBackend>>()
-    {
-        if let Some(user) = auth_session.user.clone() {
+pub async fn enforce(State(limits): State<Limits>, request: Request, next: Next) -> Response {
+    if let Some(auth_session) = AuthSession::of(request.extensions()) {
+        if let Some(user) = auth_session.user().await {
             let now = OffsetDateTime::now_utc().unix_timestamp();
             let keep = match auth_session.session.get::<i64>(SIGNED_IN_AT).await {
                 Ok(Some(since)) => !expired(since, now, limits.max_age),
@@ -63,7 +59,6 @@ pub async fn enforce(State(limits): State<Limits>, mut request: Request, next: N
             };
             if !keep {
                 let _ = auth_session.logout().await;
-                auth_session.user = None;
                 crate::journal::Event::own("session.expired", &user)
                     .record(&limits.pool)
                     .await;

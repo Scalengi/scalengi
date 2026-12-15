@@ -8,7 +8,6 @@ use axum::{
     response::Redirect,
     Json,
 };
-use axum_login::AuthSession;
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use oauth2::{
     AuthorizationCode, CsrfToken, PkceCodeChallenge, PkceCodeVerifier, Scope, TokenResponse,
@@ -29,6 +28,7 @@ use crate::{
     journal::{refused_sign_in, Event},
     models::UserRecord,
     security::{constant_time_value_matches, normalize_email, random_token, verify_password},
+    session::AuthSession,
     state::AppState,
 };
 
@@ -230,7 +230,7 @@ pub struct LinkInput {
 
 pub async fn link_account(
     State(state): State<AppState>,
-    auth_session: AuthSession<AuthBackend>,
+    auth_session: AuthSession,
     headers: HeaderMap,
     Json(input): Json<LinkInput>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
@@ -477,9 +477,9 @@ pub async fn configuration(State(state): State<AppState>) -> Json<PublicOidcConf
 
 pub async fn admin_configuration(
     State(state): State<AppState>,
-    auth_session: AuthSession<AuthBackend>,
+    auth_session: AuthSession,
 ) -> Result<Json<AdminOidcSettings>, ApiError> {
-    let actor = authenticated_user(&auth_session)?;
+    let actor = authenticated_user(&auth_session).await?;
     require_admin(&actor)?;
     let stored =
         crate::postgres::query_scalar::<_, String>("SELECT value FROM settings WHERE key = $1")
@@ -506,7 +506,7 @@ pub async fn admin_configuration(
 
 pub async fn update_admin_configuration(
     State(state): State<AppState>,
-    auth_session: AuthSession<AuthBackend>,
+    auth_session: AuthSession,
     headers: HeaderMap,
     Json(settings): Json<OidcSettings>,
 ) -> Result<Json<AdminOidcSettings>, ApiError> {
@@ -640,7 +640,7 @@ async fn ensure_admin_access_path(
 
 pub async fn start(
     State(state): State<AppState>,
-    auth_session: AuthSession<AuthBackend>,
+    auth_session: AuthSession,
     Query(query): Query<StartQuery>,
 ) -> Result<Redirect, ApiError> {
     let return_to = safe_return_path(query.return_to.as_deref()).unwrap_or_else(|| "/".into());
@@ -651,7 +651,7 @@ pub async fn start(
 
 async fn begin_flow(
     state: &AppState,
-    auth_session: &AuthSession<AuthBackend>,
+    auth_session: &AuthSession,
     return_to: String,
     link_account: Option<LinkAccount>,
 ) -> Result<String, ApiError> {
@@ -687,7 +687,7 @@ async fn begin_flow(
 
 pub async fn callback(
     State(state): State<AppState>,
-    auth_session: AuthSession<AuthBackend>,
+    auth_session: AuthSession,
     Query(query): Query<CallbackQuery>,
 ) -> Redirect {
     let pool = state.pool.clone();
@@ -712,7 +712,7 @@ pub async fn callback(
 
 async fn callback_inner(
     state: AppState,
-    mut auth_session: AuthSession<AuthBackend>,
+    auth_session: AuthSession,
     query: CallbackQuery,
     address: &mut Option<String>,
 ) -> Result<Redirect, ApiError> {
@@ -822,7 +822,7 @@ async fn callback_inner(
         })
         .unwrap_or_else(|| email.split('@').next().unwrap_or(&email));
     if let Some(link) = &pending.link_account {
-        let actor = authenticated_user(&auth_session)?;
+        let actor = authenticated_user(&auth_session).await?;
         if actor.id != link.id || actor.session_version != link.session_version {
             return Err(oidc_error(
                 "oidc_link_session_changed",
@@ -843,7 +843,7 @@ async fn callback_inner(
         },
     )
     .await?;
-    if auth_session.user.is_some() {
+    if auth_session.user().await.is_some() {
         auth_session
             .session
             .cycle_id()
