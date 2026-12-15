@@ -22,6 +22,8 @@ Rate-limiting counters stay specific to each Core instance. The production front
 
 Core and identity write JSON to stdout. A request is correlated by an identifier, method, route pattern, status and duration; URL parameters, bodies, e-mails, cookies and secrets are not recorded. Creations, changes and deletions of accounts and registration settings carry actor and resource identifiers. Identity records access to sensitive routes and server errors; user identifiers remain data with restricted access and retention.
 
+The **security log** (Administration → Security log) keeps the sign-ins, refusals, locks and changes of accounts and sign-in settings of the whole instance in the identity database ([ADR 0046](../adr/0046-security-journal.md)). Only instance administrators read it, export it to CSV or change its retention (365 days by default). It holds names, e-mail addresses and client addresses: set the retention your policy requires. Behind a proxy, the client address is right only if `TRUSTED_PROXY_IPS` is set. It is separate from the audit log of each organization, and is part of the backup of the identity database.
+
 The host must collect and protect these logs, set their retention, configure alerts and provide infrastructure metrics. No external collection service is configured. Test reports include only synthetic accounts; cookies are redacted before archiving.
 
 ## Extension migrations

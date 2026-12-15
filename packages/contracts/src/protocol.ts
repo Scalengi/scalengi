@@ -15,6 +15,7 @@ import * as links from "./process-links.js";
 import * as versions from "./versions.js";
 import * as notifications from "./notifications.js";
 import * as audit from "./audit.js";
+import * as securityJournal from "./security-journal.js";
 import { z } from "zod";
 import * as authentication from "./authentication.js";
 import {
@@ -228,6 +229,12 @@ export function publicJsonSchemas() {
           .describe("Image bytes (PNG, SVG, ICO, JPEG or WebP)"),
         notificationList: notifications.notificationListSchema,
         updateStatus: notifications.updateStatusSchema,
+        securityEventList: securityJournal.securityEventListSchema,
+        securityEventsQueryInput:
+          securityJournal.securityEventsQueryInputSchema,
+        securityExport: securityJournal.securityExportSchema,
+        securityExportInput: securityJournal.securityExportInputSchema,
+        securityRetention: securityJournal.securityRetentionSchema,
         auditEventList: audit.auditEventListSchema,
         auditEventsQueryInput: audit.auditEventsQueryInputSchema,
         auditRetention: audit.auditRetentionSchema,

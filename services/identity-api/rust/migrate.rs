@@ -7,12 +7,13 @@
 use crate::postgres::{query, query_scalar, raw_sql, PgPoolOptions};
 use sha2::{Digest, Sha256};
 
-const MIGRATIONS: [(i64, &str); 2] = [
+const MIGRATIONS: [(i64, &str); 3] = [
     (1, include_str!("../migrations/001-identity.sql")),
     (
         2,
         include_str!("../migrations/002-forced-password-change.sql"),
     ),
+    (3, include_str!("../migrations/003-security-events.sql")),
 ];
 
 fn url() -> Result<String, String> {
@@ -79,7 +80,9 @@ pub async fn run() -> Result<i64, String> {
         "GRANT \
          SELECT, INSERT, UPDATE, DELETE ON users, oidc_identities, settings, \
          tower_sessions TO identity_app; GRANT \
-         SELECT ON identity_schema_versions TO identity_app;",
+         SELECT ON identity_schema_versions TO identity_app; GRANT \
+         SELECT, INSERT ON security_events TO identity_app; GRANT \
+         EXECUTE ON FUNCTION purge_security_events() TO identity_app;",
     )
     .execute(&mut *tx)
     .await

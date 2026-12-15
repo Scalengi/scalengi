@@ -6,6 +6,7 @@ use time::OffsetDateTime;
 
 use crate::{
     error::ApiError,
+    journal::{refused_sign_in, Event},
     models::{Credentials, UserRecord},
     security::{normalize_email, verify_password},
 };
@@ -19,7 +20,7 @@ const MAX_FAILED_LOGINS: i64 = 50;
 const LOCK_SECONDS: i64 = 15 * 60;
 
 /// Counts a wrong current password given from a session like a failed sign-in.
-pub async fn record_failed_password(pool: &PgPool, user_id: &str) -> Result<(), ApiError> {
+pub async fn record_failed_password(pool: &PgPool, user: &UserRecord) -> Result<(), ApiError> {
     let now = OffsetDateTime::now_utc().unix_timestamp();
     let attempts: i64 = crate::postgres::query_scalar(
         "UPDATE users \
@@ -28,7 +29,7 @@ pub async fn record_failed_password(pool: &PgPool, user_id: &str) -> Result<(), 
          RETURNING failed_login_attempts",
     )
     .bind(now)
-    .bind(user_id)
+    .bind(&user.id)
     .fetch_one(pool)
     .await?;
     if attempts >= MAX_FAILED_LOGINS {
@@ -39,12 +40,22 @@ pub async fn record_failed_password(pool: &PgPool, user_id: &str) -> Result<(), 
         )
         .bind(now + LOCK_SECONDS)
         .bind(now)
-        .bind(user_id)
+        .bind(&user.id)
         .execute(pool)
         .await?;
-        crate::observability::audit("account.locked", user_id, user_id);
+        locked(user).record(pool).await;
     }
     Ok(())
+}
+
+fn locked(user: &UserRecord) -> Event {
+    Event::refused("account.locked", "too_many_wrong_passwords")
+        .about(user)
+        .detail("minutes", LOCK_SECONDS / 60)
+}
+
+fn refusal(reason: &'static str) -> Event {
+    Event::refused("signin.failed", reason).detail("method", "password")
 }
 
 #[derive(Clone)]
@@ -95,6 +106,8 @@ impl AuthnBackend for AuthBackend {
         let now = OffsetDateTime::now_utc().unix_timestamp();
 
         let Some(previous) = user else {
+            let event = refusal("unknown_account").about_address(&email);
+            refused_sign_in(event, &self.pool).await;
             return Ok(None);
         };
         let mut tx = self.pool.begin().await?;
@@ -115,6 +128,9 @@ impl AuthnBackend for AuthBackend {
         if user.session_version != previous.session_version
             || user.password_hash != previous.password_hash
         {
+            tx.rollback().await?;
+            let event = refusal("account_changed").about(&user);
+            refused_sign_in(event, &self.pool).await;
             return Ok(None);
         }
         let supports_local = matches!(user.auth_provider.as_str(), "local" | "both")
@@ -124,6 +140,17 @@ impl AuthnBackend for AuthBackend {
             || !user.is_active
             || user.locked_until.is_some_and(|until| until > now)
         {
+            // Said to administrators only: the person signing in reads one same answer.
+            let reason = if !user.is_active {
+                "inactive_account"
+            } else if !supports_local {
+                "sso_only"
+            } else if user.locked_until.is_some_and(|until| until > now) {
+                "locked_account"
+            } else {
+                "wrong_password"
+            };
+            let mut lock = false;
             if user.is_active
                 && supports_local
                 && user.locked_until.is_none_or(|until| until <= now)
@@ -140,7 +167,7 @@ impl AuthnBackend for AuthBackend {
                     .bind(&user.id)
                     .execute(&mut *tx)
                     .await?;
-                    crate::observability::audit("account.locked", &user.id, &user.id);
+                    lock = true;
                 } else {
                     crate::postgres::query(
                         "UPDATE users \
@@ -155,6 +182,10 @@ impl AuthnBackend for AuthBackend {
                 }
             }
             tx.commit().await?;
+            refused_sign_in(refusal(reason).about(&user), &self.pool).await;
+            if lock {
+                locked(&user).record(&self.pool).await;
+            }
             return Ok(None);
         }
 
@@ -204,6 +235,19 @@ pub async fn find_user_by_id(pool: &PgPool, id: &str) -> Result<Option<UserRecor
         crate::postgres::query_as::<_, UserRecord>(crate::models::USER_SELECT_BY_ID)
             .bind(id)
             .fetch_optional(pool)
+            .await?,
+    )
+}
+
+/// The same account as the caller's transaction sees it.
+pub async fn find_user_in(
+    connection: &mut crate::postgres::PgConnection,
+    id: &str,
+) -> Result<Option<UserRecord>, ApiError> {
+    Ok(
+        crate::postgres::query_as::<_, UserRecord>(crate::models::USER_SELECT_BY_ID)
+            .bind(id)
+            .fetch_optional(connection)
             .await?,
     )
 }

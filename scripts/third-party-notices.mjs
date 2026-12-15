@@ -4,9 +4,11 @@
 // Linux targets) and npm packages bundled into the web application.
 //
 //   node scripts/third-party-notices.mjs          regenerate the file (needs cargo and pnpm)
+//   node scripts/third-party-notices.mjs --licenses  only check every license, write nothing
 //   node scripts/third-party-notices.mjs --check  offline: the file matches the lockfiles
 //
-// Generation fails when a dependency has no license or a license outside ALLOWED.
+// CI checks the licenses on every change; the file itself is regenerated with each release.
+// Generation and --licenses fail when a dependency has no license or a license outside ALLOWED.
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import {
@@ -233,6 +235,11 @@ if (refused.length > 0) {
       `${item.ecosystem} ${item.name} ${item.version}: license "${item.license || "none"}" is not allowed`,
     );
   process.exit(1);
+}
+
+if (process.argv.includes("--licenses")) {
+  console.log(`${components.size} shipped components, every license allowed.`);
+  process.exit(0);
 }
 
 const sorted = [...components.values()].sort(

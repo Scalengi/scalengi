@@ -346,6 +346,10 @@ export function useUnsavedChanges(changes: UnsavedChanges) {
  * A field of the form changed; cleared by a successful save. It listens to the
  * native `input` and `change` events: after a native reset React would not report
  * a value typed again identical to the one before.
+ *
+ * On the document, above the root where React listens: set from the form itself, the
+ * state would render before React reads the event, and a render already waiting (data
+ * that just arrived) would put the old value back and lose what was typed.
  */
 export function useChangeTracking(
   form: RefObject<HTMLFormElement | null>,
@@ -360,14 +364,16 @@ export function useChangeTracking(
     wasBusy.current = busy;
   }, [busy, error]);
   useEffect(() => {
-    const element = form.current;
-    if (!element || !enabled) return;
-    const changed = () => setValue(true);
-    element.addEventListener("input", changed);
-    element.addEventListener("change", changed);
+    if (!enabled) return;
+    const changed = (event: Event) => {
+      if (event.target instanceof Node && form.current?.contains(event.target))
+        setValue(true);
+    };
+    document.addEventListener("input", changed);
+    document.addEventListener("change", changed);
     return () => {
-      element.removeEventListener("input", changed);
-      element.removeEventListener("change", changed);
+      document.removeEventListener("input", changed);
+      document.removeEventListener("change", changed);
     };
   }, [form, enabled]);
   const clear = useCallback(() => setValue(false), []);

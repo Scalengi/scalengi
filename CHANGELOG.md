@@ -7,6 +7,15 @@ All notable changes to Scalengi are recorded here. Versions follow [Semantic Ver
 ### Added
 
 - **External links on diagram elements.** An element can point to a work instruction, a form or any web page, next to its linked diagrams and inventory objects. Readers open it in a new tab, from the diagram or the presentation.
+- **Security log.** Administration → Security log shows instance administrators who signed in, every refused sign-in and why, locked accounts, password, account and SSO changes, with the date, the author and the IP address. Filter, export to CSV, choose how long events are kept (365 days by default).
+
+### Fixed
+
+- A wrong password while linking an account to SSO now counts toward the account lock, like the other password checks.
+
+### Upgrade
+
+- The identity database gets migration 003, applied by the usual upgrade. The log starts empty.
 
 ## 1.1.1 — 2026-12-14
 

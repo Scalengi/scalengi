@@ -179,6 +179,7 @@ for (const [path, schemaName] of [
   ["/api/v1/processes/{id}/link-targets", "processLinkTargetsInput"],
   ["/api/v1/processes/{id}/link-scopes", "processLinkScopesInput"],
   ["/api/v1/audit-events", "auditEventsQueryInput"],
+  ["/api/admin/security-events", "securityEventsQueryInput"],
 ]) {
   const schema = schemas[schemaName];
   paths[path].get.parameters.push(

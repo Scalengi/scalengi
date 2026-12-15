@@ -166,6 +166,8 @@ const scan = (page) =>
         );
       return parts.join(">");
     };
+    // One sentence of the grid, cut in pieces around its numbers: read as a whole.
+    const split = ".ag-paging-row-summary-content, .ag-paging-description";
     const walker = document.createTreeWalker(
       document.body,
       NodeFilter.SHOW_TEXT,
@@ -173,9 +175,11 @@ const scan = (page) =>
     while (walker.nextNode()) {
       const node = walker.currentNode,
         el = node.parentElement;
-      if (el && outside(el) && node.nodeValue.trim())
+      if (el && outside(el) && node.nodeValue.trim() && !el.closest(split))
         out.push({ text: node.nodeValue.trim(), where: where(el) });
     }
+    for (const el of document.querySelectorAll(split))
+      out.push({ text: el.textContent.trim(), where: where(el) });
     for (const el of document.querySelectorAll(
       "[aria-label],[title],[placeholder],[alt],[aria-description]",
     ))
@@ -423,7 +427,7 @@ try {
   for (const area of ["settings", "admin"]) {
     await page.goto(`${origin}/#${area}`);
     const tabs = page
-      .getByRole("navigation")
+      .locator("nav:not(.ag-paging-panel)")
       .filter({ has: page.getByRole("button") })
       .last()
       .getByRole("button");
@@ -447,7 +451,7 @@ try {
   await page.locator(".settings-card input[name='name']").fill("Pseudo");
   await page.locator(".page-bar-changes").waitFor();
   await page
-    .getByRole("navigation")
+    .locator("nav:not(.ag-paging-panel)")
     .filter({ has: page.getByRole("button") })
     .last()
     .getByRole("button")

@@ -12,6 +12,7 @@ mod members;
 mod odata;
 mod peer;
 mod routes;
+mod security_journal;
 mod share;
 mod streaming;
 mod workspace;
@@ -199,6 +200,15 @@ async fn security(
         }
         Err(error) => Err(error),
     };
+    let client = crate::context::Client {
+        request_id: request_id.clone(),
+        address: req
+            .extensions()
+            .get::<peer::ClientAddress>()
+            .map(|address| address.0.clone())
+            .unwrap_or_default(),
+        user_agent: workspace::user_agent(req.headers()),
+    };
     let is_stream = method == Method::GET && path.contains("/document/live/");
     req.extensions_mut().insert(request_id.clone());
     let mut response = match check {
@@ -207,11 +217,13 @@ async fn security(
         Err(e) => e.into_response(),
         Ok(()) => {
             if is_stream {
-                next.run(req).instrument(span.clone()).await
+                crate::context::CLIENT
+                    .scope(client, next.run(req).instrument(span.clone()))
+                    .await
             } else {
                 match tokio::time::timeout(
                     budgets::timeout(&path, method.as_str()),
-                    next.run(req).instrument(span.clone()),
+                    crate::context::CLIENT.scope(client, next.run(req).instrument(span.clone())),
                 )
                 .await
                 {

@@ -5,4 +5,4 @@ pub use sqlx_core::{
     error::Error, from_row::FromRow, query::query, query_as::query_as, query_scalar::query_scalar,
     row::Row, transaction::Transaction,
 };
-pub use sqlx_postgres::{PgPool, PgPoolOptions, Postgres};
+pub use sqlx_postgres::{PgConnection, PgPool, PgPoolOptions, Postgres};

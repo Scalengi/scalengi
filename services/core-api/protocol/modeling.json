@@ -11728,6 +11728,298 @@
       ],
       "additionalProperties": false
     },
+    "securityEventList": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "events": {
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "pattern": "^[1-9][0-9]{0,17}$" },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              "action": { "type": "string", "minLength": 1, "maxLength": 80 },
+              "outcome": { "type": "string", "enum": ["success", "failure"] },
+              "reason": {
+                "anyOf": [
+                  { "type": "string", "maxLength": 80 },
+                  { "type": "null" }
+                ]
+              },
+              "actorId": {
+                "anyOf": [
+                  { "type": "string", "maxLength": 64 },
+                  { "type": "null" }
+                ]
+              },
+              "actorEmail": {
+                "anyOf": [
+                  { "type": "string", "maxLength": 254 },
+                  { "type": "null" }
+                ]
+              },
+              "actorName": {
+                "anyOf": [
+                  { "type": "string", "maxLength": 200 },
+                  { "type": "null" }
+                ]
+              },
+              "subjectId": {
+                "anyOf": [
+                  { "type": "string", "maxLength": 64 },
+                  { "type": "null" }
+                ]
+              },
+              "subjectEmail": {
+                "anyOf": [
+                  { "type": "string", "maxLength": 254 },
+                  { "type": "null" }
+                ]
+              },
+              "subjectName": {
+                "anyOf": [
+                  { "type": "string", "maxLength": 200 },
+                  { "type": "null" }
+                ]
+              },
+              "requestId": {
+                "anyOf": [
+                  { "type": "string", "maxLength": 64 },
+                  { "type": "null" }
+                ]
+              },
+              "clientAddress": {
+                "anyOf": [
+                  { "type": "string", "maxLength": 64 },
+                  { "type": "null" }
+                ]
+              },
+              "userAgent": {
+                "anyOf": [
+                  { "type": "string", "maxLength": 300 },
+                  { "type": "null" }
+                ]
+              },
+              "details": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60
+                },
+                "additionalProperties": {
+                  "anyOf": [
+                    { "type": "string", "maxLength": 500 },
+                    { "type": "number" },
+                    { "type": "boolean" },
+                    { "type": "null" }
+                  ]
+                }
+              }
+            },
+            "required": [
+              "id",
+              "createdAt",
+              "action",
+              "outcome",
+              "reason",
+              "actorId",
+              "actorEmail",
+              "actorName",
+              "subjectId",
+              "subjectEmail",
+              "subjectName",
+              "requestId",
+              "clientAddress",
+              "userAgent",
+              "details"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "nextCursor": {
+          "anyOf": [
+            { "type": "string", "pattern": "^[1-9][0-9]{0,17}$" },
+            { "type": "null" }
+          ]
+        }
+      },
+      "required": ["events", "nextCursor"],
+      "additionalProperties": false
+    },
+    "securityEventsQueryInput": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "search": { "type": "string", "maxLength": 120 },
+        "family": { "type": "string", "pattern": "^[a-z][a-z_]{0,39}$" },
+        "outcome": { "type": "string", "enum": ["success", "failure"] },
+        "from": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$"
+        },
+        "to": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$"
+        },
+        "before": { "type": "string", "pattern": "^[1-9][0-9]{0,17}$" },
+        "limit": { "type": "integer", "minimum": 1, "maximum": 100 }
+      },
+      "additionalProperties": false
+    },
+    "securityExport": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "events": {
+          "maxItems": 10000,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "pattern": "^[1-9][0-9]{0,17}$" },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              "action": { "type": "string", "minLength": 1, "maxLength": 80 },
+              "outcome": { "type": "string", "enum": ["success", "failure"] },
+              "reason": {
+                "anyOf": [
+                  { "type": "string", "maxLength": 80 },
+                  { "type": "null" }
+                ]
+              },
+              "actorId": {
+                "anyOf": [
+                  { "type": "string", "maxLength": 64 },
+                  { "type": "null" }
+                ]
+              },
+              "actorEmail": {
+                "anyOf": [
+                  { "type": "string", "maxLength": 254 },
+                  { "type": "null" }
+                ]
+              },
+              "actorName": {
+                "anyOf": [
+                  { "type": "string", "maxLength": 200 },
+                  { "type": "null" }
+                ]
+              },
+              "subjectId": {
+                "anyOf": [
+                  { "type": "string", "maxLength": 64 },
+                  { "type": "null" }
+                ]
+              },
+              "subjectEmail": {
+                "anyOf": [
+                  { "type": "string", "maxLength": 254 },
+                  { "type": "null" }
+                ]
+              },
+              "subjectName": {
+                "anyOf": [
+                  { "type": "string", "maxLength": 200 },
+                  { "type": "null" }
+                ]
+              },
+              "requestId": {
+                "anyOf": [
+                  { "type": "string", "maxLength": 64 },
+                  { "type": "null" }
+                ]
+              },
+              "clientAddress": {
+                "anyOf": [
+                  { "type": "string", "maxLength": 64 },
+                  { "type": "null" }
+                ]
+              },
+              "userAgent": {
+                "anyOf": [
+                  { "type": "string", "maxLength": 300 },
+                  { "type": "null" }
+                ]
+              },
+              "details": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60
+                },
+                "additionalProperties": {
+                  "anyOf": [
+                    { "type": "string", "maxLength": 500 },
+                    { "type": "number" },
+                    { "type": "boolean" },
+                    { "type": "null" }
+                  ]
+                }
+              }
+            },
+            "required": [
+              "id",
+              "createdAt",
+              "action",
+              "outcome",
+              "reason",
+              "actorId",
+              "actorEmail",
+              "actorName",
+              "subjectId",
+              "subjectEmail",
+              "subjectName",
+              "requestId",
+              "clientAddress",
+              "userAgent",
+              "details"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "truncated": { "type": "boolean" }
+      },
+      "required": ["events", "truncated"],
+      "additionalProperties": false
+    },
+    "securityExportInput": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "search": { "type": "string", "maxLength": 120 },
+        "family": { "type": "string", "pattern": "^[a-z][a-z_]{0,39}$" },
+        "outcome": { "type": "string", "enum": ["success", "failure"] },
+        "from": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$"
+        },
+        "to": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "securityRetention": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "days": { "type": "integer", "minimum": 0, "maximum": 3650 }
+      },
+      "required": ["days"],
+      "additionalProperties": false
+    },
     "auditEventList": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",

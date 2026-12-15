@@ -1,4 +1,7 @@
 version: 2
+# Compatible updates arrive grouped, one pull request per ecosystem: a branch must be up to
+# date to merge, so one pull request per package meant one full CI run per package in turn.
+# A major version stays alone, because it usually needs code changes.
 updates:
   - package-ecosystem: github-actions
     directory: /
@@ -11,43 +14,56 @@ updates:
 
   - package-ecosystem: npm
     directory: /
-    # Node majors require published autonomous packages supporting that runtime.
     ignore:
+      # Node majors require published autonomous packages supporting that runtime.
       - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # The canvas library is shared with Scalengi Modeling: its majors come with the package.
+      - dependency-name: "@xyflow/react"
         update-types: ["version-update:semver-major"]
     schedule:
       interval: weekly
+    groups:
+      # Released together, including their majors.
+      ag-grid:
+        patterns: ["ag-grid-*", "@ag-grid-community/*"]
+      react:
+        patterns: ["react", "react-dom", "@types/react", "@types/react-dom"]
+      npm-compatible:
+        patterns: ["*"]
+        update-types: [minor, patch]
     open-pull-requests-limit: 5
+
   - package-ecosystem: docker
-    directory: /services/core-api
+    directories:
+      - /services/core-api
+      - /services/identity-api
     ignore:
       - dependency-name: node
         update-types: ["version-update:semver-major"]
     schedule:
       interval: weekly
+    groups:
+      images:
+        patterns: ["*"]
 
   - package-ecosystem: cargo
-    directory: /services/core-api
-    # Telemetry 0.1.0-alpha.2 pins this public Rust type exactly.
+    directories:
+      - /services/core-api
+      - /services/identity-api
     ignore:
+      # Telemetry 0.1.0-alpha.2 pins this public Rust type exactly.
       - dependency-name: uuid
         versions: ["1.29.0"]
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 5
-
-  - package-ecosystem: cargo
-    directory: /services/identity-api
-    # axum-login 0.18.0 requires the coherent 0.14 session types.
-    ignore:
+      # axum-login 0.18.0 requires the coherent 0.14 session types.
       - dependency-name: tower-sessions
         versions: ["0.15.0"]
       - dependency-name: tower-sessions-core
         versions: ["0.15.0"]
     schedule:
       interval: weekly
+    groups:
+      cargo-compatible:
+        patterns: ["*"]
+        update-types: [minor, patch]
     open-pull-requests-limit: 5
-  - package-ecosystem: docker
-    directory: /services/identity-api
-    schedule:
-      interval: weekly

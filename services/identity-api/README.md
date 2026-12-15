@@ -22,6 +22,8 @@ python3 scripts/dev-identity.py
 
 Tools run from the repository root. See [Run the identity database](../../docs/operations/identity-postgresql.md). `cargo test` runs the tests that need no SQL; the PostgreSQL tests marked `ignore` all run, none skipped, through `python3 scripts/test-identity.py`, on a throwaway Docker project on 5460; `--container` adds the non-root image. The test also covers restore and two native processes.
 
+The security log of the instance ([ADR 0046](../../docs/adr/0046-security-journal.md)) lives in `security_events`: `journal.rs` writes the events, in the transaction of the change they describe, and applies the retention every hour; `journal_api.rs` reads and exports them for instance administrators. The runtime role cannot change or delete an event.
+
 JSON logs for sign-in, sign-out, sensitive access and administrative actions are built in; their collection and retention are configured by the host. E-mail invitations and password recovery are not provided.
 
 Dependency audit: RSA/openidconnect and the unused MySQL driver are removed from the lockfile, and cargo-audit passes without exception ([decision](../../docs/adr/0013-identity-oidc-aws-lc.md), [review](../../docs/security/identity-rsa-review.md)). This does not replace TLS, SSO and MFA qualification with a real external provider.

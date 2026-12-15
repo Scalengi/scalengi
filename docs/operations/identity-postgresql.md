@@ -4,7 +4,7 @@ The identity service (Rust, `services/identity-api`) uses its own PostgreSQL dat
 
 ## Roles
 
-The `identity_app` role has DML only on accounts, OIDC identities, settings and sessions, and reads schema versions. The Core role has no access to this database. Never point test scripts at a development or production database.
+The `identity_app` role has DML only on accounts, OIDC identities, settings and sessions, only appends to and reads the security log, and reads schema versions. The Core role has no access to this database. Never point test scripts at a development or production database.
 
 ## First administrator of a new install
 

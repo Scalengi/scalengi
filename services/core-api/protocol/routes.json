@@ -1551,6 +1551,42 @@
     "kind": "identity"
   },
   {
+    "path": "/api/admin/security-events",
+    "method": "get",
+    "operation": "SecurityEvents",
+    "response": "securityEventList",
+    "input": null,
+    "public": false,
+    "kind": "identity"
+  },
+  {
+    "path": "/api/admin/security-events/export",
+    "method": "post",
+    "operation": "ExportSecurityEvents",
+    "response": "securityExport",
+    "input": "securityExportInput",
+    "public": false,
+    "kind": "identity"
+  },
+  {
+    "path": "/api/admin/settings/security-retention",
+    "method": "get",
+    "operation": "SecurityRetention",
+    "response": "securityRetention",
+    "input": null,
+    "public": false,
+    "kind": "identity"
+  },
+  {
+    "path": "/api/admin/settings/security-retention",
+    "method": "patch",
+    "operation": "SaveSecurityRetention",
+    "response": "securityRetention",
+    "input": "securityRetention",
+    "public": false,
+    "kind": "identity"
+  },
+  {
     "path": "/api/auth/oidc/start",
     "method": "get",
     "operation": "OidcStart",

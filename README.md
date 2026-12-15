@@ -152,7 +152,7 @@ Decisions are recorded as ADRs in [`docs/adr`](docs/adr).
 
 ## Develop
 
-Requirements: Node 24.21, pnpm 10.32, Rust 1.99 (pinned in `rust-toolchain.toml`), Docker.
+Requirements: Node 24.21, pnpm 10.32, Rust 1.100 (pinned in `rust-toolchain.toml`), Docker.
 
 ```bash
 pnpm install --frozen-lockfile
