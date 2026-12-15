@@ -103,21 +103,28 @@ Keep `SCALENGI_CONNECTOR_KEY` with them (with the root `compose.yml`, it is the 
 To restore, on the same installation or on a new one started with the same version:
 
 1. Stop the services that write: `docker compose -p scalengi stop core identity`.
-2. Load each dump with the role that owns its database:
+2. Empty both databases. Loading a dump does not remove what a newer version added, and those leftovers would block the next upgrade. This deletes their current content: check first that both dumps are readable (`docker compose -p scalengi exec -T database pg_restore --list < scalengi.dump`, then the same for `scalengi-identity.dump`).
+
+   ```bash
+   docker compose -p scalengi exec -T database psql -U postgres -d scalengi -c "DROP OWNED BY scalengi_migrator;"
+   docker compose -p scalengi exec -T database psql -U postgres -d scalengi_identity -c "DROP OWNED BY identity_migrator;"
+   ```
+
+3. Load each dump with the role that owns its database:
 
    ```bash
    docker compose -p scalengi exec -T database pg_restore -U postgres -d scalengi --role=scalengi_migrator --clean --if-exists --no-owner --exit-on-error --single-transaction < scalengi.dump
    docker compose -p scalengi exec -T database pg_restore -U postgres -d scalengi_identity --role=identity_migrator --clean --if-exists --no-owner --exit-on-error --single-transaction < scalengi-identity.dump
    ```
 
-3. Before reopening, close what the backup must not bring back: open editing sessions, sign-in sessions, and public links (a backup can predate a revocation; managers recreate the links they need).
+4. Before reopening, close what the backup must not bring back: open editing sessions, sign-in sessions, and public links (a backup can predate a revocation; managers recreate the links they need).
 
    ```bash
    docker compose -p scalengi exec -T database psql -U postgres -d scalengi -c "DELETE FROM modeling_sessions; UPDATE process_public_shares SET revoked_at = COALESCE(revoked_at, clock_timestamp());"
    docker compose -p scalengi exec -T database psql -U postgres -d scalengi_identity -c "DELETE FROM tower_sessions;"
    ```
 
-4. Put back the connector key if the installation is new, then `docker compose -p scalengi up -d --wait`. The migration services check the restored schemas; everyone signs in again.
+5. Put back the connector key if the installation is new, then `docker compose -p scalengi up -d --wait`. The migration services check the restored schemas; everyone signs in again.
 
 A backup that was never restored is not a verified backup: try this procedure on a test installation.
 
