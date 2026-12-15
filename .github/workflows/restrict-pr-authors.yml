@@ -1,6 +1,6 @@
 name: Pull request authors
 
-# Contributions start as an issue (CONTRIBUTING.md). A pull
+# Contributions start in GitHub Discussions (CONTRIBUTING.md). A pull
 # request from an author outside the list below is closed with a short note.
 # pull_request_target runs in the base repository so it may close fork pull
 # requests; it never checks out or runs their code.
@@ -32,4 +32,4 @@ jobs:
               exit 0
             fi
           done
-          gh pr close "$PR_NUMBER" --comment "Thank you for your interest in Scalengi. Changes start as an issue, so we can agree on the approach before anyone writes code: https://github.com/$GH_REPO/issues/new/choose. Pull requests opened without one are closed automatically. See CONTRIBUTING.md."
+          gh pr close "$PR_NUMBER" --comment "Thank you for your interest in Scalengi. Changes start in GitHub Discussions, so we can agree on the approach before anyone writes code: https://github.com/$GH_REPO/discussions. Pull requests from outside the maintainers are closed automatically. See CONTRIBUTING.md."
