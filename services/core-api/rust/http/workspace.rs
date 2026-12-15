@@ -39,6 +39,20 @@ pub fn query(uri: &axum::http::Uri) -> Result<Value> {
     }
     Ok(Value::Object(obj))
 }
+/// The browser or client as it names itself, bounded: a header never widens a stored value.
+pub(super) fn user_agent(headers: &axum::http::HeaderMap) -> String {
+    headers
+        .get(header::USER_AGENT)
+        .and_then(|value| value.to_str().ok())
+        .map(|value| {
+            value
+                .chars()
+                .filter(|c| !c.is_control())
+                .take(300)
+                .collect()
+        })
+        .unwrap_or_default()
+}
 pub async fn handle(
     ExtractState(s): ExtractState<State>,
     req: Request,
@@ -64,19 +78,12 @@ pub async fn handle(
             .get::<super::peer::ClientAddress>()
             .map(|address| address.0.chars().take(64).collect())
             .unwrap_or_default(),
-        user_agent: headers
-            .get(header::USER_AGENT)
-            .and_then(|value| value.to_str().ok())
-            .map(|value| {
-                value
-                    .chars()
-                    .filter(|c| !c.is_control())
-                    .take(300)
-                    .collect()
-            })
-            .unwrap_or_default(),
+        user_agent: user_agent(&headers),
         method: method.clone(),
         route: pattern.chars().take(200).collect(),
+        published_reading: headers
+            .get("x-scalengi-reading")
+            .is_some_and(|value| value.as_bytes() == b"published"),
     };
     let identity = s.identity.as_ref().ok_or_else(Error::internal)?;
     let session = identity.session(raw_cookie(&headers)).await?;

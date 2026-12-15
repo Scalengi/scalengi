@@ -6,7 +6,7 @@ Registered components: contracts, web app, Rust Core and Rust identity (`config/
 
 The CI workflow runs with `contents: read`, without production secrets or persisted Git credentials. Trivy is installed from the official GitHub archive with a pinned SHA-256 and bounded network retries. Actions are pinned by SHA; runtimes, tools and dependencies are locked. `gate` requires every job to succeed, including when one fails or is cancelled.
 
-- `foundation`: build, lint, types, contracts, Rust/TS AST boundaries, styles, migration manifest and checksums, versions and the real checks of each component.
+- `foundation`: build, lint, types, contracts, Rust/TS AST boundaries, styles, migration manifest and checksums, versions and the real checks of each component. Every license of what ships is checked on each change; `THIRD-PARTY-NOTICES.md` is regenerated when `VERSION` changes, and the release refuses a file that does not match the lockfiles.
 - Core edition ([ADR 0030](adr/0030-open-core-and-compiled-extensions.md)): `build:core`, clippy and Rust tests with `--no-default-features`; the `workspace` job replays `--core-edition` and `--core-browser` on the Core binary.
 - `secrets`: Gitleaks on the history.
 - `security`: Trivy on sources, configuration and secrets; HIGH and CRITICAL block.
@@ -29,16 +29,16 @@ An interrupted run leaves untagged digests only, which nothing installs. The rel
 
 ## Monitoring
 
-`Security watch` checks pnpm dependencies daily (from moderate), the Cargo lockfiles, the sources and the images of the latest stable and candidate. `DAST isolated` also replays the scan on Tuesdays and on demand. Dependabot proposes updates; they go through the checks again.
+`Security watch` checks pnpm dependencies daily (from moderate), the Cargo lockfiles, the sources and the images of the latest stable and candidate. `DAST isolated` also replays the scan on Tuesdays and on demand. Dependabot proposes updates each week, compatible ones grouped by ecosystem and major ones apart; they go through the same checks.
 
 Trivy and dependency audits do not replace semantic SAST or a penetration test. The ZAP scan is passive and fed by synthetic flows; it does not cover every interactive gesture.
 
 ## Reproduce
 
-Node 24.21.0, pnpm 10.32.1, Rust 1.99.1, cargo-audit 0.22.2 and Docker Compose; Python 3.9+ (3.12 in CI). `pnpm install --frozen-lockfile`, `pnpm build`, `pnpm lint`, `pnpm check:contracts`, `pnpm check:architecture`, `make check`, then `python3 scripts/check-components.py`. `python3 scripts/dast.py` builds and destroys its isolated stack; never give it customer data. Other tests and prerequisites are described in the development and operations guides.
+Node 24.24.0, pnpm 10.32.1, Rust 1.100.1, cargo-audit 0.22.2 and Docker Compose; Python 3.9+ (3.12 in CI). `pnpm install --frozen-lockfile`, `pnpm build`, `pnpm lint`, `pnpm check:contracts`, `pnpm check:architecture`, `make check`, then `python3 scripts/check-components.py`. `python3 scripts/dast.py` builds and destroys its isolated stack; never give it customer data. Other tests and prerequisites are described in the development and operations guides.
 
 ZAP sources: [official baseline](https://www.zaproxy.org/docs/docker/baseline-scan/) and [official hooks](https://www.zaproxy.org/docs/docker/scan-hooks/). [Decisions and limits](adr/0027-observable-delivery-and-migration-integrity.md), [versioning](versioning.md), [operations](operations/exploitation.md).
 
 ## Identity and SSO test
 
-`python3 scripts/test-sso.py` runs in the CI and release workspace jobs, after building and preparing the throwaway Core database on 5458. It uses a separate PostgreSQL identity database on 5460, two Rust processes and an ephemeral IdP. It checks anonymous and cross-organization refusals, private resources, the split between global and business roles, CSRF, secret confidentiality, the code/PKCE/nonce flow, single-use callback, provider changes, revocation and explicit linking. It does not certify a Microsoft tenant, its MFA or the final HTTPS deployment.
+`python3 scripts/test-sso.py` runs in the CI and release workspace jobs, after building and preparing the throwaway Core database on 5458. It uses a separate PostgreSQL identity database on 5460, two Rust processes and an ephemeral IdP. It checks anonymous and cross-organization refusals, private resources, the split between global and business roles, CSRF, secret confidentiality, the code/PKCE/nonce flow, single-use callback, provider changes, revocation and explicit linking. A second recipe on an empty identity database checks the security log, from the sign-in to the screen. It does not certify a Microsoft tenant, its MFA or the final HTTPS deployment.

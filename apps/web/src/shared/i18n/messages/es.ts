@@ -124,8 +124,8 @@ export const es: Messages = {
         hint: "Acceso a un diagrama y enlace público",
       },
       versions: {
-        label: "Gestionar versiones",
-        hint: "Capturar, avanzar, validar y restaurar",
+        label: "Restaurar una versión",
+        hint: "Devolver una versión anterior al borrador",
       },
       comment: { label: "Comentar", hint: "Feedbacks y comentarios" },
     },
@@ -407,6 +407,18 @@ export const es: Messages = {
       processNoScope: "Ningún catálogo accesible.",
       inventoryNoScope: "Ningún inventario accesible.",
       inventoryOpen: "{name}: mostrar sus propiedades",
+      external: "Vínculo externo {name}, en una pestaña nueva",
+      externalKind: "Vínculo externo",
+      externalSection: "Vínculos externos",
+      externalAdd: "Añadir un vínculo externo",
+      externalEdit: "Modificar el vínculo {name}",
+      externalUrl: "Dirección (URL)",
+      externalUrlPlaceholder: "https://…",
+      externalLabel: "Texto mostrado (opcional)",
+      externalInvalid:
+        "Escriba una dirección que empiece por https:// o http://.",
+      externalSave: "Guardar",
+      externalCancel: "Cancelar",
     },
     inventoryObject: {
       openInInventory: "Abrir en el inventario",
@@ -458,11 +470,8 @@ export const es: Messages = {
       nothing: "El archivo no contiene ningún elemento que importar.",
     },
     reading: {
-      published: "Versión publicada n.º {number}",
-      changed:
-        "Versión publicada n.º {number} · el trabajo en curso ha cambiado desde entonces",
-      review: "Versión {number} por validar",
-      publishedAt: "Publicada el {date}",
+      inApproval: "En validación",
+      shown: "Versión mostrada",
     },
     public: {
       unavailable:
@@ -573,103 +582,160 @@ export const es: Messages = {
       expires: "Caduca el {date}",
       revoke: "Revocar el enlace",
     },
+    banner: {
+      title: "Borrador en curso",
+      edit: "Editar el borrador",
+      editShort: "Editar",
+    },
+    compare: {
+      close: "Cerrar la comparación",
+      title: "Cambios",
+      open: "Comparar lado a lado",
+      stale: "El borrador cambió desde que lo abrió.",
+      refresh: "Actualizar",
+      sides: "Lados de la comparación",
+      proposal: "Propuesta",
+      draft: "Borrador",
+      published: "Versión publicada n.º {number}",
+      nothingPublished: "Nada publicado",
+      more: {
+        zero: "Ningún otro cambio",
+        one: "{count} cambio más en el panel Versiones",
+        other: "{count} cambios más en el panel Versiones",
+      },
+      legend: {
+        removed: "Eliminado",
+        added: "Añadido",
+        changed: "Modificado",
+      },
+    },
+    changes: {
+      summary: "Resumen de los cambios",
+      column: {
+        change: "Cambio",
+        element: "Elemento",
+      },
+      action: {
+        added: { node: "Forma añadida", edge: "Enlace añadido" },
+        removed: { node: "Forma eliminada", edge: "Enlace eliminado" },
+        layout: "Posición o tamaño",
+      },
+      title: "Cambios del borrador",
+      none: "Ningún cambio desde la versión vigente.",
+      count: {
+        added: {
+          zero: "Ninguna adición",
+          one: "{count} adición",
+          other: "{count} adiciones",
+        },
+        removed: {
+          zero: "ninguna eliminación",
+          one: "{count} eliminación",
+          other: "{count} eliminaciones",
+        },
+        changed: {
+          zero: "ninguna modificación",
+          one: "{count} modificación",
+          other: "{count} modificaciones",
+        },
+        layout: {
+          zero: "ningún desplazamiento",
+          one: "{count} desplazamiento",
+          other: "{count} desplazamientos",
+        },
+      },
+      record: "Ficha modificada: {fields}.",
+      field: {
+        name: "nombre",
+        description: "descripción",
+        categoryId: "categoría",
+      },
+      aspect: {
+        label: "renombrado (antes: «{before}»)",
+        type: "tipo cambiado",
+        ends: "extremos cambiados",
+        properties: "propiedades cambiadas",
+        parent: "movido a otro contenedor",
+        responsibilities: "responsabilidades cambiadas",
+        links: "enlaces cambiados",
+      },
+      emptyLabel: "sin nombre",
+      unnamedShape: "Forma sin nombre",
+      unnamedLink: "Enlace sin nombre",
+    },
     versions: {
-      validatorIntro:
-        "Una versión espera su decisión. Ábrala para dar su conformidad o devolverla a borrador.",
-      emptyValidator: "Ninguna versión espera su decisión.",
+      compare: "Comparar",
+      remove: "Eliminar esta versión",
+      removeConfirm:
+        "¿Eliminar la versión n.º {number} del historial? Se conserva en el registro de auditoría.",
+      restoredFrom: "desde n.º {number}",
+      column: {
+        number: "N.º",
+        from: "Desde",
+        to: "Hasta",
+      },
+      inForce: "En vigor",
+      contributorsShort: "Modificada durante la validación por {names}",
+      short: "n.º {number}",
+      inForceSince: "Vigente desde el {from}",
+      periodShort: "{from} → {to}",
+      actionsOf: "Acciones de la versión {number}",
+      restoreTitle: "Restaurar la versión {number}",
       blocked:
         "La etapa «{step}» no tiene ningún validador activo ({who}): el gestor del catálogo debe corregir el circuito antes de cualquier envío.",
       blockedUnknown:
         "Una etapa del circuito no tiene ningún validador activo: el gestor del catálogo debe corregir el circuito antes de cualquier envío.",
-      noPublished:
-        "Ninguna versión está publicada: los lectores ya no ven este diagrama.",
-      openArchived: "Abrir la versión {number} para volver a publicarla",
-      unchanged: "Sin cambios desde la versión {number}.",
-      waitingFor: "Etapa «{step}» a la espera de: {names}.",
-      rejectedUnchanged:
-        "Esta versión fue devuelta a borrador. Enviarla tal cual pide la misma decisión: guarde mejor una nueva versión tras sus cambios.",
-      decided: "Su decisión ha quedado registrada.",
-      lifecycle: "Borrador → En revisión → Validado → Publicado → Archivado",
-      explanation:
-        "Una versión conserva el diagrama y su ficha tal como estaban al guardarse. Puede seguir trabajando sin modificar esta copia.",
       count: {
-        zero: "0 versiones guardadas",
-        one: "{count} versión guardada",
-        other: "{count} versiones guardadas",
+        zero: "Ninguna versión",
+        one: "{count} versión",
+        other: "{count} versiones",
       },
-      capturing: "Guardando…",
-      capture: "Guardar una versión",
       waitPending:
-        "Espere a que se guarden sus cambios antes de crear una versión.",
-      empty:
-        "Ninguna versión guardada. El diagrama actual sigue siendo su borrador de trabajo.",
+        "Espere a que se guarden sus cambios antes de enviar o publicar.",
+      empty: "Este diagrama nunca se ha publicado. Los lectores aún no lo ven.",
       number: "Versión {number}",
-      status: {
-        draft: "Borrador",
-        review: "En revisión",
-        approved: "Validado",
-        published: "Publicado",
-        archived: "Archivado",
-      },
-      outdated: "El trabajo actual ha cambiado",
       open: "Consultar la versión {number}",
-      consult: "Consultar",
       pages: "Páginas de versiones",
       previous: "Anterior",
       page: "Página {page} de {total}",
       next: "Siguiente",
-      back: "Volver a la lista",
-      savedOn: "Guardada el {date} · Consulta de solo lectura",
-      outdatedDetail:
-        "El diagrama o su ficha ha cambiado desde esta captura. Guarde una nueva versión para enviar, validar o publicar el trabajo actual. Esta copia se conserva.",
-      steps: "Pasos de validación",
-      step: {
-        rejected: "Rechazada",
-        approved: "Conformidad dada",
-        waiting: "Pendiente de aprobación",
-        upcoming: "Próxima",
-      },
-      hideDiagram: "Ocultar el diagrama",
-      showDiagram: "Mostrar el diagrama de esta versión",
-      restore: "Restaurar esta versión",
-      reason: "Motivo de la devolución o del archivado",
-      reasonHint: "Obligatorio para devolver a borrador o archivar.",
+      restore: "Restaurar esta versión en el borrador",
+      restoreSubmit: "Restaurar y enviar a validación",
+      restoreDirect: "Restaurar esta versión",
+      reason: "Motivo de la devolución",
       actions: {
-        submit: "Enviar a revisión",
+        submit: "Enviar a validación",
         approve: "Validar la versión",
-        reject: "Devolver a borrador",
+        reject: "Devolver",
         publish: "Publicar",
-        archive: "Archivar",
         approveStep: "Dar la conformidad de la etapa «{step}»",
-        republish: "Volver a publicar la versión {number}",
-        withdraw: "Retirar de la revisión",
+        withdraw: "Retirar de la validación",
       },
-      history: "Historial",
-      events: {
-        capture: "Versión guardada",
-        submit: "Enviada a revisión",
-        approve: "Versión validada",
-        reject: "Devuelta a borrador",
-        publish: "Publicación",
-        archive: "Archivado",
-        supersede: "Publicación reemplazada",
-        supersededBy: "Sustituida por la versión {number}",
-        stageApproved: "Conformidad de la etapa «{step}»",
-        withdraw: "Retirada de la revisión",
+      history: "Versiones vigentes",
+      draft: {
+        none: "Ningún borrador",
+        lastEdit: "Modificado por {name} el {date}",
+        title: "Borrador",
+        state: {
+          in_progress: "En curso",
+          in_approval: "En validación",
+        },
+        refusedShort: "Devuelta por {name}: {reason}",
+        refused: "Devuelta por {name} el {date}: {reason}",
       },
-      readOnlyDiagram: "Diagrama de la versión en solo lectura",
-      details: "Detalles de la versión",
-      closeDetails: "Cerrar los detalles de la versión",
       close: "Cerrar",
       inheritedLimit: "Herencia limitada a 512 asignaciones.",
     },
     restore: {
       preview: "Vista previa de la restauración",
-      title: "Restaurar en el trabajo actual",
       backup:
-        "Se conservará una copia del trabajo actual antes de reemplazarlo. Los permisos, el propietario y la publicación no cambian.",
-      indicators:
-        "Los indicadores conservan sus últimos valores. Sus asociaciones se conservan para los bloques que siguen presentes.",
+        "Se conserva una copia del trabajo actual antes de sustituirlo. Los derechos y el propietario no cambian.",
+      thenSubmitted:
+        "El borrador restaurado se envía después a validación; la versión publicada solo cambia tras la validación.",
+      thenPublished:
+        "La versión restaurada se publica después de inmediato y pasa a ser la versión vigente.",
+      thenReplaced:
+        "El contenido restaurado sustituye al esquema actual; un gestor lo publicará como nueva versión.",
       objects:
         "Objetos añadidos: {added} · quitados: {removed} · modificados: {changed}.",
       kept: "Asignaciones cambiadas: {responsibilities} · vínculos cambiados: {links}.",
@@ -699,6 +765,43 @@ export const es: Messages = {
       confirm: "Confirmar la restauración",
       refresh: "Actualizar la vista previa",
     },
+    review: {
+      open: "Revisar la propuesta",
+      title: "Revisar la propuesta",
+      close: "Cerrar la revisión",
+      proposal: "Propuesta n.º {number} del {date}",
+    },
+    archived: {
+      restore: "Volver a publicar",
+    },
+    approvalMenu: {
+      title: "Validación",
+      open: "Validación del diagrama",
+      history: "Historial de versiones",
+      allVersions: "Todas las versiones",
+      awaits: "Una decisión le espera",
+      asAdministrator:
+        "Como administrador, puede decidir esta etapa en lugar de sus validadores.",
+      refusal: {
+        REVIEW_AUTHOR_CANNOT_VALIDATE:
+          "Usted escribió o envió esta versión: el circuito pide que otra persona la valide.",
+        REVIEW_CONTRIBUTOR_CANNOT_VALIDATE:
+          "Usted modificó esta versión durante su validación: el circuito pide que otra persona la valide.",
+        REVIEW_STAGE_ALREADY_DECIDED:
+          "Ya validó una etapa de esta versión: el circuito pide otra persona para la siguiente. Para permitirlo, marque «Una misma persona puede validar varias etapas» en los ajustes del catálogo.",
+      },
+    },
+    chain: {
+      title: "Circuito de validación",
+      titleParallel: "Circuito de validación, etapas en paralelo",
+      approvedBy: "{name}, {date}",
+      approvedByAdministrator: "{name}, como administrador, {date}",
+      state: {
+        approved: "aprobado",
+        current: "en espera",
+        upcoming: "por venir",
+      },
+    },
     validation: {
       title: "Circuito de validación",
       off: "Este catálogo no tiene circuito de validación: un gestor publica las versiones.",
@@ -716,6 +819,9 @@ export const es: Messages = {
       multiAllowed: "Una misma persona puede validar varias etapas.",
     },
     raci: {
+      add: "Añadir un {role} a «{name}»",
+      choose: "Elegir…",
+      noneLeft: "No hay otra opción",
       changed:
         "El diagrama ha cambiado. Espere a que se sincronice y vuelva a exportar.",
       height: "Altura de la tabla RACI",
@@ -750,6 +856,7 @@ export const es: Messages = {
       viewer: "Informado",
       process: "Subprocesos",
       inventory: "Objetos de inventario",
+      external: "Vínculos externos",
     },
     editor: {
       versions: "Versiones del diagrama",
@@ -798,6 +905,7 @@ export const es: Messages = {
       collaboration: "Colaboración",
     },
     sync: {
+      saving: "Guardando…",
       denied: "Acceso retirado",
       reconnecting: "Reconectando…",
       viewing: "Visualización",
@@ -831,7 +939,7 @@ export const es: Messages = {
   labels: {
     status: {
       draft: "Borrador",
-      active: "Activo",
+      active: "Publicado",
       review: "En revisión",
       archived: "Archivado",
     },
@@ -859,51 +967,39 @@ export const es: Messages = {
   catalog: {
     validation: {
       intro:
-        "El circuito de validación se aplica a todos los esquemas del catálogo. Desactivado, un gestor publica las versiones y el estado de las fichas sigue siendo manual.",
-      enable: "Activar el circuito de validación",
-      enabledHint:
-        "Solo el circuito publica: la última aprobación publica la versión. El estado de las fichas sigue sus versiones; archivar requiere Gestionar.",
-      disabledHint:
-        "Desactivado por defecto. Los gestores publican las versiones; el estado de las fichas se elige a mano.",
+        "Cada esquema sigue el circuito por defecto, salvo si su categoría elige otro.",
+      default: "Circuito por defecto",
+      noValidation: "Sin validación",
+      workflowName: "Nombre del circuito",
+      workflowOf: "Circuito {name}",
+      newWorkflow: "Circuito {number}",
+      addWorkflow: "Añadir un circuito",
+      removeWorkflow: "Eliminar el circuito {name}",
+      usedBy: "Categorías: {names}",
       stepName: "Nombre de la etapa {number}",
       validators: "Validadores de la etapa {number}",
       defaultName: "Etapa {number}",
       addStep: "Añadir una etapa",
       removeStep: "Quitar la etapa {number}",
-      separation: "Separación de funciones",
+      backupsOf: "Suplentes de la etapa {name}",
       authorCanValidate: "El autor puede validar su propia versión",
-      authorCanValidateHint:
-        "Sin marcar: ni el autor de la versión ni quien la envió la validan.",
       multiStepValidator: "Una misma persona puede validar varias etapas",
-      multiStepValidatorHint:
-        "Sin marcar: una persona decide una sola etapa por envío.",
+      order: "Orden de las etapas",
+      orderSequence: "Una tras otra",
+      orderParallel: "En paralelo: todas las etapas a la vez",
       warningsTitle: "Validadores sin acceso de lectura",
       warning:
         "{name} no tiene Ver en este catálogo: no podrá leer lo que valida.",
       warningCategory:
         "{name} no tiene Ver en la categoría {category}: no podrá leer lo que valida.",
-      advanced: "Opciones avanzadas",
-      advancedIntro:
-        "Para equipos grandes. Todas están desactivadas por defecto.",
-      backupsTitle: "Validadores suplentes",
-      backupsHint:
-        "Deciden una etapa solo cuando ningún validador designado está activo.",
-      backupsOf: "Suplentes de la etapa {name}",
-      reminder: "Recordatorio tras (días)",
-      reminderHint:
-        "Vacío: sin recordatorio. Los validadores reciben un aviso tras ese número de días sin decisión.",
-      categoriesTitle: "Circuito por categoría",
-      categoriesHint:
-        "Una categoría puede sustituir el circuito del catálogo por el suyo, con las mismas reglas.",
-      noCategory: "Este catálogo no tiene categorías.",
-      categoryOwn: "Circuito propio de {name}",
-      categoryOwnHint:
-        "Los esquemas de esta categoría siguen este circuito en lugar del del catálogo.",
+      category: "Validación de {name}",
+      followDefault: "Circuito por defecto ({name})",
       search: "Buscar una persona o una función",
       searchOf: "Buscar · {label}",
       noMatch: "Sin resultados.",
       none: "Nadie elegido. Escriba un nombre para buscar.",
-      incomplete: "Cada etapa necesita un nombre y al menos un validador.",
+      incomplete:
+        "Cada circuito necesita un nombre, y cada etapa un nombre y al menos un validador.",
     },
     icons: {
       List: "Lista",
@@ -1281,7 +1377,7 @@ export const es: Messages = {
   dashboard: {
     kpi: {
       pending: "Por validar",
-      active: "Diagramas activos",
+      active: "Diagramas publicados",
       drafts: "Borradores",
       review: "En revisión",
       modified: "Modificados (7 días)",
@@ -1883,6 +1979,9 @@ export const es: Messages = {
     list: "Sus organizaciones",
   },
   session: {
+    addressMismatch:
+      "Ha abierto {opened}, pero este Scalengi está configurado para {configured}: el inicio de sesión solo funciona en esa dirección. Ábrala, o pida al operador que la cambie.",
+    openAddress: "Abrir {configured}",
     forcedTitle: "Elija su contraseña",
     forcedIntro:
       "Hola {name}, un administrador definió su contraseña. Elija una nueva antes de continuar.",
@@ -2043,6 +2142,7 @@ export const es: Messages = {
         accessRoles: "Roles de acceso",
         functions: "Funciones",
         audit: "Registro de auditoría",
+        security: "Registro de seguridad",
         authentication: "Autenticación",
       },
     },
@@ -2123,6 +2223,183 @@ export const es: Messages = {
         "La comprobación de nuevas versiones está desactivada en esta instancia.",
       upToDate: "Esta instancia está actualizada.",
       available: "La versión {version} está disponible.",
+    },
+    security: {
+      title: "Registro de seguridad",
+      description:
+        "Inicios de sesión, rechazos, bloqueos y cambios de cuentas o de ajustes de conexión de toda la instancia, del más reciente al más antiguo. Reservado a los administradores de la instancia. El registro no se puede modificar desde la aplicación y nunca contiene contraseñas ni secretos.",
+      search: "Buscar un nombre, un correo, una IP",
+      family: "Categoría",
+      allFamilies: "Todas las categorías",
+      outcome: "Resultado",
+      allOutcomes: "Todos los resultados",
+      period: "Periodo",
+      from: "Desde",
+      to: "Hasta",
+      periods: {
+        all: "Todo el periodo",
+        day: "Últimas 24 horas",
+        week: "Últimos 7 días",
+        month: "Últimos 30 días",
+        custom: "Fechas elegidas",
+      },
+      outcomes: { success: "Correcto", failure: "Rechazado" },
+      actor: "Autor",
+      noActor: "Nadie había iniciado sesión",
+      subject: "Cuenta afectada",
+      address: "Dirección IP",
+      empty: "Ningún evento.",
+      count: {
+        one: "{count} evento mostrado",
+        other: "{count} eventos mostrados",
+      },
+      exportFile: "registro-seguridad",
+      families: {
+        signin: "Inicios de sesión",
+        session: "Sesiones",
+        password: "Contraseñas",
+        account: "Cuentas",
+        settings: "Ajustes de conexión",
+        journal: "Registro de seguridad",
+      },
+      actions: {
+        signin: {
+          succeeded: "Inicio de sesión correcto",
+          failed: "Inicio de sesión rechazado",
+          flood:
+            "Demasiados rechazos en un minuto, los siguientes no se registran",
+        },
+        session: {
+          signed_out: "Cierre de sesión",
+          expired: "Sesión caducada",
+          closed: "Sesión cerrada por seguridad",
+        },
+        password: {
+          changed: "Contraseña modificada",
+          change_failed: "Cambio de contraseña rechazado",
+        },
+        account: {
+          registered: "Cuenta creada por registro",
+          created: "Cuenta creada",
+          updated: "Cuenta modificada",
+          deleted: "Cuenta eliminada",
+          locked: "Cuenta bloqueada",
+          sso_linked: "Cuenta vinculada al SSO",
+          sso_link_failed: "Vinculación al SSO rechazada",
+        },
+        settings: {
+          sso_updated: "Ajustes del SSO modificados",
+          registration_updated: "Registro libre modificado",
+        },
+        journal: {
+          exported: "Registro de seguridad exportado",
+          retention_updated: "Conservación modificada",
+        },
+      },
+      reasons: {
+        unknown_account: "Ninguna cuenta con esta dirección",
+        wrong_password: "Contraseña incorrecta",
+        sso_only: "Cuenta reservada al SSO",
+        inactive_account: "Cuenta desactivada",
+        locked_account: "Cuenta bloqueada",
+        account_changed: "Cuenta modificada durante el inicio de sesión",
+        password_sign_in_disabled: "Inicio con contraseña desactivado",
+        too_many_wrong_passwords: "Demasiadas contraseñas incorrectas",
+        too_many_failures: "Demasiados inicios de sesión rechazados",
+        oidc_account_inactive: "Cuenta desactivada",
+        oidc_account_not_provisioned:
+          "Ninguna cuenta, y la creación por SSO está desactivada",
+        oidc_admin_signin_required: "Debe conectarse un administrador",
+        oidc_bootstrap_admin_required: "Se espera al administrador SSO inicial",
+        oidc_client_secret_missing:
+          "Falta el secreto de cliente en el servidor",
+        oidc_code_missing: "Respuesta incompleta del proveedor",
+        oidc_configuration: "Configuración SSO no válida",
+        oidc_configuration_changed:
+          "Ajustes SSO modificados durante el inicio de sesión",
+        oidc_configuration_invalid: "Configuración SSO no válida",
+        oidc_disabled: "SSO desactivado",
+        oidc_discovery_failed: "Proveedor SSO inaccesible",
+        oidc_domain_forbidden: "Dominio de correo no autorizado",
+        oidc_domain_invalid: "Dominio de correo no válido",
+        oidc_domain_required: "Dominio de correo obligatorio",
+        oidc_email_missing: "Falta el correo en la respuesta del proveedor",
+        oidc_email_unverified: "Correo no verificado por el proveedor",
+        oidc_exchange_failed: "Error en el intercambio con el proveedor",
+        oidc_explicit_link_required:
+          "La cuenta existente debe vincularse antes al SSO",
+        oidc_field_invalid: "Ajuste SSO no válido",
+        oidc_flow_expired: "Inicio de sesión SSO demasiado largo",
+        oidc_flow_missing: "Inicio de sesión SSO no encontrado",
+        oidc_id_token_missing: "Falta el token de identidad",
+        oidc_identity_conflict: "Identidad SSO ya vinculada a otra cuenta",
+        oidc_issuer_invalid: "Emisor SSO inesperado",
+        oidc_link_account_mismatch:
+          "Dirección distinta de la cuenta que se vincula",
+        oidc_link_required: "Es necesario vincular la cuenta",
+        oidc_link_session_changed: "La sesión cambió durante la vinculación",
+        oidc_provider_error: "Rechazado por el proveedor SSO",
+        oidc_state_invalid: "Respuesta SSO no válida",
+        oidc_token_invalid: "Token de identidad no válido",
+      },
+      fields: {
+        method: "Modo de conexión",
+        role: "Rol en la instancia",
+        signIn: "Modo de conexión",
+        source: "Origen de la cuenta",
+        passwordReset: "Contraseña restablecida",
+        minutes: "Duración (minutos)",
+        limit: "Límite por minuto",
+        count: "Número de eventos",
+        search: "Búsqueda",
+        family: "Categoría",
+        outcome: "Resultado",
+        from: "Desde",
+        to: "Hasta",
+        truncated: "Exportación incompleta",
+        name: "Nombre",
+        active: "Cuenta activa",
+        enabled: "Activado",
+        days: "Conservación (días)",
+        providerName: "Nombre del proveedor",
+        issuerUrl: "Emisor OIDC",
+        clientId: "Identificador de cliente",
+        redirectUrl: "Dirección de retorno",
+        allowedDomains: "Dominios autorizados",
+        allowAnyDomain: "Todos los dominios autorizados",
+        jitProvisioning: "Creación de cuentas por SSO",
+        localLoginEnabled: "Inicio con contraseña",
+        requireVerifiedEmail: "Correo verificado obligatorio",
+        bootstrapAdminEmail: "Administrador SSO inicial",
+        endSessionUrl: "Dirección de cierre de sesión",
+      },
+      values: {
+        password: "Contraseña",
+        sso: "SSO",
+        oidc: "SSO",
+        both: "Contraseña o SSO",
+        local: "Contraseña",
+        registration: "Registro",
+        installation: "Instalación",
+        command: "Comando en el servidor",
+        admin: "Administrador de la instancia",
+        member: "Miembro",
+        success: "Correcto",
+        failure: "Rechazado",
+      },
+      detail: {
+        reason: "Motivo",
+        actorEmail: "Correo del autor",
+        actorId: "Identificador del autor",
+        subjectEmail: "Correo de la cuenta afectada",
+        subjectId: "Identificador de la cuenta afectada",
+      },
+      retention: {
+        label: "Conservación (días)",
+        hint: "0 para no eliminar nunca, si no de {min} a {max} días.",
+        warning:
+          "Reducir la duración elimina definitivamente los eventos anteriores. Los últimos {min} días se conservan siempre.",
+      },
     },
     audit: {
       title: "Registro de auditoría",
@@ -2209,8 +2486,11 @@ export const es: Messages = {
             submit: "Versión enviada a validación",
             approve: "Versión aprobada",
             reject: "Versión rechazada",
+            withdraw: "Versión retirada de la revisión",
+            revise: "Propuesta reemplazada tras un cambio de sentido",
             supersede: "Versión sustituida",
             restored: "Versión restaurada",
+            removed: "Versión eliminada",
             publish: "Versión publicada",
             archive: "Versión archivada",
             stage_approved: "Etapa de validación aprobada",
@@ -2454,6 +2734,10 @@ export const es: Messages = {
         enabled: "Activado",
         authorCanValidate: "El autor puede validar",
         multiStepValidator: "Un validador en varias etapas",
+        parallel: "Etapas en paralelo",
+        asAdministrator: "Como administrador",
+        aliases: "Alias",
+        workflows: "Circuitos",
         reminderDays: "Recordatorio (días)",
         categories: "Categorías",
         version: "Versión",
@@ -2659,6 +2943,9 @@ export const es: Messages = {
       noFunctionMatch: "Ninguna función coincide.",
     },
     functions: {
+      aliases: "Alias",
+      aliasesHint:
+        "Otros nombres de la función (sigla, nombre corto, nombre anterior), separados por comas. El primero aparece en la matriz RACI. Cinco como máximo.",
       count: { one: "{count} función", other: "{count} funciones" },
       title: "Funciones de negocio",
       create: "Crear una función",
@@ -2747,6 +3034,10 @@ export const es: Messages = {
         "El circuito de validación cambió en otro lugar. Vuelva a cargarlo antes de editarlo.",
       VALIDATOR_UNAVAILABLE:
         "Una persona o función del circuito ya no está disponible.",
+      REVIEW_CONTRIBUTOR_CANNOT_VALIDATE:
+        "Usted cambió el sentido de esta propuesta: otro validador o el suplente decide este paso.",
+      REVIEW_AUTHOR_CANNOT_VALIDATE:
+        "Usted presentó esta propuesta: otro validador decide este paso.",
       REVIEW_VALIDATOR_REQUIRED:
         "Solo un validador de la etapa actual puede decidir.",
       PUBLISHED_VERSION_REQUIRED:
@@ -2758,6 +3049,12 @@ export const es: Messages = {
       BRANDING_IMAGE_TOO_LARGE: "Esta imagen es demasiado pesada.",
       RESPONSIBILITY_SUBJECT_TYPE_DISABLED:
         "La organización ya no ofrece este tipo de responsable. Elija otro.",
+      VERSION_IN_FORCE:
+        "No se puede quitar la versión vigente ni una propuesta en validación.",
+      VALIDATION_WORKFLOW_CONFLICT:
+        "Este circuito pertenece a otro catálogo: recargue la página y vuelva a intentarlo.",
+      VERSION_SHARED:
+        "Un enlace público muestra esta versión: revóquelo antes de quitarla.",
       RESTORE_CONFLICT:
         "El trabajo actual cambió. Actualice la vista previa antes de restaurar.",
       RESTORE_EDITOR_BUSY:
@@ -2772,22 +3069,30 @@ export const es: Messages = {
         "Una persona o función histórica ya no está disponible.",
       CATEGORY_UNAVAILABLE:
         "La categoría histórica ya no está disponible en este catálogo.",
+      VERSION_UNCHANGED:
+        "El borrador es idéntico a la versión vigente: no hay nada nuevo que enviar o publicar.",
+      VERSION_CAPTURE_CONFLICT:
+        "El diagrama o su ficha cambió mientras se congelaba el borrador. Actualice e inténtelo de nuevo.",
+      VERSION_REQUEST_REUSED:
+        "Esta solicitud ya se usó con otro contenido. Abra de nuevo las versiones para reintentar.",
+      DRAFT_UNCHANGED:
+        "El borrador es idéntico a la versión vigente: no hay nada nuevo que enviar o publicar.",
+      DRAFT_IN_APPROVAL:
+        "El borrador ya está en validación. Retire la propuesta antes de enviar o publicar de nuevo.",
+      DRAFT_NOT_IN_APPROVAL:
+        "Ninguna propuesta espera ya una decisión. Actualice para ver el borrador.",
+      DRAFT_STATE_CONFLICT:
+        "La propuesta cambió entretanto: ya está actualizada, reléala antes de actuar.",
+      VALIDATION_DISABLED:
+        "Este catálogo no tiene circuito de validación: un responsable publica el borrador.",
+      VALIDATION_REQUIRED:
+        "Este catálogo tiene un circuito de validación: envíe el borrador a validación.",
       PUBLISHED_VERSION_ONLY:
         "Usted lee la versión publicada de este diagrama: esta acción trabaja sobre el trabajo en curso.",
       PROCESS_HAS_VERSIONS:
         "Este diagrama conserva versiones guardadas: no se puede eliminar. Archívelo en su lugar.",
-      VERSION_UNCHANGED:
-        "Sin cambios desde la última versión: no hay nada nuevo que guardar.",
-      VERSION_OUTDATED:
-        "El trabajo actual cambió desde esta captura. Guarde una nueva versión antes de continuar.",
-      VERSION_CAPTURE_CONFLICT:
-        "El diagrama o su ficha cambió mientras se guardaba la versión. Actualice e inténtelo de nuevo.",
       VERSION_STATE_CONFLICT:
         "El estado de esta versión cambió en otro lugar. Actualice para ver su nuevo estado.",
-      VERSION_TRANSITION_INVALID:
-        "Esta acción no está disponible en el estado actual de la versión.",
-      VERSION_REQUEST_REUSED:
-        "Esta solicitud de guardado ya se usó con otro contenido. Vuelva a abrir las versiones para reintentar.",
       MODELING_LIBRARY_DISABLED:
         "Esta familia no está permitida en el catálogo. Sus elementos existentes siguen disponibles.",
       IMPORT_ID_REUSED:
@@ -2819,6 +3124,8 @@ export const es: Messages = {
         "Este módulo está desactivado para su organización. Un administrador puede reactivarlo en los ajustes.",
       FORBIDDEN: "No tiene permisos para esta acción.",
       CSRF_REJECTED: "Hay que actualizar esta sesión antes de continuar.",
+      ORIGIN_MISMATCH:
+        "Esta dirección no es la configurada para Scalengi: se rechaza el inicio de sesión. Abra la dirección configurada, o pida al operador que configure esta.",
       RATE_LIMITED: "Demasiados intentos. Espere antes de volver a intentarlo.",
       ALREADY_EXISTS: "Este nombre o esta pertenencia ya existe.",
       RESOURCE_IN_USE:

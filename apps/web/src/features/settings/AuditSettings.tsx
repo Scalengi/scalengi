@@ -32,7 +32,7 @@ import {
   SettingsSurface,
 } from "../../shared/settings-page/SettingsPage.js";
 import { useI18n, type MessageKey } from "../../shared/i18n/public.js";
-import { spreadsheetCell } from "../../shared/csv.js";
+import { csvFile, downloadCsv } from "../../shared/csv.js";
 import { Archive, Download } from "lucide-react";
 
 type Translate = ReturnType<typeof useI18n>["t"];
@@ -40,15 +40,15 @@ type Translate = ReturnType<typeof useI18n>["t"];
 // The database returns keys in its own order: what it was comes before what it is, and
 // a field's former value (`nameBefore`) sits just before its new one (`nameAfter`).
 const detailOrder = ["name", "subject", "module", "before", "after"];
-const changeSuffix = /(Before|After)$/;
-const detailBase = (key: string) => key.replace(changeSuffix, "");
+export const changeSuffix = /(Before|After)$/;
+export const detailBase = (key: string) => key.replace(changeSuffix, "");
 const detailRank = (key: string) => {
   const index = detailOrder.indexOf(detailBase(key));
   return index < 0 ? detailOrder.length : index;
 };
 const suffixRank = (key: string) =>
   key.endsWith("After") ? 2 : key.endsWith("Before") ? 1 : 0;
-const detailCompare = ([a]: [string, unknown], [b]: [string, unknown]) =>
+export const detailCompare = ([a]: [string, unknown], [b]: [string, unknown]) =>
   detailRank(a) - detailRank(b) ||
   detailBase(a).localeCompare(detailBase(b)) ||
   suffixRank(a) - suffixRank(b);
@@ -131,12 +131,7 @@ function auditCsv(t: Translate, events: AuditEvent[]): string {
     event.clientAddress ?? "",
     event.userAgent ?? "",
   ]);
-  return (
-    "\uFEFF" +
-    [header, ...lines]
-      .map((line) => line.map(spreadsheetCell).join(";"))
-      .join("\r\n")
-  );
+  return csvFile([header, ...lines]);
 }
 
 const retentionPath = "/api/v1/audit-retention";
@@ -226,7 +221,11 @@ function AuditRetentionPanel({
 }
 
 /** A value of the details of an event, as recorded: never reworded, dates excepted. */
-function DetailValue({ value }: { value: AuditEvent["details"][string] }) {
+export function DetailValue({
+  value,
+}: {
+  value: AuditEvent["details"][string];
+}) {
   const { t, formatDate } = useI18n();
   if (value === null || value === "")
     return <span className="muted">{t("settings.audit.detail.empty")}</span>;
@@ -522,16 +521,7 @@ export function AuditSettings({
         },
       );
       setTruncated(exported.truncated);
-      const link = document.createElement("a");
-      const url = URL.createObjectURL(
-        new Blob([auditCsv(t, exported.events)], {
-          type: "text/csv;charset=utf-8",
-        }),
-      );
-      link.href = url;
-      link.download = `${t("settings.audit.exportFile")}-${new Date().toISOString().slice(0, 10)}.csv`;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      downloadCsv(t("settings.audit.exportFile"), auditCsv(t, exported.events));
     });
   return (
     <SettingsSurface

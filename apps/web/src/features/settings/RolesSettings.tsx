@@ -182,6 +182,11 @@ export function RolesSettings({ api }: { api: ApiClient }) {
               <span className="function-fold" aria-hidden="true" />
             )}
             <strong>{row.role.name}</strong>
+            {row.role.aliases && row.role.aliases.length > 0 && (
+              <span className="muted function-aliases">
+                {row.role.aliases.join(", ")}
+              </span>
+            )}
           </span>
         ),
       },
@@ -370,6 +375,8 @@ function FunctionPanel({
   const { t } = useI18n();
   const [name, setName] = useState(role?.name ?? "");
   const [parentId, setParentId] = useState(role?.parentId ?? "");
+  const [aliases, setAliases] = useState((role?.aliases ?? []).join(", "));
+  const aliasList = splitAliases(aliases);
   const [confirm, setConfirm] = useState(confirmFirst && childCount === 0);
   const mutation = useMutation(() => undefined);
   const deletion = useMutation(() => onSaved(null));
@@ -381,7 +388,9 @@ function FunctionPanel({
     ? t("settings.functions.editTitle", { name: role.name })
     : t("settings.functions.create");
   const dirty = role
-    ? name.trim() !== role.name || parentId !== (role.parentId ?? "")
+    ? name.trim() !== role.name ||
+      parentId !== (role.parentId ?? "") ||
+      aliasList.join("\n") !== (role.aliases ?? []).join("\n")
     : name.trim() !== "";
   return (
     <EditPanel
@@ -416,6 +425,7 @@ function FunctionPanel({
               body: {
                 name: text(form, "name"),
                 parentId: text(form, "parentId") || null,
+                aliases: aliasList,
               },
             },
           );
@@ -434,6 +444,18 @@ function FunctionPanel({
           onChange={(event) => setName(event.target.value)}
           required
           maxLength={120}
+        />
+      </Field>
+      <Field
+        label={t("settings.functions.aliases")}
+        hint={t("settings.functions.aliasesHint")}
+      >
+        <input
+          name="aliases"
+          value={aliases}
+          onChange={(event) => setAliases(event.target.value)}
+          maxLength={320}
+          aria-invalid={aliasList.length > 5 || undefined}
         />
       </Field>
       <Field label={t("settings.functions.parent")}>
@@ -473,4 +495,18 @@ function FunctionPanel({
       )}
     </EditPanel>
   );
+}
+
+/** Aliases typed as a comma-separated list: trimmed, without blanks or repeats. */
+export function splitAliases(value: string): string[] {
+  const seen = new Set<string>();
+  return value
+    .split(",")
+    .map((alias) => alias.trim().slice(0, 60))
+    .filter((alias) => {
+      const key = alias.toLocaleLowerCase("fr");
+      if (!alias || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
 }

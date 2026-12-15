@@ -12,6 +12,7 @@ mod members;
 mod odata;
 mod peer;
 mod routes;
+mod security_journal;
 mod share;
 mod streaming;
 mod workspace;
@@ -154,6 +155,15 @@ async fn security(
 ) -> Response {
     let request_id = uuid::Uuid::new_v4().to_string();
     let started = std::time::Instant::now();
+    if state.any_address
+        && let Some(configured) = state.origin.as_deref().and_then(|o| o.parse().ok())
+        && let Some(asked) = req.headers().get(header::ORIGIN)
+        && opened_origin(req.headers()).is_some_and(|opened| asked == opened.as_str())
+    {
+        // Same origin as the page itself: every later check compares with the configured
+        // one, as for a request from that address. Any other site keeps its own origin.
+        req.headers_mut().insert(header::ORIGIN, configured);
+    }
     let route = req
         .extensions()
         .get::<axum::extract::MatchedPath>()
@@ -165,7 +175,10 @@ async fn security(
     let address = req
         .extensions()
         .get::<ConnectInfo<SocketAddr>>()
-        .map(|a| peer::client(a.0.ip(), req.headers(), &state.trusted_proxies).map(peer::bucket))
+        .map(|a| {
+            peer::client(a.0.ip(), req.headers(), &state.trusted_proxies.current())
+                .map(peer::bucket)
+        })
         .unwrap_or_else(|| Ok("in-process-test".into()));
     let budget = state
         .protocol
@@ -187,6 +200,15 @@ async fn security(
         }
         Err(error) => Err(error),
     };
+    let client = crate::context::Client {
+        request_id: request_id.clone(),
+        address: req
+            .extensions()
+            .get::<peer::ClientAddress>()
+            .map(|address| address.0.clone())
+            .unwrap_or_default(),
+        user_agent: workspace::user_agent(req.headers()),
+    };
     let is_stream = method == Method::GET && path.contains("/document/live/");
     req.extensions_mut().insert(request_id.clone());
     let mut response = match check {
@@ -195,11 +217,13 @@ async fn security(
         Err(e) => e.into_response(),
         Ok(()) => {
             if is_stream {
-                next.run(req).instrument(span.clone()).await
+                crate::context::CLIENT
+                    .scope(client, next.run(req).instrument(span.clone()))
+                    .await
             } else {
                 match tokio::time::timeout(
                     budgets::timeout(&path, method.as_str()),
-                    next.run(req).instrument(span.clone()),
+                    crate::context::CLIENT.scope(client, next.run(req).instrument(span.clone())),
                 )
                 .await
                 {
@@ -275,7 +299,10 @@ async fn ready(ExtractState(s): ExtractState<State>) -> Result<Json<serde_json::
     Ok(Json(json!({"status":"ok"})))
 }
 async fn capabilities(ExtractState(s): ExtractState<State>) -> Json<serde_json::Value> {
-    Json(json!({"workspace":s.workspace()}))
+    Json(
+        // No single address to announce when any of them signs in.
+        json!({"workspace":s.workspace(),"defaultLocale":s.default_locale,"publicOrigin":s.origin.filter(|_| !s.any_address)}),
+    )
 }
 /// The OpenAPI description generated from the route manifest, served as built.
 async fn openapi() -> Response {
@@ -321,6 +348,7 @@ async fn index(ExtractState(s): ExtractState<State>, req: Request) -> Result<Res
     if let Some(target) = s
         .origin
         .as_deref()
+        .filter(|_| !s.any_address)
         .zip(host)
         .and_then(|(origin, host)| loopback_alias(origin, host))
     {
@@ -332,6 +360,7 @@ async fn index(ExtractState(s): ExtractState<State>, req: Request) -> Result<Res
         )
             .into_response());
     }
+    let site = site(&s, req.headers());
     let root = s.web_root.ok_or(Error::new(404, "NOT_FOUND"))?;
     let bytes = tokio::fs::read(root.join("index.html"))
         .await
@@ -343,9 +372,7 @@ async fn index(ExtractState(s): ExtractState<State>, req: Request) -> Result<Res
         None => None,
     };
     let page = match (branding, String::from_utf8(bytes)) {
-        (Some(branding), Ok(html)) => {
-            branded_index(&html, &branding, s.origin.as_deref()).into_bytes()
-        }
+        (Some(branding), Ok(html)) => branded_index(&html, &branding, site.as_deref()).into_bytes(),
         (_, Ok(html)) => html.into_bytes(),
         (_, Err(error)) => error.into_bytes(),
     };
@@ -416,6 +443,26 @@ fn branded_index(html: &str, branding: &serde_json::Value, origin: Option<&str>)
         }
         None => page,
     }
+}
+/// The plain HTTP origin of the address the client opened, from its `Host`.
+fn opened_origin(headers: &axum::http::HeaderMap) -> Option<String> {
+    let host = headers.get(header::HOST)?.to_str().ok()?;
+    let url = reqwest::Url::parse(&format!("http://{host}")).ok()?;
+    let plain = url.username().is_empty()
+        && url.password().is_none()
+        && url.path() == "/"
+        && url.query().is_none()
+        && url.fragment().is_none();
+    plain.then(|| url.origin().ascii_serialization())
+}
+/// Origin of the absolute links in an answer: the configured one, or the address the
+/// client opened when any of them is accepted.
+fn site(state: &State, headers: &axum::http::HeaderMap) -> Option<String> {
+    state
+        .any_address
+        .then(|| opened_origin(headers))
+        .flatten()
+        .or_else(|| state.origin.clone())
 }
 /// The configured origin when the page was opened through another loopback name
 /// (`127.0.0.1` for `localhost`, for example). Only a local installation has a

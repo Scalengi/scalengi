@@ -5,6 +5,8 @@ import type {
   ProcessLinkTarget,
 } from "@scalengi/contracts";
 import {
+  EXTERNAL_LINKS_MAX,
+  externalLinkUrlSchema,
   modelingElementsSchema,
   processLinkScopesSchema,
   processLinksSchema,
@@ -17,14 +19,17 @@ import {
   ChevronRight,
   CornerLeftUp,
   Crosshair,
+  ExternalLink,
   Link2,
   Lock,
+  Pencil,
   X,
 } from "lucide-react";
 import {
   Fragment,
   useCallback,
   useEffect,
+  useId,
   useRef,
   useState,
   type ReactNode,
@@ -47,6 +52,35 @@ import { useCan } from "../../shared/access.js";
 import { useOrganizationModules } from "../../shared/modules.js";
 import { shapeTitle } from "./shape-title.js";
 import type { InventoryObjectTarget } from "./InventoryObjectProperties.js";
+/**
+ * The organization of the diagram showing the link travels with it: a new tab
+ * opens the target there, whatever organization another tab chose since.
+ */
+const inOrganization = (organizationId: string | null | undefined) =>
+  organizationId ? `organizationId=${encodeURIComponent(organizationId)}` : "";
+const withQuery = (hash: string, ...parts: string[]) => {
+  const query = parts.filter(Boolean).join("&");
+  return query ? `${hash}${hash.includes("?") ? "&" : "?"}${query}` : hash;
+};
+/**
+ * The address of an external link, or nothing when it is not a web address: the
+ * server refuses those, the page never turns one into a link either way.
+ */
+export const externalLinkHref = (url: string | undefined) =>
+  externalLinkUrlSchema.safeParse(url).data;
+/** The site an external link leads to, shown next to its label. */
+export const externalLinkHost = (url: string | undefined) => {
+  try {
+    return new URL(url ?? "").host;
+  } catch {
+    return "";
+  }
+};
+/** The site as a caption, unless it already names the link. */
+export const externalSite = (link: Pick<ProcessLink, "label" | "url">) => {
+  const host = externalLinkHost(link.url);
+  return host === link.label ? undefined : host;
+};
 /** A diagram link naming an element opens the diagram on it. */
 export const processLinkHref = (
   target: Pick<
@@ -57,20 +91,29 @@ export const processLinkHref = (
     | "targetElementId"
     | "targetElementMissing"
   >,
+  organizationId?: string | null,
 ) =>
   target.targetType === "process"
-    ? `#modeling/${target.targetId}?returnTo=%23processes${
+    ? withQuery(
+        `#modeling/${target.targetId}?returnTo=%23processes`,
         target.targetElementId && !target.targetElementMissing
-          ? `&element=${encodeURIComponent(target.targetElementId)}`
-          : ""
-      }`
-    : `#inventory/${target.inventoryId}/${target.targetId}`;
-/** Business links point at diagrams and inventory objects (catalog links removed). */
+          ? `element=${encodeURIComponent(target.targetElementId)}`
+          : "",
+        inOrganization(organizationId),
+      )
+    : withQuery(
+        `#inventory/${target.inventoryId}/${target.targetId}`,
+        inOrganization(organizationId),
+      );
+/** Business links point at diagrams, inventory objects and external pages. */
 export const linkKinds = {
   process: { icon: Link2 },
   inventory: { icon: Boxes },
+  external: { icon: ExternalLink },
 } as const;
 type LinkKind = keyof typeof linkKinds;
+/** Kinds whose targets are searched in Scalengi. */
+type SearchedKind = Exclude<LinkKind, "external">;
 const LinkIndicator = ({ kind, label }: { kind: LinkKind; label?: string }) => {
   const Icon = linkKinds[kind].icon;
   return (
@@ -98,8 +141,15 @@ export type InheritedLink = { link: ProcessLink; from: string };
  * every element then inherits it, like a link held by the outermost container.
  */
 export type ParentLink = { source: ProcessLinkSource; inheritedFrom?: string };
-export const parentLinkHref = (source: ProcessLinkSource) =>
-  `#modeling/${source.processId}?returnTo=%23processes&element=${encodeURIComponent(source.elementId)}`;
+export const parentLinkHref = (
+  source: ProcessLinkSource,
+  organizationId?: string | null,
+) =>
+  withQuery(
+    `#modeling/${source.processId}?returnTo=%23processes`,
+    `element=${encodeURIComponent(source.elementId)}`,
+    inOrganization(organizationId),
+  );
 export function ElementLinks({
   api,
   documentId,
@@ -135,24 +185,29 @@ export function ElementLinks({
   const [adding, setAdding] = useState<LinkKind | null>(null),
     /** Diagram link whose target element is being chosen (optional refinement). */
     [targeting, setTargeting] = useState<string | null>(null),
+    /** External link being corrected, in place of its row. */
+    [editing, setEditing] = useState<string | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState<unknown>(null);
   const addButtons: Record<LinkKind, RefObject<HTMLButtonElement | null>> = {
     process: useRef<HTMLButtonElement>(null),
     inventory: useRef<HTMLButtonElement>(null),
+    external: useRef<HTMLButtonElement>(null),
   };
   const load = useCallback(
     (signal: AbortSignal) => {
       void revision;
+      // The server does not know a shape just pasted: asked once it is saved.
+      if (pending) return new Promise<never>(() => undefined);
       return api.request(
         versionId
-          ? `/api/v1/processes/${documentId}/versions/${versionId}/elements/${encodeURIComponent(elementId)}/links`
+          ? `/api/v1/processes/${documentId}/history/${versionId}/elements/${encodeURIComponent(elementId)}/links`
           : `/api/v1/processes/${documentId}/document/elements/${encodeURIComponent(elementId)}/links`,
         processLinksSchema,
         { signal },
       );
     },
-    [api, documentId, elementId, revision, versionId],
+    [api, documentId, elementId, pending, revision, versionId],
   );
   const { state, reload } = useResource(load, true);
   const { t } = useI18n();
@@ -160,7 +215,9 @@ export function ElementLinks({
   const modules = useOrganizationModules();
   // Inventory objects are offered only where the inventory can be read.
   const inventoryReadable = modules.inventory && can("inventory.read");
-  useWorkspaceModeBlock(adding !== null || busy || targeting !== null);
+  useWorkspaceModeBlock(
+    adding !== null || busy || targeting !== null || editing !== null,
+  );
   useEffect(() => {
     const timer = setInterval(reload, 5000);
     return () => clearInterval(timer);
@@ -169,6 +226,7 @@ export function ElementLinks({
     if (readOnly) {
       setAdding(null);
       setTargeting(null);
+      setEditing(null);
     }
   }, [readOnly]);
   if (pending)
@@ -191,17 +249,23 @@ export function ElementLinks({
           method: "PUT",
           body: {
             revision: data.revision,
-            links: next.map(({ targetType, targetId, targetElementId }) => ({
-              targetType,
-              targetId,
-              ...(targetElementId ? { targetElementId } : {}),
-            })),
+            links: next.map(
+              ({ targetType, targetId, targetElementId, label, url }) =>
+                targetType === "external"
+                  ? { targetType, targetId, label, url }
+                  : {
+                      targetType,
+                      targetId,
+                      ...(targetElementId ? { targetElementId } : {}),
+                    },
+            ),
           },
         },
       );
       const kind = adding;
       setAdding(null);
       setTargeting(null);
+      setEditing(null);
       if (kind) addButtons[kind].current?.focus();
       reload();
       onSaved?.();
@@ -211,9 +275,14 @@ export function ElementLinks({
       setBusy(false);
     }
   }
+  const externals = links.filter((link) => link.targetType === "external");
+  const full = (kind: LinkKind) =>
+    links.length >= 32 ||
+    (kind === "external" && externals.length >= EXTERNAL_LINKS_MAX);
   const kindsShown = (Object.keys(linkKinds) as LinkKind[]).filter(
     (kind) =>
       kind === "process" ||
+      (kind === "external" && editable) ||
       inventoryReadable ||
       links.some((link) => link.targetType === kind) ||
       inherited.some(({ link }) => link.targetType === kind),
@@ -233,7 +302,7 @@ export function ElementLinks({
             ),
         );
         const ancestors = kind === "process" ? parents : [];
-        const addable = editable && (kind === "process" || inventoryReadable);
+        const addable = editable && (kind !== "inventory" || inventoryReadable);
         return (
           <section
             key={kind}
@@ -255,12 +324,14 @@ export function ElementLinks({
                   <ParentRow
                     key={`parent:${parent.source.processId}:${parent.source.elementId}`}
                     {...parent}
+                    organizationId={api.organizationId}
                   />
                 ))}
                 {heirs.map(({ link, from }) => (
                   <LinkRow
                     key={`inherited:${link.targetType}:${link.targetId}`}
                     link={link}
+                    organizationId={api.organizationId}
                     inheritedFrom={from}
                     onOpenInventory={onOpenInventory}
                   />
@@ -271,9 +342,27 @@ export function ElementLinks({
                       item.targetId !== link.targetId ||
                       item.targetType !== link.targetType,
                   );
+                  if (editable && editing === link.targetId)
+                    return (
+                      <ExternalLinkForm
+                        key={link.targetType + link.targetId}
+                        link={link}
+                        disabled={busy}
+                        onSubmit={(next) =>
+                          save(
+                            links.map((item) => (item === link ? next : item)),
+                          )
+                        }
+                        onCancel={() => setEditing(null)}
+                      />
+                    );
                   return (
                     <Fragment key={link.targetType + link.targetId}>
-                      <LinkRow link={link} onOpenInventory={onOpenInventory}>
+                      <LinkRow
+                        link={link}
+                        organizationId={api.organizationId}
+                        onOpenInventory={onOpenInventory}
+                      >
                         {editable && link.targetType === "process" && (
                           <button
                             type="button"
@@ -301,6 +390,22 @@ export function ElementLinks({
                             }
                           >
                             <Crosshair size={13} />
+                          </button>
+                        )}
+                        {editable && link.targetType === "external" && (
+                          <button
+                            type="button"
+                            className="element-link-aim"
+                            disabled={busy}
+                            aria-label={t("modeling.links.externalEdit", {
+                              name: link.label,
+                            })}
+                            title={t("modeling.links.externalEdit", {
+                              name: link.label,
+                            })}
+                            onClick={() => setEditing(link.targetId)}
+                          >
+                            <Pencil size={12} />
                           </button>
                         )}
                         {editable && (
@@ -342,7 +447,16 @@ export function ElementLinks({
                 })}
               </div>
               {addable &&
-                (adding === kind ? (
+                (adding === "external" && kind === "external" ? (
+                  <ExternalLinkForm
+                    disabled={busy}
+                    onSubmit={(link) => save([...links, link])}
+                    onCancel={() => {
+                      setAdding(null);
+                      addButtons[kind].current?.focus();
+                    }}
+                  />
+                ) : adding === kind && kind !== "external" ? (
                   <LinkTargetPicker
                     api={api}
                     documentId={documentId}
@@ -359,7 +473,7 @@ export function ElementLinks({
                   <PropertyAddButton
                     ref={addButtons[kind]}
                     className="responsibility-add"
-                    disabled={busy || links.length >= 32}
+                    disabled={busy || full(kind)}
                     onClick={() => setAdding(kind)}
                   >
                     {t(`modeling.links.${kind}Add`)}
@@ -376,6 +490,97 @@ export function ElementLinks({
         </p>
       )}
     </div>
+  );
+}
+/** Types an external link, new or to correct: the text shown and the page it opens. */
+function ExternalLinkForm({
+  link,
+  disabled,
+  onSubmit,
+  onCancel,
+}: {
+  link?: ProcessLink;
+  disabled: boolean;
+  onSubmit: (link: ProcessLinkTarget) => Promise<void>;
+  onCancel: () => void;
+}) {
+  const { t } = useI18n();
+  const id = useId();
+  const [label, setLabel] = useState(link?.label ?? "");
+  const [url, setUrl] = useState(link?.url ?? "");
+  const [invalid, setInvalid] = useState(false);
+  return (
+    <form
+      className="external-link-form"
+      aria-label={t(
+        link ? "modeling.links.externalEdit" : "modeling.links.externalAdd",
+        { name: link?.label ?? "" },
+      )}
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        const address = externalLinkHref(url.trim());
+        if (!address || !externalLinkHost(address)) {
+          setInvalid(true);
+          return;
+        }
+        void onSubmit({
+          targetType: "external",
+          targetId: link?.targetId ?? crypto.randomUUID(),
+          // Without a text, the site names the link.
+          label: (label.trim() || externalLinkHost(address)).slice(0, 120),
+          url: address,
+        });
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape") return;
+        event.stopPropagation();
+        onCancel();
+      }}
+    >
+      <label htmlFor={`${id}-url`}>{t("modeling.links.externalUrl")}</label>
+      <input
+        id={`${id}-url`}
+        type="url"
+        inputMode="url"
+        autoFocus
+        maxLength={2000}
+        value={url}
+        disabled={disabled}
+        placeholder={t("modeling.links.externalUrlPlaceholder")}
+        aria-invalid={invalid}
+        aria-describedby={invalid ? `${id}-error` : undefined}
+        onChange={(event) => {
+          setUrl(event.target.value);
+          setInvalid(false);
+        }}
+      />
+      {invalid && (
+        <p className="external-link-error" id={`${id}-error`} role="alert">
+          {t("modeling.links.externalInvalid")}
+        </p>
+      )}
+      <label htmlFor={`${id}-label`}>{t("modeling.links.externalLabel")}</label>
+      <input
+        id={`${id}-label`}
+        maxLength={120}
+        value={label}
+        disabled={disabled}
+        onChange={(event) => setLabel(event.target.value)}
+      />
+      <div className="external-link-actions">
+        <button type="button" disabled={disabled} onClick={onCancel}>
+          {t("modeling.links.externalCancel")}
+        </button>
+        <button
+          type="submit"
+          className="primary"
+          disabled={disabled || !url.trim()}
+        >
+          {t("modeling.links.externalSave")}
+        </button>
+      </div>
+    </form>
   );
 }
 /**
@@ -395,7 +600,7 @@ function LinkTargetPicker({
 }: {
   api: ApiClient;
   documentId: string;
-  kind: LinkKind;
+  kind: SearchedKind;
   excluded: readonly ProcessLinkTarget[];
   disabled: boolean;
   onSelect: (link: ProcessLinkTarget) => Promise<void>;
@@ -556,11 +761,13 @@ function LinkTargetPicker({
 /** One business link: kind, target, and the element of a diagram when one is aimed at. */
 function LinkRow({
   link,
+  organizationId,
   inheritedFrom,
   onOpenInventory,
   children,
 }: {
   link: ProcessLink;
+  organizationId: string | null;
   inheritedFrom?: string;
   onOpenInventory?: ((target: InventoryObjectTarget) => void) | undefined;
   children?: ReactNode;
@@ -572,7 +779,8 @@ function LinkRow({
       ? t("modeling.links.elementMissing")
       : (link.targetElementLabel ?? "")
     : null;
-  const caption = element ?? link.inventoryName;
+  const caption =
+    element ?? (kind === "external" ? externalSite(link) : link.inventoryName);
   const inherited =
     inheritedFrom !== undefined
       ? t("modeling.raci.inheritedFrom", {
@@ -592,7 +800,7 @@ function LinkRow({
       <span className="responsibility-name">{link.label}</span>
       {caption && (
         <small
-          className={`element-link-caption${element !== null ? " element-link-element" : ""}${link.targetElementMissing ? " is-missing" : ""}`}
+          className={`element-link-caption${element !== null ? " element-link-element" : ""}${kind === "external" ? " element-link-site" : ""}${link.targetElementMissing ? " is-missing" : ""}`}
         >
           {element !== null && <Crosshair size={10} aria-hidden="true" />}
           {caption}
@@ -624,10 +832,22 @@ function LinkRow({
           {content}
           <ChevronRight size={12} aria-hidden="true" />
         </button>
+      ) : kind === "external" ? (
+        <a
+          className="element-link-target"
+          href={externalLinkHref(link.url)}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={label}
+          title={link.url}
+        >
+          {content}
+          <ArrowUpRight size={12} aria-hidden="true" />
+        </a>
       ) : (
         <a
           className="element-link-target"
-          href={processLinkHref(link)}
+          href={processLinkHref(link, organizationId)}
           aria-label={label}
           title={caption ? `${link.label} · ${caption}` : link.label}
         >
@@ -743,7 +963,11 @@ function ElementTargetPicker({
   );
 }
 /** A parent diagram: its name, the element linking here, and where it is inherited from. */
-function ParentRow({ source, inheritedFrom }: ParentLink) {
+function ParentRow({
+  source,
+  inheritedFrom,
+  organizationId,
+}: ParentLink & { organizationId: string | null }) {
   const { t } = useI18n();
   const inherited =
     inheritedFrom !== undefined
@@ -762,7 +986,7 @@ function ParentRow({ source, inheritedFrom }: ParentLink) {
       </span>
       <a
         className="element-link-target"
-        href={parentLinkHref(source)}
+        href={parentLinkHref(source, organizationId)}
         aria-label={
           t("modeling.links.parent", {
             name: source.processName,

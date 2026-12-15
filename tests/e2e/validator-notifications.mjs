@@ -131,16 +131,21 @@ try {
   const circuit = await request(`/catalogs/${catalog}/validation`);
   await request(`/catalogs/${catalog}/validation`, "PUT", {
     revision: circuit.revision,
-    enabled: true,
-    steps: [
+    defaultWorkflowId: "00000000-0000-4000-8000-0000000000a1",
+    workflows: [
       {
-        name: "Qualité",
-        validators: [{ subjectType: "user", subjectId: validator.user.id }],
+        id: "00000000-0000-4000-8000-0000000000a1",
+        name: "Circuit",
+        steps: [
+          {
+            name: "Qualité",
+            validators: [{ subjectType: "user", subjectId: validator.user.id }],
+          },
+        ],
+        authorCanValidate: false,
+        multiStepValidator: false,
       },
     ],
-    authorCanValidate: false,
-    multiStepValidator: false,
-    reminderDays: null,
     categories: [],
   });
   const entry = (
@@ -150,23 +155,8 @@ try {
     })
   ).id;
   await draw(entry, "Préparer la commande");
-  const heads = await request(`/processes/${entry}/versions`);
-  const ctx = await request(`/processes/${entry}/context`);
-  const snapshot = await request(`/processes/${entry}/document`);
-  const version = (
-    await request(`/processes/${entry}/versions`, "POST", {
-      requestId: randomUUID(),
-      responsibilityRevision: heads.responsibilityRevision,
-      linkRevision: heads.linkRevision,
-      processVersion: ctx.process.version,
-      documentRevision: snapshot.revision,
-    })
-  ).id;
-  const detail = await request(`/processes/${entry}/versions/${version}`);
-  await request(`/processes/${entry}/versions/${version}/transitions`, "POST", {
-    action: "submit",
-    stateVersion: detail.version.stateVersion,
-    reason: "",
+  await request(`/processes/${entry}/draft/submit`, "POST", {
+    requestId: randomUUID(),
   });
 
   await mkdir(captures, { recursive: true });
@@ -196,6 +186,22 @@ try {
     return opened;
   };
 
+  // The author: the Versions panel shows the chain, the current step outlined.
+  const author = await open(owner);
+  await author.goto(`${origin}/#modeling/${entry}?mode=view`);
+  await author
+    .getByRole("button", { name: "Validation du schéma", exact: true })
+    .click();
+  const chain = author.getByRole("list", {
+    name: "Circuit de validation",
+    exact: true,
+  });
+  await expect(chain.locator("li[aria-current=step]")).toHaveAccessibleName(
+    "Qualité · Valérie · en attente",
+  );
+  await shot(author, "auteur-avancement");
+  await author.context().close();
+
   // The validator: told on the home page and by the bell.
   const page = await open(validator);
   await page.goto(`${origin}/#home`);
@@ -224,34 +230,30 @@ try {
   await page
     .getByRole("link", { name: "Ouvrir le schéma", exact: true })
     .click();
-  const actions = page.getByRole("toolbar", {
-    name: "Actions du schéma",
+  // The review entry appears by itself in the bottom bar for the validator.
+  const reviewButton = page.getByRole("button", {
+    name: "Validation du schéma · Une décision vous attend",
     exact: true,
   });
-  await actions.waitFor();
-  await actions.getByRole("button", { name: "Versions", exact: true }).click();
-  await expect(
-    page.getByText(
-      "Une version attend votre décision. Ouvrez-la pour donner votre accord ou la renvoyer au brouillon.",
-      { exact: true },
-    ),
-  ).toBeVisible();
-  await expect(
-    page.getByText("Votre rôle d’accès ne permet pas de gérer les versions."),
-  ).toHaveCount(0);
+  await reviewButton.click();
   await page
-    .getByRole("button", { name: "Consulter la version 1", exact: true })
+    .getByRole("button", { name: "Examiner la proposition", exact: true })
     .click();
-  const approve = page.getByRole("button", {
+  const review = page.getByRole("complementary", {
+    name: "Changements",
+    exact: true,
+  });
+  await expect(
+    review.getByText("Proposition n°1 du", { exact: false }),
+  ).toBeVisible();
+  const approve = review.getByRole("button", {
     name: "Valider la version",
     exact: true,
   });
   await expect(approve).toBeVisible();
   await shot(page, "valideur-version");
   await approve.click();
-  await page
-    .getByText("Votre décision est enregistrée.", { exact: true })
-    .waitFor();
+  await expect(reviewButton).toHaveCount(0);
 
   // The author: told of the publication, reads who validated, no duplicate copy.
   const writer = await open(owner);
@@ -266,29 +268,20 @@ try {
     writer.getByText("Version 1 de « Expédier » publiée", { exact: true }),
   ).toBeVisible();
   await writer.keyboard.press("Escape");
-  await writer.goto(`${origin}/#modeling/${entry}?mode=edit`);
-  const tools = writer.getByRole("toolbar", {
-    name: "Actions du schéma",
-    exact: true,
-  });
-  await tools.waitFor();
-  await tools.getByRole("button", { name: "Versions", exact: true }).click();
-  await expect(
-    writer.getByText("Aucun changement depuis la version 1.", { exact: true }),
-  ).toBeVisible();
-  await expect(
-    writer.getByRole("button", {
-      name: "Enregistrer une version",
-      exact: true,
-    }),
-  ).toBeDisabled();
+  await writer.goto(`${origin}/#modeling/${entry}?mode=view`);
   await writer
-    .getByRole("button", { name: "Consulter la version 1", exact: true })
+    .getByRole("button", { name: "Validation du schéma", exact: true })
     .click();
-  const history = writer.locator("ol.version-events").last();
-  await expect(history).toContainText("Version validée");
-  await expect(history).toContainText("Valérie Valideuse");
-  await expect(history).toContainText("Claire Administratrice");
+  await expect(
+    writer.getByRole("button", { name: "Soumettre à validation", exact: true }),
+  ).toHaveCount(0);
+  await writer
+    .getByRole("button", { name: "Toutes les versions", exact: true })
+    .click();
+  // The versions table only says the number and the dates.
+  await expect(
+    writer.getByRole("gridcell", { name: "n°1", exact: true }),
+  ).toBeVisible();
   await shot(writer, "auteur-historique");
 
   assert.deepEqual(errors, []);

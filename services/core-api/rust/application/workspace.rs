@@ -30,6 +30,8 @@ pub(crate) struct Workspace {
     releases: Arc<super::releases::Releases>,
     /// Storage quota per organization; none until configured.
     storage: Arc<super::storage::Quota>,
+    /// Language of a new organization whose creator names none.
+    default_locale: &'static str,
 }
 impl Workspace {
     pub fn new(
@@ -47,7 +49,12 @@ impl Workspace {
             branding_organization: None,
             releases,
             storage: Arc::new(super::storage::Quota::new(None)),
+            default_locale: "en",
         }
+    }
+    pub fn with_default_locale(mut self, locale: &'static str) -> Self {
+        self.default_locale = locale;
+        self
     }
     pub fn with_storage_limit(mut self, limit: Option<u64>) -> Self {
         self.storage = Arc::new(super::storage::Quota::new(limit));
@@ -374,7 +381,7 @@ impl Workspace {
                 let input = self.protocol.input("organizationCreateInput", input)?;
                 let id = Uuid::new_v4();
                 let mut tx = db::begin(&self.pool, session.user.id, Some(id)).await?;
-                let locale = input["locale"].as_str().unwrap_or("fr");
+                let locale = input["locale"].as_str().unwrap_or(self.default_locale);
                 let mut value =
                     org::create(&mut tx, session, id, string(&input, "name")?, locale).await?;
                 // The organization starts empty unless asked otherwise. Demo data
@@ -525,7 +532,29 @@ impl Workspace {
     ) -> Result<crate::infrastructure::collaboration::Subscription> {
         self.temporary.subscribe(room).await
     }
-    pub async fn frame(&self, session: &Session, room: EditorContext, after: u64) -> Result<Value> {
+    /// One live frame. `published_reading`: the page shows the published version, so a
+    /// writer follows no work in progress either.
+    pub async fn frame(
+        &self,
+        session: &Session,
+        room: EditorContext,
+        after: u64,
+        published_reading: bool,
+    ) -> Result<Value> {
+        let origin = crate::context::Origin {
+            published_reading,
+            ..Default::default()
+        };
+        db::ORIGIN
+            .scope(origin, self.frame_scoped(session, room, after))
+            .await
+    }
+    async fn frame_scoped(
+        &self,
+        session: &Session,
+        room: EditorContext,
+        after: u64,
+    ) -> Result<Value> {
         let (mut tx, actor) = auth::scoped(&self.pool, session, room.organization, false).await?;
         let mut value = collaboration::frame(
             &mut tx,

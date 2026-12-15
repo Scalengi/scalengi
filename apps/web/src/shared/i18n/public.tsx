@@ -37,17 +37,27 @@ export const localeNames: Readonly<Record<Locale, string>> = {
 function isLocale(value: string): value is Locale {
   return (supportedLocales as readonly string[]).includes(value);
 }
-/** Before sign-in or without organization: the browser's first shipped language, else French. */
+/** Language of the instance (`SCALENGI_DEFAULT_LANGUAGE`): English until the server says otherwise. */
+let instanceLocale: Locale = "en";
+/** Called once the server's capabilities are known. */
+export function setInstanceLocale(locale: Locale) {
+  instanceLocale = locale;
+}
+/**
+ * Before sign-in or without organization: the browser's first shipped language, else the
+ * instance language (English on a fresh installation).
+ */
 export function browserLocale(
   languages: readonly string[] = typeof navigator === "undefined"
     ? []
     : navigator.languages,
+  fallback: Locale = instanceLocale,
 ): Locale {
   for (const language of languages) {
     const base = language.toLowerCase().split("-")[0] ?? "";
     if (isLocale(base)) return base;
   }
-  return "fr";
+  return fallback;
 }
 /** Personal choice when the organization offers it, otherwise the organization's default. */
 export function resolveLocale(

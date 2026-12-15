@@ -9,7 +9,7 @@ import type {
 } from "@scalengi/modeling/react";
 import type { CanvasProjection } from "@scalengi/contracts";
 import { canvasProjectionSchema } from "@scalengi/contracts";
-import { Boxes, Link2 } from "lucide-react";
+import { Boxes, ExternalLink, Link2 } from "lucide-react";
 import type { ApiClient } from "../../shared/api.js";
 import { KeyedStore } from "../../shared/keyed-store.js";
 import { HostSlot } from "../../shared/package-ui.js";
@@ -24,6 +24,7 @@ const icons = {
   viewer: responsibilityRoles.viewer.icon,
   process: Link2,
   inventory: Boxes,
+  external: ExternalLink,
 };
 const empty: readonly ElementDecoration[] = Object.freeze([]);
 type DecorationContribution = Pick<

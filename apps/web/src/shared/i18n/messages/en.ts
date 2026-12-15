@@ -118,8 +118,8 @@ export const en: Messages = {
       export: { label: "Export", hint: "PNG, SVG, BPMN and other formats" },
       share: { label: "Share", hint: "Diagram access and public link" },
       versions: {
-        label: "Manage versions",
-        hint: "Capture, advance, approve and restore",
+        label: "Restore a version",
+        hint: "Put an earlier version back into the draft",
       },
       comment: { label: "Comment", hint: "Feedback and comments" },
     },
@@ -394,6 +394,17 @@ export const en: Messages = {
       processNoScope: "No accessible catalog.",
       inventoryNoScope: "No accessible inventory.",
       inventoryOpen: "{name}: show its properties",
+      external: "External link {name}, in a new tab",
+      externalKind: "External link",
+      externalSection: "External links",
+      externalAdd: "Add an external link",
+      externalEdit: "Edit the link {name}",
+      externalUrl: "Address (URL)",
+      externalUrlPlaceholder: "https://…",
+      externalLabel: "Text shown (optional)",
+      externalInvalid: "Enter an address starting with https:// or http://.",
+      externalSave: "Save",
+      externalCancel: "Cancel",
     },
     inventoryObject: {
       openInInventory: "Open in the inventory",
@@ -445,10 +456,8 @@ export const en: Messages = {
       nothing: "The file holds no element to import.",
     },
     reading: {
-      published: "Published version {number}",
-      changed: "Published version {number} · the current work changed since",
-      review: "Version {number} to review",
-      publishedAt: "Published on {date}",
+      inApproval: "In approval",
+      shown: "Version shown",
     },
     public: {
       unavailable: "This public link is unavailable, expired or revoked.",
@@ -554,103 +563,161 @@ export const en: Messages = {
       expires: "Expires on {date}",
       revoke: "Revoke the link",
     },
+    banner: {
+      title: "Draft in progress",
+      edit: "Edit the draft",
+      editShort: "Edit",
+    },
+    compare: {
+      close: "Close the comparison",
+      title: "Changes",
+      open: "Compare side by side",
+      stale: "The draft changed since you opened this.",
+      refresh: "Refresh",
+      sides: "Sides of the comparison",
+      proposal: "Proposal",
+      draft: "Draft",
+      published: "Published version {number}",
+      nothingPublished: "Nothing published",
+      more: {
+        zero: "No other change",
+        one: "{count} more change in the Versions panel",
+        other: "{count} more changes in the Versions panel",
+      },
+      legend: {
+        removed: "Removed",
+        added: "Added",
+        changed: "Changed",
+      },
+    },
+    changes: {
+      summary: "Summary of the changes",
+      column: {
+        change: "Change",
+        element: "Element",
+      },
+      action: {
+        added: { node: "Shape added", edge: "Link added" },
+        removed: { node: "Shape removed", edge: "Link removed" },
+        layout: "Position or size",
+      },
+      title: "Draft changes",
+      none: "No change since the version in force.",
+      count: {
+        added: {
+          zero: "No addition",
+          one: "{count} addition",
+          other: "{count} additions",
+        },
+        removed: {
+          zero: "no removal",
+          one: "{count} removal",
+          other: "{count} removals",
+        },
+        changed: {
+          zero: "no change",
+          one: "{count} change",
+          other: "{count} changes",
+        },
+        layout: {
+          zero: "no move",
+          one: "{count} move",
+          other: "{count} moves",
+        },
+      },
+      record: "Record changed: {fields}.",
+      field: {
+        name: "name",
+        description: "description",
+        categoryId: "category",
+      },
+      aspect: {
+        label: "renamed (was “{before}”)",
+        type: "type changed",
+        ends: "ends changed",
+        properties: "properties changed",
+        parent: "moved into another container",
+        responsibilities: "responsibilities changed",
+        links: "links changed",
+      },
+      emptyLabel: "no name",
+      unnamedShape: "Unnamed shape",
+      unnamedLink: "Unnamed link",
+    },
     versions: {
-      validatorIntro:
-        "A version awaits your decision. Open it to approve it or send it back to draft.",
-      emptyValidator: "No version awaits your decision.",
+      compare: "Compare",
+      remove: "Delete this version",
+      removeConfirm:
+        "Delete version #{number} from the history? It stays in the audit log.",
+      restoredFrom: "from #{number}",
+      column: {
+        number: "No.",
+        from: "From",
+        to: "To",
+      },
+      inForce: "In force",
+      contributorsShort: "Changed during approval by {names}",
+      short: "No. {number}",
+      inForceSince: "In force since {from}",
+      periodShort: "{from} → {to}",
+      actionsOf: "Actions for version {number}",
+      restoreTitle: "Restore version {number}",
       blocked:
         "Step “{step}” has no active validator ({who}): the catalogue manager must fix the circuit before anything can be submitted.",
       blockedUnknown:
         "A step of the circuit has no active validator: the catalogue manager must fix the circuit before anything can be submitted.",
-      noPublished:
-        "No version is published: readers no longer see this diagram.",
-      openArchived: "Open version {number} to republish it",
-      unchanged: "No change since version {number}.",
-      waitingFor: "Step “{step}” is waiting for: {names}.",
-      rejectedUnchanged:
-        "This version was sent back to draft. Submitting it as it is asks for the same decision again: save a new version after your changes instead.",
-      decided: "Your decision is recorded.",
-      lifecycle: "Draft → In review → Approved → Published → Archived",
-      explanation:
-        "A version keeps the diagram and its record as they were when saved. You can keep working without changing this copy.",
       count: {
-        zero: "0 saved versions",
-        one: "{count} saved version",
-        other: "{count} saved versions",
+        zero: "No version",
+        one: "{count} version",
+        other: "{count} versions",
       },
-      capturing: "Saving…",
-      capture: "Save a version",
       waitPending:
-        "Wait until your changes are saved before creating a version.",
+        "Wait until your changes are saved before submitting or publishing.",
       empty:
-        "No saved version. The current diagram remains your working draft.",
+        "This diagram has never been published. Readers do not see it yet.",
       number: "Version {number}",
-      status: {
-        draft: "Draft",
-        review: "In review",
-        approved: "Approved",
-        published: "Published",
-        archived: "Archived",
-      },
-      outdated: "The current work has changed",
       open: "Open version {number}",
-      consult: "Open",
       pages: "Version pages",
       previous: "Previous",
       page: "Page {page} of {total}",
       next: "Next",
-      back: "Back to the list",
-      savedOn: "Saved on {date} · Read-only view",
-      outdatedDetail:
-        "The diagram or its record changed since this capture. Save a new version to submit, approve or publish the current work. This copy is kept.",
-      steps: "Approval steps",
-      step: {
-        rejected: "Rejected",
-        approved: "Approved",
-        waiting: "Awaiting approval",
-        upcoming: "Upcoming",
-      },
-      hideDiagram: "Hide the diagram",
-      showDiagram: "Show this version's diagram",
-      restore: "Restore this version",
-      reason: "Reason for sending back or archiving",
-      reasonHint: "Required to send back to draft or archive.",
+      restore: "Restore this version into the draft",
+      restoreSubmit: "Restore and submit for approval",
+      restoreDirect: "Restore this version",
+      reason: "Reason for sending back",
       actions: {
-        submit: "Submit for review",
+        submit: "Submit for approval",
         approve: "Validate the version",
-        reject: "Send back to draft",
+        reject: "Send back",
         publish: "Publish",
-        archive: "Archive",
         approveStep: "Approve step “{step}”",
-        republish: "Republish version {number}",
-        withdraw: "Withdraw from review",
+        withdraw: "Withdraw from approval",
       },
-      history: "History",
-      events: {
-        capture: "Version saved",
-        submit: "Submitted for review",
-        approve: "Version validated",
-        reject: "Sent back to draft",
-        publish: "Publication",
-        archive: "Archiving",
-        supersede: "Publication replaced",
-        supersededBy: "Superseded by version {number}",
-        stageApproved: "Step “{step}” approved",
-        withdraw: "Withdrawn from review",
+      history: "Versions in force",
+      draft: {
+        none: "No draft",
+        lastEdit: "Changed by {name} on {date}",
+        title: "Draft",
+        state: {
+          in_progress: "In progress",
+          in_approval: "In approval",
+        },
+        refusedShort: "Sent back by {name}: {reason}",
+        refused: "Sent back by {name} on {date}: {reason}",
       },
-      readOnlyDiagram: "Read-only diagram of the version",
-      details: "Version details",
-      closeDetails: "Close version details",
       close: "Close",
       inheritedLimit: "Inheritance limited to 512 assignments.",
     },
     restore: {
       preview: "Restore preview",
-      title: "Restore into the current work",
       backup:
-        "A copy of the current work is kept before it is replaced. Permissions, owner and publication stay unchanged.",
-      indicators:
-        "Indicators keep their latest values. Their bindings are kept for the blocks still present.",
+        "A copy of the current work is kept before it is replaced. Rights and owner do not change.",
+      thenSubmitted:
+        "The restored draft is then submitted for approval; the published version only changes once approved.",
+      thenPublished:
+        "The restored version is then published at once and becomes the version in force.",
+      thenReplaced:
+        "The restored content replaces the current diagram; a manager will publish it as a new version.",
       objects:
         "Objects added: {added} · removed: {removed} · changed: {changed}.",
       kept: "Assignments changed: {responsibilities} · links changed: {links}.",
@@ -679,6 +746,43 @@ export const en: Messages = {
       confirm: "Confirm the restore",
       refresh: "Refresh the preview",
     },
+    review: {
+      open: "Review the proposal",
+      title: "Review the proposal",
+      close: "Close the review",
+      proposal: "Proposal No. {number} of {date}",
+    },
+    archived: {
+      restore: "Bring back to published",
+    },
+    approvalMenu: {
+      title: "Approval",
+      open: "Diagram approval",
+      history: "Version history",
+      allVersions: "All versions",
+      awaits: "A decision awaits you",
+      asAdministrator:
+        "As an administrator, you may decide this step in place of its approvers.",
+      refusal: {
+        REVIEW_AUTHOR_CANNOT_VALIDATE:
+          "You wrote or submitted this version: the workflow asks for someone else to approve it.",
+        REVIEW_CONTRIBUTOR_CANNOT_VALIDATE:
+          "You changed this version during its approval: the workflow asks for someone else to approve it.",
+        REVIEW_STAGE_ALREADY_DECIDED:
+          "You already approved a step of this version: the workflow asks for someone else for the next one. To allow it, tick “One person may approve several steps” in the catalogue settings.",
+      },
+    },
+    chain: {
+      title: "Approval workflow",
+      titleParallel: "Approval workflow, steps in parallel",
+      approvedBy: "{name}, {date}",
+      approvedByAdministrator: "{name}, as administrator, {date}",
+      state: {
+        approved: "approved",
+        current: "waiting",
+        upcoming: "to come",
+      },
+    },
     validation: {
       title: "Approval workflow",
       off: "No approval workflow on this catalog: a manager publishes versions.",
@@ -696,6 +800,9 @@ export const en: Messages = {
       multiAllowed: "One person may approve several steps.",
     },
     raci: {
+      add: "Add a {role} to “{name}”",
+      choose: "Choose…",
+      noneLeft: "No other choice",
       changed:
         "The diagram changed. Wait for it to synchronize, then export again.",
       height: "RACI table height",
@@ -730,6 +837,7 @@ export const en: Messages = {
       viewer: "Informed",
       process: "Subprocesses",
       inventory: "Inventory objects",
+      external: "External links",
     },
     editor: {
       versions: "Diagram versions",
@@ -776,6 +884,7 @@ export const en: Messages = {
       collaboration: "Collaboration",
     },
     sync: {
+      saving: "Saving…",
       denied: "Access removed",
       reconnecting: "Reconnecting…",
       viewing: "Viewing",
@@ -809,7 +918,7 @@ export const en: Messages = {
   labels: {
     status: {
       draft: "Draft",
-      active: "Active",
+      active: "Published",
       review: "In review",
       archived: "Archived",
     },
@@ -837,50 +946,39 @@ export const en: Messages = {
   catalog: {
     validation: {
       intro:
-        "The approval workflow applies to every diagram in the catalog. When it is off, a manager publishes versions and entry statuses stay manual.",
-      enable: "Turn on the approval workflow",
-      enabledHint:
-        "Only the workflow publishes: the last approval publishes the version. Entry statuses follow their versions; archiving needs Manage.",
-      disabledHint:
-        "Off by default. Managers publish versions; entry statuses are set by hand.",
+        "Every diagram follows the default workflow, unless its category chooses another.",
+      default: "Default workflow",
+      noValidation: "No approval",
+      workflowName: "Workflow name",
+      workflowOf: "Workflow {name}",
+      newWorkflow: "Workflow {number}",
+      addWorkflow: "Add a workflow",
+      removeWorkflow: "Delete workflow {name}",
+      usedBy: "Categories: {names}",
       stepName: "Name of step {number}",
       validators: "Approvers of step {number}",
       defaultName: "Step {number}",
       addStep: "Add a step",
       removeStep: "Remove step {number}",
-      separation: "Separation of duties",
+      backupsOf: "Backups for step {name}",
       authorCanValidate: "The author may approve their own version",
-      authorCanValidateHint:
-        "Unticked: neither the author of the version nor the person who submitted it approves it.",
       multiStepValidator: "One person may approve several steps",
-      multiStepValidatorHint:
-        "Unticked: a person decides only one step per submission.",
+      order: "Order of the steps",
+      orderSequence: "One after another",
+      orderParallel: "In parallel: every step at the same time",
       warningsTitle: "Approvers without read access",
       warning:
         "{name} cannot view this catalog and will not be able to read what they approve.",
       warningCategory:
         "{name} cannot view the {category} category and will not be able to read what they approve.",
-      advanced: "Advanced options",
-      advancedIntro: "For large teams. All are off by default.",
-      backupsTitle: "Backup approvers",
-      backupsHint:
-        "They decide a step only when no designated approver is active.",
-      backupsOf: "Backups for step {name}",
-      reminder: "Reminder after (days)",
-      reminderHint:
-        "Empty: no reminder. Approvers get a reminder after this many days without a decision.",
-      categoriesTitle: "Workflow per category",
-      categoriesHint:
-        "A category may replace the catalog workflow with its own, under the same rules.",
-      noCategory: "This catalog has no category.",
-      categoryOwn: "Own workflow for {name}",
-      categoryOwnHint:
-        "Diagrams in this category follow this workflow instead of the catalog one.",
+      category: "Approval for {name}",
+      followDefault: "Default workflow ({name})",
       search: "Search for a person or a function",
       searchOf: "Search · {label}",
       noMatch: "No results.",
       none: "Nobody chosen yet. Type a name to search.",
-      incomplete: "Every step needs a name and at least one approver.",
+      incomplete:
+        "Every workflow needs a name, and every step a name and at least one approver.",
     },
     icons: {
       List: "List",
@@ -1254,7 +1352,7 @@ export const en: Messages = {
   dashboard: {
     kpi: {
       pending: "To validate",
-      active: "Active diagrams",
+      active: "Published diagrams",
       drafts: "Drafts",
       review: "In review",
       modified: "Changed (7 days)",
@@ -1851,6 +1949,9 @@ export const en: Messages = {
     list: "Your organizations",
   },
   session: {
+    addressMismatch:
+      "You opened {opened}, but this Scalengi is configured for {configured}: sign-in works only there. Open that address, or ask the operator to change it.",
+    openAddress: "Open {configured}",
     forcedTitle: "Choose your password",
     forcedIntro:
       "Hello {name}, an administrator set your password. Choose a new one before you continue.",
@@ -2006,6 +2107,7 @@ export const en: Messages = {
         accessRoles: "Access roles",
         functions: "Functions",
         audit: "Audit log",
+        security: "Security log",
         authentication: "Authentication",
       },
     },
@@ -2084,6 +2186,179 @@ export const en: Messages = {
       disabled: "Checking for new versions is turned off on this instance.",
       upToDate: "This instance is up to date.",
       available: "Version {version} is available.",
+    },
+    security: {
+      title: "Security log",
+      description:
+        "Sign-ins, refusals, locks and changes to accounts or sign-in settings across the instance, newest first. For instance administrators only. The log cannot be changed from the application and never holds a password or a secret.",
+      search: "Search a name, an email, an IP",
+      family: "Category",
+      allFamilies: "All categories",
+      outcome: "Result",
+      allOutcomes: "All results",
+      period: "Period",
+      from: "From",
+      to: "To",
+      periods: {
+        all: "All time",
+        day: "Last 24 hours",
+        week: "Last 7 days",
+        month: "Last 30 days",
+        custom: "Chosen dates",
+      },
+      outcomes: { success: "Succeeded", failure: "Refused" },
+      actor: "Author",
+      noActor: "Nobody was signed in",
+      subject: "Account concerned",
+      address: "IP address",
+      empty: "No events.",
+      count: { one: "{count} event shown", other: "{count} events shown" },
+      exportFile: "security-log",
+      families: {
+        signin: "Sign-ins",
+        session: "Sessions",
+        password: "Passwords",
+        account: "Accounts",
+        settings: "Sign-in settings",
+        journal: "Security log",
+      },
+      actions: {
+        signin: {
+          succeeded: "Signed in",
+          failed: "Sign-in refused",
+          flood:
+            "Too many refusals in one minute, the next ones are not recorded",
+        },
+        session: {
+          signed_out: "Signed out",
+          expired: "Session expired",
+          closed: "Session closed for safety",
+        },
+        password: {
+          changed: "Password changed",
+          change_failed: "Password change refused",
+        },
+        account: {
+          registered: "Account created by registration",
+          created: "Account created",
+          updated: "Account changed",
+          deleted: "Account deleted",
+          locked: "Account locked",
+          sso_linked: "Account linked to SSO",
+          sso_link_failed: "SSO link refused",
+        },
+        settings: {
+          sso_updated: "SSO settings changed",
+          registration_updated: "Open registration changed",
+        },
+        journal: {
+          exported: "Security log exported",
+          retention_updated: "Retention changed",
+        },
+      },
+      reasons: {
+        unknown_account: "No account with this address",
+        wrong_password: "Wrong password",
+        sso_only: "Account restricted to SSO",
+        inactive_account: "Deactivated account",
+        locked_account: "Locked account",
+        account_changed: "Account changed while signing in",
+        password_sign_in_disabled: "Password sign-in is turned off",
+        too_many_wrong_passwords: "Too many wrong passwords",
+        too_many_failures: "Too many refused sign-ins",
+        oidc_account_inactive: "Deactivated account",
+        oidc_account_not_provisioned:
+          "No account, and creation by SSO is turned off",
+        oidc_admin_signin_required: "An administrator must sign in",
+        oidc_bootstrap_admin_required:
+          "The initial SSO administrator is expected",
+        oidc_client_secret_missing: "Client secret missing on the server",
+        oidc_code_missing: "Incomplete answer from the provider",
+        oidc_configuration: "Invalid SSO configuration",
+        oidc_configuration_changed: "SSO settings changed while signing in",
+        oidc_configuration_invalid: "Invalid SSO configuration",
+        oidc_disabled: "SSO is turned off",
+        oidc_discovery_failed: "SSO provider unreachable",
+        oidc_domain_forbidden: "Email domain not allowed",
+        oidc_domain_invalid: "Invalid email domain",
+        oidc_domain_required: "Email domain required",
+        oidc_email_missing: "No email in the provider’s answer",
+        oidc_email_unverified: "Email not verified by the provider",
+        oidc_exchange_failed: "Exchange with the provider failed",
+        oidc_explicit_link_required:
+          "Existing account must first be linked to SSO",
+        oidc_field_invalid: "Invalid SSO setting",
+        oidc_flow_expired: "SSO sign-in took too long",
+        oidc_flow_missing: "SSO sign-in not found",
+        oidc_id_token_missing: "Identity token missing",
+        oidc_identity_conflict:
+          "SSO identity already linked to another account",
+        oidc_issuer_invalid: "Unexpected SSO issuer",
+        oidc_link_account_mismatch: "Address differs from the account to link",
+        oidc_link_required: "Account must be linked",
+        oidc_link_session_changed: "Session changed while linking",
+        oidc_provider_error: "Refused by the SSO provider",
+        oidc_state_invalid: "Invalid SSO answer",
+        oidc_token_invalid: "Invalid identity token",
+      },
+      fields: {
+        method: "Sign-in method",
+        role: "Role on the instance",
+        signIn: "Sign-in method",
+        source: "Account origin",
+        passwordReset: "Password reset",
+        minutes: "Duration (minutes)",
+        limit: "Limit per minute",
+        count: "Number of events",
+        search: "Search",
+        family: "Category",
+        outcome: "Result",
+        from: "From",
+        to: "To",
+        truncated: "Incomplete export",
+        name: "Name",
+        active: "Active account",
+        enabled: "Enabled",
+        days: "Retention (days)",
+        providerName: "Provider name",
+        issuerUrl: "OIDC issuer",
+        clientId: "Client ID",
+        redirectUrl: "Callback address",
+        allowedDomains: "Allowed domains",
+        allowAnyDomain: "Any domain allowed",
+        jitProvisioning: "Account creation by SSO",
+        localLoginEnabled: "Password sign-in",
+        requireVerifiedEmail: "Verified email required",
+        bootstrapAdminEmail: "Initial SSO administrator",
+        endSessionUrl: "Sign-out address",
+      },
+      values: {
+        password: "Password",
+        sso: "SSO",
+        oidc: "SSO",
+        both: "Password or SSO",
+        local: "Password",
+        registration: "Registration",
+        installation: "Installation",
+        command: "Command on the server",
+        admin: "Instance administrator",
+        member: "Member",
+        success: "Succeeded",
+        failure: "Refused",
+      },
+      detail: {
+        reason: "Reason",
+        actorEmail: "Author’s email",
+        actorId: "Author’s ID",
+        subjectEmail: "Email of the account concerned",
+        subjectId: "ID of the account concerned",
+      },
+      retention: {
+        label: "Retention (days)",
+        hint: "0 to never delete, otherwise {min} to {max} days.",
+        warning:
+          "A shorter retention deletes older events for good. The last {min} days are always kept.",
+      },
     },
     audit: {
       title: "Audit log",
@@ -2170,8 +2445,11 @@ export const en: Messages = {
             submit: "Version submitted for approval",
             approve: "Version approved",
             reject: "Version rejected",
+            withdraw: "Version withdrawn from review",
+            revise: "Proposal replaced after a change of meaning",
             supersede: "Version superseded",
             restored: "Version restored",
+            removed: "Version deleted",
             publish: "Version published",
             archive: "Version archived",
             stage_approved: "Approval step agreed",
@@ -2415,6 +2693,10 @@ export const en: Messages = {
         enabled: "Enabled",
         authorCanValidate: "Author may approve",
         multiStepValidator: "One approver on several steps",
+        parallel: "Steps in parallel",
+        asAdministrator: "As administrator",
+        aliases: "Aliases",
+        workflows: "Workflows",
         reminderDays: "Reminder (days)",
         categories: "Categories",
         version: "Version",
@@ -2618,6 +2900,9 @@ export const en: Messages = {
       noFunctionMatch: "No function matches.",
     },
     functions: {
+      aliases: "Aliases",
+      aliasesHint:
+        "Other names of the function (acronym, short or former name), separated by commas. The first one shows in the RACI matrix. Five at most.",
       count: { one: "{count} function", other: "{count} functions" },
       title: "Business functions",
       create: "Create a function",
@@ -2707,6 +2992,10 @@ export const en: Messages = {
         "The approval circuit changed elsewhere. Reload it before editing.",
       VALIDATOR_UNAVAILABLE:
         "A person or function in the circuit is no longer available.",
+      REVIEW_CONTRIBUTOR_CANNOT_VALIDATE:
+        "You changed the meaning of this proposal: another validator or the backup decides this step.",
+      REVIEW_AUTHOR_CANNOT_VALIDATE:
+        "You submitted this proposal: another validator decides this step.",
       REVIEW_VALIDATOR_REQUIRED:
         "Only an approver of the current step can decide.",
       PUBLISHED_VERSION_REQUIRED:
@@ -2718,6 +3007,12 @@ export const en: Messages = {
       BRANDING_IMAGE_TOO_LARGE: "This image is too large.",
       RESPONSIBILITY_SUBJECT_TYPE_DISABLED:
         "The organization no longer offers this kind of responsible. Choose another one.",
+      VERSION_IN_FORCE:
+        "Neither the version in force nor a proposal in approval can be removed.",
+      VALIDATION_WORKFLOW_CONFLICT:
+        "This workflow belongs to another catalogue: reload the page and try again.",
+      VERSION_SHARED:
+        "A public link shows this version: revoke it before removing the version.",
       RESTORE_CONFLICT:
         "The current work changed. Refresh the preview before restoring.",
       RESTORE_EDITOR_BUSY:
@@ -2730,22 +3025,30 @@ export const en: Messages = {
         "A historical person or function is no longer available.",
       CATEGORY_UNAVAILABLE:
         "The historical category is no longer available in this catalog.",
+      VERSION_UNCHANGED:
+        "The draft is identical to the version in force: there is nothing new to submit or publish.",
+      VERSION_CAPTURE_CONFLICT:
+        "The diagram or its record changed while the draft was being frozen. Refresh and try again.",
+      VERSION_REQUEST_REUSED:
+        "This request has already been used with different content. Open the versions again to retry.",
+      DRAFT_UNCHANGED:
+        "The draft is identical to the version in force: there is nothing new to submit or publish.",
+      DRAFT_IN_APPROVAL:
+        "The draft is already in approval. Withdraw the proposal before submitting or publishing again.",
+      DRAFT_NOT_IN_APPROVAL:
+        "No proposal is waiting for a decision any more. Refresh to see the draft.",
+      DRAFT_STATE_CONFLICT:
+        "The proposal changed meanwhile: it is now up to date, read it again before acting.",
+      VALIDATION_DISABLED:
+        "This catalog has no approval workflow: a manager publishes the draft.",
+      VALIDATION_REQUIRED:
+        "This catalog has an approval workflow: submit the draft for approval.",
       PUBLISHED_VERSION_ONLY:
         "You read the published version of this diagram: this action works on the work in progress.",
       PROCESS_HAS_VERSIONS:
         "This diagram keeps saved versions: it cannot be deleted. Archive it instead.",
-      VERSION_UNCHANGED:
-        "No change since the last version: there is nothing new to save.",
-      VERSION_OUTDATED:
-        "The current work changed since this capture. Save a new version before continuing.",
-      VERSION_CAPTURE_CONFLICT:
-        "The diagram or its record changed while the version was being saved. Refresh and try again.",
       VERSION_STATE_CONFLICT:
         "This version's state changed elsewhere. Refresh to see its new state.",
-      VERSION_TRANSITION_INVALID:
-        "This action is not available in the version's current state.",
-      VERSION_REQUEST_REUSED:
-        "This save request has already been used with different content. Open the versions again to retry.",
       MODELING_LIBRARY_DISABLED:
         "This family is not allowed in the catalog. Your existing elements remain available.",
       IMPORT_ID_REUSED:
@@ -2777,6 +3080,8 @@ export const en: Messages = {
         "This module is disabled for your organization. An administrator can enable it again in the settings.",
       FORBIDDEN: "You do not have permission for this action.",
       CSRF_REJECTED: "This session must be refreshed before continuing.",
+      ORIGIN_MISMATCH:
+        "This is not the address Scalengi is configured for, so sign-in is refused. Open the configured address, or ask the operator to set this one.",
       RATE_LIMITED: "Too many attempts. Wait before trying again.",
       ALREADY_EXISTS: "This name or membership already exists.",
       RESOURCE_IN_USE:

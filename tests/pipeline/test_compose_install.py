@@ -12,9 +12,35 @@ class ComposeInstall(unittest.TestCase):
         self.compose = (ROOT / 'compose.yml').read_text()
         self.generator = (ROOT / 'deploy/local/generate-secrets.sh').read_text()
 
-    def test_only_loopback_is_published(self):
-        published = re.findall(r'^\s+- (\S*:\d+)$', self.compose, re.MULTILINE)
-        self.assertEqual(published, ['127.0.0.1:${SCALENGI_PORT:-8080}:4000'])
+    def test_the_core_port_and_the_https_proxy_are_the_only_ones_published(self):
+        self.assertEqual(self.compose.count('    ports:\n'), 2)
+        # Open to the network by default; behind the HTTPS proxy, on loopback only.
+        self.assertIn('      - "${SCALENGI_LISTEN:-${SCALENGI_DOMAIN:+127.0.0.1}}:${SCALENGI_PORT:-8080}:4000"\n', self.compose)
+        self.assertIn('      - "80:80"\n      - "443:443"\n', self.compose)
+
+    def test_one_address_for_the_core_and_the_identity_service(self):
+        url = '${SCALENGI_DOMAIN:+https://}${SCALENGI_DOMAIN:-${SCALENGI_URL:-http://localhost:${SCALENGI_PORT:-8080}}}'
+        self.assertIn(f'      PUBLIC_ORIGIN: {url}\n', self.compose)
+        self.assertIn(f'      SCALENGI_AUTH_ALLOWED_ORIGINS: {url}\n', self.compose)
+        self.assertIn('SCALENGI_ANY_ADDRESS: "true"', self.compose)
+
+    def test_https_is_one_setting(self):
+        proxy = self.compose[self.compose.index('\n  https:\n'):self.compose.index('\nnetworks:\n')]
+        self.assertIn('replicas: 0${SCALENGI_DOMAIN:+1}', proxy)
+        self.assertRegex(proxy, r'image: caddy:[\d.]+-alpine@sha256:[0-9a-f]{64}')
+        self.assertIn('<<: *hardening', proxy)
+        self.assertIn('networks: [default]', proxy, 'never on the database network')
+        # Production mode and Secure cookies follow the HTTPS address.
+        self.assertIn('NODE_ENV: auto', self.compose)
+        self.assertIn('SCALENGI_AUTH_COOKIE_SECURE: auto', self.compose)
+        self.assertIn('TRUSTED_PROXY_IPS: ${SCALENGI_DOMAIN:+https}', self.compose)
+
+    def test_production_keeps_its_exact_https_origin(self):
+        production = (ROOT / 'deploy/compose.production.yml').read_text()
+        for name in ['SCALENGI_URL', 'SCALENGI_LISTEN', 'SCALENGI_ANY_ADDRESS', 'SCALENGI_DOMAIN']:
+            self.assertNotIn(name, production)
+        self.assertIn('- 127.0.0.1:${SCALENGI_PORT:-8080}:4000', production)
+        self.assertIn('NODE_ENV: production', production)
 
     def test_no_secret_lives_in_the_file(self):
         self.assertNotRegex(self.compose, r'PASSWORD:\s*[^/\s]')
@@ -75,6 +101,9 @@ class ComposeInstall(unittest.TestCase):
         self.assertIn('releases/latest/download/compose.yml', readme)
         self.assertIn('docker compose pull && docker compose up -d', readme)
         self.assertIn('docker compose logs identity', readme)
+        self.assertIn('http://<server address>:8080', readme)
+        self.assertIn('SCALENGI_LISTEN=127.0.0.1', readme)
+        self.assertIn('SCALENGI_DOMAIN=scalengi.example.org', readme)
         self.assertIn('docker compose exec identity scalengi-identity-api create-admin --email', readme)
 
     def test_the_release_pins_its_own_images(self):
@@ -109,11 +138,24 @@ class Codespace(unittest.TestCase):
         self.assertIn('SCALENGI_AUTH_ALLOWED_ORIGINS: ${SCALENGI_PUBLIC_ORIGIN:?', override)
         self.assertIn('SCALENGI_INSTALLATION_PROFILE: demo', override)
         self.assertIn('SCALENGI_INITIAL_ADMIN_EMAIL: !reset null', override)
-        self.assertNotRegex(override, r'_PASSWORD:\s+(?!\$\{)', 'the password comes from the generated .env')
+        self.assertNotRegex(override, r'_PASSWORD:\s+(?!\$\{)', 'the password comes from the .env written by setup-demo.sh')
 
-    def test_the_password_is_generated_and_never_committed(self):
+    def test_the_demo_password_is_the_one_on_the_welcome_page(self):
         setup = (self.folder / 'setup-demo.sh').read_text()
-        self.assertIn('/dev/urandom', setup)
+        default = re.search(r'password="\$\{password:-([^}]+)\}"', setup).group(1)
+        self.assertIn(f'`{default}`', (self.folder / 'WELCOME.md').read_text())
+        # The identity service refuses a weaker demo password at the first start.
+        self.assertTrue(12 <= len(default) <= 128)
+        self.assertRegex(default, r'[A-Z]')
+        self.assertRegex(default, r'[a-z]')
+        self.assertRegex(default, r'[0-9]')
+        self.assertRegex(default, r'[^A-Za-z0-9]')
+        self.assertNotIn('admin', default.lower())
+        # SCALENGI_DEMO_PASSWORD (environment or Codespaces secret) still wins.
+        self.assertIn('password="${SCALENGI_DEMO_PASSWORD:-', setup)
+
+    def test_the_settings_are_never_committed(self):
+        setup = (self.folder / 'setup-demo.sh').read_text()
         self.assertIn('umask 077', setup)
         ignored = (ROOT / '.gitignore').read_text().splitlines()
         self.assertIn('.env', ignored)

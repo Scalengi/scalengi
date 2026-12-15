@@ -28,7 +28,11 @@ class Stack:
         self.compose=['docker','compose','-p',PROJECT,'-f',str(WORK/'compose.json')]
     def run(self,args,**kwargs):
         with (WORK/'commands.log').open('ab') as log:
+            start=log.tell()
             result=subprocess.run(args,cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,**kwargs)
+        if result.returncode and args[:2]==['docker','build']:
+            # An image build handles no secret: its end tells why a dependency update fails.
+            print('\n'.join((WORK/'commands.log').read_bytes()[start:].decode(errors='replace').splitlines()[-60:]),flush=True)
         if result.returncode: raise RuntimeError(f'Isolated stack command failed: {args[0]} {args[1]} (private log in .tools/stack-review)')
     def prepare(self):
         dbpw,apppw,idpw,idapppw=self.secrets[:4]
@@ -82,7 +86,7 @@ http {
         def bind(source,target): return str(source)+':'+target+':ro'
         def service(image,**kwargs): return dict(image=image,read_only=True,cap_drop=['ALL'],security_opt=['no-new-privileges:true'],tmpfs=['/tmp:size=64m,mode=1777'],mem_limit='768m',pids_limit=128,**kwargs)
         def db(user,password,name,appkey,apppass,init):
-            return service(PG,user='70:70',environment={'POSTGRES_USER':user,'POSTGRES_PASSWORD':password,'POSTGRES_DB':name,appkey:apppass},volumes=[name+':/var/lib/postgresql',bind(ROOT/init,'/docker-entrypoint-initdb.d/000-init.sql')],healthcheck={'test':['CMD-SHELL',f'pg_isready -U {user} -d {name}'],'interval':'2s','timeout':'3s','retries':45})
+            return service(PG,user='70:70',environment={'POSTGRES_USER':user,'POSTGRES_PASSWORD':password,'POSTGRES_DB':name,appkey:apppass},volumes=[name+':/var/lib/postgresql',bind(ROOT/init,'/docker-entrypoint-initdb.d/000-init.sql')],healthcheck={'test':['CMD-SHELL',f'pg_isready -h 127.0.0.1 -U {user} -d {name}'],'interval':'2s','timeout':'3s','retries':45})
         database=db('scalengi_migrator',dbpw,'scalengi','SCALENGI_APP_PASSWORD',apppw,'deploy/init-database.sql')
         database['tmpfs'].append('/var/run/postgresql:size=8m,mode=1777')
         for m in json.loads((ROOT/'db/manifest.json').read_text())['migrations']:

@@ -45,4 +45,20 @@ pub struct Origin {
     pub user_agent: String,
     pub method: String,
     pub route: String,
+    /// The page shows the published version (reading mode, ADR 0043): writers then read
+    /// the frozen copy too. It only ever narrows what a request reads.
+    pub published_reading: bool,
+}
+
+/// The client behind the request being served, told to the identity service so that its
+/// security journal names where a sign-in came from.
+#[derive(Clone, Default)]
+pub struct Client {
+    pub request_id: String,
+    pub address: String,
+    pub user_agent: String,
+}
+tokio::task_local! {
+    /// Set by the HTTP transport for each request; absent in background work.
+    pub static CLIENT: Client;
 }

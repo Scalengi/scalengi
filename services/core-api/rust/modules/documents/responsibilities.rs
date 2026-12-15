@@ -42,12 +42,14 @@ async fn labelled(tx: &mut Tx, a: &Actor, mut rows: Vec<Value>) -> Result<Vec<Va
             roles.push(subject)
         }
     }
+    let aliases = org::role_aliases(tx, a, roles.clone()).await?;
     let labels = org::labels(tx, a, users, roles).await?;
     for row in &mut rows {
-        row["label"] = labels
-            .get(string(row, "subjectId")?)
-            .cloned()
-            .ok_or_else(Error::internal)?;
+        let subject = string(row, "subjectId")?.to_owned();
+        row["label"] = labels.get(&subject).cloned().ok_or_else(Error::internal)?;
+        if let Some(alias) = aliases.get(&subject) {
+            row["alias"] = alias.clone();
+        }
     }
     Ok(rows)
 }
@@ -123,9 +125,11 @@ pub(crate) async fn responsibility_subjects(
     if !users {
         directory["members"] = json!([]);
     }
-    if !roles {
-        directory["roles"] = json!([]);
-    }
+    directory["roles"] = if roles {
+        json!(org::roles_with_aliases(tx, a).await?)
+    } else {
+        json!([])
+    };
     Ok(directory)
 }
 pub(crate) async fn responsibilities(

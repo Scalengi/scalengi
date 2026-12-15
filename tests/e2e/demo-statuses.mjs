@@ -114,12 +114,18 @@ try {
   await shot(page, "01-catalogue-publie");
 
   // The waiting version offers « Valider la version » to the validator.
-  await page.goto(`${origin}/#modeling/${waiting.id}?mode=edit`);
-  await page.getByRole("button", { name: "Versions" }).first().click();
+  await page.goto(`${origin}/#modeling/${waiting.id}`);
+  await page
+    .getByRole("button", {
+      name: "Validation du schéma · Une décision vous attend",
+    })
+    .click();
   await expect(
-    page.getByText("Aucun changement depuis la version 2."),
+    page.getByRole("list", { name: "Circuit de validation" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Consulter" }).first().click();
+  await page
+    .getByRole("button", { name: "Examiner la proposition", exact: true })
+    .click();
   await expect(
     page.getByRole("button", { name: "Valider la version" }).first(),
   ).toBeVisible();

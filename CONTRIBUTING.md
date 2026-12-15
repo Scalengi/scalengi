@@ -12,7 +12,7 @@ Thank you for your interest. This guide says how a change lands and what it must
 
 ## Set up
 
-Requirements: Node 24.21, pnpm 10.32, Rust 1.99 (pinned in `rust-toolchain.toml`), Python 3 and Docker.
+Requirements: Node 24.21, pnpm 10.32, Rust 1.100 (pinned in `rust-toolchain.toml`), Python 3 and Docker.
 
 ```bash
 pnpm install --frozen-lockfile   # also activates the Git hooks in .githooks

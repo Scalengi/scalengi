@@ -5,6 +5,11 @@
 const T = (fr, en, es) => [fr, en, es];
 
 /** Custom access roles, next to the system roles Administrateur, Membre and Lecteur. */
+/** The approval workflow of the reference catalogue: its name and its one step. */
+export const approval = {
+  workflow: T("Revue qualité", "Quality review", "Revisión de calidad"),
+  step: T("Qualité", "Quality", "Calidad"),
+};
 export const accessRoles = [
   {
     name: T(
@@ -186,12 +191,11 @@ export const attributeGroups = {
 /**
  * Version history of a few diagrams, played in order once every diagram, RACI and link
  * exists. Steps:
- * - ["publish"]: capture a version, then submit, approve and publish it (no circuit:
- *   the demo leaves validation off, its default);
- * - ["capture"]: capture a version and leave it as a draft;
- * - ["archive", reason]: archive the latest version;
- * - ["describe", text]: change the entry description, so the next version differs.
- * Publishing a version archives the one published before it.
+ * - ["publish"]: publish the draft (no circuit: the demo leaves validation off, its
+ *   default);
+ * - ["describe", text]: change the entry description, so the draft differs from the
+ *   version in force.
+ * Publishing supersedes the version published before it.
  */
 export const versions = {
   "bpmn/Traiter une commande client": [
@@ -217,16 +221,17 @@ export const versions = {
         "De la detección de un defecto al cierre de la acción correctiva, con análisis de causas.",
       ),
     ],
-    ["capture"],
   ],
-  "bpmn/Acheter des matières premières": [
-    ["capture"],
+  "bpmn/Acheter des matières premières": [],
+  // Waits for approval with a real change: its proposal describes the escalation.
+  "bpmn/Traiter une panne machine": [
+    ["publish"],
     [
-      "archive",
+      "describe",
       T(
-        "Remplacée par le nouveau circuit d’achat avec appel d’offres.",
-        "Replaced by the new purchasing flow with a call for tenders.",
-        "Sustituida por el nuevo circuito de compra con licitación.",
+        "De l’alerte de l’opérateur à la remise en service. Une panne de plus de deux heures est signalée au directeur d’usine.",
+        "From the operator’s alert to the restart. A breakdown longer than two hours is reported to the plant manager.",
+        "De la alerta del operario a la puesta en marcha. Una avería de más de dos horas se comunica al director de planta.",
       ),
     ],
   ],

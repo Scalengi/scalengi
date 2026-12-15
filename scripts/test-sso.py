@@ -22,5 +22,10 @@ try:
     subprocess.run(compose + ['up', '-d', '--wait', '--wait-timeout', '90'], env=env, check=True)
     subprocess.run(['python3', 'scripts/migrate-identity.py'], env=env, check=True)
     subprocess.run(['node', 'tests/e2e/identity-sso.mjs'], env=env, check=True)
+    # The journal needs an instance without any account: it starts from an empty database.
+    subprocess.run(compose + ['down', '-v'], env=env, check=True)
+    subprocess.run(compose + ['up', '-d', '--wait', '--wait-timeout', '90'], env=env, check=True)
+    subprocess.run(['python3', 'scripts/migrate-identity.py'], env=env, check=True)
+    subprocess.run(['node', 'tests/e2e/security-log.mjs'], env=env, check=True)
 finally:
     subprocess.run(compose + ['down', '-v'], env=env, check=True)

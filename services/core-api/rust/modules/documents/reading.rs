@@ -1,12 +1,14 @@
-//! What each person reads of a diagram. Writers (Gérer, Modifier,
-//! Créer on their own entry) read the work in progress. A person who only reads (Voir)
-//! reads the published version, frozen, when there is one; without a circuit and without a
-//! published version, the work in progress of an Actif or À revoir entry; a designated
-//! validator without a published version reads the version they have to decide.
+//! What each person reads of a diagram. Without an approval workflow there is one
+//! document: everyone reads the work in progress of a published (or À revoir) entry.
+//! With a workflow, writers (Gérer, Modifier, Créer on their own entry) read the
+//! draft, unless the page shows the published version (reading mode); a person who
+//! only reads (Voir) reads the published version, frozen; a designated validator
+//! without a published version reads the version they have to decide.
 use crate::{
     error::{Error, Result},
     infrastructure::database::{self as db, Tx, id},
     modules::{authorization::public::Actor, catalog::public as catalog},
+    protocol::Protocol,
 };
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -39,12 +41,23 @@ pub(crate) async fn published(tx: &mut Tx, a: &Actor, process: Uuid) -> Result<O
     .into_iter()
     .next())
 }
+/// Whether this request comes from a page that shows the published version.
+fn published_reading() -> bool {
+    db::ORIGIN
+        .try_with(|origin| origin.published_reading)
+        .unwrap_or(false)
+}
 pub(crate) async fn reading(tx: &mut Tx, a: &Actor, process: Uuid) -> Result<Reading> {
+    // Without an approval workflow, reading and writing share one document.
+    let enabled = super::reviews::enabled(tx, a, process).await?;
     if catalog::process_level(tx, a, process).await? != "view" {
+        if enabled
+            && published_reading()
+            && let Some(copy) = published(tx, a, process).await?
+        {
+            return Ok(Reading::Copy(copy));
+        }
         return Ok(Reading::Current);
-    }
-    if let Some(copy) = published(tx, a, process).await? {
-        return Ok(Reading::Copy(copy));
     }
     let row = db::one(
         tx,
@@ -52,10 +65,11 @@ pub(crate) async fn reading(tx: &mut Tx, a: &Actor, process: Uuid) -> Result<Rea
         &[id(a.org), id(process)],
     )
     .await?;
-    if !super::reviews::enabled(tx, a, process).await?
-        && (row["status"] == "active" || row["status"] == "review")
-    {
+    if !enabled && (row["status"] == "active" || row["status"] == "review") {
         return Ok(Reading::Current);
+    }
+    if let Some(copy) = published(tx, a, process).await? {
+        return Ok(Reading::Copy(copy));
     }
     if let Some(version) = super::reviews::pending_for(tx, a, process)
         .await?
@@ -75,22 +89,18 @@ pub(crate) async fn reading(tx: &mut Tx, a: &Actor, process: Uuid) -> Result<Rea
 /// Whether the actor reads a frozen copy.
 /// Light: the live frames ask it every few seconds, without loading the copy.
 pub(crate) async fn reads_copy(tx: &mut Tx, a: &Actor, process: Uuid) -> Result<bool> {
+    let enabled = super::reviews::enabled(tx, a, process).await?;
     if catalog::process_level(tx, a, process).await? != "view" {
-        return Ok(false);
+        return Ok(enabled && published_reading() && published(tx, a, process).await?.is_some());
     }
     let row = db::one(
         tx,
-        "SELECT p.status,EXISTS(SELECT 1 FROM process_versions v \
-         WHERE v.org_id=p.org_id AND v.process_id=p.id \
-         AND v.status='published') AS published \
-         FROM processes p \
-         WHERE p.org_id=$1 AND p.id=$2",
+        "SELECT status FROM processes WHERE org_id=$1 AND id=$2",
         &[id(a.org), id(process)],
     )
     .await?;
-    Ok(row["published"] == true
-        || !(row["status"] == "active" || row["status"] == "review")
-        || super::reviews::enabled(tx, a, process).await?)
+    let open = row["status"] == "active" || row["status"] == "review";
+    Ok(enabled || !open)
 }
 /// Refuses the routes that read the work in progress to someone who reads a frozen copy.
 pub(crate) async fn current_only(tx: &mut Tx, a: &Actor, process: Uuid) -> Result<()> {
@@ -107,13 +117,20 @@ pub(crate) async fn describe(
     a: &Actor,
     process: Uuid,
     context: &mut Value,
+    p: &Protocol,
 ) -> Result<()> {
     let summary = |v: &Value| json!({"id":v["id"],"number":v["number"],"status":v["status"],"publishedAt":v["publishedAt"]});
     match reading(tx, a, process).await? {
         Reading::Copy(copy) => {
             context["reading"] = json!("published");
             context["published"] = summary(&copy);
-            context["changed"] = json!(false);
+            // A writer reading the published version edits by opening the draft.
+            context["changed"] = if context["level"] != "view" {
+                context["editable"] = json!(false);
+                json!(super::versions::changed_since(tx, a, process, &copy, p).await?)
+            } else {
+                json!(false)
+            };
             for key in ["name", "description"] {
                 if let Some(value) = copy["metadata"].get(key) {
                     context["process"][key] = value.clone();
@@ -124,7 +141,7 @@ pub(crate) async fn describe(
             context["reading"] = json!("current");
             let copy = published(tx, a, process).await?;
             context["changed"] = match &copy {
-                Some(copy) => json!(super::versions::changed_since(tx, a, process, copy).await?),
+                Some(copy) => json!(super::versions::changed_since(tx, a, process, copy, p).await?),
                 None => json!(false),
             };
             context["published"] = copy.as_ref().map(summary).unwrap_or(Value::Null);

@@ -1,6 +1,7 @@
 pub(crate) mod public;
 mod repository;
 
+mod changes;
 mod decorations;
 mod journal;
 mod links;

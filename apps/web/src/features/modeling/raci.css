@@ -170,6 +170,74 @@
     box-shadow: 0 1px 2px #0000000d;
     cursor: help;
   }
+  /* A name, never initials: shortened with an ellipsis, the full name on hover. */
+  .raci-name {
+    max-width: 100%;
+    min-width: 0;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    font-size: 12px;
+    line-height: 18px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: help;
+  }
+  .raci-scroll td {
+    position: relative;
+    min-width: 0;
+  }
+  .raci-add {
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px dashed var(--line);
+    border-radius: 50%;
+    background: transparent;
+    color: var(--muted);
+    opacity: 0;
+  }
+  .raci-editable:hover .raci-add,
+  .raci-add:focus-visible,
+  .raci-add[aria-expanded="true"] {
+    opacity: 1;
+  }
+  .raci-add:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+  .raci-cell-editor {
+    position: absolute;
+    z-index: 4;
+    top: calc(100% - 4px);
+    left: 50%;
+    transform: translateX(-50%);
+    width: 240px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    box-shadow: 0 6px 16px #0000001f;
+    color: var(--text);
+    text-align: left;
+  }
+  .raci-cell-editor label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 12px;
+  }
+  .raci-cell-editor select {
+    height: 30px;
+    font-size: 12px;
+  }
   .raci-user {
     color: var(--accent);
     background: color-mix(in srgb, var(--accent) 10%, var(--bg));

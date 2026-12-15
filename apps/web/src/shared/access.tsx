@@ -30,6 +30,10 @@ export function accessOf(
   };
 }
 
+/** True for the organization's administrators (and its owner). */
+export function useAdministrator() {
+  return useContext(AccessContext).administrator;
+}
 /** The signed-in account's id, when the workspace is loaded. */
 export function useUserId() {
   return useContext(AccessContext).userId;

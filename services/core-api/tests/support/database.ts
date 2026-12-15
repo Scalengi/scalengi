@@ -57,6 +57,7 @@ export function createDatabase(connectionString: string) {
             "process_version_restores",
             "category_validation",
             "catalog_validation",
+            "validation_workflows",
             "process_reviews",
             "process_review_decisions",
             "process_public_shares",

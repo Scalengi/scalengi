@@ -6,6 +6,7 @@ import type { ApiClient } from "../../shared/api.js";
 import { Button, Confirm } from "../../shared/ui.js";
 import { useMutation } from "../../shared/use-resource.js";
 import { useI18n } from "../../shared/i18n/public.js";
+import { TooltipButton } from "../../shared/TooltipButton.js";
 
 /**
  * Deletion of a diagram from its record. Shown only when the API reports
@@ -17,11 +18,14 @@ export function ProcessDeletion({
   context,
   returnTo,
   onDeleted,
+  compact = false,
 }: {
   api: ApiClient;
   context: ProcessContext;
   returnTo: string;
   onDeleted: () => void;
+  /** An icon in the header: an archived diagram has no record to edit. */
+  compact?: boolean;
 }) {
   const { t } = useI18n();
   const [confirming, setConfirming] = useState(false);
@@ -30,6 +34,42 @@ export function ProcessDeletion({
     onDeleted();
     location.hash = returnTo;
   });
+  const confirm = confirming && (
+    <Confirm
+      title={t("modeling.management.deleteTitle")}
+      description={t("modeling.management.deleteDescription", {
+        name: process.name,
+      })}
+      onClose={() => setConfirming(false)}
+      onConfirm={() => {
+        void mutation.run(() =>
+          api.request(
+            `/api/v1/catalogs/${process.catalogId}/processes/${process.id}`,
+            okSchema,
+            { method: "DELETE" },
+          ),
+        );
+      }}
+      busy={mutation.busy}
+      error={mutation.error}
+    />
+  );
+  if (compact) {
+    if (!context.deletable) return null;
+    const label = t("modeling.management.delete");
+    return (
+      <>
+        <TooltipButton
+          aria-label={label}
+          tooltip={label}
+          onClick={() => setConfirming(true)}
+        >
+          <Trash2 size={16} />
+        </TooltipButton>
+        {confirm}
+      </>
+    );
+  }
   // Say why an entry with saved versions stays, rather than fail on deletion.
   if (context.deleteBlocked === "versions")
     return (
@@ -57,26 +97,7 @@ export function ProcessDeletion({
         <Trash2 size={14} />
         {t("modeling.management.delete")}
       </Button>
-      {confirming && (
-        <Confirm
-          title={t("modeling.management.deleteTitle")}
-          description={t("modeling.management.deleteDescription", {
-            name: process.name,
-          })}
-          onClose={() => setConfirming(false)}
-          onConfirm={() => {
-            void mutation.run(() =>
-              api.request(
-                `/api/v1/catalogs/${process.catalogId}/processes/${process.id}`,
-                okSchema,
-                { method: "DELETE" },
-              ),
-            );
-          }}
-          busy={mutation.busy}
-          error={mutation.error}
-        />
-      )}
+      {confirm}
     </section>
   );
 }

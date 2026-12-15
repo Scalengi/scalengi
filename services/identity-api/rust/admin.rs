@@ -6,15 +6,15 @@ use axum::{
     response::IntoResponse,
     Json,
 };
-use axum_login::AuthSession;
 use serde::Serialize;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::{
     auth::{authenticate_mutation, authenticated_user, require_admin, require_allowed_origin},
-    backend::{find_user_by_id, AuthBackend},
+    backend::find_user_by_id,
     error::ApiError,
+    journal::Event,
     models::{
         AdminCreateUserInput, AdminUpdateUserInput, PublicUser, RegistrationSettingInput,
         USER_COLUMNS,
@@ -23,6 +23,7 @@ use crate::{
         hash_password, normalize_email, random_token, validate_auth_provider,
         validate_display_name, validate_password, validate_role,
     },
+    session::AuthSession,
     state::AppState,
 };
 
@@ -39,9 +40,9 @@ pub struct RegistrationResponse {
 
 pub async fn list_users(
     State(state): State<AppState>,
-    auth_session: AuthSession<AuthBackend>,
+    auth_session: AuthSession,
 ) -> Result<Json<UsersResponse>, ApiError> {
-    let user = authenticated_user(&auth_session)?;
+    let user = authenticated_user(&auth_session).await?;
     require_admin(&user)?;
     let mut query = crate::postgres::QueryBuilder::<crate::postgres::Postgres>::new("SELECT ");
     query
@@ -59,7 +60,7 @@ pub async fn list_users(
 
 pub async fn create_user(
     State(state): State<AppState>,
-    auth_session: AuthSession<AuthBackend>,
+    auth_session: AuthSession,
     headers: HeaderMap,
     Json(body): Json<AdminCreateUserInput>,
 ) -> Result<(StatusCode, Json<PublicUser>), ApiError> {
@@ -118,15 +119,21 @@ pub async fn create_user(
         }
         return Err(error.into());
     }
+    Event::new("account.created")
+        .by(&actor)
+        .about(&user)
+        .detail("role", user.role.as_str())
+        .detail("signIn", user.auth_provider.as_str())
+        .write(&mut tx)
+        .await?;
     tx.commit().await?;
-    crate::observability::audit("user.created", &actor.id, &user.id);
     Ok((StatusCode::CREATED, Json(user.into())))
 }
 
 pub async fn update_user(
     State(state): State<AppState>,
     Path(id): Path<String>,
-    auth_session: AuthSession<AuthBackend>,
+    auth_session: AuthSession,
     headers: HeaderMap,
     Json(body): Json<AdminUpdateUserInput>,
 ) -> Result<Json<PublicUser>, ApiError> {
@@ -216,6 +223,20 @@ pub async fn update_user(
         current.session_version.clone()
     };
     let now = OffsetDateTime::now_utc().unix_timestamp();
+    let mut event = Event::new("account.updated")
+        .by(&actor)
+        .about(&current)
+        .change("name", current.display_name.as_str(), next_name.as_str())
+        .change("role", current.role.as_str(), next_role.as_str())
+        .change("active", current.is_active, next_active)
+        .change(
+            "signIn",
+            current.auth_provider.as_str(),
+            next_provider.as_str(),
+        );
+    if new_password.is_some() {
+        event = event.detail("passwordReset", true);
+    }
     let updated = crate::postgres::query(
         "UPDATE users \
          SET display_name = $1, role = $2, is_active = $3, password_hash = $4, \
@@ -245,8 +266,10 @@ pub async fn update_user(
             "Le dernier administrateur actif doit être conservé.",
         ));
     }
+    if !event.is_empty() {
+        event.write(&mut tx).await?;
+    }
     tx.commit().await?;
-    crate::observability::audit("user.updated", &actor.id, &id);
     Ok(Json(
         find_user_by_id(&state.pool, &id)
             .await?
@@ -258,7 +281,7 @@ pub async fn update_user(
 pub async fn delete_user(
     State(state): State<AppState>,
     Path(id): Path<String>,
-    auth_session: AuthSession<AuthBackend>,
+    auth_session: AuthSession,
     headers: HeaderMap,
 ) -> Result<impl IntoResponse, ApiError> {
     require_allowed_origin(&state, &headers)?;
@@ -291,16 +314,20 @@ pub async fn delete_user(
         .bind(&id)
         .execute(&mut *tx)
         .await?;
+    Event::new("account.deleted")
+        .by(&actor)
+        .about(&target)
+        .write(&mut tx)
+        .await?;
     tx.commit().await?;
-    crate::observability::audit("user.deleted", &actor.id, &id);
     Ok(StatusCode::NO_CONTENT)
 }
 
 pub async fn registration_setting(
     State(state): State<AppState>,
-    auth_session: AuthSession<AuthBackend>,
+    auth_session: AuthSession,
 ) -> Result<Json<RegistrationResponse>, ApiError> {
-    let actor = authenticated_user(&auth_session)?;
+    let actor = authenticated_user(&auth_session).await?;
     require_admin(&actor)?;
     let enabled = crate::postgres::query_scalar::<_, String>(
         "SELECT value FROM settings WHERE key = 'registration_enabled'",
@@ -313,7 +340,7 @@ pub async fn registration_setting(
 
 pub async fn update_registration_setting(
     State(state): State<AppState>,
-    auth_session: AuthSession<AuthBackend>,
+    auth_session: AuthSession,
     headers: HeaderMap,
     Json(body): Json<RegistrationSettingInput>,
 ) -> Result<Json<RegistrationResponse>, ApiError> {
@@ -321,12 +348,23 @@ pub async fn update_registration_setting(
     let actor = authenticate_mutation(&auth_session, &headers).await?;
     require_admin(&actor)?;
     let mut tx = crate::db::authorized_administration(&state.pool, &actor).await?;
+    let before = crate::postgres::query_scalar::<_, String>(
+        "SELECT value FROM settings WHERE key = 'registration_enabled'",
+    )
+    .fetch_one(&mut *tx)
+    .await?
+        == "true";
     crate::postgres::query("UPDATE settings SET value = $1 WHERE key = 'registration_enabled'")
         .bind(if body.enabled { "true" } else { "false" })
         .execute(&mut *tx)
         .await?;
+    let event = Event::new("settings.registration_updated")
+        .by(&actor)
+        .change("enabled", before, body.enabled);
+    if !event.is_empty() {
+        event.write(&mut tx).await?;
+    }
     tx.commit().await?;
-    crate::observability::audit("registration.updated", &actor.id, &actor.id);
     Ok(Json(RegistrationResponse {
         enabled: body.enabled,
     }))

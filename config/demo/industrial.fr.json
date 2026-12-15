@@ -2,6 +2,10 @@
  "key": "industrial",
  "version": 1,
  "organization": "Thermalis Industries",
+ "approval": {
+  "workflow": "Revue qualité",
+  "step": "Qualité"
+ },
  "accessRoles": [
   {
    "name": "Contributeur de catégorie",
@@ -1421,7 +1425,16 @@
        ]
       }
      ],
-     "versions": []
+     "versions": [
+      {
+       "action": "publish",
+       "text": ""
+      },
+      {
+       "action": "describe",
+       "text": "De l’alerte de l’opérateur à la remise en service. Une panne de plus de deux heures est signalée au directeur d’usine."
+      }
+     ]
     },
     {
      "ref": "bpmn/Diagnostiquer la panne",
@@ -1745,10 +1758,6 @@
       {
        "action": "describe",
        "text": "De la détection d’un défaut à la clôture de l’action corrective, avec analyse des causes."
-      },
-      {
-       "action": "capture",
-       "text": ""
       }
      ]
     },
@@ -2038,16 +2047,7 @@
        "replies": []
       }
      ],
-     "versions": [
-      {
-       "action": "capture",
-       "text": ""
-      },
-      {
-       "action": "archive",
-       "text": "Remplacée par le nouveau circuit d’achat avec appel d’offres."
-      }
-     ]
+     "versions": []
     },
     {
      "ref": "bpmn/Recruter un opérateur",

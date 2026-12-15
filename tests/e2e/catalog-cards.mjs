@@ -303,14 +303,7 @@ try {
     await adminPage.goto(
       `${origin}/#modeling/${obsolete}?mode=edit&organizationId=${organization}&returnTo=${encodeURIComponent(`#processes?catalogId=${catalog}`)}`,
     );
-    const actions = adminPage.getByRole("toolbar", {
-      name: "Actions du schéma",
-      exact: true,
-    });
-    await actions
-      .getByRole("button", { name: "Mode édition", exact: true })
-      .click();
-    await actions.getByRole("button", { name: "Fiche", exact: true }).click();
+    // An archived diagram is read only: its deletion sits in the header.
     await adminPage
       .getByRole("button", { name: "Supprimer le schéma", exact: true })
       .click();

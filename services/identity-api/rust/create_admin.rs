@@ -83,12 +83,13 @@ pub(crate) async fn create(
     if taken > 0 {
         return Err(format!("an account already uses {email}"));
     }
+    let id = Uuid::new_v4().to_string();
     crate::postgres::query(
         "INSERT INTO users(id, email, display_name, password_hash, auth_provider, \
          session_version, role, is_active, created_at, updated_at, must_change_password) \
          VALUES ($1, $2, $3, $4, 'local', $5, 'admin', TRUE, $6, $6, TRUE)",
     )
-    .bind(Uuid::new_v4().to_string())
+    .bind(&id)
     .bind(&email)
     .bind(display_name)
     .bind(password_hash)
@@ -102,6 +103,26 @@ pub(crate) async fn create(
         .execute(&mut *tx)
         .await
         .map_err(database_error)?;
+    // Nobody is signed in: the event says it came from the server itself.
+    if let Some(user) = crate::backend::find_user_in(&mut tx, &id)
+        .await
+        .map_err(|error| error.to_string())?
+    {
+        crate::journal::Event::new("account.created")
+            .about(&user)
+            .detail("role", "admin")
+            .detail(
+                "source",
+                if first_only {
+                    "installation"
+                } else {
+                    "command"
+                },
+            )
+            .write(&mut tx)
+            .await
+            .map_err(database_error)?;
+    }
     tx.commit().await.map_err(database_error)?;
     Ok(Some(Created { email, password }))
 }

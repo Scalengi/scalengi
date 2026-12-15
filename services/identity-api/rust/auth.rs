@@ -3,7 +3,6 @@ use axum::{
     http::{header, HeaderMap, StatusCode},
     Json,
 };
-use axum_login::AuthSession;
 use serde::Serialize;
 use time::OffsetDateTime;
 use uuid::Uuid;
@@ -11,12 +10,14 @@ use uuid::Uuid;
 use crate::{
     backend::{find_user_by_id, AuthBackend},
     error::ApiError,
+    journal::{refused_sign_in, Event},
     models::{Credentials, PasswordInput, ProfileInput, PublicUser, RegisterInput, UserRecord},
     oidc::PublicOidcConfig,
     security::{
         constant_time_value_matches, hash_password, normalize_email, random_token,
         validate_display_name, validate_password, verify_password,
     },
+    session::AuthSession,
     state::AppState,
 };
 
@@ -41,9 +42,9 @@ pub struct SessionResponse {
 
 pub async fn administration_access(
     State(state): State<AppState>,
-    auth_session: AuthSession<AuthBackend>,
+    auth_session: AuthSession,
 ) -> Result<Json<serde_json::Value>, ApiError> {
-    let user = authenticated_user(&auth_session)?;
+    let user = authenticated_user(&auth_session).await?;
     Ok(Json(
         serde_json::json!({"canManageIdentity": user.role == "admin", "canLinkSso": state.oidc_service().await.is_some() && matches!(user.auth_provider.as_str(), "local" | "both")}),
     ))
@@ -66,7 +67,7 @@ pub async fn bootstrap(State(state): State<AppState>) -> Result<Json<BootstrapRe
 
 pub async fn register(
     State(state): State<AppState>,
-    mut auth_session: AuthSession<AuthBackend>,
+    auth_session: AuthSession,
     headers: HeaderMap,
     Json(body): Json<RegisterInput>,
 ) -> Result<Json<SessionResponse>, ApiError> {
@@ -142,11 +143,15 @@ pub async fn register(
         }
         return Err(error.into());
     }
-    transaction.commit().await?;
-    let user = find_user_by_id(&state.pool, &id)
+    let user = crate::backend::find_user_in(&mut transaction, &id)
         .await?
         .ok_or_else(ApiError::not_found)?;
-    if auth_session.user.is_some() {
+    Event::own("account.registered", &user)
+        .detail("role", role)
+        .write(&mut transaction)
+        .await?;
+    transaction.commit().await?;
+    if auth_session.user().await.is_some() {
         auth_session
             .session
             .cycle_id()
@@ -154,7 +159,10 @@ pub async fn register(
             .map_err(session_error)?;
     }
     auth_session.login(&user).await.map_err(auth_error)?;
-    crate::observability::audit("session.created", &user.id, &user.id);
+    Event::own("signin.succeeded", &user)
+        .detail("method", "registration")
+        .record(&state.pool)
+        .await;
     session_response(&state, &auth_session, user).await
 }
 
@@ -188,12 +196,18 @@ fn setup_token_refused() -> ApiError {
 
 pub async fn login(
     State(state): State<AppState>,
-    mut auth_session: AuthSession<AuthBackend>,
+    auth_session: AuthSession,
     headers: HeaderMap,
     Json(body): Json<Credentials>,
 ) -> Result<Json<SessionResponse>, ApiError> {
     require_allowed_origin(&state, &headers)?;
     if !local_login_enabled(&state).await {
+        if let Ok(email) = normalize_email(&body.email) {
+            let event = Event::refused("signin.failed", "password_sign_in_disabled")
+                .about_address(&email)
+                .detail("method", "password");
+            refused_sign_in(event, &state.pool).await;
+        }
         return Err(invalid_credentials());
     }
     let user = auth_session
@@ -201,7 +215,7 @@ pub async fn login(
         .await
         .map_err(auth_error)?
         .ok_or_else(invalid_credentials)?;
-    if auth_session.user.is_some() {
+    if auth_session.user().await.is_some() {
         auth_session
             .session
             .cycle_id()
@@ -209,34 +223,39 @@ pub async fn login(
             .map_err(session_error)?;
     }
     auth_session.login(&user).await.map_err(auth_error)?;
-    crate::observability::audit("session.created", &user.id, &user.id);
+    Event::own("signin.succeeded", &user)
+        .detail("method", "password")
+        .record(&state.pool)
+        .await;
     session_response(&state, &auth_session, user).await
 }
 
 pub async fn me(
     State(state): State<AppState>,
-    auth_session: AuthSession<AuthBackend>,
+    auth_session: AuthSession,
 ) -> Result<Json<SessionResponse>, ApiError> {
-    let user = authenticated_user(&auth_session)?;
+    let user = authenticated_user(&auth_session).await?;
     session_response(&state, &auth_session, user).await
 }
 
 pub async fn logout(
     State(state): State<AppState>,
-    mut auth_session: AuthSession<AuthBackend>,
+    auth_session: AuthSession,
     headers: HeaderMap,
 ) -> Result<StatusCode, ApiError> {
     require_allowed_origin(&state, &headers)?;
     authenticate_mutation(&auth_session, &headers).await?;
-    let actor = authenticated_user(&auth_session)?.id;
+    let actor = authenticated_user(&auth_session).await?;
     auth_session.logout().await.map_err(auth_error)?;
-    crate::observability::audit("session.logout", &actor, &actor);
+    Event::own("session.signed_out", &actor)
+        .record(&state.pool)
+        .await;
     Ok(StatusCode::NO_CONTENT)
 }
 
 pub async fn update_profile(
     State(state): State<AppState>,
-    auth_session: AuthSession<AuthBackend>,
+    auth_session: AuthSession,
     headers: HeaderMap,
     Json(body): Json<ProfileInput>,
 ) -> Result<Json<SessionResponse>, ApiError> {
@@ -244,12 +263,20 @@ pub async fn update_profile(
     let current = authenticate_mutation(&auth_session, &headers).await?;
     let display_name = validate_display_name(&body.display_name)?;
     let now = OffsetDateTime::now_utc().unix_timestamp();
+    let mut tx = state.pool.begin().await?;
     crate::postgres::query("UPDATE users SET display_name = $1, updated_at = $2 WHERE id = $3")
-        .bind(display_name)
+        .bind(&display_name)
         .bind(now)
         .bind(&current.id)
-        .execute(&state.pool)
+        .execute(&mut *tx)
         .await?;
+    if display_name != current.display_name {
+        Event::own("account.updated", &current)
+            .change("name", current.display_name.as_str(), display_name.as_str())
+            .write(&mut tx)
+            .await?;
+    }
+    tx.commit().await?;
     let user = find_user_by_id(&state.pool, &current.id)
         .await?
         .ok_or_else(ApiError::not_found)?;
@@ -261,7 +288,7 @@ const MAX_PASSWORD_FAILURES: i64 = 5;
 
 pub async fn change_password(
     State(state): State<AppState>,
-    mut auth_session: AuthSession<AuthBackend>,
+    auth_session: AuthSession,
     headers: HeaderMap,
     Json(body): Json<PasswordInput>,
 ) -> Result<Json<SessionResponse>, ApiError> {
@@ -286,10 +313,18 @@ pub async fn change_password(
             .map_err(session_error)?
             .unwrap_or(0)
             + 1;
-        crate::backend::record_failed_password(&state.pool, &current.id).await?;
+        Event::refused("password.change_failed", "wrong_password")
+            .by(&current)
+            .about(&current)
+            .record(&state.pool)
+            .await;
+        crate::backend::record_failed_password(&state.pool, &current).await?;
         if failures >= MAX_PASSWORD_FAILURES {
             auth_session.logout().await.map_err(auth_error)?;
-            crate::observability::audit("session.password_failures", &current.id, &current.id);
+            Event::refused("session.closed", "too_many_wrong_passwords")
+                .about(&current)
+                .record(&state.pool)
+                .await;
             return Err(ApiError::unauthorized());
         }
         auth_session
@@ -314,6 +349,7 @@ pub async fn change_password(
     }
     let password_hash = hash_password(body.new_password).await?;
     let now = OffsetDateTime::now_utc().unix_timestamp();
+    let mut tx = state.pool.begin().await?;
     let updated = crate::postgres::query(
         "UPDATE users \
          SET password_hash = $1, session_version = $2, failed_login_attempts = 0, \
@@ -325,11 +361,15 @@ pub async fn change_password(
     .bind(now)
     .bind(&current.id)
     .bind(&current.session_version)
-    .execute(&state.pool)
+    .execute(&mut *tx)
     .await?;
     if updated.rows_affected() != 1 {
         return Err(ApiError::unauthorized());
     }
+    Event::own("password.changed", &current)
+        .write(&mut tx)
+        .await?;
+    tx.commit().await?;
     let user = find_user_by_id(&state.pool, &current.id)
         .await?
         .ok_or_else(ApiError::not_found)?;
@@ -345,15 +385,14 @@ pub async fn change_password(
         .remove::<i64>(PASSWORD_FAILURES)
         .await
         .map_err(session_error)?;
-    crate::observability::audit("session.created", &user.id, &user.id);
     session_response(&state, &auth_session, user).await
 }
 
 pub async fn authenticate_mutation(
-    auth_session: &AuthSession<AuthBackend>,
+    auth_session: &AuthSession,
     headers: &HeaderMap,
 ) -> Result<UserRecord, ApiError> {
-    let user = authenticated_user(auth_session)?;
+    let user = authenticated_user(auth_session).await?;
     let expected = auth_session
         .session
         .get::<String>(CSRF_SESSION_KEY)
@@ -372,8 +411,8 @@ pub async fn authenticate_mutation(
     Ok(user)
 }
 
-pub fn authenticated_user(auth_session: &AuthSession<AuthBackend>) -> Result<UserRecord, ApiError> {
-    auth_session.user.clone().ok_or_else(ApiError::unauthorized)
+pub async fn authenticated_user(auth_session: &AuthSession) -> Result<UserRecord, ApiError> {
+    auth_session.user().await.ok_or_else(ApiError::unauthorized)
 }
 
 pub fn require_admin(user: &UserRecord) -> Result<(), ApiError> {
@@ -383,9 +422,7 @@ pub fn require_admin(user: &UserRecord) -> Result<(), ApiError> {
     Ok(())
 }
 
-pub async fn ensure_csrf_token(
-    auth_session: &AuthSession<AuthBackend>,
-) -> Result<String, ApiError> {
+pub async fn ensure_csrf_token(auth_session: &AuthSession) -> Result<String, ApiError> {
     if let Some(token) = auth_session
         .session
         .get::<String>(CSRF_SESSION_KEY)
@@ -423,7 +460,7 @@ pub fn require_allowed_origin(state: &AppState, headers: &HeaderMap) -> Result<(
 
 async fn session_response(
     state: &AppState,
-    auth_session: &AuthSession<AuthBackend>,
+    auth_session: &AuthSession,
     user: UserRecord,
 ) -> Result<Json<SessionResponse>, ApiError> {
     Ok(Json(SessionResponse {

@@ -280,6 +280,28 @@
   :root[data-theme="dark"] .status-review {
     color: #fcd34d;
   }
+  /* The diagram's version badge: a native select dressed as the badge. */
+  label.version-picker {
+    position: relative;
+    gap: 2px;
+    padding: 0;
+    cursor: pointer;
+  }
+  label.version-picker select {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    min-height: 0;
+    padding: 2px 18px 2px 7px;
+    cursor: pointer;
+  }
+  label.version-picker svg {
+    position: absolute;
+    right: 5px;
+    pointer-events: none;
+  }
   .tabs {
     display: inline-flex;
     gap: 2px;

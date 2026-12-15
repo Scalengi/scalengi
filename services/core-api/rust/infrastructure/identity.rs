@@ -1,4 +1,4 @@
-use crate::context::Session;
+use crate::context::{CLIENT, Session};
 use crate::error::{Error, Result};
 use crate::protocol::Protocol;
 use futures_util::StreamExt;
@@ -62,6 +62,23 @@ pub fn cookie(raw: &str, secure: bool) -> String {
         })
         .collect::<Vec<_>>()
         .join("; ")
+}
+/// Names the client of the request being served. The values are the Core's own reading of
+/// the connection: nothing a browser sends under these names is ever relayed.
+fn with_client(request: reqwest::RequestBuilder) -> reqwest::RequestBuilder {
+    let Ok(client) = CLIENT.try_with(Clone::clone) else {
+        return request;
+    };
+    [
+        ("x-scalengi-request-id", client.request_id),
+        ("x-scalengi-client-address", client.address),
+        ("x-scalengi-user-agent", client.user_agent),
+    ]
+    .into_iter()
+    .filter(|(_, value)| !value.is_empty())
+    .fold(request, |request, (name, value)| {
+        request.header(name, value)
+    })
 }
 impl Identity {
     pub fn validate_url(url: &str) -> Result<reqwest::Url> {
@@ -225,6 +242,28 @@ impl Identity {
         .await
     }
 
+    /// The security journal of the instance. Apart from `call`, like the accounts: its
+    /// answers are larger and the identity service alone decides who reads them.
+    pub async fn security_journal(
+        &self,
+        path: &str,
+        method: &str,
+        raw_cookie: &str,
+        csrf: &str,
+        origin: &str,
+        body: Option<&Value>,
+    ) -> Result<Relay> {
+        let limit = match (method, path.split('?').next().unwrap_or("")) {
+            // 100 events of at most a few kilobytes.
+            ("GET", "/api/admin/security-events") => 1024 * 1024,
+            ("POST", "/api/admin/security-events/export") => 32 * 1024 * 1024,
+            ("GET" | "PATCH", "/api/admin/settings/security-retention") => 65536,
+            _ => return Err(Error::new(404, "NOT_FOUND")),
+        };
+        self.send(path, method, raw_cookie, csrf, origin, body, limit)
+            .await
+    }
+
     #[allow(clippy::too_many_arguments)]
     async fn send(
         &self,
@@ -243,6 +282,7 @@ impl Identity {
             .request(method.parse().map_err(|_| unavailable())?, url)
             .header(header::COOKIE, cookie(raw_cookie, self.secure))
             .header("x-csrf-token", csrf);
+        request = with_client(request);
         if !origin.is_empty() {
             request = request.header(header::ORIGIN, origin);
         }
@@ -266,11 +306,12 @@ impl Identity {
         }
         let mut url = self.url.join(path).map_err(|_| Error::internal())?;
         url.set_query((!query.is_empty()).then_some(query));
-        let response = self
+        let request = self
             .client
             .get(url)
             .timeout(Duration::from_secs(40))
-            .header(header::COOKIE, cookie(raw_cookie, self.secure))
+            .header(header::COOKIE, cookie(raw_cookie, self.secure));
+        let response = with_client(request)
             .send()
             .await
             .map_err(|_| Error::new(503, "IDENTITY_UNAVAILABLE"))?;

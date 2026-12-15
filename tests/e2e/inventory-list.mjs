@@ -199,13 +199,13 @@ try {
   // Pages of the whole sorted list: the last page holds the lowest cost.
   await expect(page.getByText("1 à 20 de 60", { exact: true })).toBeVisible();
   await page
-    .getByRole("button", { name: "Dernière Page", exact: true })
+    .getByRole("button", { name: "Aller à la dernière page", exact: true })
     .click();
   await expect(
     table.getByRole("gridcell", { name: "Application 01", exact: true }),
   ).toBeVisible();
   await page
-    .getByRole("button", { name: "Première Page", exact: true })
+    .getByRole("button", { name: "Aller à la première page", exact: true })
     .click();
   await expect(rowAt(1)).toContainText("Application 60");
 

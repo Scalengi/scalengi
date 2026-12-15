@@ -148,23 +148,30 @@ try {
     })
   ).id;
   await draw(entry, "Préparer la commande");
-  const heads = await request(`/processes/${entry}/versions`);
-  const ctx = await request(`/processes/${entry}/context`);
-  const snapshot = await request(`/processes/${entry}/document`);
-  const version = (
-    await request(`/processes/${entry}/versions`, "POST", {
-      requestId: randomUUID(),
-      responsibilityRevision: heads.responsibilityRevision,
-      linkRevision: heads.linkRevision,
-      processVersion: ctx.process.version,
-      documentRevision: snapshot.revision,
-    })
-  ).id;
-  const detail = await request(`/processes/${entry}/versions/${version}`);
-  await request(`/processes/${entry}/versions/${version}/transitions`, "POST", {
-    action: "publish",
-    stateVersion: detail.version.stateVersion,
-    reason: "",
+  await request(`/processes/${entry}/draft/publish`, "POST", {
+    requestId: randomUUID(),
+  });
+  // Without an approval workflow reading and writing share one document: the
+  // published version is read apart only under a workflow.
+  const circuit = await request(`/catalogs/${catalog}/validation`);
+  await request(`/catalogs/${catalog}/validation`, "PUT", {
+    revision: circuit.revision,
+    defaultWorkflowId: "00000000-0000-4000-8000-0000000000a1",
+    workflows: [
+      {
+        id: "00000000-0000-4000-8000-0000000000a1",
+        name: "Circuit",
+        steps: [
+          {
+            name: "Qualité",
+            validators: [{ subjectType: "user", subjectId: owner.user.id }],
+          },
+        ],
+        authorCanValidate: true,
+        multiStepValidator: false,
+      },
+    ],
+    categories: [],
   });
   await draw(entry, "Contrôle en préparation");
   await rename(entry, { name: "Expédier (refonte)" });
@@ -204,9 +211,7 @@ try {
   const page = await open(reader);
   await page.goto(`${origin}/#modeling/${entry}?mode=edit`);
   await page.getByRole("heading", { name: "Expédier", exact: true }).waitFor();
-  await expect(
-    page.getByText("Version publiée n°1", { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByText("Publié", { exact: true })).toBeVisible();
   await expect(page.getByText("Préparer la commande").first()).toBeVisible();
   await expect(page.getByText("Contrôle en préparation")).toHaveCount(0);
   const download = page.getByRole("button", { name: "Exporter", exact: true });
@@ -229,12 +234,7 @@ try {
   await writer
     .getByRole("heading", { name: "Expédier (refonte)", exact: true })
     .waitFor();
-  await expect(
-    writer.getByText(
-      "Version publiée n°1 · le travail courant a changé depuis",
-      { exact: true },
-    ),
-  ).toBeVisible();
+  await expect(writer.getByText("Brouillon", { exact: true })).toBeVisible();
   await expect(
     writer.getByText("Contrôle en préparation").first(),
   ).toBeVisible();
@@ -246,6 +246,106 @@ try {
   ).toBeVisible();
   await shot(writer, "auteur-travail-courant");
 
+  // Without mode=edit the writer lands on the published version, with the draft banner.
+  const landing = await open(owner);
+  await landing.goto(`${origin}/#modeling/${entry}`);
+  await landing
+    .getByRole("heading", { name: "Expédier", exact: true })
+    .waitFor();
+  const banner = landing.getByRole("group", {
+    name: "Brouillon en cours",
+    exact: true,
+  });
+  await expect(banner).toHaveAttribute(
+    "title",
+    /^Modifié par Claire Administratrice le /,
+  );
+  await expect(landing.getByText("Contrôle en préparation")).toHaveCount(0);
+  await shot(landing, "auteur-version-publiee-bandeau");
+  // Compare splits the canvas; the right panel lists the changes.
+  await banner.getByRole("button", { name: "Comparer", exact: true }).click();
+  const compare = landing.getByRole("complementary", {
+    name: "Changements",
+    exact: true,
+  });
+  // The changes are a compact table: what happened, and to which element.
+  const changeRow = compare.getByRole("row", {
+    name: /Forme ajoutée.*Contrôle en préparation/,
+  });
+  await changeRow.click();
+  await expect(compare).toContainText("Fiche modifiée : nom.");
+  const published = landing.getByRole("region", {
+    name: "Version publiée n°1",
+    exact: true,
+  });
+  const draftSide = landing.getByRole("region", {
+    name: "Brouillon",
+    exact: true,
+  });
+  await expect(published).toBeVisible();
+  await expect(draftSide).toBeVisible();
+  await expect(banner).toHaveCount(0);
+  await landing.waitForTimeout(600);
+  await shot(landing, "auteur-comparaison");
+  await landing.emulateMedia({ colorScheme: "dark" });
+  await landing.waitForTimeout(300);
+  await shot(landing, "auteur-comparaison-sombre");
+  await landing.emulateMedia({ colorScheme: "light" });
+  // Narrow screens show one side at a time, behind tabs.
+  await landing.setViewportSize({ width: 390, height: 844 });
+  const publishedTab = landing.getByRole("tab", {
+    name: "Version publiée n°1",
+    exact: true,
+  });
+  await publishedTab.click();
+  await expect(publishedTab).toHaveAttribute("aria-selected", "true");
+  await expect(draftSide).toBeHidden();
+  await shot(landing, "auteur-comparaison-mobile");
+  await landing.setViewportSize({ width: 1440, height: 900 });
+  await compare
+    .getByRole("button", { name: "Fermer la comparaison", exact: true })
+    .click();
+  await expect(published).toHaveCount(0);
+  // The badge reads the draft without editing it, then the published version again.
+  const picker = landing.getByRole("combobox", { name: "Version affichée" });
+  await picker.selectOption("draft");
+  await expect(
+    landing.getByText("Contrôle en préparation").first(),
+  ).toBeVisible();
+  await expect(
+    landing.getByRole("button", { name: "Mode visualisation", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await picker.selectOption("published");
+  await expect(landing.getByText("Contrôle en préparation")).toHaveCount(0);
+  await banner
+    .getByRole("button", { name: "Modifier le brouillon", exact: true })
+    .click();
+  await landing
+    .getByRole("heading", { name: "Expédier (refonte)", exact: true })
+    .waitFor();
+  await expect(
+    landing.getByText("Contrôle en préparation").first(),
+  ).toBeVisible();
+  await expect(banner).toHaveCount(0);
+  // Changes are seen only in the side-by-side view: no toggle on the drawing.
+  await expect(
+    landing.getByRole("button", {
+      name: "Afficher les changements",
+      exact: true,
+    }),
+  ).toHaveCount(0);
+
+  // Leaving after an edit and coming back opens the published version again.
+  await landing.goto(`${origin}/#processes?catalogId=${catalog}`);
+  await landing
+    .getByText("Expédier (refonte)", { exact: true })
+    .first()
+    .waitFor();
+  await landing.goto(`${origin}/#modeling/${entry}`);
+  await expect(
+    landing.getByRole("combobox", { name: "Version affichée" }),
+  ).toHaveValue("published");
+  await expect(landing.getByText("Contrôle en préparation")).toHaveCount(0);
   assert.deepEqual(errors, []);
   console.log("Published reading browser checks passed");
 } finally {

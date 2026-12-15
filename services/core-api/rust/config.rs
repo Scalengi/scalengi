@@ -8,12 +8,16 @@ use std::path::PathBuf;
 
 pub(crate) struct Config {
     pub trusted_proxies: Vec<std::net::IpAddr>,
+    /// Host names of trusted proxies, resolved while the server runs.
+    pub proxy_names: Vec<String>,
     pub production: bool,
     pub host: String,
     pub port: u16,
     pub database_url: Option<String>,
     pub identity_url: Option<String>,
     pub origin: Option<String>,
+    /// Sign-in works at whatever address reaches the Core (`SCALENGI_ANY_ADDRESS`).
+    pub any_address: bool,
     pub web_root: Option<PathBuf>,
     /// Organization whose branding the pages served before sign-in take; without
     /// it, the only organization of the instance, if there is just one.
@@ -28,6 +32,26 @@ pub(crate) struct Config {
     pub releases: Option<releases::ReleaseSettings>,
     /// Bytes an organization may store; `None` when turned off.
     pub storage_limit: Option<u64>,
+    /// Language of the screens before sign-in and of new organizations whose creator
+    /// names none (`SCALENGI_DEFAULT_LANGUAGE`, English unless set).
+    pub default_locale: &'static str,
+}
+
+/// Interface languages the instance may default to: `supportedLocales` in the contracts.
+pub(crate) const LOCALES: [&str; 3] = ["en", "fr", "es"];
+/// Language of a fresh installation.
+pub(crate) const DEFAULT_LOCALE: &str = "en";
+
+/// `SCALENGI_DEFAULT_LANGUAGE`: one of the shipped languages, English when unset.
+fn default_locale(read: &impl Fn(&str) -> Option<String>) -> Result<&'static str> {
+    match read("SCALENGI_DEFAULT_LANGUAGE") {
+        None => Ok(DEFAULT_LOCALE),
+        Some(value) if value.trim().is_empty() => Ok(DEFAULT_LOCALE),
+        Some(value) => LOCALES
+            .into_iter()
+            .find(|locale| *locale == value.trim().to_ascii_lowercase())
+            .ok_or_else(Error::invalid),
+    }
 }
 
 /// `SCALENGI_UPDATE_CHECK=false` turns the release check off (offline instances). It is on
@@ -176,32 +200,52 @@ impl ServiceConfig {
         })
     }
 }
+/// A host name, never a mistyped address: it has at least one letter.
+fn proxy_name(value: &str) -> bool {
+    value.len() <= 253
+        && value.bytes().any(|b| b.is_ascii_alphabetic())
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
+}
 impl Config {
     pub fn parse(read: impl Fn(&str) -> Option<String>) -> Result<Self> {
         let environment = read("NODE_ENV").unwrap_or_else(|| "development".into());
+        let origin = read("PUBLIC_ORIGIN");
+        // `auto`, for the one-machine compose.yml: production as soon as the address is HTTPS.
+        let environment = if environment == "auto" {
+            let https = origin.as_deref().is_some_and(|o| o.starts_with("https://"));
+            if https { "production" } else { "development" }.to_owned()
+        } else {
+            environment
+        };
         if !["development", "test", "production"].contains(&environment.as_str()) {
             return Err(Error::invalid());
         }
         let production = environment == "production";
-        let trusted_proxies = read("TRUSTED_PROXY_IPS")
-            .filter(|s| !s.is_empty())
-            .map(|s| {
-                s.split(',')
-                    .map(|ip| ip.trim().parse().map_err(|_| Error::invalid()))
-                    .collect::<Result<Vec<std::net::IpAddr>>>()
-            })
-            .transpose()?
-            .unwrap_or_default();
-        if trusted_proxies.len() > 32
-            || trusted_proxies
-                .iter()
-                .any(|ip| ip.is_unspecified() || ip.is_multicast())
+        // Addresses, or the name of a proxy container whose address changes at each start.
+        let (mut trusted_proxies, mut proxy_names) = (Vec::new(), Vec::new());
+        for entry in read("TRUSTED_PROXY_IPS")
+            .iter()
+            .flat_map(|list| list.split(','))
+            .map(str::trim)
+            .filter(|entry| !entry.is_empty())
         {
+            match entry.parse::<std::net::IpAddr>() {
+                Ok(ip) if ip.is_unspecified() || ip.is_multicast() => {
+                    return Err(Error::invalid());
+                }
+                Ok(ip) => trusted_proxies.push(ip),
+                Err(_) if proxy_name(entry) => proxy_names.push(entry.to_owned()),
+                Err(_) => return Err(Error::invalid()),
+            }
+        }
+        if trusted_proxies.len() + proxy_names.len() > 32 {
             return Err(Error::invalid());
         }
         // Behind a reverse proxy, every client then shares the proxy's address and its
         // sign-in envelope: say so where the operator looks.
-        if production && trusted_proxies.is_empty() {
+        if production && trusted_proxies.is_empty() && proxy_names.is_empty() {
             tracing::warn!(
                 "TRUSTED_PROXY_IPS is empty: behind a reverse proxy, all clients share one address and one sign-in budget"
             );
@@ -226,7 +270,6 @@ impl Config {
         {
             return Err(Error::invalid());
         }
-        let origin = read("PUBLIC_ORIGIN");
         let configured = [
             database_url.is_some(),
             identity_url.is_some(),
@@ -273,6 +316,15 @@ impl Config {
         if !extensions.is_empty() && configured != 3 {
             return Err(Error::invalid());
         }
+        // The one-machine install, opened by its IP address or name. An HTTPS origin, which
+        // production requires, is always exact: the setting has no effect on it.
+        let any_address = match read("SCALENGI_ANY_ADDRESS").as_deref() {
+            None | Some("" | "0" | "false") => false,
+            Some("1" | "true") => {
+                !production && origin.as_deref().is_some_and(|o| o.starts_with("http://"))
+            }
+            _ => return Err(Error::invalid()),
+        };
         let odata_local = match read("SCALENGI_ODATA_ALLOW_LOCAL").as_deref() {
             None | Some("0" | "false") => false,
             Some("1" | "true") if !production => true,
@@ -296,14 +348,17 @@ impl Config {
             crate::infrastructure::secrets::SecretBox::parse(key)?;
         }
         let storage_limit = crate::application::storage::limit(read("SCALENGI_STORAGE_QUOTA_MB"))?;
+        let default_locale = default_locale(&read)?;
         Ok(Self {
             trusted_proxies,
+            proxy_names,
             production,
             host,
             port,
             database_url,
             identity_url,
             origin,
+            any_address,
             web_root,
             branding_organization,
             extensions,
@@ -311,6 +366,7 @@ impl Config {
             connector_key,
             releases,
             storage_limit,
+            default_locale,
         })
     }
 }

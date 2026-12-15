@@ -674,7 +674,7 @@ try {
   await dark(false);
   assert.equal(
     await ownParent.getAttribute("href"),
-    `#modeling/${main}?returnTo=%23processes&element=${preparation}`,
+    `#modeling/${main}?returnTo=%23processes&element=${preparation}&organizationId=${organization}`,
   );
 
   // 4b'. Whole diagram framed: its record, its parents, and keyboard choice between them.

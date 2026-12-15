@@ -46,9 +46,6 @@ pub(super) async fn execute(
             )
             .await
         }
-        Operation::ReviewProgress => {
-            documents::review_progress(tx, a, target.id()?, target.child()?).await
-        }
         Operation::PublicShares => documents::public_shares(tx, a, target.id()?).await,
         Operation::CreatePublicShare => {
             documents::create_public_share(tx, a, target.id()?, &input("publicShareInput")?).await
@@ -57,14 +54,17 @@ pub(super) async fn execute(
             documents::revoke_public_share(tx, a, target.id()?, target.child()?).await
         }
         Operation::SaveResponsibilities => {
-            documents::save_responsibilities(
+            let value = documents::save_responsibilities(
                 tx,
                 a,
                 target.id()?,
                 target.element()?,
                 &input("responsibilitiesInput")?,
             )
-            .await
+            .await?;
+            // A change of meaning during approval moves the proposal (ADR 0043).
+            documents::follow_draft(tx, a, target.id()?, p).await?;
+            Ok(value)
         }
         Operation::ResponsibilitySubjects => {
             documents::responsibility_subjects(tx, a, target.id()?).await
@@ -83,14 +83,17 @@ pub(super) async fn execute(
             documents::element_links(tx, a, target.id()?, target.element()?).await
         }
         Operation::SaveElementLinks => {
-            documents::save_element_links(
+            let value = documents::save_element_links(
                 tx,
                 a,
                 target.id()?,
                 target.element()?,
                 &input("processLinksInput")?,
             )
-            .await
+            .await?;
+            // A change of meaning during approval moves the proposal (ADR 0043).
+            documents::follow_draft(tx, a, target.id()?, p).await?;
+            Ok(value)
         }
         Operation::LinkTargets => {
             catalog::process_access(tx, a, target.id()?, false).await?;
@@ -139,34 +142,45 @@ pub(super) async fn execute(
                 hook.finish_version_restore(tx, a, target.id()?, state)
                     .await?;
             }
+            // During approval the restored content becomes the proposal (ADR 0043).
+            documents::follow_draft(tx, a, target.id()?, p).await?;
             Ok(result)
         }
-        Operation::ProcessVersions => {
-            documents::versions(tx, a, target.id()?, &p.input("listSearchInput", q)?, p).await
+        Operation::RemoveProcessVersion => {
+            documents::remove_version(tx, a, target.id()?, target.child()?).await
+        }
+        Operation::ProcessDraft => documents::draft(tx, a, target.id()?, p).await,
+        Operation::ProcessChanges => {
+            documents::changes(
+                tx,
+                a,
+                target.id()?,
+                &p.input("processChangesQueryInput", q)?,
+                p,
+            )
+            .await
+        }
+        Operation::ProcessHistory => {
+            documents::history(tx, a, target.id()?, &p.input("listSearchInput", q)?, p).await
         }
         Operation::ProcessVersion => {
             documents::version(tx, a, target.id()?, target.child()?, p).await
         }
-        Operation::CaptureProcessVersion => {
-            documents::capture_version(
-                tx,
-                a,
-                target.id()?,
-                &input("processVersionCaptureInput")?,
-                p,
-            )
-            .await
+        Operation::SubmitProcessDraft
+        | Operation::PublishProcessDraft
+        | Operation::WithdrawProcessDraft => {
+            let action = match operation {
+                Operation::SubmitProcessDraft => "submit",
+                Operation::PublishProcessDraft => "publish",
+                _ => "withdraw",
+            };
+            documents::draft_action(tx, a, target.id()?, action, &input("processDraftInput")?, p)
+                .await
         }
-        Operation::TransitionProcessVersion => {
-            documents::transition_version(
-                tx,
-                a,
-                target.id()?,
-                target.child()?,
-                &input("processVersionTransitionInput")?,
-                p,
-            )
-            .await
+        Operation::DecideProcessDraft => {
+            let decision = input("processDraftDecisionInput")?;
+            let action = protocol_action(&decision)?;
+            documents::draft_action(tx, a, target.id()?, action, &decision, p).await
         }
         Operation::ProcessContext => {
             let process = target.id()?;
@@ -180,7 +194,7 @@ pub(super) async fn execute(
             context["owned"] =
                 serde_json::json!(context["process"]["ownerId"] == a.user.to_string());
             // What the actor reads, and the published version.
-            documents::describe_reading(tx, a, process, &mut context).await?;
+            documents::describe_reading(tx, a, process, &mut context, p).await?;
             Ok(context)
         }
         Operation::ProcessSubjects => catalog::process_directory(tx, a, target.id()?).await,
@@ -239,7 +253,11 @@ pub(super) async fn execute(
         }
         Operation::Snapshot => documents::reader_snapshot(tx, a, target.id()?, p).await,
         Operation::Commit => {
-            collaboration::commit(tx, a, target.id()?, &input("collaborationCommitInput")?, p).await
+            let value =
+                collaboration::commit(tx, a, target.id()?, &input("collaborationCommitInput")?, p)
+                    .await?;
+            documents::follow_draft(tx, a, target.id()?, p).await?;
+            Ok(value)
         }
         Operation::Journal => documents::journal(tx, a, target.id()?, after(&q)?).await,
         Operation::Resume => {
@@ -409,4 +427,13 @@ async fn import_hierarchy(
         catalog::record_import(tx, a, first, value, &fingerprint).await?;
     }
     Ok(json!({"categories":created_categories,"diagrams":diagrams,"documents":imported}))
+}
+
+/// The decision of a validator: approve or reject.
+fn protocol_action(decision: &serde_json::Value) -> crate::error::Result<&'static str> {
+    match decision["action"].as_str() {
+        Some("approve") => Ok("approve"),
+        Some("reject") => Ok("reject"),
+        _ => Err(crate::error::Error::invalid()),
+    }
 }

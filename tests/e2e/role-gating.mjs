@@ -187,9 +187,18 @@ try {
     actions.getByRole("button", { name: "Mode édition", exact: true }),
   ).toBeVisible();
   await expect(exportButton(actions)).toBeEnabled();
-  await actions.getByRole("button", { name: "Versions", exact: true }).click();
+  // Versions sit in the reading bar.
+  await actions
+    .getByRole("button", { name: "Mode visualisation", exact: true })
+    .click();
+  await asMember.page
+    .getByRole("button", { name: "Historique des versions", exact: true })
+    .click();
   await expect(
-    asMember.page.getByRole("button", { name: /^Enregistrer une version/ }),
+    asMember.page.getByRole("region", {
+      name: "Versions en vigueur",
+      exact: true,
+    }),
   ).toBeVisible();
   await expect(
     asMember.page.getByText(
@@ -218,10 +227,13 @@ try {
   await expect(exportButton(actions)).toBeEnabled();
   // A reader sees no versions at all.
   await expect(
-    actions.getByRole("button", { name: "Versions", exact: true }),
+    asViewer.page.getByRole("button", {
+      name: "Historique des versions",
+      exact: true,
+    }),
   ).toHaveCount(0);
   await expect(
-    asViewer.page.getByRole("button", { name: /^Enregistrer une version/ }),
+    asViewer.page.getByRole("button", { name: "Publier", exact: true }),
   ).toHaveCount(0);
   await asViewer.page.screenshot({
     path: resolve(captures, "lecteur-versions.png"),

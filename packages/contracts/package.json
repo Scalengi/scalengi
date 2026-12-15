@@ -1,6 +1,6 @@
 {
   "name": "@scalengi/contracts",
-  "version": "1.0.0",
+  "version": "1.1.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -12,7 +12,7 @@
     "test:parity": "vitest run tests/baseline.test.ts"
   },
   "dependencies": {
-    "zod": "4.6.6"
+    "zod": "4.6.7"
   },
   "exports": {
     ".": {

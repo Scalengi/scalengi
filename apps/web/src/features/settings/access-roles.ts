@@ -114,7 +114,7 @@ const coreLevels: Readonly<
 > = {
   process: {
     read: processRead,
-    edit: [...processRead, "process.edit", "process.versions"],
+    edit: [...processRead, "process.edit"],
     manage: [
       ...processRead,
       "process.edit",

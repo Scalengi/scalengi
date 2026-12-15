@@ -96,6 +96,7 @@
         "apps/web/src/features/settings/SsoAccountLink.tsx",
         "scripts/test-sso.py",
         "tests/e2e/identity-sso.mjs",
+        "docs/adr/0046-security-journal.md",
         "docs/operations/sso-entra.md",
         "docs/adr/0035-identity-administration-sso.md"
       ],
@@ -182,6 +183,9 @@
         "services/core-api/protocol",
         "vendor/README.md",
         "docs/adr/0015-process-versions.md",
+        "docs/adr/0043-published-version-and-single-draft.md",
+        "docs/adr/0044-approval-order-and-administrator-decision.md",
+        "docs/adr/0045-external-links.md",
         "apps/web/src/shared/responsibilities",
         "docs/adr/0016-object-responsibilities.md",
         "apps/web/src/shared/workspace-mode",

@@ -59,11 +59,15 @@ export function ElementResponsibilities({
         permissionDirectorySchema,
         { signal },
       );
-      return (type === "user" ? data.members : data.roles)
+      const query = search.toLocaleLowerCase("fr");
+      // A function is also found by one of its aliases.
+      const items: { id: string; name: string; aliases?: string[] }[] =
+        type === "user" ? data.members : data.roles;
+      return items
         .filter((item) =>
-          item.name
-            .toLocaleLowerCase("fr")
-            .includes(search.toLocaleLowerCase("fr")),
+          [item.name, ...(item.aliases ?? [])].some((name) =>
+            name.toLocaleLowerCase("fr").includes(query),
+          ),
         )
         .slice(0, 20)
         .map((item) => ({ id: item.id, type, label: item.name }));

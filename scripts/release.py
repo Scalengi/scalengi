@@ -20,6 +20,8 @@ from pathlib import Path
 
 from control import ROOT, validate
 
+PLATFORMS = ('linux/amd64', 'linux/arm64')
+
 SEMVER = re.compile(r'(\d+)\.(\d+)\.(\d+)')
 
 
@@ -117,16 +119,23 @@ def main():
         repository = f'ghcr.io/{repo.lower()}/{name}'
         metadata = report / f'{name}-build.json'
         # Pushed by digest only: no tag points at it before it is scanned, signed and tested.
+        # One multi-platform image per component: Intel/AMD and ARM (Apple Silicon, Graviton).
         run(['docker', 'buildx', 'build', '--pull', '--no-cache', '--provenance=mode=max', '--sbom=true',
+             '--platform', ','.join(PLATFORMS),
              '--output', f'type=image,name={repository},push-by-digest=true,name-canonical=true,push=true',
              '--metadata-file', str(metadata),
              '--file', component.get('dockerfile', component['path'] + '/Dockerfile'),
              component.get('buildContext', component['path'])])
         digest = json.loads(metadata.read_text())['containerimage.digest']
         image = f'{repository}@{digest}'
-        run(['trivy', 'image', '--scanners', 'vuln', '--severity', 'HIGH,CRITICAL', '--exit-code', '1', image])
-        run(['trivy', 'image', '--format', 'spdx-json', '--output', str(report / f'{name}-sbom.spdx.json'), image])
-        run(['cosign', 'sign', '--yes', image])
+        for platform in PLATFORMS:
+            arch = platform.split('/')[1]
+            run(['trivy', 'image', '--platform', platform, '--scanners', 'vuln', '--severity', 'HIGH,CRITICAL',
+                 '--exit-code', '1', image])
+            run(['trivy', 'image', '--platform', platform, '--format', 'spdx-json',
+                 '--output', str(report / f'{name}-{arch}-sbom.spdx.json'), image])
+        # Signs the index and each platform image it lists.
+        run(['cosign', 'sign', '--yes', '--recursive', image])
         identity = f'https://github.com/{repo}/.github/workflows/release.yml@refs/heads/main'
         run(['cosign', 'verify', '--certificate-identity', identity,
              '--certificate-oidc-issuer', 'https://token.actions.githubusercontent.com', image])

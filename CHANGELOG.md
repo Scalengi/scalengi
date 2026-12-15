@@ -2,6 +2,94 @@
 
 All notable changes to Scalengi are recorded here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- **External links on diagram elements.** An element can point to a work instruction, a form or any web page, next to its linked diagrams and inventory objects. Readers open it in a new tab, from the diagram or the presentation.
+- **Copy, cut, paste and duplicate in the editor.** Ctrl C, X, V and D, Cmd on Mac, in one diagram or from one to another in the same browser. Shapes keep their contents, texts, styles and the links between them, and land under the pointer. Linked diagrams, inventory objects, external links and responsibilities stay with the original.
+- **Security log.** Administration → Security log shows instance administrators who signed in, every refused sign-in and why, locked accounts, password, account and SSO changes, with the date, the author and the IP address. Filter, export to CSV, choose how long events are kept (365 days by default).
+
+### Fixed
+
+- A wrong password while linking an account to SSO now counts toward the account lock, like the other password checks.
+
+### Upgrade
+
+- The identity database gets migration 003, applied by the usual upgrade. The log starts empty.
+
+## 1.1.1 — 2026-12-14
+
+### Added
+
+- **HTTPS in one line.** `SCALENGI_DOMAIN=scalengi.example.org` in a `.env` file next to `compose.yml` starts an included Caddy proxy, with a Let's Encrypt certificate, or its own with `SCALENGI_TLS=internal`. Production settings turn on with it.
+
+### Changed
+
+- **Open Scalengi from another machine, with nothing to configure.** `compose.yml` now opens the port to the network, and sign-in works at whatever address you type, such as `http://192.168.1.50:8080`. This is plain HTTP, for a trial on an internal network.
+
+### Fixed
+
+- Signing in from another address than `localhost` no longer ends with "This session must be refreshed". In production, opening another address than the configured one says so on the sign-in screen.
+- The editor, the forms and the copy buttons also work over plain HTTP on a local network.
+
+### Upgrade
+
+- With the new `compose.yml`, an existing one-machine installation becomes reachable from the network. To keep it on its own machine, write `SCALENGI_LISTEN=127.0.0.1` in a `.env` file next to it before you run `docker compose up -d`.
+- `deploy/compose.production.yml` does not change.
+
+## 1.1.0 — 2026-12-12
+
+### Added
+
+- **One published version, one draft.** Everyone opens the published version. Authors edit a single draft; publishing it, or the last approval, puts it in force.
+- **Side-by-side comparison** of the published version with the draft, the proposal or an earlier version, with the list of changes.
+- **Named approval workflows.** Several per catalogue, one to three steps in order or in parallel, with a default and a choice per category. Administrators can decide any step.
+- **Automatic layout for BPMN.** One button next to the library choice tidies the diagram, left to right or top to bottom.
+- **RACI matrix you can fill in.** Names instead of initials; a click goes to the element on the canvas; in edit mode, a cell adds a function or a person.
+- **Aliases for functions**, up to five, found by search. The RACI matrix shows the first one.
+
+### Improved
+
+- The draft stays editable during approval. A change of meaning restarts the approval.
+- Simpler rights: submit follows Edit, publish follows Manage, approve follows the workflow.
+- Archived diagrams are read only; a manager brings them back to Published.
+- Cursors and selections of other people show only while editing, and follow more smoothly.
+
+### Fixed
+
+- A validator who may not decide a step now sees why.
+
+### Upgrade
+
+- Back up first, then update as usual; the migrations run on their own. Reviews still open in 1.0 are closed, and their diagrams start with a draft.
+- API: the `/processes/{id}/versions` routes are replaced by `/draft` and `/history`.
+
+## 1.0.1 — 2026-12-10
+
+A patch release with the fixes reported after 1.0.0. An existing installation upgrades as usual: download the new `compose.yml`, then `docker compose pull && docker compose up -d`. The one database migration is applied automatically.
+
+### Changes
+
+- **English by default.** A new installation starts in English; a browser asking for French or Spanish still gets that language. `SCALENGI_DEFAULT_LANGUAGE` (`en`, `fr` or `es`) sets the fallback for the sign-in screens and for organizations created through the API without a language. Existing organizations keep their language.
+- **Native ARM images.** `core-api` and `identity-api` are published for `linux/amd64` and `linux/arm64`: Apple Silicon Macs and ARM servers run them without emulation. `compose.yml` no longer forces `linux/amd64`.
+- **Scalengi Modeling 1.0.1**: link ends fixed, the selected element stays visible beside the properties panel.
+
+### Fixes
+
+- Diagram lists (catalog, search, home) check read rights once per request instead of once per diagram, so they stay fast in large catalogs with many hidden diagrams.
+- Deleting an inventory object now gives the diagrams that linked it a new link revision, so their versions see the removed link.
+- A public share no longer reloads the whole diagram every five seconds; it checks its link once a minute while visible.
+- Links from a diagram element open in the diagram's organization, also in a new tab.
+- Back and Forward restore the inventory search.
+- The audit log names withdrawn versions instead of showing a raw code.
+- New index on memberships by account.
+- The runtime images use the Debian glibc update for CVE-2026-136270.
+
+### Documentation
+
+- The README explains the three one-shot containers (`secrets`, `core-migrate`, `identity-migrate`) that stop after each start, and how to sign in for the first time in a Codespace and after the install.
+
 ## 1.0.0 — 2026-12-07
 
 First public release.

@@ -34,9 +34,12 @@ pub(super) fn ceiling(operation: &Operation) -> Option<&'static str> {
         Operation::CreateOdataToken => "process.read",
         // The people who manage members revoke a leaked token.
         Operation::OrganizationOdataTokens | Operation::RevokeMemberOdataToken => "members.manage",
-        // A designated validator decides whatever their access role: transitions
-        // check process.versions for every other action themselves.
-        Operation::CaptureProcessVersion | Operation::RestoreProcessVersion => "process.versions",
+        // A designated validator decides whatever their access role: the draft actions
+        // check the right to edit for every other action themselves; restoring an
+        // earlier version is the one action with its own right.
+        Operation::RestoreProcessVersion => "process.versions",
+        // Removing a version is for administrators; the module checks the role.
+        Operation::RemoveProcessVersion => "process.read",
         Operation::CreatePublicShare | Operation::RevokePublicShare => "process.share",
         Operation::CreateCatalog => "catalog.create",
         // The organization settings refuse before reading the body.
@@ -346,7 +349,6 @@ pub(super) async fn dispatch(
         | Operation::ValidationConfig
         | Operation::CatalogValidation
         | Operation::SaveCatalogValidation
-        | Operation::ReviewProgress
         | Operation::PublicShares
         | Operation::CreatePublicShare
         | Operation::RevokePublicShare
@@ -360,10 +362,15 @@ pub(super) async fn dispatch(
         | Operation::LinkSources
         | Operation::RestoreProcessVersionPreview
         | Operation::RestoreProcessVersion
-        | Operation::ProcessVersions
+        | Operation::RemoveProcessVersion
+        | Operation::ProcessDraft
+        | Operation::ProcessHistory
+        | Operation::ProcessChanges
         | Operation::ProcessVersion
-        | Operation::CaptureProcessVersion
-        | Operation::TransitionProcessVersion
+        | Operation::SubmitProcessDraft
+        | Operation::PublishProcessDraft
+        | Operation::WithdrawProcessDraft
+        | Operation::DecideProcessDraft
         | Operation::ProcessContext
         | Operation::ProcessSubjects
         | Operation::ProcessPermissions

@@ -35,9 +35,22 @@ Both run on a distroless base (no shell, no package manager) as user `10001`, wi
 
    To build the images from these sources instead of pulling them, add `-f deploy/compose.build.yml` and `--build`.
 
-On every start, two one-shot services apply the schemas with the migrator roles and exit: `core-migrate` (`scalengi-core-api migrate`) and `identity-migrate` (`scalengi-identity-api migrate`). The identity service and the Core start only once they have succeeded.
+On every start, two one-shot services apply the schemas with the migrator roles and exit: `core-migrate` (`scalengi-core-api migrate`) and `identity-migrate` (`scalengi-identity-api migrate`). The identity service and the Core start only once they have succeeded. Both then show as exited in `docker compose ps -a` and in Docker Desktop: that is their normal state, not a failure.
 
 Only `127.0.0.1:${SCALENGI_PORT}` is published. The database and the identity service are never published. Each database has a migrator role that owns it and a restricted runtime role, and no role can connect to the other database: the Core never reaches the accounts.
+
+## HTTPS included in compose.yml
+
+The root `compose.yml` can serve HTTPS by itself: set `SCALENGI_DOMAIN` (a host name, without `https://`) in the `.env` file next to it and run `docker compose up -d`. It starts a Caddy proxy on ports 80 and 443, switches the Core to production mode with `Secure` cookies and an exact origin, and keeps the plain HTTP port on `127.0.0.1`. Remove the line and run the same command to go back.
+
+- **Public name:** the certificate comes from Let's Encrypt and renews itself. Ports 80 and 443 must be reachable from the Internet for the validation; the [Exposure](#exposure) advice still applies to everything else.
+- **Internal name or IP address:** add `SCALENGI_TLS=internal`. Caddy signs the certificate with its own authority. Export it and install it on the computers that open Scalengi, so that browsers stop warning:
+
+  ```bash
+  docker compose cp https:/data/caddy/pki/authorities/local/root.crt scalengi-root.crt
+  ```
+
+Certificates live in the `https-data` volume. Use `deploy/compose.production.yml`, below, when you already run a reverse proxy or want to manage the secrets yourself.
 
 ## HTTPS reverse proxy
 
@@ -119,6 +132,8 @@ A backup that was never restored is not a verified backup: try this procedure on
 ## Storage quota
 
 `SCALENGI_STORAGE_QUOTA_MB` caps the database space each organization may use (diagrams, versions, history, inventories): 5120 MB when empty, `0` for no limit. At the ceiling, writes that would grow the database are refused with `409 CAPACITY_REACHED` and the Core logs `storage.quota_reached`; reading and deleting keep working. A value that is not a number stops the Core at startup. Watch the free disk space of the database volume as well.
+
+`SCALENGI_DEFAULT_LANGUAGE` (`en`, `fr` or `es`, `en` when empty) is the language of the sign-in screens when the browser asks for none of these, and of an organization created through the API without a `locale`. Any other value stops the Core at startup. Existing organizations keep their own language.
 
 ## Verify the images
 

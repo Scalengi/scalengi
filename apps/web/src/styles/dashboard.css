@@ -702,7 +702,7 @@
       opacity: 1;
     }
   }
-  /* Catalogue validation circuit. */
+  /* Named validation workflows of a catalogue. */
   .validation-steps {
     display: flex;
     flex-direction: column;
@@ -746,19 +746,31 @@
     gap: 8px;
     font-size: 13px;
   }
-  .validation-advanced {
-    margin: 16px 0;
+  .validation-workflow {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 12px 0;
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--surface);
   }
-  .validation-advanced > summary {
-    cursor: pointer;
-    font-weight: 600;
+  .validation-workflow-head {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
   }
-  .validation-advanced h4 {
-    margin: 16px 0 4px;
+  .validation-workflow-head > :first-child {
+    flex: 1;
+    min-width: 0;
+  }
+  .validation-workflow .validation-steps {
+    margin-bottom: 4px;
+  }
+  .category-workflow {
+    max-width: 220px;
     font-size: 13px;
-  }
-  .validation-category {
-    margin: 8px 0;
   }
   .catalog-validation .notice ul {
     margin: 6px 0 0;

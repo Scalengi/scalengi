@@ -373,7 +373,10 @@ try {
       .getByRole("button", { name: "Enregistrer", exact: true })
       .click();
     await expect(page.locator("html")).toHaveAttribute("data-motion", resolved);
-    assert.equal((await request("/workspace")).preferences.motion, choice);
+    // "system" resolves like "reduced": the attribute does not tell when it is saved.
+    await expect
+      .poll(async () => (await request("/workspace")).preferences.motion)
+      .toBe(choice);
     const duration = await page
       .locator(".workspace-shell")
       .evaluate((el) => getComputedStyle(el).transitionDuration);

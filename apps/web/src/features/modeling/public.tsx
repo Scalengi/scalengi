@@ -1,6 +1,6 @@
 import "@scalengi/modeling/style.css";
 import type { ComponentProps } from "react";
-import { lazy, useCallback, useEffect, useRef } from "react";
+import { lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ApiClient } from "../../shared/api.js";
 import { ErrorNotice, Loading } from "../../shared/ui.js";
 import { useResource } from "../../shared/use-resource.js";
@@ -66,11 +66,20 @@ export function Modeling({
   /** The parent diagram and element a presentation dived from. */
   cameFrom?: { processId: string; elementId: string } | undefined;
 }) {
+  // Everyone lands on the published version; writers open the draft to edit it (ADR 0043).
+  // A writer can also read the draft without editing it (the version picker).
+  const [draftOf, setDraftOf] = useState<{ id: string; edit: boolean } | null>(
+    null,
+  );
+  const draft = edit || draftOf?.id === id;
+  const editing = edit || (draftOf?.id === id && draftOf.edit);
+  const reading = useMemo(() => api.readingPublished(), [api]);
+  const shown = draft ? api : reading;
   const load = useCallback(
     (signal: AbortSignal) =>
       // A diagram entered from a presentation is usually loaded already.
-      takePrefetchedProcess(api, id) ?? loadProcess(api, id, signal),
-    [api, id],
+      takePrefetchedProcess(shown, id) ?? loadProcess(shown, id, signal),
+    [shown, id],
   );
   const { state, reload } = useResource(load);
   // The route outlives the editor of each diagram, so the scene cover and the
@@ -98,8 +107,12 @@ export function Modeling({
         <ErrorNotice error={state.error} retry={reload} />
       ) : (
         <Editor
-          key={api.userId + ":" + api.organizationId + ":" + id}
-          api={api}
+          key={api.userId + ":" + api.organizationId + ":" + id + ":" + draft}
+          api={shown}
+          onOpenDraft={() => setDraftOf({ id, edit: true })}
+          onShow={(next) =>
+            setDraftOf(next === "draft" ? { id, edit: false } : null)
+          }
           session={state.data.session}
           storageKey={state.data.key}
           initialContext={state.data.context}
@@ -110,7 +123,7 @@ export function Modeling({
           {...(onFavoriteShapeIdsChange ? { onFavoriteShapeIdsChange } : {})}
           initialElement={focusElement}
           initialPresentation={present}
-          initialEdit={edit}
+          initialEdit={editing}
           {...(arrival ? { arrival } : {})}
           cameFromRoute={cameFrom}
           surface={route}

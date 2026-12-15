@@ -17,11 +17,9 @@ import {
   processVersionSchema,
   responsibilityMatrixSchema,
 } from "@scalengi/contracts";
-import type {
-  IdentitySession,
-  ProcessVersionAction,
-} from "@scalengi/contracts";
+import type { IdentitySession } from "@scalengi/contracts";
 import { FixtureIdentityError } from "../support/identity.js";
+import { circuitBody } from "../support/validation.js";
 const registry = createRegistryFromLibraries(bundledLibraries);
 const url = process.env["TEST_DATABASE_URL"],
   adminUrl = process.env["TEST_ADMIN_DATABASE_URL"];
@@ -226,6 +224,7 @@ afterAll(async () => {
     "process_review_decisions",
     "process_reviews",
     "catalog_validation",
+    "validation_workflows",
     "process_version_events",
     "process_versions",
     "audit_events",
@@ -249,55 +248,28 @@ afterAll(async () => {
   await admin.end();
 });
 
-async function captureVersion(
-  id: string,
-  actor = owner,
-  requestId = randomUUID(),
-) {
-  const context = (await request(actor, `/processes/${id}/context`)).json();
-  const snapshot = (await request(actor, `/processes/${id}/document`)).json();
-  const input = {
-    requestId,
-    processVersion: context.process.version,
-    documentRevision: snapshot.revision,
-    responsibilityRevision: (
-      await request(actor, `/processes/${id}/versions`)
-    ).json().responsibilityRevision,
-  };
+/** Freezes the draft: submitted with a circuit, published without one. */
+async function captureVersion(id: string, actor = owner) {
+  const draft = (await request(actor, `/processes/${id}/draft`)).json();
   const response = await request(
     actor,
-    `/processes/${id}/versions`,
+    `/processes/${id}/draft/${draft.circuit ? "submit" : "publish"}`,
     "POST",
-    input,
+    { requestId: randomUUID() },
   );
   expect(response.statusCode, response.body).toBe(200);
-  return { id: response.json().id as string, input };
+  const after = (await request(actor, `/processes/${id}/draft`)).json();
+  return {
+    id: (draft.circuit ? after.proposal.id : after.published.id) as string,
+  };
 }
 async function readVersion(id: string, versionId: string, actor = owner) {
   const response = await request(
     actor,
-    `/processes/${id}/versions/${versionId}`,
+    `/processes/${id}/history/${versionId}`,
   );
   expect(response.statusCode, response.body).toBe(200);
   return processVersionSchema.parse(response.json());
-}
-async function transitionVersion(
-  id: string,
-  versionId: string,
-  action: ProcessVersionAction,
-  actor = owner,
-  reason = "",
-  stateVersion?: number,
-) {
-  const state =
-    stateVersion ??
-    (await readVersion(id, versionId, actor)).version.stateVersion;
-  return request(
-    actor,
-    `/processes/${id}/versions/${versionId}/transitions`,
-    "POST",
-    { action, stateVersion: state, reason },
-  );
 }
 async function objectFixture(catalogId = catalog) {
   const process = await createProcessFixture(owner, catalogId);
@@ -447,7 +419,7 @@ it("enforces process access, tenant isolation, eligible subjects and revocation 
     ).toBe(0);
   });
 });
-it("captures immutable responsibilities and blocks review after assignment edits", async () => {
+it("captures immutable responsibilities and moves the proposal after assignment edits", async () => {
   // Submitting needs the catalogue's circuit.
   const circuitCatalog = (
     await request(owner, "/catalogs", "POST", {
@@ -456,20 +428,24 @@ it("captures immutable responsibilities and blocks review after assignment edits
   ).json().id as string;
   expect(
     (
-      await request(owner, `/catalogs/${circuitCatalog}/validation`, "PUT", {
-        revision: 0,
-        enabled: true,
-        steps: [
-          {
-            name: "Validation",
-            validators: [{ subjectType: "user", subjectId: owner.user.id }],
-          },
-        ],
-        authorCanValidate: true,
-        multiStepValidator: true,
-        reminderDays: null,
-        categories: [],
-      })
+      await request(
+        owner,
+        `/catalogs/${circuitCatalog}/validation`,
+        "PUT",
+        circuitBody({
+          revision: 0,
+          enabled: true,
+          steps: [
+            {
+              name: "Validation",
+              validators: [{ subjectType: "user", subjectId: owner.user.id }],
+            },
+          ],
+          authorCanValidate: true,
+          multiStepValidator: true,
+          categories: [],
+        }),
+      )
     ).statusCode,
   ).toBe(200);
   const { process, element } = await objectFixture(circuitCatalog);
@@ -496,13 +472,24 @@ it("captures immutable responsibilities and blocks review after assignment edits
       })
     ).statusCode,
   ).toBe(200);
-  expect((await readVersion(process, capture.id)).version.outdated).toBe(true);
+  // A responsibility is a change of meaning: the proposal follows the draft and the
+  // first copy keeps what it froze (ADR 0043).
+  const draft = (await request(owner, `/processes/${process}/draft`)).json();
+  expect(draft.state).toBe("in_approval");
+  expect(draft.proposal.id).not.toBe(capture.id);
   expect(
-    (await transitionVersion(process, capture.id, "submit")).json().error,
-  ).toBe("VERSION_OUTDATED");
-  expect(
-    (await readVersion(process, capture.id)).responsibilities[0]!.label,
-  ).toBe("modeler");
+    (await readVersion(process, draft.proposal.id)).responsibilities[0]!.label,
+  ).toBe("reader");
+  const frozen = await database.transaction(
+    owner.user.id,
+    organization,
+    (sql) =>
+      sql.query(
+        "SELECT responsibilities FROM process_versions WHERE org_id=$1 AND id=$2",
+        [organization, capture.id],
+      ),
+  );
+  expect(frozen.rows[0].responsibilities[0].label).toBe("modeler");
   await expect(
     database.transaction(owner.user.id, organization, (sql) =>
       sql.query(

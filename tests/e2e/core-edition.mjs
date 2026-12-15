@@ -210,7 +210,7 @@ try {
     page.getByRole("button", { name: "Tableau RACI", exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Versions", exact: true }),
+    page.getByRole("button", { name: "Historique des versions", exact: true }),
   ).toBeVisible();
   await page.screenshot({
     path: resolve(captures, "core-modeling.png"),

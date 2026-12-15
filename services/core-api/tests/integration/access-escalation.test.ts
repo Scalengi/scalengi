@@ -8,6 +8,7 @@ import type { IdentitySession } from "@scalengi/contracts";
 import { createApp } from "../rust-app.js";
 import { createDatabase } from "../support/database.js";
 import { FixtureIdentityError } from "../support/identity.js";
+import { circuitBody } from "../support/validation.js";
 const url = process.env["TEST_DATABASE_URL"];
 const adminUrl = process.env["TEST_ADMIN_DATABASE_URL"];
 if (!url || !adminUrl)
@@ -354,29 +355,20 @@ it("a reader sees neither history nor directory", async () => {
   const context = (
     await request(owner, `/processes/${diagram}/context`)
   ).json();
-  const snapshot = (
-    await request(owner, `/processes/${diagram}/document`)
-  ).json();
-  const heads = (await request(owner, `/processes/${diagram}/versions`)).json();
-  const captured = await request(
+  const published = await request(
     owner,
-    `/processes/${diagram}/versions`,
+    `/processes/${diagram}/draft/publish`,
     "POST",
-    {
-      requestId: randomUUID(),
-      responsibilityRevision: heads.responsibilityRevision,
-      linkRevision: heads.linkRevision,
-      processVersion: context.process.version,
-      documentRevision: snapshot.revision,
-    },
+    { requestId: randomUUID() },
   );
-  expect(captured.statusCode, captured.body).toBe(200);
-  const version = captured.json().id as string;
+  expect(published.statusCode, published.body).toBe(200);
+  const version = (await request(owner, `/processes/${diagram}/draft`)).json()
+    .published.id as string;
   for (const path of [
-    `/processes/${diagram}/versions?search=&page=1&limit=20`,
-    `/processes/${diagram}/versions/${version}`,
-    `/processes/${diagram}/versions/${version}/review`,
-    `/processes/${diagram}/versions/${version}/restore-preview`,
+    `/processes/${diagram}/history?search=&page=1&limit=20`,
+    `/processes/${diagram}/history/${version}`,
+    `/processes/${diagram}/draft`,
+    `/processes/${diagram}/history/${version}/restore-preview`,
     `/processes/${diagram}/document/commits?after=0`,
     `/processes/${diagram}/responsibility-subjects`,
     "/roles",
@@ -404,7 +396,7 @@ it("a reader sees neither history nor directory", async () => {
         owner,
         `/catalogs/${context.process.catalogId}/validation`,
         "PUT",
-        {
+        circuitBody({
           revision: 0,
           enabled: true,
           steps: [
@@ -415,17 +407,15 @@ it("a reader sees neither history nor directory", async () => {
           ],
           authorCanValidate: false,
           multiStepValidator: false,
-          reminderDays: null,
           categories: [],
-        },
+        }),
       )
     ).statusCode,
   ).toBe(200);
-  // Under a circuit, an entry never published is hidden from
-  // its readers; the diagram's circuit names only its validators.
-  expect(
-    (await request(reader, `/processes/${diagram}/validation`)).statusCode,
-  ).toBe(403);
+  // The entry is published: its readers see the circuit, which names only its validators.
+  const seen = await request(reader, `/processes/${diagram}/validation`);
+  expect(seen.statusCode).toBe(200);
+  expect(JSON.stringify(seen.json())).not.toContain("C1 delegate");
   const circuit = (
     await request(owner, `/processes/${diagram}/validation`)
   ).json();
@@ -441,8 +431,9 @@ it("a reader sees neither history nor directory", async () => {
   expect(full.subjects.members.length).toBeGreaterThan(2);
   // The owner keeps every route.
   for (const path of [
-    `/processes/${diagram}/versions?search=&page=1&limit=20`,
-    `/processes/${diagram}/versions/${version}`,
+    `/processes/${diagram}/history?search=&page=1&limit=20`,
+    `/processes/${diagram}/history/${version}`,
+    `/processes/${diagram}/draft`,
     `/processes/${diagram}/document/commits?after=0`,
     "/roles",
   ])
@@ -454,7 +445,7 @@ it("a reader sees neither history nor directory", async () => {
         owner,
         `/catalogs/${context.process.catalogId}/validation`,
         "PUT",
-        {
+        circuitBody({
           revision: 1,
           enabled: true,
           steps: [
@@ -465,38 +456,57 @@ it("a reader sees neither history nor directory", async () => {
           ],
           authorCanValidate: false,
           multiStepValidator: false,
-          reminderDays: null,
           categories: [],
+        }),
+      )
+    ).statusCode,
+  ).toBe(200);
+  // The draft must differ from the version in force to be submitted.
+  expect(
+    (
+      await request(
+        owner,
+        `/catalogs/${context.process.catalogId}/processes/${diagram}`,
+        "PUT",
+        {
+          name: context.process.name,
+          description: context.process.description.endsWith(".")
+            ? context.process.description.slice(0, -1)
+            : `${context.process.description}.`.slice(0, 2000),
+          categoryId: context.process.categoryId,
+          status: context.process.status,
+          version: (
+            await request(owner, `/processes/${diagram}/context`)
+          ).json().process.version,
         },
       )
     ).statusCode,
   ).toBe(200);
-  const detail = (
-    await request(owner, `/processes/${diagram}/versions/${version}`)
-  ).json();
   const submitted = await request(
     owner,
-    `/processes/${diagram}/versions/${version}/transitions`,
+    `/processes/${diagram}/draft/submit`,
     "POST",
-    { action: "submit", stateVersion: detail.version.stateVersion, reason: "" },
+    { requestId: randomUUID() },
   );
   expect(submitted.statusCode, submitted.body).toBe(200);
-  const pending = await request(
-    reader,
-    `/processes/${diagram}/versions?search=&page=1&limit=20`,
-  );
+  const pending = await request(reader, `/processes/${diagram}/draft`);
   expect(pending.statusCode, pending.body).toBe(200);
-  expect(pending.json().versions.map((v: { id: string }) => v.id)).toEqual([
-    version,
-  ]);
+  const proposal = pending.json().proposal.id as string;
+  expect(proposal).not.toBe(version);
   expect(
-    (await request(reader, `/processes/${diagram}/versions/${version}`))
+    (await request(reader, `/processes/${diagram}/history/${proposal}`))
+      .statusCode,
+  ).toBe(200);
+  // The validator compares the proposal with the version in force, nothing older,
+  // and never the work in progress.
+  expect(
+    (await request(reader, `/processes/${diagram}/history/${version}`))
       .statusCode,
   ).toBe(200);
   expect(
-    (await request(reader, `/processes/${diagram}/versions/${version}/review`))
+    (await request(reader, `/processes/${diagram}/history?page=1&limit=20`))
       .statusCode,
-  ).toBe(200);
+  ).toBe(403);
   expect(
     (await request(reader, `/processes/${diagram}/document/commits?after=0`))
       .statusCode,

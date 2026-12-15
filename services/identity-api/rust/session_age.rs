@@ -5,10 +5,9 @@ use axum::{
     middleware::Next,
     response::Response,
 };
-use axum_login::AuthSession;
 use time::OffsetDateTime;
 
-use crate::backend::AuthBackend;
+use crate::session::AuthSession;
 
 /// Session key of the first request seen signed in, in Unix seconds.
 const SIGNED_IN_AT: &str = "signed_in_at";
@@ -36,6 +35,12 @@ fn parse(value: Option<&str>) -> Result<i64, String> {
     Ok(days * 86_400)
 }
 
+#[derive(Clone)]
+pub struct Limits {
+    pub max_age: i64,
+    pub pool: crate::postgres::PgPool,
+}
+
 /// Whether a session first seen signed in at `since` is too old at `now`.
 fn expired(since: i64, now: i64, max_age: i64) -> bool {
     now.saturating_sub(since) > max_age
@@ -43,22 +48,20 @@ fn expired(since: i64, now: i64, max_age: i64) -> bool {
 
 /// Stamps a signed-in session once, then signs it out past the maximum age. The handler
 /// then sees an anonymous session; reading the clock or the session failing also signs out.
-pub async fn enforce(State(max_age): State<i64>, mut request: Request, next: Next) -> Response {
-    if let Some(auth_session) = request
-        .extensions_mut()
-        .get_mut::<AuthSession<AuthBackend>>()
-    {
-        if let Some(user) = auth_session.user.clone() {
+pub async fn enforce(State(limits): State<Limits>, request: Request, next: Next) -> Response {
+    if let Some(auth_session) = AuthSession::of(request.extensions()) {
+        if let Some(user) = auth_session.user().await {
             let now = OffsetDateTime::now_utc().unix_timestamp();
             let keep = match auth_session.session.get::<i64>(SIGNED_IN_AT).await {
-                Ok(Some(since)) => !expired(since, now, max_age),
+                Ok(Some(since)) => !expired(since, now, limits.max_age),
                 Ok(None) => auth_session.session.insert(SIGNED_IN_AT, now).await.is_ok(),
                 Err(_) => false,
             };
             if !keep {
                 let _ = auth_session.logout().await;
-                auth_session.user = None;
-                crate::observability::audit("session.expired", &user.id, &user.id);
+                crate::journal::Event::own("session.expired", &user)
+                    .record(&limits.pool)
+                    .await;
             }
         }
     }

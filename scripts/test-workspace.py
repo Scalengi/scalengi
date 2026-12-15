@@ -58,6 +58,8 @@ BROWSER = {
     'function-tree': ('function-tree.mjs', 'business functions as a tree'),
     'audit-log': ('audit-log.mjs', 'audit log: worded actions, filters, retention'),
     'presentation': ('presentation-links.mjs', 'presentation cards and linked diagrams'),
+    'external-links': ('external-links.mjs', 'external links of an element, read and presented'),
+    'copy-paste': ('copy-paste.mjs', 'copy, paste, duplicate and cut, also between diagrams'),
     'access-escalation': ('access-escalation.mjs', 'no right gained by a side door'),
     'access-levels-circuit': ('access-levels-circuit.mjs', 'approval circuit and access levels'),
     'published-reading': ('published-reading.mjs', 'readers read the published version'),
@@ -88,7 +90,7 @@ RECIPES = [name for name in BROWSER if name != 'ux-v1']
 BASE_FILES = ['workspace', 'access-roles', 'modeling', 'collaboration', 'versions', 'responsibilities',
               'concurrency', 'rate-limits', 'inventory', 'inventory-lists', 'metamodel', 'feedback', 'demo',
               'notifications', 'audit', 'access-escalation', 'access-levels-circuit', 'published-reading',
-              'validator-notifications', 'accounts-sso', 'inventory-rights', 'audit-details', 'rights-and-feeds']
+              'validator-notifications', 'approval-order', 'accounts-sso', 'inventory-rights', 'audit-details', 'rights-and-feeds']
 CORE_FILES = ['core-edition', 'workspace', 'access-roles', 'modeling', 'collaboration', 'versions',
               'responsibilities', 'concurrency', 'notifications', 'audit']
 EXTENSION_ONLY = ['--gateway', '--archive-only', '--telemetry-history-only', '--ingestion-browser',

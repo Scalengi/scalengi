@@ -19,7 +19,8 @@ export async function openSession(
   const path = `/api/v1/processes/${id}/document`;
   const snapshot = await api.request(path, snapshotParser, { signal });
   if (snapshot.document.id !== id) throw new Error("Document incompatible");
-  const key = `scalengi.modeling.v1:${api.organizationId}:${api.userId}:${id}`;
+  // The published version and the draft keep separate checkpoints.
+  const key = `scalengi.modeling.v1:${api.organizationId}:${api.userId}:${id}${snapshot.editable ? "" : ":published"}`;
   let checkpoint: string | null = null;
   try {
     checkpoint = sessionStorage.getItem(key);
@@ -48,11 +49,20 @@ export async function openSession(
       body: { ids: restored.getSnapshot().pending.map((t) => t.id) },
       signal,
     });
-    restored.synchronize(
-      snapshotParser.parse(resume.snapshot),
-      resume.resolutions,
-    );
-    return { session: restored, editable: resume.snapshot.editable, key };
+    try {
+      restored.synchronize(
+        snapshotParser.parse(resume.snapshot),
+        resume.resolutions,
+      );
+      return { session: restored, editable: resume.snapshot.editable, key };
+    } catch {
+      // A stale checkpoint (older or newer than the server) is dropped.
+      try {
+        sessionStorage.removeItem(key);
+      } catch {
+        /* Optional browser persistence. */
+      }
+    }
   }
   return {
     session: new DiagramSession(snapshot, freeRegistry, { bpmnRules: false }),

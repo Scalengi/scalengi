@@ -148,28 +148,42 @@ try {
     .getByRole("navigation")
     .getByRole("button", { name: "Validation", exact: true })
     .click();
-  const enable = panel.getByRole("checkbox", {
-    name: /Activer le circuit de validation/,
+  // No workflow at first: adding one makes it the default.
+  const fallback = panel.getByRole("combobox", {
+    name: "Circuit par défaut",
+    exact: true,
   });
-  await expect(enable).not.toBeChecked();
-  await enable.check();
-  await panel.getByLabel("Nom de l’étape 1", { exact: true }).fill("Qualité");
+  await expect(fallback).toHaveValue("");
   await panel
+    .getByRole("button", { name: "Ajouter un circuit", exact: true })
+    .click();
+  await expect(
+    panel.getByRole("region", { name: "Circuit Circuit 1", exact: true }),
+  ).toBeVisible();
+  // Its label follows the name typed below.
+  const workflow = panel.locator("section.validation-workflow").first();
+  await workflow.getByLabel("Nom du circuit", { exact: true }).fill("Qualité");
+  await workflow
+    .getByLabel("Nom de l’étape 1", { exact: true })
+    .fill("Qualité");
+  await workflow
     .getByRole("searchbox", { name: "Rechercher · Valideurs de l’étape 1" })
     .fill("Valérie");
-  await panel.getByRole("checkbox", { name: "Valérie Valideuse" }).check();
+  await workflow.getByRole("checkbox", { name: "Valérie Valideuse" }).check();
+  await expect(fallback.locator("option:checked")).toHaveText("Qualité");
   await shot(page, "circuit-catalogue");
   await panel.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await expect
     .poll(
-      async () => (await request(`/catalogs/${catalog}/validation`)).enabled,
+      async () =>
+        (await request(`/catalogs/${catalog}/validation`)).defaultWorkflowId,
     )
-    .toBe(true);
+    .not.toBeNull();
   const saved = await request(`/catalogs/${catalog}/validation`);
-  assert.deepEqual(saved.steps[0].validators, [
+  assert.deepEqual(saved.workflows[0].steps[0].validators, [
     { subjectType: "user", subjectId: validator.user.id },
   ]);
-  assert.equal(saved.authorCanValidate, false);
+  assert.equal(saved.workflows[0].authorCanValidate, false);
 
   // The category offers Voir, Créer and Modifier; the author gets Créer.
   await panel
@@ -203,36 +217,38 @@ try {
     )
   ).id;
   const authorPage = await open(author);
-  await authorPage.goto(`${origin}/#modeling/${entry}?mode=edit`);
+  await authorPage.goto(`${origin}/#modeling/${entry}?mode=view`);
   const actions = authorPage.getByRole("toolbar", {
-    name: "Actions du schéma",
+    name: "Outils de lecture",
     exact: true,
   });
   await actions.waitFor();
-  await actions.getByRole("button", { name: "Versions", exact: true }).click();
-  const summary = authorPage.getByRole("region", {
+  await actions
+    .getByRole("button", { name: "Validation du schéma", exact: true })
+    .click();
+  // The chain on one line: one bubble per step, with who decides it.
+  const chain = authorPage.getByRole("list", {
     name: "Circuit de validation",
     exact: true,
   });
-  await expect(summary).toContainText("1. Qualité : Valérie Valideuse");
-  await expect(summary).toContainText(
-    "L’auteur d’une version ne la valide pas.",
+  await expect(chain.getByRole("listitem")).toHaveAccessibleName(
+    "Qualité · Valérie · à venir",
   );
-  await authorPage
-    .getByRole("button", { name: "Enregistrer une version", exact: true })
-    .click();
-  await authorPage.getByRole("heading", { name: /Version 1 ·/ }).waitFor();
   await expect(
     authorPage.getByRole("button", { name: "Publier", exact: true }),
   ).toHaveCount(0);
   await authorPage
-    .getByRole("button", { name: "Soumettre en révision", exact: true })
+    .getByRole("button", { name: "Soumettre à validation", exact: true })
     .click();
-  await authorPage
-    .getByText("Qualité · En attente d’un accord", { exact: false })
-    .waitFor();
+  await expect(chain.getByRole("listitem")).toHaveAccessibleName(
+    "Qualité · Valérie · en attente",
+  );
+  // The author does not validate: no review entry for them.
   await expect(
-    authorPage.getByRole("button", { name: "Valider la version", exact: true }),
+    authorPage.getByRole("button", {
+      name: "Examiner la proposition",
+      exact: true,
+    }),
   ).toHaveCount(0);
   await shot(authorPage, "soumission-auteur");
   assert.equal(
@@ -242,26 +258,23 @@ try {
 
   // The validator, with the Lecteur role, decides; the version is published.
   const validatorPage = await open(validator);
-  await validatorPage.goto(`${origin}/#modeling/${entry}?mode=edit`);
-  const readerActions = validatorPage.getByRole("toolbar", {
-    name: "Actions du schéma",
+  await validatorPage.goto(`${origin}/#modeling/${entry}`);
+  // The stamp button shows a decision waits; its menu opens the review.
+  const reviewButton = validatorPage.getByRole("button", {
+    name: "Validation du schéma · Une décision vous attend",
     exact: true,
   });
-  await readerActions.waitFor();
-  await readerActions
-    .getByRole("button", { name: "Versions", exact: true })
+  await reviewButton.click();
+  await validatorPage
+    .getByRole("button", { name: "Examiner la proposition", exact: true })
     .click();
   await validatorPage
-    .getByRole("button", { name: "Consulter la version 1", exact: true })
-    .click();
-  await validatorPage
+    .getByRole("complementary", { name: "Changements" })
     .getByRole("button", { name: "Valider la version", exact: true })
     .click();
-  await validatorPage
-    .getByText("Votre décision est enregistrée.", { exact: true })
-    .waitFor();
+  await expect(reviewButton).toHaveCount(0);
   await shot(validatorPage, "validation-lecteur");
-  const versions = await request(`/processes/${entry}/versions`);
+  const versions = await request(`/processes/${entry}/history`);
   assert.equal(versions.versions[0].status, "published");
   assert.equal(
     (await request(`/processes/${entry}/context`)).process.status,
@@ -270,14 +283,22 @@ try {
 
   // The author's record: with a circuit, the status follows the versions.
   await authorPage.reload();
-  await actions.waitFor();
-  await actions
+  const recordActions = authorPage.getByRole("toolbar", {
+    name: "Actions du schéma",
+    exact: true,
+  });
+  await recordActions.waitFor();
+  await recordActions
     .getByRole("button", { name: "Mode édition", exact: true })
     .click();
-  await actions.getByRole("button", { name: "Fiche", exact: true }).click();
+  await recordActions
+    .getByRole("button", { name: "Fiche", exact: true })
+    .click();
   const status = authorPage.getByRole("combobox", { name: /^Statut/ });
   await status.waitFor();
-  assert.deepEqual(await status.locator("option").allTextContents(), ["Actif"]);
+  assert.deepEqual(await status.locator("option").allTextContents(), [
+    "Publié",
+  ]);
   await expect(
     authorPage.getByText(
       /Le circuit de validation du catalogue fixe le statut/,

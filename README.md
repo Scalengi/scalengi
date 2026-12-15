@@ -6,10 +6,10 @@ Scalengi is a collaborative platform to model how an organization works and keep
 
 ## What it does
 
-- **Diagrams in several notations.** BPMN, ArchiMate, C4, flowcharts, organization charts, capability maps and SIPOC, in one editor with real-time collaboration.
+- **Diagrams in several notations.** BPMN, ArchiMate, C4, flowcharts, organization charts, capability maps and SIPOC, in one editor with real-time collaboration, and automatic layout for BPMN.
 - **Catalogs.** Processes grouped by catalog, with access rights, categories and the notations each catalog allows.
-- **Versions and publication.** Drafts, reviews, published versions, restore, and read-only public links to a published version.
-- **Responsibilities.** RACI assignments on elements, inherited from BPMN pools and lanes.
+- **Versions and publication.** One published version and one draft, side-by-side comparison, named approval workflows, restore, and read-only public links to the published version.
+- **Responsibilities.** RACI assignments on elements, inherited from BPMN pools and lanes, in a matrix you can fill in.
 - **Inventories.** The objects behind the diagrams (applications, sites, equipment…), described by a metamodel you can edit, and linked to diagram elements.
 - **Feedback.** Comments on a diagram or on one element, with replies, votes and an analysis of what teams say.
 - **Open data.** A read-only OData feed for Power BI or Excel with per-member tokens, and a REST API described in OpenAPI.
@@ -23,33 +23,54 @@ Scalengi is a collaborative platform to model how an organization works and keep
 
 [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/Scalengi/scalengi?quickstart=1)
 
-The button starts Scalengi in a GitHub Codespace, with an English demo organization already loaded: a fictitious industrial group whose landscape uses real products such as SAP S/4HANA, Siemens Opcenter, Salesforce and Azure. After 3 to 5 minutes, the terminal prints the address, the e-mail and a password generated for your Codespace, and Scalengi opens in a new tab. Only your GitHub account can open it. Codespaces is billed to your GitHub account beyond its free monthly quota.
+The button starts Scalengi in a GitHub Codespace, with an English demo organization already loaded: a fictitious industrial group whose landscape uses real products such as SAP S/4HANA, Siemens Opcenter, Salesforce and Azure. Only your GitHub account can open it. Codespaces is billed to your GitHub account beyond its free monthly quota.
+
+The first start takes a few minutes (usually 3 to 5). Then Scalengi opens in a new tab, and the Codespace shows how to sign in:
+
+> **Sign in to the Codespace**
+>
+> - **Address:** the new tab, or port **8080** in the **Ports** tab
+> - **E-mail:** `admin@scalengi.localhost`
+> - **Password:** `Scalengi-Demo-1`
+>
+> The port is private to your GitHub account: do not make it public without changing this password first. `python3 .devcontainer/demo.py` prints these details again in the Codespace terminal.
 
 ## Install
 
-You need Docker with Compose v2.24 or later. The images are built for Intel and AMD processors; on a Mac with Apple Silicon, Docker Desktop runs them through emulation. In an empty folder:
+You need Docker with Compose v2.24 or later. The images run natively on Intel and AMD processors and on ARM ones, Apple Silicon Macs included. In an empty folder:
 
 ```bash
 curl -fsSLO https://github.com/Scalengi/scalengi/releases/latest/download/compose.yml
 docker compose pull && docker compose up -d
 ```
 
-That is the whole installation. The first start generates every database password and key in a Docker volume, so there is no file to fill in, and creates the administrator `admin@scalengi.localhost` with a one-time password. Read it with:
+That is the whole installation. The first start generates every database password and key in a Docker volume, so there is no file to fill in, and creates an administrator with a one-time password.
 
-```bash
-docker compose logs identity
-```
+> **First sign-in**
+>
+> 1. **Address:** http://localhost:8080, or `http://<server address>:8080` from another computer of the network
+> 2. **E-mail:** `admin@scalengi.localhost`
+> 3. **Password:** a one-time password; print it, from the folder of `compose.yml`, with
+>
+>    ```bash
+>    docker compose logs identity | grep -A2 "administrator created"
+>    ```
+>
+>    ```text
+>    Scalengi administrator created.
+>      Email     admin@scalengi.localhost
+>      Password  <generated password>
+>    ```
+>
+> Scalengi then asks you to choose your own password: the one-time password works for the first sign-in only.
 
-```text
-Scalengi administrator created.
-  Email     admin@scalengi.localhost
-  Password  <generated password>
-This password works for the first sign-in only: you will choose your own.
-```
+Docker Desktop then lists six containers, three of them stopped. That is expected: `secrets`, `core-migrate` and `identity-migrate` run once at each start (they create the secrets, then apply the two database schemas) and exit when they succeed. `docker compose ps` shows only the three that keep running: `database`, `identity` and `core`. If one of the three one-shot containers exited with an error, `docker compose logs <name>` says why.
 
-Open http://localhost:8080, sign in with it and choose your own password. Then create an organization, and pick **With demo data** to explore a fictitious industrial group.
+Then create an organization, and pick **With demo data** to explore a fictitious industrial group.
 
 To use another e-mail or port, set `SCALENGI_ADMIN_EMAIL` or `SCALENGI_PORT` in the environment, or in a `.env` file next to `compose.yml`, before the first start.
+
+Scalengi follows the browser's language when it is English, French or Spanish, and English otherwise. A new organization starts in the language of the person who creates it. Set `SCALENGI_DEFAULT_LANGUAGE=fr` (or `es`) to fall back to another language; each organization then picks its languages in its settings, and each person their own. An upgrade never changes the language of existing organizations.
 
 ```bash
 docker compose stop        # stop, keep the data
@@ -62,6 +83,35 @@ If you lose access, create another administrator; it prints its own one-time pas
 ```bash
 docker compose exec identity scalengi-identity-api create-admin --email you@example.org
 ```
+
+### Open Scalengi from another machine
+
+If you installed Scalengi on a server or a virtual machine, open `http://<server address>:8080` from any computer of the same network, for example `http://192.168.1.50:8080`. There is nothing to configure, and each person signs in with their own account. For another port, set `SCALENGI_PORT` rather than editing `compose.yml`.
+
+> **Plain HTTP, open to the network.** Passwords travel unencrypted and everyone on the network can reach the sign-in page. Docker opens the port even when a firewall such as `ufw` runs on the machine, so never install it this way on a machine reachable from the Internet. Use it for a trial on a network you trust; for real use, [turn HTTPS on](#https-in-one-line).
+
+To keep Scalengi on the machine it runs on, write `SCALENGI_LISTEN=127.0.0.1` in a `.env` file next to `compose.yml`, then run `docker compose up -d`. Single sign-on needs one fixed address: set it with `SCALENGI_URL`, for example `SCALENGI_URL=http://192.168.1.50:8080`.
+
+### HTTPS in one line
+
+Point a domain name at the server, then, in the folder of `compose.yml`:
+
+```bash
+echo "SCALENGI_DOMAIN=scalengi.example.org" >> .env
+docker compose up -d
+```
+
+Open `https://scalengi.example.org`. An included [Caddy](https://caddyserver.com) proxy listens on ports 80 and 443 and gets its certificate from Let's Encrypt, which needs a public name and these ports reachable from the Internet. Sign-in then works only at that address, with production settings, and the plain HTTP port stays on the machine. Ports 80 and 443 must be free: if another web server uses them, put Scalengi behind it with [Production](docs/operations/production.md).
+
+Without a public name, use the server's internal name or its IP address, and add a second line, `SCALENGI_TLS=internal`:
+
+```bash
+echo "SCALENGI_DOMAIN=192.168.1.50" >> .env
+echo "SCALENGI_TLS=internal" >> .env
+docker compose up -d
+```
+
+The certificate is then signed by the proxy itself, and browsers warn until you [trust its authority](docs/operations/production.md#https-included-in-composeyml). If you already run a reverse proxy, follow [Production](docs/operations/production.md) instead. To go back to plain HTTP, remove these lines from `.env` and run `docker compose up -d` again.
 
 ### Back up and upgrade
 
@@ -84,7 +134,7 @@ The migrations run before the services restart, and you can skip versions. Resto
 
 From a clone of this repository, `docker compose up -d --build` builds the images from these sources instead of pulling them.
 
-This setup serves plain HTTP on 127.0.0.1, with one API instance. For a server other people use, follow [Production](docs/operations/production.md).
+This setup runs one API instance. For a server other people use, turn HTTPS on and read [Production](docs/operations/production.md).
 
 > **Scalengi is an internal tool.** Do not expose it directly on the Internet: run it on a private network, behind a TLS reverse proxy and a VPN or zero-trust access proxy, with single sign-on. See [Exposure](docs/operations/production.md#exposure).
 
@@ -102,7 +152,7 @@ Decisions are recorded as ADRs in [`docs/adr`](docs/adr).
 
 ## Develop
 
-Requirements: Node 24.21, pnpm 10.32, Rust 1.99 (pinned in `rust-toolchain.toml`), Docker.
+Requirements: Node 24.21, pnpm 10.32, Rust 1.100 (pinned in `rust-toolchain.toml`), Docker.
 
 ```bash
 pnpm install --frozen-lockfile

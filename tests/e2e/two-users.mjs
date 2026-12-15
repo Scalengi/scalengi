@@ -189,6 +189,24 @@ try {
   await expect(
     pages[1].getByLabel("Collaboration", { exact: true }),
   ).toContainText("2 participants connectés");
+  // Presence is for editing: a tab in reading mode shows nobody, shares no cursor
+  // and is not counted by those editing.
+  const reading = await contexts[0].newPage();
+  await reading.goto(`${origin}/#modeling/${processId}?mode=view`);
+  await reading.locator(".sd-workbench").waitFor();
+  const pane = await pages[1].locator(".react-flow__pane").boundingBox();
+  await pages[1].mouse.move(pane.x + 200, pane.y + 200);
+  await pages[1].mouse.move(pane.x + 260, pane.y + 240);
+  await reading.waitForTimeout(1000);
+  await expect(reading.locator(".modeling-participants")).toHaveCount(0);
+  await expect(reading.locator(".sd-peer-arrow")).toHaveCount(0);
+  await expect(
+    pages[1].getByLabel("Collaboration", { exact: true }),
+  ).toContainText("2 participants connectés");
+  await expect(pages[1].locator(".modeling-participants > span")).toHaveCount(
+    2,
+  );
+  await reading.close();
   await pages[1].reload();
   await expect(
     pages[1].getByLabel("Collaboration", { exact: true }),

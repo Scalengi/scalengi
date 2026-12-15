@@ -15,6 +15,7 @@ import * as links from "./process-links.js";
 import * as versions from "./versions.js";
 import * as notifications from "./notifications.js";
 import * as audit from "./audit.js";
+import * as securityJournal from "./security-journal.js";
 import { z } from "zod";
 import * as authentication from "./authentication.js";
 import {
@@ -164,7 +165,6 @@ export function publicJsonSchemas() {
         validationConfig: processPaths.validationConfigSchema,
         catalogValidation: processPaths.catalogValidationSchema,
         catalogValidationInput: processPaths.catalogValidationInputSchema,
-        reviewProgress: processPaths.reviewProgressSchema,
         publicShares: processPaths.publicSharesSchema,
         publicShareInput: processPaths.publicShareInputSchema,
         publicShareCreated: processPaths.publicShareCreatedSchema,
@@ -188,10 +188,12 @@ export function publicJsonSchemas() {
         responsibilities: responsibilities.responsibilitiesSchema,
         responsibilityMatrix: responsibilities.responsibilityMatrixSchema,
         responsibilitiesInput: responsibilities.responsibilitiesInputSchema,
-        processVersionCaptureInput: versions.processVersionCaptureInputSchema,
-        processVersionTransitionInput:
-          versions.processVersionTransitionInputSchema,
-        processVersions: versions.processVersionsSchema,
+        processDraftInput: versions.processDraftInputSchema,
+        processDraftDecisionInput: versions.processDraftDecisionInputSchema,
+        processDraft: versions.processDraftSchema,
+        processChanges: versions.processChangesSchema,
+        processChangesQueryInput: versions.processChangesQueryInputSchema,
+        processHistory: versions.processHistorySchema,
         processVersion: versions.processVersionSchema,
         collaborationJoin: collaboration.collaborationJoinSchema,
         collaborationJoinInput: collaboration.collaborationJoinInputSchema,
@@ -227,6 +229,12 @@ export function publicJsonSchemas() {
           .describe("Image bytes (PNG, SVG, ICO, JPEG or WebP)"),
         notificationList: notifications.notificationListSchema,
         updateStatus: notifications.updateStatusSchema,
+        securityEventList: securityJournal.securityEventListSchema,
+        securityEventsQueryInput:
+          securityJournal.securityEventsQueryInputSchema,
+        securityExport: securityJournal.securityExportSchema,
+        securityExportInput: securityJournal.securityExportInputSchema,
+        securityRetention: securityJournal.securityRetentionSchema,
         auditEventList: audit.auditEventListSchema,
         auditEventsQueryInput: audit.auditEventsQueryInputSchema,
         auditRetention: audit.auditRetentionSchema,
