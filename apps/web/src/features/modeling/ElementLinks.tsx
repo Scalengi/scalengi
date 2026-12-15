@@ -197,6 +197,8 @@ export function ElementLinks({
   const load = useCallback(
     (signal: AbortSignal) => {
       void revision;
+      // The server does not know a shape just pasted: asked once it is saved.
+      if (pending) return new Promise<never>(() => undefined);
       return api.request(
         versionId
           ? `/api/v1/processes/${documentId}/history/${versionId}/elements/${encodeURIComponent(elementId)}/links`
@@ -205,7 +207,7 @@ export function ElementLinks({
         { signal },
       );
     },
-    [api, documentId, elementId, revision, versionId],
+    [api, documentId, elementId, pending, revision, versionId],
   );
   const { state, reload } = useResource(load, true);
   const { t } = useI18n();
