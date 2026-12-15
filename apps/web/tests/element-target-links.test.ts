@@ -2,6 +2,8 @@ import { expect, it } from "vitest";
 import { addNode, createDocument } from "@scalengi/modeling/core";
 import { canvasBadges } from "../src/features/modeling/canvas-badges.js";
 import {
+  externalLinkHost,
+  externalLinkHref,
   parentLinkHref,
   processLinkHref,
 } from "../src/features/modeling/ElementLinks.js";
@@ -88,4 +90,40 @@ it("a single diagram badge carries the linked element; several links or a remove
   });
   expect(badges.get(one!.id)?.[0]?.targetElementId).toBe("el-1");
   expect(badges.get(two!.id)?.[0]?.targetElementId).toBeUndefined();
+});
+it("external links open web addresses only, and their badge shows the list even for one link", () => {
+  expect(externalLinkHref("https://example.org/a")).toBe(
+    "https://example.org/a",
+  );
+  for (const refused of ["javascript:alert(1)", "data:text/html,x", undefined])
+    expect(externalLinkHref(refused)).toBeUndefined();
+  expect(externalLinkHost("https://docs.example.org/a?b")).toBe(
+    "docs.example.org",
+  );
+  expect(externalLinkHost("not an address")).toBe("");
+  const doc = addNode(
+    createDocument("Badges"),
+    registry,
+    "core:activity",
+    { x: 0, y: 0 },
+    "Source",
+  );
+  const id = doc.nodes[0]!.id;
+  const [badge] = canvasBadges(doc, {
+    documentRevision: 1,
+    responsibilityRevision: 1,
+    linkRevision: 1,
+    assignments: [],
+    links: [
+      {
+        elementId: id,
+        targetType: "external",
+        targetId: target,
+        label: "Guide",
+        url: "https://example.org/a",
+      },
+    ],
+  }).get(id)!;
+  expect(badge).toMatchObject({ type: "external", count: 1 });
+  expect(badge!.targetId).toBeUndefined();
 });

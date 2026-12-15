@@ -977,6 +977,9 @@
   .canvas-business-badge.badge-inventory {
     --badge-color: #0d9488;
   }
+  .canvas-business-badge.badge-external {
+    --badge-color: light-dark(#4f46e5, #818cf8);
+  }
   .canvas-business-count {
     position: absolute;
     top: -7px;
@@ -1290,6 +1293,51 @@
   .element-link-editor .link-inventory {
     background: light-dark(#ccfbf1, #134e4a);
     color: light-dark(#0f766e, #99f6e4);
+  }
+  .element-link-editor .link-external {
+    background: light-dark(#e0e7ff, #312e81);
+    color: light-dark(#4338ca, #c7d2fe);
+  }
+  /* The text of an external link keeps the room; the site gives way first. */
+  .element-link-editor .element-link-site {
+    flex-shrink: 20;
+  }
+  .element-link-editor
+    .element-link-target:has(.element-link-site)
+    .responsibility-name {
+    flex: 0 1 auto;
+  }
+  .element-link-editor .element-link-target:has(.element-link-site) > svg {
+    margin-left: auto;
+  }
+  .element-link-editor .element-link-target .responsibility-name {
+    line-height: 1.5;
+  }
+  .external-link-form {
+    display: grid;
+    gap: 4px;
+    padding: 8px 0;
+    font-size: 12px;
+  }
+  .external-link-form label {
+    color: var(--muted);
+    font-size: 11px;
+  }
+  .external-link-form input {
+    width: 100%;
+    min-width: 0;
+    margin-bottom: 4px;
+    font-size: 12px;
+  }
+  .external-link-form .external-link-error {
+    margin: 0 0 4px;
+    color: var(--danger);
+    font-size: 11px;
+  }
+  .external-link-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 6px;
   }
   .element-link-editor .element-link-target {
     display: flex;

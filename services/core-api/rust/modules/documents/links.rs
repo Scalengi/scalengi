@@ -1,5 +1,6 @@
-//! Links owned by occurrences, to diagrams or inventory objects; Catalogue and Inventory
-//! supply current, permission-filtered target labels.
+//! Links owned by occurrences, to diagrams, inventory objects or external pages; Catalogue
+//! and Inventory supply current, permission-filtered target labels. An external link holds
+//! its own label and address: it names nothing in Scalengi, so no right hides it.
 use crate::{
     domain::modeling,
     error::{Error, Result},
@@ -14,10 +15,40 @@ use crate::{
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
 use uuid::Uuid;
-/// Element links point at a diagram or an inventory object; a stored copy that still holds
-/// a catalog link, from an early version, ignores it.
+/// External links one element can hold, within its 32 links.
+const EXTERNAL_MAX: usize = 10;
+/// Element links point at a diagram, an inventory object or an external page; a stored copy
+/// that still holds a catalog link, from an early version, ignores it.
 fn supported(link: &Value) -> bool {
-    link["targetType"] == "process" || link["targetType"] == "inventory"
+    link["targetType"] == "process" || link["targetType"] == "inventory" || external(link)
+}
+fn external(link: &Value) -> bool {
+    link["targetType"] == "external"
+}
+/// A web address a reader can open safely: HTTP(S) with a host, no credentials, and no
+/// space or control character.
+fn web_address(value: &str) -> bool {
+    value.len() <= 2000
+        && !value.chars().any(|c| c.is_whitespace() || c.is_control())
+        && reqwest::Url::parse(value).is_ok_and(|url| {
+            ["http", "https"].contains(&url.scheme())
+                && url.host_str().is_some()
+                && url.username().is_empty()
+                && url.password().is_none()
+        })
+}
+/// `label` and `url` belong to external links, which need both and aim at no element.
+fn valid_external_fields(link: &Value) -> bool {
+    if !external(link) {
+        return link.get("label").is_none() && link.get("url").is_none();
+    }
+    link.get("targetElementId").is_none()
+        && link["label"].as_str().is_some_and(|label| {
+            !label.trim().is_empty()
+                && label.chars().count() <= 120
+                && !label.chars().any(char::is_control)
+        })
+        && link["url"].as_str().is_some_and(web_address)
 }
 fn object_ids(links: &[Value]) -> Vec<Uuid> {
     links
@@ -26,14 +57,18 @@ fn object_ids(links: &[Value]) -> Vec<Uuid> {
         .filter_map(|l| l["targetId"].as_str().and_then(|v| Uuid::parse_str(v).ok()))
         .collect()
 }
-/// Stored rows return `targetElementId: null` when a link names no element; the
-/// contracts leave the field out instead.
-fn without_null_elements(mut rows: Vec<Value>) -> Vec<Value> {
+/// Fields a stored link may lack.
+const OPTIONAL: [&str; 3] = ["targetElementId", "label", "url"];
+/// Stored rows return `null` for what a link does not hold (no aimed element, no external
+/// address); the contracts and the frozen copies leave the field out instead.
+fn without_nulls(mut rows: Vec<Value>) -> Vec<Value> {
     for row in &mut rows {
-        if let Some(fields) = row.as_object_mut()
-            && fields.get("targetElementId").is_some_and(Value::is_null)
-        {
-            fields.remove("targetElementId");
+        if let Some(fields) = row.as_object_mut() {
+            for field in OPTIONAL {
+                if fields.get(field).is_some_and(Value::is_null) {
+                    fields.remove(field);
+                }
+            }
         }
     }
     rows
@@ -74,14 +109,20 @@ async fn target_elements(
     }
     Ok(labels)
 }
-/// Readable targets keyed `<type>:<id>`: processes, then inventory objects.
+/// Readable targets keyed `<type>:<id>`: processes, then inventory objects. External links
+/// have no target to resolve.
 async fn resolve_targets(
     tx: &mut Tx,
     a: &Actor,
     links: &[Value],
 ) -> Result<HashMap<String, Value>> {
-    let mut targets = catalog::resolve_link_targets(tx, a, links).await?;
-    targets.extend(inventory::resolve_link_targets(tx, a, object_ids(links)).await?);
+    let links = links
+        .iter()
+        .filter(|l| !external(l))
+        .cloned()
+        .collect::<Vec<_>>();
+    let mut targets = catalog::resolve_link_targets(tx, a, &links).await?;
+    targets.extend(inventory::resolve_link_targets(tx, a, object_ids(&links)).await?);
     Ok(targets)
 }
 pub(crate) async fn link_revision(tx: &mut Tx, a: &Actor, process: Uuid) -> Result<Value> {
@@ -97,14 +138,15 @@ pub(crate) async fn link_revision(tx: &mut Tx, a: &Actor, process: Uuid) -> Resu
         .unwrap_or(json!(0)))
 }
 pub(crate) async fn link_snapshot(tx: &mut Tx, a: &Actor, process: Uuid) -> Result<Value> {
-    Ok(json!(without_null_elements(
+    Ok(json!(without_nulls(
         db::rows(
             tx,
             "SELECT element_id AS \"elementId\",target_type AS \"targetType\",\
-             target_id AS \"targetId\",target_element_id AS \"targetElementId\" \
+             target_id AS \"targetId\",target_element_id AS \"targetElementId\",\
+             external_label AS label,external_url AS url \
              FROM modeling_process_links \
              WHERE org_id=$1 AND process_id=$2 \
-             ORDER BY element_id,target_type,target_id",
+             ORDER BY element_id,target_type,external_label,target_id",
             &[id(a.org), id(process)]
         )
         .await?
@@ -155,12 +197,15 @@ pub(crate) async fn visible_links(
         .collect::<Vec<_>>();
     let readable = all
         .iter()
-        .filter(|v| key(v).is_some_and(|k| targets.contains_key(&k)))
+        .filter(|v| external(v) || key(v).is_some_and(|k| targets.contains_key(&k)))
         .collect::<Vec<_>>();
     let elements = target_elements(tx, a, &readable).await?;
     let visible = readable
         .iter()
         .filter_map(|v| {
+            if external(v) {
+                return Some((*v).clone());
+            }
             targets.get(&key(v)?).map(|t| {
                 let mut row = t.clone();
                 if v.get("elementId").is_some() {
@@ -199,14 +244,15 @@ pub(crate) async fn element_links(
         &[id(a.org), id(process), text(element)],
     )
     .await?;
-    let all = json!(without_null_elements(
+    let all = json!(without_nulls(
         db::rows(
             tx,
             "SELECT target_type AS \"targetType\",target_id AS \"targetId\",\
-             target_element_id AS \"targetElementId\" \
+             target_element_id AS \"targetElementId\",\
+             external_label AS label,external_url AS url \
              FROM modeling_process_links \
              WHERE org_id=$1 AND process_id=$2 AND element_id=$3 \
-             ORDER BY target_type,target_id",
+             ORDER BY target_type,external_label,target_id",
             &[id(a.org), id(process), text(element)]
         )
         .await?
@@ -239,9 +285,16 @@ pub(crate) async fn save_element_links(
         if !unique.insert((string(l, "targetType")?, string(l, "targetId")?)) {
             return Err(Error::invalid());
         }
+        if !valid_external_fields(l) {
+            return Err(Error::invalid());
+        }
+    }
+    let externals = links.iter().filter(|l| external(l)).count();
+    if externals > EXTERNAL_MAX {
+        return Err(Error::new(409, "CAPACITY_REACHED"));
     }
     let targets = resolve_targets(tx, a, links).await?;
-    if targets.len() != links.len() {
+    if targets.len() + externals != links.len() {
         return Err(Error::new(403, "LINK_TARGET_UNAVAILABLE"));
     }
     // Only the inventories of the diagram's catalogue may be linked.
@@ -309,8 +362,10 @@ pub(crate) async fn save_element_links(
         .map(|l| {
             let mut row =
                 json!({"elementId":element,"targetType":l["targetType"],"targetId":l["targetId"]});
-            if let Some(target) = l.get("targetElementId") {
-                row["targetElementId"] = target.clone();
+            for field in OPTIONAL {
+                if let Some(value) = l.get(field) {
+                    row[field] = value.clone();
+                }
             }
             row
         })
@@ -332,13 +387,16 @@ async fn insert_links(tx: &mut Tx, a: &Actor, process: Uuid, links: &Value) -> R
     db::execute(
         tx,
         "INSERT INTO modeling_process_links(org_id,process_id,element_id,target_type,\
-         target_id,target_process_id,target_object_id,target_element_id) \
+         target_id,target_process_id,target_object_id,target_element_id,\
+         external_label,external_url) \
          SELECT $1,$2,r.\"elementId\",r.\"targetType\",r.\"targetId\",\
          CASE WHEN r.\"targetType\"='process' THEN r.\"targetId\" END,\
          CASE WHEN r.\"targetType\"='inventory' THEN r.\"targetId\" END,\
-         CASE WHEN r.\"targetType\"='process' THEN r.\"targetElementId\" END \
+         CASE WHEN r.\"targetType\"='process' THEN r.\"targetElementId\" END,\
+         CASE WHEN r.\"targetType\"='external' THEN btrim(r.label) END,\
+         CASE WHEN r.\"targetType\"='external' THEN r.url END \
          FROM jsonb_to_recordset($3::jsonb) AS r(\"elementId\" text,\"targetType\" text,\
-         \"targetId\" uuid,\"targetElementId\" text)",
+         \"targetId\" uuid,\"targetElementId\" text,label text,url text)",
         &[id(a.org), id(process), param_json(links)],
     )
     .await?;
@@ -377,11 +435,13 @@ pub(crate) async fn restorable_links(tx: &mut Tx, a: &Actor, links: &Value) -> R
 }
 fn link_key(l: &Value) -> String {
     format!(
-        "{}|{}|{}|{}",
+        "{}|{}|{}|{}|{}|{}",
         l["elementId"].as_str().unwrap_or(""),
         l["targetType"].as_str().unwrap_or(""),
         l["targetId"].as_str().unwrap_or(""),
-        l["targetElementId"].as_str().unwrap_or("")
+        l["targetElementId"].as_str().unwrap_or(""),
+        l["url"].as_str().unwrap_or(""),
+        l["label"].as_str().unwrap_or("")
     )
 }
 /// Links of a copy whose target the actor cannot reach and that the
@@ -404,6 +464,7 @@ pub(crate) async fn unreachable_new_links(
         .collect::<std::collections::HashSet<_>>();
     Ok(all
         .iter()
+        .filter(|l| !external(l))
         .filter(|l| {
             !targets.contains_key(&format!(
                 "{}:{}",
@@ -490,8 +551,10 @@ pub(super) async fn copy_links(
             .filter(|l| l["elementId"] == element)
             .map(|l| {
                 let mut link = json!({"targetType":l["targetType"],"targetId":l["targetId"]});
-                if let Some(target) = l.get("targetElementId") {
-                    link["targetElementId"] = target.clone();
+                for field in OPTIONAL {
+                    if let Some(value) = l.get(field) {
+                        link[field] = value.clone();
+                    }
                 }
                 link
             })
@@ -665,7 +728,7 @@ pub(crate) async fn link_sources(tx: &mut Tx, a: &Actor, process: Uuid) -> Resul
     )
     .await?;
     let hidden = hidden_links(a, &counts);
-    let sources = without_null_elements(
+    let sources = without_nulls(
         db::rows(
             tx,
             concat!(
@@ -684,4 +747,63 @@ pub(crate) async fn link_sources(tx: &mut Tx, a: &Actor, process: Uuid) -> Resul
     );
     let (sources, veiled) = veil_sources(tx, a, sources, "process", process).await?;
     Ok(json!({"sources":sources,"hidden":hidden + veiled}))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{valid_external_fields, web_address};
+    use serde_json::{Value, json};
+
+    #[test]
+    fn external_links_open_web_addresses_only() {
+        for good in [
+            "https://example.org/a?b=c#d",
+            "http://intranet/page",
+            "HTTPS://example.org",
+        ] {
+            assert!(web_address(good), "{good}");
+        }
+        for bad in [
+            "javascript:alert(1)",
+            "data:text/html,x",
+            "file:///etc/passwd",
+            "//example.org",
+            "example.org",
+            "https://",
+            "https://user:secret@example.org",
+            "https://example.org/a b",
+            "java\nscript:alert(1)",
+            " https://example.org",
+        ] {
+            assert!(!web_address(bad), "{bad}");
+        }
+        assert!(!web_address(&format!("https://e.org/{}", "a".repeat(2000))));
+    }
+
+    #[test]
+    fn label_and_address_belong_to_external_links() {
+        let link = |extra: Value| {
+            let mut link = json!({"targetType":"external","targetId":"x"});
+            for (key, value) in extra.as_object().into_iter().flatten() {
+                link[key] = value.clone();
+            }
+            link
+        };
+        assert!(valid_external_fields(&link(
+            json!({"label":"Form","url":"https://example.org"})
+        )));
+        assert!(!valid_external_fields(&link(
+            json!({"label":" ","url":"https://example.org"})
+        )));
+        assert!(!valid_external_fields(&link(json!({"label":"Form"}))));
+        assert!(!valid_external_fields(&link(
+            json!({"label":"Form","url":"https://example.org","targetElementId":"a"})
+        )));
+        assert!(!valid_external_fields(&link(
+            json!({"targetType":"process","url":"https://example.org"})
+        )));
+        assert!(valid_external_fields(&link(
+            json!({"targetType":"process"})
+        )));
+    }
 }
