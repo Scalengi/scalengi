@@ -13,6 +13,7 @@ All notable changes to Scalengi are recorded here. Versions follow [Semantic Ver
 ### Fixed
 
 - A wrong password while linking an account to SSO now counts toward the account lock, like the other password checks.
+- The documented restore empties the databases first, so going back to a backup no longer blocks the next upgrade.
 
 ### Upgrade
 
