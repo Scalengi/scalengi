@@ -9,7 +9,8 @@ import {
   Position,
   ReactFlowProvider,
   useReactFlow,
-  useStore,
+  useNodesStore,
+  useViewportStore,
   type Edge,
   type EdgeProps,
   type Node,
@@ -251,14 +252,14 @@ function FitController({
   const { fitView } = useReactFlow();
   // The pane width comes from React Flow: a resized host refits the graph in place
   // instead of remounting the renderer.
-  const width = useStore((state) => Math.round(state.width / 40));
+  const width = useViewportStore((state) => Math.round(state.width / 40));
   // A narrow pane (phone) may zoom further out so that the whole grammar stays visible.
   const narrow = width > 0 && width * 40 < 640;
   useEffect(() => {
     const timer = window.setTimeout(
       () =>
         fitView({
-          padding: 0.08,
+          padding: "3.7%",
           duration: 450,
           minZoom: fullscreen ? 0.5 : narrow ? 0.18 : 0.44,
           maxZoom: 1.05,
@@ -591,7 +592,7 @@ function MetamodelCanvas({
   ]);
   // Routes avoid the types and each other; until the types are measured, and for a
   // relation without a free way, the plain step line stays.
-  const signature = useStore(boxSignature);
+  const signature = useNodesStore(boxSignature);
   const routes = useMemo(
     () =>
       routeOrthogonal(
@@ -703,6 +704,8 @@ function MetamodelCanvas({
         edges={edges}
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
+        // The colours come from the tokens of the host, in both themes.
+        forceColorMode="light"
         fitView
         minZoom={0.15}
         maxZoom={1.65}

@@ -1,0 +1,12 @@
+{
+  "version": "1.2.0",
+  "archive": "scalengi-modeling-1.2.0.tgz",
+  "sha256": "2f5ed5c8a41830ea437006832199e78fb852caffbd8c884f104884b78221495e",
+  "status": "published",
+  "release": "https://github.com/Scalengi/scalengi-modeling/releases/tag/v1.2.0",
+  "sourceRepository": "Scalengi/scalengi-modeling",
+  "sourceCommit": "09e9ec7",
+  "changeLicense": "AGPL-3.0-only",
+  "firstPublicRelease": "2026-12-15",
+  "changeDate": "2030-12-15"
+}
