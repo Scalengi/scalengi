@@ -2,7 +2,7 @@ use crate::error::ApiError;
 use crate::postgres::{PgPool, PgPoolOptions, Postgres, Transaction};
 
 /// Latest identity schema; scripts/migrate-identity.py applies every file up to it.
-pub const SCHEMA_VERSION: i64 = 2;
+pub const SCHEMA_VERSION: i64 = 3;
 
 pub async fn connect(url: &str) -> Result<PgPool, ApiError> {
     let pool = PgPoolOptions::new()
@@ -43,7 +43,7 @@ pub async fn connect(url: &str) -> Result<PgPool, ApiError> {
         crate::postgres::query_scalar("SELECT max(version) FROM identity_schema_versions")
             .fetch_one(&pool)
             .await?;
-    // 002 adds the forced password change.
+    // 002 adds the forced password change, 003 the security journal.
     if version != SCHEMA_VERSION {
         return Err(ApiError::Internal(
             "unsupported identity schema version".into(),
@@ -95,6 +95,9 @@ pub async fn test_connect(url: &str) -> Result<PgPool, ApiError> {
     crate::postgres::raw_sql(include_str!("../migrations/002-forced-password-change.sql"))
         .execute(&pool)
         .await?;
+    crate::postgres::raw_sql(include_str!("../migrations/003-security-events.sql"))
+        .execute(&pool)
+        .await?;
     Ok(pool)
 }
 
@@ -144,10 +147,31 @@ mod tests {
             .await
             .is_err());
         assert!(
-            crate::postgres::query("UPDATE identity_schema_versions SET version = 3")
+            crate::postgres::query("UPDATE identity_schema_versions SET version = 4")
                 .execute(&pool)
                 .await
                 .is_err()
         );
+        // The security journal only grows: the runtime adds, reads, and asks for the
+        // retention; it edits and removes nothing by itself.
+        crate::journal::Event::new("signin.succeeded")
+            .record(&pool)
+            .await;
+        let stored: i64 = crate::postgres::query_scalar("SELECT count(*) FROM security_events")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert!(stored > 0);
+        for forbidden in [
+            "UPDATE security_events SET action = 'signin.other'",
+            "DELETE FROM security_events",
+            "TRUNCATE security_events",
+        ] {
+            assert!(crate::postgres::raw_sql(forbidden)
+                .execute(&pool)
+                .await
+                .is_err());
+        }
+        assert_eq!(crate::journal::purge(&pool).await.unwrap(), 0);
     }
 }

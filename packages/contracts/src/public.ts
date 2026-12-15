@@ -73,3 +73,4 @@ export * from "./inventory.js";
 export * from "./authentication.js";
 export * from "./notifications.js";
 export * from "./audit.js";
+export * from "./security-journal.js";

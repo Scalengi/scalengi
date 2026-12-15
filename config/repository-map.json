@@ -96,6 +96,7 @@
         "apps/web/src/features/settings/SsoAccountLink.tsx",
         "scripts/test-sso.py",
         "tests/e2e/identity-sso.mjs",
+        "docs/adr/0046-security-journal.md",
         "docs/operations/sso-entra.md",
         "docs/adr/0035-identity-administration-sso.md"
       ],

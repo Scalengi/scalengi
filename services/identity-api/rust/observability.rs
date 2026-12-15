@@ -1,10 +1,59 @@
-//! Bounded security events: never record URLs, inputs, cookies or credential material.
+//! Bounded request logs: never record URLs, inputs, cookies or credential material.
 use axum::{
     extract::{MatchedPath, Request},
+    http::HeaderMap,
     middleware::Next,
     response::Response,
 };
 use tracing::Instrument;
+
+/// Where a request came from, as the Core forwards it: this service listens on the private
+/// network only and the Core never relays these headers from a browser.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Origin {
+    pub request_id: String,
+    pub client_address: Option<String>,
+    pub user_agent: Option<String>,
+}
+
+tokio::task_local! {
+    static ORIGIN: Origin;
+}
+
+impl Origin {
+    /// The origin of the request being served; empty for a command or a background task.
+    pub fn current() -> Self {
+        ORIGIN.try_with(Clone::clone).unwrap_or_default()
+    }
+
+    /// A value that does not have the expected shape is dropped, never stored as is.
+    fn read(headers: &HeaderMap) -> Self {
+        let text = |name: &str| headers.get(name).and_then(|value| value.to_str().ok());
+        Self {
+            request_id: text("x-scalengi-request-id")
+                .and_then(|value| uuid::Uuid::parse_str(value).ok())
+                .unwrap_or_else(uuid::Uuid::new_v4)
+                .to_string(),
+            client_address: text("x-scalengi-client-address")
+                .filter(|value| {
+                    (1..=64).contains(&value.len())
+                        && value
+                            .bytes()
+                            .all(|b| b.is_ascii_hexdigit() || matches!(b, b'.' | b':' | b'/'))
+                })
+                .map(str::to_owned),
+            user_agent: text("x-scalengi-user-agent")
+                .map(|value| {
+                    value
+                        .chars()
+                        .filter(|c| !c.is_control())
+                        .take(300)
+                        .collect::<String>()
+                })
+                .filter(|value| !value.is_empty()),
+        }
+    }
+}
 
 pub async fn request(req: Request, next: Next) -> Response {
     let started = std::time::Instant::now();
@@ -22,9 +71,12 @@ pub async fn request(req: Request, next: Next) -> Response {
                 | "/api/auth/register"
                 | "/api/auth/oidc/callback"
         );
-    let request_id = uuid::Uuid::new_v4().to_string();
+    let origin = Origin::read(req.headers());
+    let request_id = origin.request_id.clone();
     let span = tracing::info_span!("identity_request", request_id = %request_id, route, method = %req.method());
-    let mut response = next.run(req).instrument(span.clone()).await;
+    let mut response = ORIGIN
+        .scope(origin, next.run(req).instrument(span.clone()))
+        .await;
     if security || response.status().is_server_error() {
         tracing::info!(parent: &span, event = "identity.request.completed", status = response.status().as_u16(), duration_ms = started.elapsed().as_millis() as u64);
     }
@@ -34,11 +86,31 @@ pub async fn request(req: Request, next: Next) -> Response {
     response
 }
 
-pub fn audit(action: &'static str, actor: &str, resource: &str) {
-    tracing::info!(
-        event = "identity.security",
-        action,
-        actor_id = actor,
-        resource_id = resource
-    );
+#[cfg(test)]
+mod tests {
+    use super::Origin;
+    use axum::http::HeaderMap;
+
+    #[test]
+    fn a_forwarded_origin_is_bounded_and_malformed_values_are_dropped() {
+        let mut headers = HeaderMap::new();
+        let id = uuid::Uuid::new_v4().to_string();
+        headers.insert("x-scalengi-request-id", id.parse().unwrap());
+        headers.insert(
+            "x-scalengi-client-address",
+            "2001:db8:1:2::/64".parse().unwrap(),
+        );
+        headers.insert("x-scalengi-user-agent", "a".repeat(400).parse().unwrap());
+        let origin = Origin::read(&headers);
+        assert_eq!(origin.request_id, id);
+        assert_eq!(origin.client_address.as_deref(), Some("2001:db8:1:2::/64"));
+        assert_eq!(origin.user_agent.map(|value| value.len()), Some(300));
+
+        headers.insert("x-scalengi-request-id", "forged".parse().unwrap());
+        headers.insert("x-scalengi-client-address", "<script>".parse().unwrap());
+        let origin = Origin::read(&headers);
+        assert!(uuid::Uuid::parse_str(&origin.request_id).is_ok());
+        assert_eq!(origin.client_address, None);
+        assert_eq!(Origin::current(), Origin::default());
+    }
 }

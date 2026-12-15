@@ -26,6 +26,7 @@ use crate::{
     backend::{find_user_by_id, AuthBackend},
     config::OidcConfig,
     error::ApiError,
+    journal::{refused_sign_in, Event},
     models::UserRecord,
     security::{constant_time_value_matches, normalize_email, random_token, verify_password},
     state::AppState,
@@ -235,9 +236,17 @@ pub async fn link_account(
 ) -> Result<Json<serde_json::Value>, ApiError> {
     require_allowed_origin(&state, &headers)?;
     let user = authenticate_mutation(&auth_session, &headers).await?;
-    if !matches!(user.auth_provider.as_str(), "local" | "both")
-        || !verify_password(input.current_password, user.password_hash.clone()).await
-    {
+    let local = matches!(user.auth_provider.as_str(), "local" | "both");
+    if !local || !verify_password(input.current_password, user.password_hash.clone()).await {
+        if local {
+            Event::refused("account.sso_link_failed", "wrong_password")
+                .by(&user)
+                .about(&user)
+                .record(&state.pool)
+                .await;
+            // Another way to guess the password from a held session: same lock.
+            crate::backend::record_failed_password(&state.pool, &user).await?;
+        }
         return Err(ApiError::forbidden(
             "Confirmez votre mot de passe local pour lier ce compte.",
         ));
@@ -543,6 +552,19 @@ pub async fn update_admin_configuration(
     let mut cached = state.oidc.write().await;
     let mut tx = crate::db::authorized_administration(&state.pool, &actor).await?;
     ensure_admin_access_path(&mut tx, &settings).await?;
+    let previous =
+        crate::postgres::query_scalar::<_, String>("SELECT value FROM settings WHERE key = $1")
+            .bind(SETTINGS_KEY)
+            .fetch_optional(&mut *tx)
+            .await?
+            .and_then(|stored| serde_json::from_str::<OidcSettings>(&stored).ok())
+            .or_else(|| {
+                cached
+                    .as_ref()
+                    .map(|service| OidcSettings::from_runtime(&service.config))
+            })
+            .unwrap_or_else(OidcSettings::disabled);
+    let event = settings_change(&previous, &settings).by(&actor);
     crate::postgres::query(
         "INSERT INTO settings(key, value) \
          VALUES ($1, $2) \
@@ -553,14 +575,27 @@ pub async fn update_admin_configuration(
     .bind(value)
     .execute(&mut *tx)
     .await?;
+    if !event.is_empty() {
+        event.write(&mut tx).await?;
+    }
     tx.commit().await?;
     *cached = service;
-    crate::observability::audit("oidc.settings.updated", &actor.id, "installation");
     Ok(Json(AdminOidcSettings {
         settings,
         client_secret_configured: state.config.oidc_client_secret.is_some(),
         source: "administration",
     }))
+}
+
+/// Every field that changed; the client secret is the operator's and is not part of them.
+fn settings_change(before: &OidcSettings, after: &OidcSettings) -> Event {
+    let fields = |settings: &OidcSettings| serde_json::to_value(settings).unwrap_or_default();
+    let (before, after) = (fields(before), fields(after));
+    let mut event = Event::new("settings.sso_updated");
+    for (key, value) in after.as_object().into_iter().flatten() {
+        event = event.change(key, before[key].clone(), value.clone());
+    }
+    event
 }
 
 async fn ensure_admin_access_path(
@@ -655,10 +690,20 @@ pub async fn callback(
     auth_session: AuthSession<AuthBackend>,
     Query(query): Query<CallbackQuery>,
 ) -> Redirect {
-    match callback_inner(state, auth_session, query).await {
+    let pool = state.pool.clone();
+    let mut address = None;
+    match callback_inner(state, auth_session, query, &mut address).await {
         Ok(redirect) => redirect,
         Err(error) => {
             let code = error.code();
+            // A callback nobody started is noise anyone can produce, not a sign-in.
+            if code != "oidc_flow_missing" {
+                let mut event = Event::refused("signin.failed", code).detail("method", "sso");
+                if let Some(email) = &address {
+                    event = event.about_address(email);
+                }
+                refused_sign_in(event, &pool).await;
+            }
             tracing::warn!(error = %error, code, "OIDC callback rejected");
             Redirect::to(&format!("/?ssoError={code}"))
         }
@@ -669,6 +714,7 @@ async fn callback_inner(
     state: AppState,
     mut auth_session: AuthSession<AuthBackend>,
     query: CallbackQuery,
+    address: &mut Option<String>,
 ) -> Result<Redirect, ApiError> {
     let service = state.oidc_service().await.ok_or_else(oidc_disabled)?;
     // The flow is consumed before any validation or network request, making callbacks single-use.
@@ -759,6 +805,8 @@ async fn callback_inner(
             "Le fournisseur doit fournir l’adresse e-mail.",
         )
     })?;
+    // Read in a signed token: it may name who was refused.
+    *address = Some(email.to_owned());
     let email = validate_sso_email(email, claims.email_verified, &service.config)?;
     let display_name = claims
         .name
@@ -795,9 +843,6 @@ async fn callback_inner(
         },
     )
     .await?;
-    if pending.link_account.is_some() {
-        crate::observability::audit("oidc.account.linked", &user.id, &user.id);
-    }
     if auth_session.user.is_some() {
         auth_session
             .session
@@ -819,6 +864,10 @@ async fn callback_inner(
         .await
         .map_err(session_error)?;
     let _ = ensure_csrf_token(&auth_session).await?;
+    Event::own("signin.succeeded", &user)
+        .detail("method", "sso")
+        .record(&state.pool)
+        .await;
     Ok(Redirect::to(&pending.return_to))
 }
 
@@ -950,6 +999,11 @@ async fn resolve_bound_identity(
         .bind(&account.id)
         .execute(&mut *transaction)
         .await?;
+        if let Some(user) = find_user_by_id_in(&mut transaction, &account.id).await? {
+            Event::own("account.sso_linked", &user)
+                .write(&mut transaction)
+                .await?;
+        }
         transaction.commit().await?;
         return find_user_by_id(&state.pool, &account.id)
             .await?
@@ -984,6 +1038,9 @@ async fn resolve_bound_identity(
         .bind(&user.id)
         .execute(&mut *transaction)
         .await?;
+        Event::own("account.sso_linked", &user)
+            .write(&mut transaction)
+            .await?;
         transaction.commit().await?;
         return find_user_by_id(&state.pool, &user.id)
             .await?
@@ -1041,6 +1098,13 @@ async fn resolve_bound_identity(
         )
         .execute(&mut *transaction)
         .await?;
+    }
+    if let Some(user) = find_user_by_id_in(&mut transaction, &id).await? {
+        Event::own("account.created", &user)
+            .detail("role", role)
+            .detail("source", "sso")
+            .write(&mut transaction)
+            .await?;
     }
     transaction.commit().await?;
     find_user_by_id(&state.pool, &id)

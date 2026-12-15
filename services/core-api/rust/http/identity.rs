@@ -21,6 +21,9 @@ pub(super) async fn handle(
     if request.headers().contains_key(header::AUTHORIZATION) {
         return Err(Error::new(401, "UNAUTHORIZED"));
     }
+    if super::security_journal::handles(operation) {
+        return super::security_journal::handle(&state, request, operation).await;
+    }
     let identity = state.identity.as_ref().ok_or_else(Error::internal)?;
     let raw_cookie = super::workspace::raw_cookie(request.headers());
     if matches!(operation, Operation::OidcStart | Operation::OidcCallback) {
@@ -176,7 +179,7 @@ pub(super) async fn handle(
     Ok(response)
 }
 
-fn upstream_error(status: u16) -> Error {
+pub(super) fn upstream_error(status: u16) -> Error {
     match status {
         401 => Error::new(401, "UNAUTHORIZED"),
         403 => Error::new(403, "FORBIDDEN"),
@@ -184,7 +187,7 @@ fn upstream_error(status: u16) -> Error {
         _ => Error::new(503, "IDENTITY_UNAVAILABLE"),
     }
 }
-fn cookies(response: &mut Response, values: Vec<String>) -> Result<()> {
+pub(super) fn cookies(response: &mut Response, values: Vec<String>) -> Result<()> {
     for value in values {
         response.headers_mut().append(
             header::SET_COOKIE,
