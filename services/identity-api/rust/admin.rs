@@ -6,14 +6,13 @@ use axum::{
     response::IntoResponse,
     Json,
 };
-use axum_login::AuthSession;
 use serde::Serialize;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::{
     auth::{authenticate_mutation, authenticated_user, require_admin, require_allowed_origin},
-    backend::{find_user_by_id, AuthBackend},
+    backend::find_user_by_id,
     error::ApiError,
     journal::Event,
     models::{
@@ -24,6 +23,7 @@ use crate::{
         hash_password, normalize_email, random_token, validate_auth_provider,
         validate_display_name, validate_password, validate_role,
     },
+    session::AuthSession,
     state::AppState,
 };
 
@@ -40,9 +40,9 @@ pub struct RegistrationResponse {
 
 pub async fn list_users(
     State(state): State<AppState>,
-    auth_session: AuthSession<AuthBackend>,
+    auth_session: AuthSession,
 ) -> Result<Json<UsersResponse>, ApiError> {
-    let user = authenticated_user(&auth_session)?;
+    let user = authenticated_user(&auth_session).await?;
     require_admin(&user)?;
     let mut query = crate::postgres::QueryBuilder::<crate::postgres::Postgres>::new("SELECT ");
     query
@@ -60,7 +60,7 @@ pub async fn list_users(
 
 pub async fn create_user(
     State(state): State<AppState>,
-    auth_session: AuthSession<AuthBackend>,
+    auth_session: AuthSession,
     headers: HeaderMap,
     Json(body): Json<AdminCreateUserInput>,
 ) -> Result<(StatusCode, Json<PublicUser>), ApiError> {
@@ -133,7 +133,7 @@ pub async fn create_user(
 pub async fn update_user(
     State(state): State<AppState>,
     Path(id): Path<String>,
-    auth_session: AuthSession<AuthBackend>,
+    auth_session: AuthSession,
     headers: HeaderMap,
     Json(body): Json<AdminUpdateUserInput>,
 ) -> Result<Json<PublicUser>, ApiError> {
@@ -281,7 +281,7 @@ pub async fn update_user(
 pub async fn delete_user(
     State(state): State<AppState>,
     Path(id): Path<String>,
-    auth_session: AuthSession<AuthBackend>,
+    auth_session: AuthSession,
     headers: HeaderMap,
 ) -> Result<impl IntoResponse, ApiError> {
     require_allowed_origin(&state, &headers)?;
@@ -325,9 +325,9 @@ pub async fn delete_user(
 
 pub async fn registration_setting(
     State(state): State<AppState>,
-    auth_session: AuthSession<AuthBackend>,
+    auth_session: AuthSession,
 ) -> Result<Json<RegistrationResponse>, ApiError> {
-    let actor = authenticated_user(&auth_session)?;
+    let actor = authenticated_user(&auth_session).await?;
     require_admin(&actor)?;
     let enabled = crate::postgres::query_scalar::<_, String>(
         "SELECT value FROM settings WHERE key = 'registration_enabled'",
@@ -340,7 +340,7 @@ pub async fn registration_setting(
 
 pub async fn update_registration_setting(
     State(state): State<AppState>,
-    auth_session: AuthSession<AuthBackend>,
+    auth_session: AuthSession,
     headers: HeaderMap,
     Json(body): Json<RegistrationSettingInput>,
 ) -> Result<Json<RegistrationResponse>, ApiError> {

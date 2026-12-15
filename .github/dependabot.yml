@@ -55,11 +55,6 @@ updates:
       # Telemetry 0.1.0-alpha.2 pins this public Rust type exactly.
       - dependency-name: uuid
         versions: ["1.29.0"]
-      # axum-login 0.18.0 requires the coherent 0.14 session types.
-      - dependency-name: tower-sessions
-        versions: ["0.15.0"]
-      - dependency-name: tower-sessions-core
-        versions: ["0.15.0"]
     schedule:
       interval: weekly
     groups:

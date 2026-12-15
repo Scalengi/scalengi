@@ -5,17 +5,16 @@ use axum::{
     http::HeaderMap,
     Json,
 };
-use axum_login::AuthSession;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use time::{Date, Month, OffsetDateTime, Time};
 
 use crate::{
     auth::{authenticate_mutation, authenticated_user, require_admin, require_allowed_origin},
-    backend::AuthBackend,
     error::ApiError,
     journal::Event,
     postgres::{self, PgConnection},
+    session::AuthSession,
     state::AppState,
 };
 
@@ -204,10 +203,10 @@ async fn read(
 
 pub async fn list(
     State(state): State<AppState>,
-    auth_session: AuthSession<AuthBackend>,
+    auth_session: AuthSession,
     Query(query): Query<PageQuery>,
 ) -> Result<Json<Value>, ApiError> {
-    require_admin(&authenticated_user(&auth_session)?)?;
+    require_admin(&authenticated_user(&auth_session).await?)?;
     let limit = query.limit.unwrap_or(DEFAULT_LIMIT);
     if !(1..=MAX_LIMIT).contains(&limit) {
         return Err(invalid("limit"));
@@ -240,7 +239,7 @@ pub async fn list(
 /// written before the answer.
 pub async fn export(
     State(state): State<AppState>,
-    auth_session: AuthSession<AuthBackend>,
+    auth_session: AuthSession,
     headers: HeaderMap,
     Json(filters): Json<Filters>,
 ) -> Result<Json<Value>, ApiError> {
@@ -292,9 +291,9 @@ async fn days(connection: &mut PgConnection) -> Result<i64, ApiError> {
 
 pub async fn retention(
     State(state): State<AppState>,
-    auth_session: AuthSession<AuthBackend>,
+    auth_session: AuthSession,
 ) -> Result<Json<Retention>, ApiError> {
-    require_admin(&authenticated_user(&auth_session)?)?;
+    require_admin(&authenticated_user(&auth_session).await?)?;
     let mut connection = state.pool.acquire().await?;
     Ok(Json(Retention {
         days: days(&mut connection).await?,
@@ -305,7 +304,7 @@ pub async fn retention(
 /// function keeps the last 30 days whatever is stored.
 pub async fn save_retention(
     State(state): State<AppState>,
-    auth_session: AuthSession<AuthBackend>,
+    auth_session: AuthSession,
     headers: HeaderMap,
     Json(body): Json<RetentionInput>,
 ) -> Result<Json<Retention>, ApiError> {
