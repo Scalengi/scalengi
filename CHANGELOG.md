@@ -2,7 +2,7 @@
 
 All notable changes to Scalengi are recorded here. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 1.2.0 — 2026-12-15
 
 ### Added
 
@@ -17,7 +17,8 @@ All notable changes to Scalengi are recorded here. Versions follow [Semantic Ver
 
 ### Upgrade
 
-- The identity database gets migration 003, applied by the usual upgrade. The log starts empty.
+- The main database gets migration 011 and the identity database migration 003, both applied by the usual upgrade. The security log starts empty.
+- Signed-in people stay signed in.
 
 ## 1.1.1 — 2026-12-14
 
