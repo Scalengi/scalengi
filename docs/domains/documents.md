@@ -48,7 +48,9 @@ Validators: a workflow decides its steps in order or in parallel, and an adminis
 
 ## Links
 
-`links.rs` exposes `element_links`, `save_element_links`, `version_element_links`, `link_revision`, `link_snapshot`, `visible_links`; Catalog resolves accessible targets and searches before paging. GET/PUT `/processes/:id/document/elements/:element/links`, GET `/processes/:id/link-targets` and GET `/processes/:id/history/:version/elements/:element/links`. Limits: 32 links per occurrence, 10,000 per diagram, search 20 per page; independent global revision, explicit conflicts. A list with hidden links cannot be partly replaced. Frozen IDs, current labels and rights; a link grants no permission. Links to diagrams and to inventory objects are kept apart.
+`links.rs` exposes `element_links`, `save_element_links`, `version_element_links`, `link_revision`, `link_snapshot`, `visible_links`; Catalog resolves accessible targets and searches before paging. GET/PUT `/processes/:id/document/elements/:element/links`, GET `/processes/:id/link-targets` and GET `/processes/:id/history/:version/elements/:element/links`. Limits: 32 links per occurrence, 10,000 per diagram, search 20 per page; independent global revision, explicit conflicts. A list with hidden links cannot be partly replaced. Frozen IDs, current labels and rights; a link grants no permission. Links to diagrams, to inventory objects and to external pages are kept apart.
+
+An external link ([ADR 0045](../adr/0045-external-links.md)) holds its own label (1 to 120 characters) and address; `targetId` then identifies the link itself. The server accepts HTTP(S) addresses with a host, without credentials, up to 2,000 characters, and at most 10 external links per element. They are frozen, compared and restored with the other links, follow the rights of the diagram, and are absent from public links and from BPMN exports. The web application opens them in a new tab with `noopener noreferrer`.
 
 ## Web integration
 

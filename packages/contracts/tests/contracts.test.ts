@@ -227,6 +227,18 @@ it("bounds business references to native IDs and requires a complete restoration
       })),
     }).success,
   ).toBe(false);
+  for (const [url, valid] of [
+    ["https://example.org/a", true],
+    ["http://intranet/a", true],
+    ["javascript:alert(1)", false],
+    ["data:text/html,x", false],
+  ] as const)
+    expect(
+      processLinksInputSchema.safeParse({
+        revision: 0,
+        links: [{ targetType: "external", targetId: id, label: "Guide", url }],
+      }).success,
+    ).toBe(valid);
   const restore = {
     requestId: id,
     sessionId: id,

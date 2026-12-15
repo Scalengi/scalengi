@@ -1697,6 +1697,66 @@ it("diagram links may open one element of the target, frozen in versions and fal
   expect(plain.statusCode, plain.body).toBe(200);
   expect(plain.json().links[0].targetElementId).toBeUndefined();
 });
+it("external links are typed, refused unless they are web addresses, versioned and kept out of public links", async () => {
+  const { id, elementId } = await populated();
+  const linkPath = `/processes/${id}/document/elements/${elementId}/links`;
+  const external = (extra: object = {}) => ({
+    targetType: "external",
+    targetId: randomUUID(),
+    label: "Mode opératoire",
+    url: "https://docs.example.org/mode-operatoire?v=2#etape",
+    ...extra,
+  });
+  const put = (revision: number, links: object[], actor = owner) =>
+    request(actor, linkPath, "PUT", { revision, links });
+  for (const refused of [
+    external({ url: "javascript:alert(1)" }),
+    external({ url: "data:text/html,<script>alert(1)</script>" }),
+    external({ url: "ftp://example.org/fichier" }),
+    external({ url: "https://user:secret@example.org/" }),
+    external({ url: "https://" }),
+    external({ url: undefined }),
+    external({ label: "  " }),
+    external({ targetElementId: elementId }),
+    { ...external(), targetType: "process" },
+  ])
+    expect((await put(0, [refused])).statusCode, JSON.stringify(refused)).toBe(
+      400,
+    );
+  expect(
+    (
+      await put(
+        0,
+        Array.from({ length: 11 }, () => external()),
+      )
+    ).statusCode,
+  ).toBe(409);
+  const link = external();
+  const saved = await put(0, [link]);
+  expect(saved.statusCode, saved.body).toBe(200);
+  expect(saved.json()).toMatchObject({ unavailable: 0, links: [link] });
+  expect((await put(1, [], reader)).statusCode).toBe(403);
+  const projection = (
+    await request(owner, `/processes/${id}/canvas-projection`)
+  ).json();
+  expect(projection.links).toContainEqual({ ...link, elementId });
+  // Frozen with the version; a later correction stays in the draft until published.
+  const copy = await captureVersion(id);
+  const corrected = { ...link, label: "Mode opératoire, version 3" };
+  expect((await put(1, [corrected])).statusCode).toBe(200);
+  const frozen = (
+    await request(
+      owner,
+      `/processes/${id}/history/${copy.id}/elements/${elementId}/links`,
+    )
+  ).json();
+  expect(frozen.links).toEqual([link]);
+  expect((await readVersion(id, copy.id)).version.outdated).toBe(true);
+  // Another organization sees nothing.
+  expect(
+    (await request(outsider, linkPath, "GET", undefined, foreign)).statusCode,
+  ).not.toBe(200);
+});
 it("a diagram lists its parents: readable elements of other diagrams linking to it", async () => {
   const { id: parent, elementId } = await populated();
   const { id: child, elementId: childElement } = await populated();

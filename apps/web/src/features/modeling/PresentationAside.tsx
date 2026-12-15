@@ -6,7 +6,7 @@ import {
   Boxes,
   CornerLeftUp,
   Crosshair,
-  Link2,
+  ExternalLink,
   Lock,
   LogIn,
 } from "lucide-react";
@@ -18,7 +18,12 @@ import {
 import { ResponsibilityEditor } from "../../shared/responsibilities/public.js";
 import { useI18n } from "../../shared/i18n/public.js";
 import type { ApiClient } from "../../shared/api.js";
-import { type ParentLink } from "./ElementLinks.js";
+import {
+  externalLinkHref,
+  externalSite,
+  linkKinds,
+  type ParentLink,
+} from "./ElementLinks.js";
 import {
   InventoryObjectProperties,
   type InventoryObjectTarget,
@@ -183,7 +188,7 @@ export function PresentationAside({
         <div className="responsibility-rows">
           {links.map(({ link, from, owner }) => {
             const kind = link.targetType;
-            const Icon = kind === "process" ? Link2 : Boxes;
+            const Icon = linkKinds[kind].icon;
             const inherited = from !== undefined ? inheritedLabel(from) : null;
             const element = link.targetElementId
               ? link.targetElementMissing
@@ -228,6 +233,27 @@ export function PresentationAside({
                     )}
                     <LogIn size={12} aria-hidden="true" />
                   </button>
+                ) : kind === "external" ? (
+                  <a
+                    className="presentation-aside-target element-link-target"
+                    href={externalLinkHref(link.url)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={
+                      t("modeling.links.external", { name: link.label }) +
+                      (inherited ? ` · ${inherited}` : "") +
+                      (owner ? ` · ${owner}` : "")
+                    }
+                    title={link.url}
+                  >
+                    <span className="responsibility-name">{link.label}</span>
+                    {(owner ?? externalSite(link)) && (
+                      <small className="element-link-caption element-link-site">
+                        {owner ?? externalSite(link)}
+                      </small>
+                    )}
+                    <ExternalLink size={12} aria-hidden="true" />
+                  </a>
                 ) : (
                   <button
                     type="button"

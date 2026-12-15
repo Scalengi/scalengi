@@ -16,7 +16,13 @@ export type CanvasBadge = {
   placement: "top-left" | "top-right" | "bottom-left" | "bottom-right";
   label: string;
   type:
-    "executor" | "supervisor" | "improver" | "viewer" | "process" | "inventory";
+    | "executor"
+    | "supervisor"
+    | "improver"
+    | "viewer"
+    | "process"
+    | "inventory"
+    | "external";
   count: number;
   targetId?: string;
   /** Inventory badges: the inventory of the single linked object. */
@@ -62,7 +68,7 @@ export function canvasBadges(
         }),
       });
     }
-    for (const type of ["process", "inventory"] as const) {
+    for (const type of ["process", "inventory", "external"] as const) {
       const links = (linked.get(node.id) ?? []).filter(
         (link) => link.targetType === type,
       );
@@ -79,7 +85,10 @@ export function canvasBadges(
             .map((link) => link.label)
             .join(", ")}${links.length > 6 ? ", …" : ""}`,
         }),
-        ...(links.length === 1 ? { targetId: links[0]!.targetId } : {}),
+        // An external badge always shows the list: leaving Scalengi is a click on a link.
+        ...(links.length === 1 && type !== "external"
+          ? { targetId: links[0]!.targetId }
+          : {}),
         ...(links.length === 1 && links[0]!.inventoryId
           ? { inventoryId: links[0]!.inventoryId }
           : {}),

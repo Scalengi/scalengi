@@ -407,6 +407,18 @@ export const es: Messages = {
       processNoScope: "Ningún catálogo accesible.",
       inventoryNoScope: "Ningún inventario accesible.",
       inventoryOpen: "{name}: mostrar sus propiedades",
+      external: "Vínculo externo {name}, en una pestaña nueva",
+      externalKind: "Vínculo externo",
+      externalSection: "Vínculos externos",
+      externalAdd: "Añadir un vínculo externo",
+      externalEdit: "Modificar el vínculo {name}",
+      externalUrl: "Dirección (URL)",
+      externalUrlPlaceholder: "https://…",
+      externalLabel: "Texto mostrado (opcional)",
+      externalInvalid:
+        "Escriba una dirección que empiece por https:// o http://.",
+      externalSave: "Guardar",
+      externalCancel: "Cancelar",
     },
     inventoryObject: {
       openInInventory: "Abrir en el inventario",
@@ -844,6 +856,7 @@ export const es: Messages = {
       viewer: "Informado",
       process: "Subprocesos",
       inventory: "Objetos de inventario",
+      external: "Vínculos externos",
     },
     editor: {
       versions: "Versiones del diagrama",
