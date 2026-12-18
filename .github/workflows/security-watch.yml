@@ -44,13 +44,12 @@ jobs:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-            services/core-api/target
-            services/identity-api/target
+            target
             .tools/rust-audit
-          key: rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}-audit-0.22.2-${{ hashFiles('services/**/Cargo.lock') }}-${{ github.job }}
+          key: rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}-audit-0.22.2-${{ hashFiles('Cargo.lock') }}-${{ github.job }}
           # A dependency update starts from the previous build: Cargo rebuilds what changed.
           restore-keys: |
-            rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}-audit-0.22.2-${{ hashFiles('services/**/Cargo.lock') }}-
+            rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}-audit-0.22.2-${{ hashFiles('Cargo.lock') }}-
             rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}-audit-0.22.2-
       - run: |
           toolchain=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)
@@ -60,8 +59,7 @@ jobs:
           echo "$GITHUB_WORKSPACE/.tools/rust-audit/bin" >> "$GITHUB_PATH"
       - run: pnpm install --frozen-lockfile
       - run: pnpm audit --audit-level=moderate
-      - run: cargo audit --file services/core-api/Cargo.lock
-      - run: cargo audit --file services/identity-api/Cargo.lock
+      - run: cargo audit --file Cargo.lock
   images:
     runs-on: ubuntu-24.04
     timeout-minutes: 25

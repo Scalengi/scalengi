@@ -1,7 +1,8 @@
 [package]
 name = "scalengi-identity-api"
 version = "1.2.0"
-edition = "2021"
+edition = "2024"
+rust-version = "1.100.1"
 license = "BUSL-1.1"
 publish = false
 
@@ -40,13 +41,5 @@ aws-lc-rs = { version = "=1.20.0", features = ["ring-io"] }
 http-body-util = "=0.1.5"
 tower = { version = "=0.5.3", features = ["util"] }
 
-[lints.rust]
-unsafe_code = "forbid"
-[lints.clippy]
-unwrap_used = "deny"
-expect_used = "deny"
-
-# Smaller release binaries: symbols stripped, thin link-time optimisation.
-[profile.release]
-strip = "symbols"
-lto = "thin"
+[lints]
+workspace = true

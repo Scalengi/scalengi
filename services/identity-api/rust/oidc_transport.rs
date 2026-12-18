@@ -1,21 +1,21 @@
 //! Bounded OIDC code-flow adapter. OAuth2 owns the exchange; AWS-LC owns cryptography.
 //! Only RS256 is accepted (the previous verifier's default). No JWT-controlled key URLs.
-use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
+use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use jsonwebtoken::{
-    decode, decode_header,
+    Algorithm, DecodingKey, Validation, decode, decode_header,
     jwk::{AlgorithmParameters, JwkSet, KeyAlgorithm, KeyOperations, PublicKeyUse},
-    Algorithm, DecodingKey, Validation,
 };
 use oauth2::{
+    AuthType, AuthUrl, Client, ClientId, ClientSecret, EndpointNotSet, EndpointSet,
+    ExtraTokenFields, HttpRequest, HttpResponse, RedirectUrl, StandardRevocableToken,
+    StandardTokenResponse, TokenUrl,
     basic::{
         BasicErrorResponse, BasicRevocationErrorResponse, BasicTokenIntrospectionResponse,
         BasicTokenType,
     },
-    reqwest, AuthType, AuthUrl, Client, ClientId, ClientSecret, EndpointNotSet, EndpointSet,
-    ExtraTokenFields, HttpRequest, HttpResponse, RedirectUrl, StandardRevocableToken,
-    StandardTokenResponse, TokenUrl,
+    reqwest,
 };
-use serde::{de::DeserializeOwned, Deserialize, Serialize};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use sha2::{Digest, Sha256};
 use std::time::Duration;
 
@@ -357,10 +357,10 @@ fn verify_token(
     .map_err(|_| "signature ou claims OIDC invalides")?
     .claims;
     let now = time::OffsetDateTime::now_utc().unix_timestamp();
-    if let Some(tenant) = super::oidc::entra_tenant(issuer) {
-        if claims.tid.as_deref() != Some(tenant.as_str()) {
-            return Err("tenant Microsoft Entra différent".into());
-        }
+    if let Some(tenant) = super::oidc::entra_tenant(issuer)
+        && claims.tid.as_deref() != Some(tenant.as_str())
+    {
+        return Err("tenant Microsoft Entra différent".into());
     }
     if claims.sub.is_empty()
         || claims.iat > now + 30

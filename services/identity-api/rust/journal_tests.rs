@@ -231,9 +231,11 @@ async fn the_journal_is_for_instance_administrators_and_filters_page_and_export(
         all.len()
     );
     assert_eq!(rest[0], all[2]);
-    assert!(journal(&router, &admin, "?to=2020-01-01T00:00:00Z")
-        .await
-        .is_empty());
+    assert!(
+        journal(&router, &admin, "?to=2020-01-01T00:00:00Z")
+            .await
+            .is_empty()
+    );
     assert_eq!(
         journal(
             &router,

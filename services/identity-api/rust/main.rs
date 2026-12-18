@@ -28,9 +28,9 @@ use std::sync::Arc;
 
 use crate::session_store::PostgresStore;
 use axum::{
-    http::{header, HeaderValue, Method},
-    routing::{get, patch, post},
     Router,
+    http::{HeaderValue, Method, header},
+    routing::{get, patch, post},
 };
 use axum_login::AuthManagerLayerBuilder;
 use backend::AuthBackend;
@@ -43,7 +43,7 @@ use tower_http::{
     set_header::SetResponseHeaderLayer,
 };
 use tower_sessions::{
-    cookie::SameSite, session_store::ExpiredDeletion, Expiry, SessionManagerLayer,
+    Expiry, SessionManagerLayer, cookie::SameSite, session_store::ExpiredDeletion,
 };
 use zeroize::Zeroize;
 
@@ -90,12 +90,16 @@ async fn main() {
     let mut demo_admin_password = config::demo_admin_password_from_env()
         .unwrap_or_else(|error| panic!("configuration error: {error}"));
     if demo_admin.is_some() != demo_admin_password.is_some() {
-        panic!("configuration error: SCALENGI_DEMO_ADMIN_EMAIL et un mot de passe de démonstration doivent être configurés ensemble");
+        panic!(
+            "configuration error: SCALENGI_DEMO_ADMIN_EMAIL et un mot de passe de démonstration doivent être configurés ensemble"
+        );
     }
     if config.installation_profile != config::InstallationProfile::Demo
         && demo_admin_password.is_some()
     {
-        panic!("configuration error: les identifiants SCALENGI_DEMO_ADMIN_* sont réservés au profil demo");
+        panic!(
+            "configuration error: les identifiants SCALENGI_DEMO_ADMIN_* sont réservés au profil demo"
+        );
     }
     let pool = db::connect(&config.database_url)
         .await
@@ -117,16 +121,16 @@ async fn main() {
     drop(demo_admin_password);
     // One-machine installation (compose.yml): the first start creates the administrator
     // named by SCALENGI_INITIAL_ADMIN_EMAIL and prints its one-time password, once.
-    if config.installation_profile == config::InstallationProfile::Standard {
-        if let Ok(email) = std::env::var("SCALENGI_INITIAL_ADMIN_EMAIL") {
-            match create_admin::create(&pool, email.trim(), "Administrator", true).await {
-                Ok(Some(created)) => println!(
-                    "\n  Scalengi administrator created.\n    Email     {}\n    Password  {}\n  This password works for the first sign-in only: you will choose your own.\n",
-                    created.email, created.password
-                ),
-                Ok(None) => {}
-                Err(cause) => panic!("initial administrator: {cause}"),
-            }
+    if config.installation_profile == config::InstallationProfile::Standard
+        && let Ok(email) = std::env::var("SCALENGI_INITIAL_ADMIN_EMAIL")
+    {
+        match create_admin::create(&pool, email.trim(), "Administrator", true).await {
+            Ok(Some(created)) => println!(
+                "\n  Scalengi administrator created.\n    Email     {}\n    Password  {}\n  This password works for the first sign-in only: you will choose your own.\n",
+                created.email, created.password
+            ),
+            Ok(None) => {}
+            Err(cause) => panic!("initial administrator: {cause}"),
         }
     }
     let oidc = oidc::initialize_service(

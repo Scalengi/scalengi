@@ -49,20 +49,20 @@ fn expired(since: i64, now: i64, max_age: i64) -> bool {
 /// Stamps a signed-in session once, then signs it out past the maximum age. The handler
 /// then sees an anonymous session; reading the clock or the session failing also signs out.
 pub async fn enforce(State(limits): State<Limits>, request: Request, next: Next) -> Response {
-    if let Some(auth_session) = AuthSession::of(request.extensions()) {
-        if let Some(user) = auth_session.user().await {
-            let now = OffsetDateTime::now_utc().unix_timestamp();
-            let keep = match auth_session.session.get::<i64>(SIGNED_IN_AT).await {
-                Ok(Some(since)) => !expired(since, now, limits.max_age),
-                Ok(None) => auth_session.session.insert(SIGNED_IN_AT, now).await.is_ok(),
-                Err(_) => false,
-            };
-            if !keep {
-                let _ = auth_session.logout().await;
-                crate::journal::Event::own("session.expired", &user)
-                    .record(&limits.pool)
-                    .await;
-            }
+    if let Some(auth_session) = AuthSession::of(request.extensions())
+        && let Some(user) = auth_session.user().await
+    {
+        let now = OffsetDateTime::now_utc().unix_timestamp();
+        let keep = match auth_session.session.get::<i64>(SIGNED_IN_AT).await {
+            Ok(Some(since)) => !expired(since, now, limits.max_age),
+            Ok(None) => auth_session.session.insert(SIGNED_IN_AT, now).await.is_ok(),
+            Err(_) => false,
+        };
+        if !keep {
+            let _ = auth_session.logout().await;
+            crate::journal::Event::own("session.expired", &user)
+                .record(&limits.pool)
+                .await;
         }
     }
     next.run(request).await

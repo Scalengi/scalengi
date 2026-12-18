@@ -1,16 +1,16 @@
 use axum::{
-    extract::State,
-    http::{header, HeaderMap, StatusCode},
     Json,
+    extract::State,
+    http::{HeaderMap, StatusCode, header},
 };
 use serde::Serialize;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::{
-    backend::{find_user_by_id, AuthBackend},
+    backend::{AuthBackend, find_user_by_id},
     error::ApiError,
-    journal::{refused_sign_in, Event},
+    journal::{Event, refused_sign_in},
     models::{Credentials, PasswordInput, ProfileInput, PublicUser, RegisterInput, UserRecord},
     oidc::PublicOidcConfig,
     security::{

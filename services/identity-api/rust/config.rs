@@ -330,10 +330,10 @@ mod storage_config_tests {
     use super::*;
     #[test]
     fn contract_database_and_transport_fail_closed_without_disclosing_values() {
-        assert!(validate_database_url(
-            "postgresql://identity_app:private@127.0.0.1/scalengi_identity"
-        )
-        .is_ok());
+        assert!(
+            validate_database_url("postgresql://identity_app:private@127.0.0.1/scalengi_identity")
+                .is_ok()
+        );
         for url in [
             "sqlite:private",
             "postgresql://localhost/",
@@ -341,27 +341,33 @@ mod storage_config_tests {
         ] {
             assert!(validate_database_url(url).is_err());
         }
-        assert!(validate_transport(
-            "0.0.0.0:8788".parse().unwrap(),
-            &["https://app.example.com".into()],
-            true,
-            false
-        )
-        .is_ok());
-        assert!(validate_transport(
-            "127.0.0.1:8788".parse().unwrap(),
-            &["http://127.0.0.1:8090".into()],
-            false,
-            false
-        )
-        .is_ok());
-        assert!(validate_transport(
-            "0.0.0.0:8788".parse().unwrap(),
-            &["http://localhost:8080".into()],
-            false,
-            true
-        )
-        .is_ok());
+        assert!(
+            validate_transport(
+                "0.0.0.0:8788".parse().unwrap(),
+                &["https://app.example.com".into()],
+                true,
+                false
+            )
+            .is_ok()
+        );
+        assert!(
+            validate_transport(
+                "127.0.0.1:8788".parse().unwrap(),
+                &["http://127.0.0.1:8090".into()],
+                false,
+                false
+            )
+            .is_ok()
+        );
+        assert!(
+            validate_transport(
+                "0.0.0.0:8788".parse().unwrap(),
+                &["http://localhost:8080".into()],
+                false,
+                true
+            )
+            .is_ok()
+        );
         assert!(https_only(&["https://scalengi.example.org".into()]));
         assert!(!https_only(&["http://192.168.1.50:8080".into()]));
         assert!(!https_only(&[
@@ -392,13 +398,15 @@ mod storage_config_tests {
             "ftp://192.168.1.50",
             "192.168.1.50:8080",
         ] {
-            assert!(validate_transport(
-                "0.0.0.0:8788".parse().unwrap(),
-                &[origin.into()],
-                false,
-                true
-            )
-            .is_err());
+            assert!(
+                validate_transport(
+                    "0.0.0.0:8788".parse().unwrap(),
+                    &[origin.into()],
+                    false,
+                    true
+                )
+                .is_err()
+            );
         }
         for (bind, origin, secure) in [
             ("0.0.0.0:8788", "http://127.0.0.1:8090", false),

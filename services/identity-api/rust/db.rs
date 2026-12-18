@@ -142,10 +142,12 @@ mod tests {
                 .await
                 .is_err()
         );
-        assert!(crate::postgres::query("SELECT * FROM pg_authid")
-            .fetch_all(&pool)
-            .await
-            .is_err());
+        assert!(
+            crate::postgres::query("SELECT * FROM pg_authid")
+                .fetch_all(&pool)
+                .await
+                .is_err()
+        );
         assert!(
             crate::postgres::query("UPDATE identity_schema_versions SET version = 4")
                 .execute(&pool)
@@ -167,10 +169,12 @@ mod tests {
             "DELETE FROM security_events",
             "TRUNCATE security_events",
         ] {
-            assert!(crate::postgres::raw_sql(forbidden)
-                .execute(&pool)
-                .await
-                .is_err());
+            assert!(
+                crate::postgres::raw_sql(forbidden)
+                    .execute(&pool)
+                    .await
+                    .is_err()
+            );
         }
         assert_eq!(crate::journal::purge(&pool).await.unwrap(), 0);
     }

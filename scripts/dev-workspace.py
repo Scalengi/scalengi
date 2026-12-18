@@ -16,7 +16,7 @@ core = env.get('SCALENGI_EDITION') == 'core'
 full = env.get('SCALENGI_EDITION') == 'full'
 port = env.get('SCALENGI_DB_PORT', '5459')
 env.update({'DATABASE_URL': f"postgresql://scalengi_app:{values['SCALENGI_APP_PASSWORD']}@127.0.0.1:{port}/scalengi", 'IDENTITY_URL': 'http://127.0.0.1:8788', 'PUBLIC_ORIGIN': 'http://127.0.0.1:8090', 'WEB_ROOT': str(Path('apps/web/dist-core' if core else 'apps/web/dist').resolve()), 'NODE_ENV': 'development', 'HOST': '127.0.0.1', 'PORT': '8090', 'LOG_LEVEL': 'warn'})
-binary = str(Path('.tools/core-edition/debug/scalengi-core-api' if core else 'services/extensions/telemetry/target/debug/scalengi-full-api' if full else 'services/core-api/target/debug/scalengi-core-api').resolve())
+binary = str(Path('.tools/core-edition/debug/scalengi-core-api' if core else 'services/extensions/telemetry/target/debug/scalengi-full-api' if full else 'target/debug/scalengi-core-api').resolve())
 if not Path(binary).is_file():
     raise SystemExit('Build the native Rust API before starting the workspace')
 if full:

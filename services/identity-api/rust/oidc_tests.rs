@@ -96,12 +96,14 @@ fn administered_settings_reject_unsafe_activation() {
 #[test]
 fn disabled_settings_do_not_require_or_serialize_a_secret() {
     let settings = OidcSettings::disabled();
-    assert!(settings
-        .clone()
-        .validated(None)
-        .expect("disabled")
-        .1
-        .is_none());
+    assert!(
+        settings
+            .clone()
+            .validated(None)
+            .expect("disabled")
+            .1
+            .is_none()
+    );
     let response = AdminOidcSettings {
         settings,
         client_secret_configured: true,

@@ -33,7 +33,7 @@ pnpm typecheck
 pnpm test
 pnpm check:architecture
 pnpm check:contracts
-cargo clippy --locked --manifest-path services/core-api/Cargo.toml --all-targets -- -D warnings
+cargo clippy --locked --workspace --all-targets -- -D warnings
 make check
 ```
 

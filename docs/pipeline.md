@@ -29,7 +29,7 @@ An interrupted run leaves untagged digests only, which nothing installs. The rel
 
 ## Monitoring
 
-`Security watch` checks pnpm dependencies daily (from moderate), the Cargo lockfiles, the sources and the images of the latest stable and candidate. `DAST isolated` also replays the scan on Tuesdays and on demand. Dependabot proposes updates each week, compatible ones grouped by ecosystem and major ones apart; they go through the same checks.
+`Security watch` checks pnpm dependencies daily (from moderate), the Cargo lockfile, the sources and the images of the latest stable and candidate. `DAST isolated` also replays the scan on Tuesdays and on demand. Dependabot proposes updates each week, compatible ones grouped by ecosystem and major ones apart; they go through the same checks.
 
 Trivy and dependency audits do not replace semantic SAST or a penetration test. The ZAP scan is passive and fed by synthetic flows; it does not cover every interactive gesture.
 

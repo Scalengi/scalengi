@@ -6,42 +6,13 @@
       "path": "packages/contracts",
       "publish": false,
       "checks": {
-        "lint": [
-          "pnpm",
-          "run",
-          "lint"
-        ],
-        "typecheck": [
-          "pnpm",
-          "run",
-          "typecheck"
-        ],
-        "test": [
-          "pnpm",
-          "run",
-          "test"
-        ],
-        "build": [
-          "pnpm",
-          "run",
-          "build"
-        ],
-        "contracts": [
-          "pnpm",
-          "run",
-          "test:contracts"
-        ],
-        "parity": [
-          "pnpm",
-          "run",
-          "test:parity"
-        ],
-        "audit": [
-          "pnpm",
-          "--workspace-root",
-          "audit",
-          "--audit-level=high"
-        ]
+        "lint": ["pnpm", "run", "lint"],
+        "typecheck": ["pnpm", "run", "typecheck"],
+        "test": ["pnpm", "run", "test"],
+        "build": ["pnpm", "run", "build"],
+        "contracts": ["pnpm", "run", "test:contracts"],
+        "parity": ["pnpm", "run", "test:parity"],
+        "audit": ["pnpm", "--workspace-root", "audit", "--audit-level=high"]
       }
     },
     {
@@ -49,42 +20,13 @@
       "path": "services/core-api",
       "publish": true,
       "checks": {
-        "lint": [
-          "pnpm",
-          "run",
-          "lint"
-        ],
-        "typecheck": [
-          "pnpm",
-          "run",
-          "typecheck"
-        ],
-        "test": [
-          "pnpm",
-          "run",
-          "test"
-        ],
-        "build": [
-          "pnpm",
-          "run",
-          "build"
-        ],
-        "contracts": [
-          "pnpm",
-          "run",
-          "test:contracts"
-        ],
-        "parity": [
-          "pnpm",
-          "run",
-          "test:parity"
-        ],
-        "audit": [
-          "cargo",
-          "audit",
-          "--file",
-          "Cargo.lock"
-        ]
+        "lint": ["pnpm", "run", "lint"],
+        "typecheck": ["pnpm", "run", "typecheck"],
+        "test": ["pnpm", "run", "test"],
+        "build": ["pnpm", "run", "build"],
+        "contracts": ["pnpm", "run", "test:contracts"],
+        "parity": ["pnpm", "run", "test:parity"],
+        "audit": ["cargo", "audit", "--file", "../../Cargo.lock"]
       },
       "buildContext": ".",
       "dockerfile": "services/core-api/Dockerfile"
@@ -94,42 +36,13 @@
       "path": "apps/web",
       "publish": false,
       "checks": {
-        "lint": [
-          "pnpm",
-          "run",
-          "lint"
-        ],
-        "typecheck": [
-          "pnpm",
-          "run",
-          "typecheck"
-        ],
-        "test": [
-          "pnpm",
-          "run",
-          "test"
-        ],
-        "build": [
-          "pnpm",
-          "run",
-          "build"
-        ],
-        "contracts": [
-          "pnpm",
-          "run",
-          "test:contracts"
-        ],
-        "parity": [
-          "pnpm",
-          "run",
-          "test:parity"
-        ],
-        "audit": [
-          "pnpm",
-          "--workspace-root",
-          "audit",
-          "--audit-level=high"
-        ]
+        "lint": ["pnpm", "run", "lint"],
+        "typecheck": ["pnpm", "run", "typecheck"],
+        "test": ["pnpm", "run", "test"],
+        "build": ["pnpm", "run", "build"],
+        "contracts": ["pnpm", "run", "test:contracts"],
+        "parity": ["pnpm", "run", "test:parity"],
+        "audit": ["pnpm", "--workspace-root", "audit", "--audit-level=high"]
       }
     },
     {
@@ -139,42 +52,13 @@
       "buildContext": ".",
       "dockerfile": "services/identity-api/Dockerfile",
       "checks": {
-        "lint": [
-          "python3",
-          "../../scripts/check-identity-lint.py"
-        ],
-        "typecheck": [
-          "cargo",
-          "check",
-          "--locked",
-          "--all-targets"
-        ],
-        "test": [
-          "cargo",
-          "test",
-          "--locked"
-        ],
-        "build": [
-          "cargo",
-          "build",
-          "--locked"
-        ],
-        "audit": [
-          "cargo",
-          "audit",
-          "--file",
-          "Cargo.lock"
-        ],
-        "contracts": [
-          "cargo",
-          "test",
-          "--locked",
-          "contract_"
-        ],
-        "parity": [
-          "python3",
-          "../../scripts/test-identity.py"
-        ]
+        "lint": ["python3", "../../scripts/check-identity-lint.py"],
+        "typecheck": ["cargo", "check", "--locked", "--all-targets"],
+        "test": ["cargo", "test", "--locked"],
+        "build": ["cargo", "build", "--locked"],
+        "audit": ["cargo", "audit", "--file", "../../Cargo.lock"],
+        "contracts": ["cargo", "test", "--locked", "contract_"],
+        "parity": ["python3", "../../scripts/test-identity.py"]
       }
     }
   ]

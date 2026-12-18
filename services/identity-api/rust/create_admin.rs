@@ -177,13 +177,17 @@ mod tests {
         assert_eq!(role, "admin");
         assert!(must_change);
         assert_eq!(claimed, "true");
-        assert!(create(&pool, "ops@example.org", "Ops", false)
-            .await
-            .is_err());
+        assert!(
+            create(&pool, "ops@example.org", "Ops", false)
+                .await
+                .is_err()
+        );
         // The first-start administrator is created only on an empty installation.
-        assert!(create(&pool, "first@example.org", "First", true)
-            .await
-            .expect("checked")
-            .is_none());
+        assert!(
+            create(&pool, "first@example.org", "First", true)
+                .await
+                .expect("checked")
+                .is_none()
+        );
     }
 }

@@ -382,11 +382,13 @@ async fn oidc_start_uses_pkce_and_callback_state_is_single_use() {
         .await
         .expect("callback response");
     assert_eq!(mismatched.status(), StatusCode::SEE_OTHER);
-    assert!(mismatched
-        .headers()
-        .get("location")
-        .and_then(|value| value.to_str().ok())
-        .is_some_and(|value| value.contains("ssoError=oidc_state_invalid")));
+    assert!(
+        mismatched
+            .headers()
+            .get("location")
+            .and_then(|value| value.to_str().ok())
+            .is_some_and(|value| value.contains("ssoError=oidc_state_invalid"))
+    );
 
     let replay = router
         .clone()
@@ -400,11 +402,13 @@ async fn oidc_start_uses_pkce_and_callback_state_is_single_use() {
         .await
         .expect("replay response");
     assert_eq!(replay.status(), StatusCode::SEE_OTHER);
-    assert!(replay
-        .headers()
-        .get("location")
-        .and_then(|value| value.to_str().ok())
-        .is_some_and(|value| value.contains("ssoError=oidc_flow_missing")));
+    assert!(
+        replay
+            .headers()
+            .get("location")
+            .and_then(|value| value.to_str().ok())
+            .is_some_and(|value| value.contains("ssoError=oidc_flow_missing"))
+    );
 
     let registration = router
         .oneshot(

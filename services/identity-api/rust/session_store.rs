@@ -4,8 +4,9 @@ use crate::postgres::{self as sqlx, PgPool};
 use async_trait::async_trait;
 use time::OffsetDateTime;
 use tower_sessions::{
+    ExpiredDeletion, SessionStore,
     session::{Id, Record},
-    session_store, ExpiredDeletion, SessionStore,
+    session_store,
 };
 
 #[derive(Clone, Debug)]
@@ -200,8 +201,10 @@ mod tests {
         );
         store.delete(&first.id).await.unwrap();
         assert!(store.load(&first.id).await.unwrap().is_none());
-        assert!(PostgresStore::new(pool)
-            .with_schema_name("public;DROP TABLE users".into())
-            .is_err());
+        assert!(
+            PostgresStore::new(pool)
+                .with_schema_name("public;DROP TABLE users".into())
+                .is_err()
+        );
     }
 }
