@@ -11,6 +11,7 @@ All notable changes to Scalengi are recorded here. Versions follow [Semantic Ver
 ### Changed
 
 - **One Cargo workspace.** The Core and the identity service share one `Cargo.toml` at the root, one `Cargo.lock`, one `target/` folder and one toolchain file. The identity service moves to the 2024 edition, and the Core to uuid 1.29.3 like the identity service.
+- **Large installations.** The Users and instance administrator screens no longer load every account of the installation: the identity service answers by pages, and the Core asks only for the accounts of the organization it shows.
 
 ### Upgrade
 

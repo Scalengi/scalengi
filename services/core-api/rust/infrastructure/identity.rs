@@ -2,6 +2,7 @@ use crate::context::{CLIENT, Session};
 use crate::error::{Error, Result};
 use crate::protocol::Protocol;
 use futures_util::StreamExt;
+use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
 use reqwest::header;
 use serde_json::Value;
 use std::sync::Arc;
@@ -17,6 +18,17 @@ pub struct Account {
     pub role: String,
     pub is_active: bool,
 }
+/// The accounts a members flow needs.
+pub enum AccountLookup {
+    /// These accounts, typically the members of one organization.
+    Ids(Vec<uuid::Uuid>),
+    /// The account of one address, if any.
+    Email(String),
+    /// The administrators of the instance.
+    Admins,
+}
+/// Accounts per page of the identity service.
+const PAGE: usize = 500;
 impl Account {
     pub fn read(value: &Value) -> Result<Self> {
         let field = |key: &str| {
@@ -155,34 +167,71 @@ impl Identity {
     /// Instance administration of sign-in accounts. Kept apart from `call`,
     /// whose approved paths never include account administration: only the members
     /// flow of the HTTP layer reaches these, after its own session and CSRF checks.
-    /// `None` when the caller is not an instance administrator.
-    pub async fn accounts(&self, raw_cookie: &str) -> Result<Option<Vec<Account>>> {
-        // About 200 bytes per account: room for the 1000-member organizations and more.
-        let relay = self
-            .send(
-                "/api/admin/users",
-                "GET",
-                raw_cookie,
-                "",
-                "",
-                None,
-                4 * 1024 * 1024,
-            )
-            .await?;
-        match relay.status {
-            200 => {}
-            401 => return Err(Error::new(401, "UNAUTHORIZED")),
-            403 => return Ok(None),
-            _ => return Err(Error::new(503, "IDENTITY_UNAVAILABLE")),
+    /// `None` when the caller is not an instance administrator. The identity service
+    /// answers pages of at most 500 accounts (backlog #14): a lookup names what it needs
+    /// and never reads the whole installation.
+    pub async fn accounts(
+        &self,
+        raw_cookie: &str,
+        lookup: &AccountLookup,
+    ) -> Result<Option<Vec<Account>>> {
+        let queries: Vec<String> = match lookup {
+            AccountLookup::Ids(ids) if ids.is_empty() => return Ok(Some(Vec::new())),
+            AccountLookup::Ids(ids) => ids
+                .chunks(PAGE)
+                .map(|chunk| {
+                    let ids: Vec<String> = chunk.iter().map(uuid::Uuid::to_string).collect();
+                    format!("ids={}&limit={PAGE}", ids.join("%2C"))
+                })
+                .collect(),
+            AccountLookup::Email(email) => vec![format!(
+                "email={}&limit=1",
+                utf8_percent_encode(email, NON_ALPHANUMERIC)
+            )],
+            AccountLookup::Admins => vec![format!("role=admin&limit={PAGE}")],
+        };
+        let mut accounts = Vec::new();
+        for query in queries {
+            let mut after: Option<String> = None;
+            // The administrators of an instance fit in a few pages; a list of identifiers
+            // in one, since a chunk is never longer than a page.
+            for _ in 0..20 {
+                let path = match &after {
+                    Some(cursor) => format!("/api/admin/users?{query}&after={cursor}"),
+                    None => format!("/api/admin/users?{query}"),
+                };
+                // About 300 bytes per account.
+                let relay = self
+                    .send(&path, "GET", raw_cookie, "", "", None, 1024 * 1024)
+                    .await?;
+                match relay.status {
+                    200 => {}
+                    401 => return Err(Error::new(401, "UNAUTHORIZED")),
+                    403 => return Ok(None),
+                    _ => return Err(Error::new(503, "IDENTITY_UNAVAILABLE")),
+                }
+                let users = relay.payload["users"]
+                    .as_array()
+                    .ok_or_else(|| Error::new(503, "IDENTITY_UNAVAILABLE"))?;
+                for user in users {
+                    accounts.push(Account::read(user)?);
+                }
+                after = relay.payload["nextCursor"]
+                    .as_str()
+                    .and_then(|cursor| uuid::Uuid::parse_str(cursor).ok())
+                    .map(|cursor| cursor.to_string());
+                if after.is_none() || matches!(lookup, AccountLookup::Email(_)) {
+                    break;
+                }
+            }
         }
-        let users = relay.payload["users"]
-            .as_array()
-            .ok_or_else(|| Error::new(503, "IDENTITY_UNAVAILABLE"))?;
-        users
-            .iter()
-            .map(Account::read)
-            .collect::<Result<Vec<_>>>()
-            .map(Some)
+        // The answer is checked against the question, whatever the service returned.
+        accounts.retain(|account| match lookup {
+            AccountLookup::Ids(ids) => ids.contains(&account.id),
+            AccountLookup::Email(email) => account.email.eq_ignore_ascii_case(email),
+            AccountLookup::Admins => account.role == "admin",
+        });
+        Ok(Some(accounts))
     }
     pub async fn create_account(
         &self,

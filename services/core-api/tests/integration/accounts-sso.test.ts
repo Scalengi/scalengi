@@ -596,3 +596,16 @@ it("a single sign-on account joins the chosen organization with the default role
       .organizations.some((o: { id: string }) => o.id === organization),
   ).toBe(false);
 });
+
+it("never reads every account of the installation, only the ones it needs", () => {
+  // Backlog #14: the identity service answers pages of at most 500 accounts. The Core
+  // names the members, the address or the administrators it is looking for.
+  const reads = identityCalls.filter((call) =>
+    call.startsWith("GET /api/admin/users"),
+  );
+  expect(reads.length).toBeGreaterThan(0);
+  for (const read of reads)
+    expect(read).toMatch(
+      /^GET \/api\/admin\/users\?(ids|email|role)=[^&]+&limit=\d+/,
+    );
+});

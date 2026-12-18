@@ -298,6 +298,25 @@ impl Workspace {
         tx.commit().await?;
         Ok(value)
     }
+    /// The accounts a members flow may ask the identity service about, after the rights
+    /// of the use case it prepares (backlog #14): never the whole installation.
+    pub(crate) async fn account_candidates(
+        &self,
+        session: &Session,
+        org: Option<Uuid>,
+        operation: Operation,
+    ) -> Result<Vec<Uuid>> {
+        let org = org.ok_or_else(Error::invalid)?;
+        let (mut tx, actor) =
+            auth::scoped(&self.pool, session, org, operation.exclusive_organization()).await?;
+        let ids = match operation {
+            Operation::MemberAuthentications => org::member_account_ids(&mut tx, &actor).await?,
+            Operation::InstanceAdmins => org::instance_admin_candidate_ids(&mut tx, &actor).await?,
+            _ => return Err(Error::internal()),
+        };
+        tx.commit().await?;
+        Ok(ids)
+    }
     /// A use case run for one HTTP request: its origin goes on the audit events it writes.
     pub async fn execute_from(
         &self,
