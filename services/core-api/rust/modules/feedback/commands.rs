@@ -25,6 +25,8 @@ async fn replay(tx: &mut Tx, a: &Actor, message: Uuid, hash: &str) -> Result<Opt
     match rows.first() {
         None => Ok(None),
         Some(r) if r["actor_id"] == a.user.to_string() && r["fingerprint"] == hash => {
+            // A retry answers what was already done and audited.
+            auth::audit_unchanged(tx).await?;
             Ok(Some(json!({"id":r["thread_id"]})))
         }
         Some(_) => Err(Error::new(409, "FEEDBACK_REQUEST_REUSED")),
@@ -182,7 +184,20 @@ pub(crate) async fn treat(tx: &mut Tx, a: &Actor, key: Uuid, v: &Value) -> Resul
         ],
     )
     .await?;
-    auth::audit(tx, a, "feedback.treated", key).await?;
+    // Only the fields that really changed; an identical save is no change.
+    let after = json!({"status":string(v, "status")?,"highlighted":v["highlighted"] == true,"archived":v["archived"] == true});
+    let mut details = json!({});
+    auth::audit_field_changes(
+        &mut details,
+        &["status", "highlighted", "archived"],
+        &t,
+        &after,
+    );
+    if details.as_object().is_some_and(|d| d.is_empty()) {
+        auth::audit_unchanged(tx).await?;
+    } else {
+        auth::audit_detail(tx, a, "feedback.treated", key, None, details).await?;
+    }
     Ok(json!({"ok":true}))
 }
 pub(crate) async fn delete_message(

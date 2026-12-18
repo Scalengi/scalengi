@@ -7,6 +7,8 @@ All notable changes to Scalengi are recorded here. Versions follow [Semantic Ver
 ### Added
 
 - **Open sessions.** Mon compte lists the browsers where your account is signed in, with the browser, the address and when it was last used. Close one, or all the others at once. An instance administrator can close every session of a person, from Administration → Users. Each close is in the security log.
+- **Audit log filters by period and by person.** Choose the last day, week or month, or two dates, and show only one person's actions from the detail of an event. The export holds exactly the filtered events, and its trace names the filters.
+- The audit log now records a diagram added to a catalogue entry, a hierarchy import and the export of the inventories, and says what changed when a feedback is treated, a diagram moves among its siblings or categories are reordered.
 
 ### Changed
 

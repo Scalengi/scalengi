@@ -2392,6 +2392,8 @@ export const en: Messages = {
       description:
         "Changes recorded in this organization, newest first. Each event keeps who did it, the item concerned, where the request came from and what changed. The log cannot be edited from the application.",
       search: "Search for a user or an item",
+      onlyActor: "Show only their actions",
+      clearActor: "Show everyone, not only {name}",
       family: "Category",
       allFamilies: "All categories",
       date: "Date",
@@ -2431,6 +2433,9 @@ export const en: Messages = {
           created: "Catalog created",
           updated: "Catalog changed",
           deleted: "Catalog deleted",
+          hierarchy: {
+            imported: "Hierarchy imported",
+          },
           validation: {
             configured: "Catalog approval workflow configured",
           },
@@ -2453,6 +2458,9 @@ export const en: Messages = {
         process: {
           created: "Diagram created",
           imported: "Diagram imported",
+          diagram: {
+            created: "Diagram added to the entry",
+          },
           metadata: {
             saved: "Diagram details saved",
             deleted: "Diagram deleted",
@@ -2505,6 +2513,7 @@ export const en: Messages = {
         },
         inventory: {
           imported: "Inventories imported",
+          exported: "Inventories exported",
           access: {
             saved: "Inventory access changed",
           },
@@ -2649,6 +2658,17 @@ export const en: Messages = {
         empty: "No value",
       },
       fields: {
+        order: "Order",
+        rank: "Rank",
+        highlighted: "Featured",
+        archived: "Archived",
+        format: "Format",
+        types: "Types",
+        diagrams: "Diagrams",
+        documents: "Contents imported",
+        actor: "User",
+        from: "From",
+        to: "To",
         count: "Number of events",
         search: "Search",
         family: "Category",

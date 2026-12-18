@@ -804,6 +804,7 @@ async fn act(
         .await?;
         if !replay.is_empty() {
             catalog::process_access(tx, a, process, false).await?;
+            auth::audit_unchanged(tx).await?;
             return Ok(json!({"ok":true}));
         }
     }

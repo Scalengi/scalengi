@@ -1364,6 +1364,10 @@ pub(crate) async fn category_order(tx: &mut Tx, a: &Actor, c: Uuid, v: &Value) -
     if ids.iter().collect::<std::collections::HashSet<_>>().len() != ids.len() {
         return Err(Error::invalid());
     }
+    // The order as names, before and after, for the event; the same order is no change.
+    let order = "SELECT coalesce(string_agg(name,' · ' ORDER BY position,lower(name),id),'') \
+                 AS names FROM categories WHERE org_id=$1 AND catalog_id=$2";
+    let before = db::one(tx, order, &[id(a.org), id(c)]).await?;
     db::execute(
         tx,
         "UPDATE categories c \
@@ -1373,7 +1377,30 @@ pub(crate) async fn category_order(tx: &mut Tx, a: &Actor, c: Uuid, v: &Value) -
         &[id(a.org), id(c), Param::Ids(ids)],
     )
     .await?;
-    auth::audit(tx, a, "category.order.saved", c).await?;
+    let after = db::one(tx, order, &[id(a.org), id(c)]).await?;
+    let clip = |value: &Value| {
+        json!(
+            value
+                .as_str()
+                .unwrap_or("")
+                .chars()
+                .take(4000)
+                .collect::<String>()
+        )
+    };
+    if before["names"] == after["names"] {
+        auth::audit_unchanged(tx).await?;
+    } else {
+        auth::audit_detail(
+            tx,
+            a,
+            "category.order.saved",
+            c,
+            None,
+            json!({"orderBefore":clip(&before["names"]),"orderAfter":clip(&after["names"])}),
+        )
+        .await?;
+    }
     Ok(json!({"ok":true}))
 }
 /// Moves a diagram to `index` among its siblings (same parent, or same category row
@@ -1418,6 +1445,20 @@ pub(crate) async fn reorder(
         &[id(a.org), id(c), id(process), id(a.user)],
     )
     .await?;
+    // Its rank before the move, among the same siblings, for the event.
+    let rank = db::one(
+        tx,
+        db::Statement::new(
+            "SELECT 1+count(*) AS rank FROM (SELECT s.position,lower(s.name) AS name,s.id ",
+        )
+        .push(SIBLINGS)
+        .push(
+            ") s, processes me WHERE me.org_id=$1 AND me.id=$3 \
+             AND (s.position,s.name,s.id)<(me.position,lower(me.name),me.id)",
+        ),
+        &[id(a.org), id(c), id(process)],
+    )
+    .await?;
     let readable = siblings.iter().map(|s| s["readable"] == true);
     let ids = sibling_order(
         process,
@@ -1429,6 +1470,10 @@ pub(crate) async fn reorder(
             .zip(readable),
         index,
     );
+    let after = ids
+        .iter()
+        .position(|sibling| *sibling == process)
+        .map_or(json!(null), |at| json!(at + 1));
     db::execute(
         tx,
         "UPDATE processes p \
@@ -1438,7 +1483,14 @@ pub(crate) async fn reorder(
         &[id(a.org), id(c), Param::Ids(ids)],
     )
     .await?;
-    auth::audit(tx, a, "process.position.saved", process).await?;
+    let mut details = json!({});
+    auth::audit_field_changes(
+        &mut details,
+        &["rank"],
+        &json!({"rank":rank["rank"]}),
+        &json!({"rank":after}),
+    );
+    auth::audit_detail(tx, a, "process.position.saved", process, None, details).await?;
     Ok(json!({"ok":true}))
 }
 /// New order of siblings: `moved` goes before the `index`-th sibling the person can read,

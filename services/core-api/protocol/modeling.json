@@ -12218,6 +12218,19 @@
       "properties": {
         "search": { "type": "string", "maxLength": 120 },
         "family": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,39}$" },
+        "actor": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "from": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$"
+        },
+        "to": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$"
+        },
         "before": { "type": "string", "pattern": "^[1-9][0-9]{0,17}$" },
         "limit": { "type": "integer", "minimum": 1, "maximum": 100 }
       },
@@ -12343,7 +12356,20 @@
       "type": "object",
       "properties": {
         "search": { "type": "string", "maxLength": 120 },
-        "family": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,39}$" }
+        "family": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,39}$" },
+        "actor": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "from": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$"
+        },
+        "to": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$"
+        }
       },
       "additionalProperties": false
     },

@@ -479,7 +479,19 @@ impl Workspace {
                 )
                 .await;
                 let mut value = match result {
-                    Ok(value) => value,
+                    Ok(value) => {
+                        // Every write leaves an event (ADR 0047). Checked in debug builds,
+                        // so the tests name an operation that forgets it.
+                        if cfg!(debug_assertions)
+                            && operation.writes()
+                            && !operation.unaudited()
+                            && auth::unaudited(&mut tx).await?
+                        {
+                            tracing::error!(operation = %name, "Write without an audit event");
+                            return Err(Error::new(500, "AUDIT_MISSING"));
+                        }
+                        value
+                    }
                     Err(error) => {
                         drop(tx);
                         if super::handlers::sensitive_refusal(&operation, &error)

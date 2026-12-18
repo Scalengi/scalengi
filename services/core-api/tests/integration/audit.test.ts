@@ -454,3 +454,62 @@ it("exports the filtered events and records who took them", async () => {
   });
   expect(JSON.stringify(all.events)).not.toContain("étranger");
 });
+
+it("filters by period and by person, and the export holds the same events", async () => {
+  // Two events of the member, a day and a month old, and one of the owner today.
+  const dated = (actor: IdentitySession, action: string, days: number) =>
+    admin.query(
+      "INSERT INTO audit_events(org_id,actor_id,action,resource_id,created_at) VALUES($1,$2,$3,$1,now()-make_interval(days=>$4))",
+      [organization, actor.user.id, action, days],
+    );
+  // Written in the order they happened, as the trail always is.
+  await dated(member, "period.old", 30);
+  await dated(member, "period.recent", 1);
+  await dated(owner, "period.today", 0);
+  const day = (offset: number) =>
+    new Date(Date.now() - offset * 86_400_000).toISOString();
+  const query = (filters: Record<string, string>) =>
+    "?" + new URLSearchParams({ family: "period", ...filters }).toString();
+  const actions = async (filters: Record<string, string>) =>
+    (await page(query(filters))).events.map((event) => event.action);
+  expect(await actions({ actor: member.user.id })).toEqual([
+    "period.recent",
+    "period.old",
+  ]);
+  expect(await actions({ from: day(7) })).toEqual([
+    "period.today",
+    "period.recent",
+  ]);
+  // `to` is left out: the last instant is excluded.
+  expect(await actions({ from: day(40), to: day(7) })).toEqual(["period.old"]);
+  expect(await actions({ actor: member.user.id, from: day(7) })).toEqual([
+    "period.recent",
+  ]);
+  expect(await actions({ actor: owner.user.id, to: day(7) })).toEqual([]);
+  // The export of the same filters holds exactly the listed events, and its
+  // trace names the filters.
+  const filters = { family: "period", actor: member.user.id, from: day(40) };
+  const listed = (await page(query(filters))).events;
+  const exported = (
+    await request(owner, "/audit-events/export", "POST", filters)
+  ).json() as AuditExport;
+  expect(exported.events).toEqual(listed);
+  expect((await page("?limit=1")).events[0]!.details).toEqual({
+    count: 2,
+    ...filters,
+  });
+  for (const bad of [
+    { from: "2026-12-14" },
+    { from: "2026-02-30T00:00:00Z" },
+    { to: "2026-12-14T08:30:00+01:00" },
+    { actor: "personne" },
+  ]) {
+    expect(
+      (await request(owner, `/audit-events?${new URLSearchParams(bad)}`))
+        .statusCode,
+    ).toBe(400);
+    expect(
+      (await request(owner, "/audit-events/export", "POST", bad)).statusCode,
+    ).toBe(400);
+  }
+});

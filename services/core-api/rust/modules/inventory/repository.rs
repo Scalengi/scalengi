@@ -1053,6 +1053,16 @@ pub(crate) async fn export(tx: &mut Tx, a: &Actor) -> Result<Value> {
     .await?;
     // Layers travel with the types the reader exports.
     let layers = super::layers::layers(tx, a).await?["layers"].clone();
+    // The file leaves the application: who took it, and how much, stays in the trail.
+    auth::audit_detail(
+        tx,
+        a,
+        "inventory.exported",
+        a.org,
+        None,
+        json!({"format":"json","types":definitions.len(),"objects":rows.len()}),
+    )
+    .await?;
     Ok(
         json!({"schemaVersion":1,"id":a.org,"name":org["name"],"createdAt":org["date"],"updatedAt":org["date"],"inventories":definitions,"items":rows,"layers":layers}),
     )

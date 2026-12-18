@@ -93,7 +93,11 @@ pub(crate) async fn install_preset(
 ) -> Result<Value> {
     let value = preset(tx, actor, protocol).await?;
     match value["availability"].as_str() {
-        Some("installed") => return inventory::list(tx, actor).await,
+        Some("installed") => {
+            // Already installed, by this request or an earlier one: nothing changes.
+            auth::audit_unchanged(tx).await?;
+            return inventory::list(tx, actor).await;
+        }
         Some("available") => {}
         _ => return Err(Error::new(409, "METAMODEL_PRESET_CONFLICT")),
     }

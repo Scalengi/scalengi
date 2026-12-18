@@ -40,8 +40,12 @@ export const auditEventListSchema = z.strictObject({
   nextCursor: cursor.nullable(),
 });
 export type AuditEventList = z.infer<typeof auditEventListSchema>;
-/** Query string of `GET /api/v1/audit-events`; every filter is optional. */
-export const auditEventsQueryInputSchema = z.strictObject({
+/** A UTC instant, `2026-12-14T08:30:00Z`. */
+const instant = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?Z$/);
+/** Filters shared by the list and the export, all optional and combined. */
+const filters = {
   /** Part of the name or e-mail address of the member who acted, or of the resource name. */
   search: z.string().max(120).optional(),
   /** Part of the action code before its first dot, `inventory` for example. */
@@ -49,6 +53,16 @@ export const auditEventsQueryInputSchema = z.strictObject({
     .string()
     .regex(/^[a-z][a-z0-9_-]{0,39}$/)
     .optional(),
+  /** The member who acted. */
+  actor: z.uuid().optional(),
+  /** First instant included. */
+  from: instant.optional(),
+  /** First instant excluded. */
+  to: instant.optional(),
+};
+/** Query string of `GET /api/v1/audit-events`; every filter is optional. */
+export const auditEventsQueryInputSchema = z.strictObject({
+  ...filters,
   /** `nextCursor` of the previous page. */
   before: cursor.optional(),
   limit: z.number().int().min(1).max(100).optional(),
@@ -91,13 +105,7 @@ export type AuditRetention = z.infer<typeof auditRetentionSchema>;
  * At most `auditExportMaxEvents` events; `truncated` says older ones were left out.
  */
 export const auditExportMaxEvents = 10000;
-export const auditExportInputSchema = z.strictObject({
-  search: z.string().max(120).optional(),
-  family: z
-    .string()
-    .regex(/^[a-z][a-z0-9_-]{0,39}$/)
-    .optional(),
-});
+export const auditExportInputSchema = z.strictObject(filters);
 export const auditExportSchema = z.strictObject({
   events: z.array(auditEventSchema).max(auditExportMaxEvents),
   truncated: z.boolean(),

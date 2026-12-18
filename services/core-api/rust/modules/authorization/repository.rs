@@ -176,6 +176,8 @@ pub async fn audit_detail(
         Value::Object(map) if !map.is_empty() => Param::Json(Value::Object(map)),
         _ => Param::NullJson,
     };
+    // Marks the transaction as audited, for the guard of the write operations.
+    database::execute(tx, "SELECT set_config('scalengi.audited','on',true)", &[]).await?;
     database::execute(
         tx,
         "INSERT INTO audit_events(org_id,actor_id,action,resource_id,actor_name,\
@@ -195,6 +197,29 @@ pub async fn audit_detail(
     )
     .await?;
     Ok(())
+}
+/// Says that the change asked for left the stored data as it was: the transaction writes no
+/// event, on purpose (see `unaudited`).
+pub async fn audit_unchanged(tx: &mut Tx) -> Result<()> {
+    database::execute(
+        tx,
+        "SELECT set_config('scalengi.audited','unchanged',true)",
+        &[],
+    )
+    .await?;
+    Ok(())
+}
+/// Whether a transaction wrote, or locked rows to write, without writing an audit event
+/// or saying that nothing changed. A transaction that did neither has no id yet.
+pub async fn unaudited(tx: &mut Tx) -> Result<bool> {
+    let row = database::one(
+        tx,
+        "SELECT pg_current_xact_id_if_assigned() IS NOT NULL \
+         AND coalesce(current_setting('scalengi.audited',true),'')='' AS missing",
+        &[],
+    )
+    .await?;
+    Ok(row["missing"] == true)
 }
 /// What a list gained and lost, as two short
 /// values of the details (`<key>Added`, `<key>Removed`), names joined by commas and
