@@ -1,10 +1,13 @@
 //! Organisation owns accounts, memberships and the public permission directory.
+use super::inputs::{
+    AccessRoleInput, MemberActive, MemberInput, MemberUpdate, SecurityRole, SsoProvisioningInput,
+};
 use crate::protocol::string;
 use crate::{
     context::Session,
     error::{Error, Result},
     infrastructure::database::{self as db, Param, Tx, id, json, optional_id, text},
-    modules::authorization::public::{self as auth, Actor, ids, uuid},
+    modules::authorization::public::{self as auth, Actor, uuid},
 };
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -342,11 +345,8 @@ const FUNCTION_GRANTS_BEYOND_ACTOR: &str = "WITH mine AS (SELECT role_id FROM ro
                                             WHERE c.catalog_id NOT IN (SELECT id FROM managed) \
                                             AND subject->>'subjectType'='role' \
                                             AND (subject->>'subjectId')::uuid=ANY($3::uuid[])) AS beyond";
-async fn assign(tx: &mut Tx, a: &Actor, user: Uuid, input: &Value) -> Result<()> {
-    let Param::Ids(values) = ids(&input["roleIds"])? else {
-        return Err(Error::invalid());
-    };
-    let unique: std::collections::HashSet<_> = values.into_iter().collect();
+async fn assign(tx: &mut Tx, a: &Actor, user: Uuid, role_ids: &[Uuid]) -> Result<()> {
+    let unique: std::collections::HashSet<Uuid> = role_ids.iter().copied().collect();
     if a.role == auth::Role::Member {
         let held: std::collections::HashSet<Uuid> = db::rows(
             tx,
@@ -435,9 +435,14 @@ async fn require_manageable(tx: &mut Tx, a: &Actor, user: Uuid) -> Result<()> {
 }
 /// `accessRoleId` chooses Membre, Lecteur or a custom role; only with the "member"
 /// governance level, and never the system administrator role (ADR 0032).
-async fn member_access_role(tx: &mut Tx, a: &Actor, role: &str, input: &Value) -> Result<Param> {
-    let chosen = optional_id(&input["accessRoleId"])?;
-    if role != "member" {
+async fn member_access_role(
+    tx: &mut Tx,
+    a: &Actor,
+    role: SecurityRole,
+    chosen: Option<Uuid>,
+) -> Result<Param> {
+    let chosen = Param::Id(chosen);
+    if role != SecurityRole::Member {
         // Administrators always get the system administrator role; owner() is checked by callers.
         // Naming that role explicitly is accepted, any other is explained.
         return match chosen {
@@ -487,16 +492,16 @@ async fn member_access_role(tx: &mut Tx, a: &Actor, role: &str, input: &Value) -
 pub(crate) async fn add_member(
     tx: &mut Tx,
     a: &Actor,
-    input: &Value,
+    input: &MemberInput,
     identity: Option<&Value>,
 ) -> Result<Value> {
     a.require("members.manage")?;
-    let role = string(input, "role")?;
-    if role == "admin" {
+    let role = input.role;
+    if role != SecurityRole::Member {
         a.owner()?;
     }
-    let access = member_access_role(tx, a, role, input).await?;
-    let email = string(input, "email")?;
+    let access = member_access_role(tx, a, role, input.access_role_id).await?;
+    let email = input.email.as_str();
     // An account of another organization is attached by an instance administrator
     // only. For anyone else it answers like an unknown address, so that addresses of the
     // instance cannot be listed by trying them.
@@ -540,11 +545,11 @@ pub(crate) async fn add_member(
     db::execute(
         tx,
         "INSERT INTO memberships(org_id,user_id,role,access_role_id) VALUES($1,$2,$3,$4)",
-        &[id(a.org), id(user), text(role), access],
+        &[id(a.org), id(user), text(role.as_str()), access],
     )
     .await?;
-    assign(tx, a, user, input).await?;
-    let mut details = json!({"email":input["email"],"role":role});
+    assign(tx, a, user, &input.role_ids).await?;
+    let mut details = json!({"email":email,"role":role.as_str()});
     if let Some(account) = provisioned {
         details["accountCreated"] = account["created"].clone();
         details["authProvider"] = account["authProvider"].clone();
@@ -714,7 +719,7 @@ pub(crate) async fn change_member(
     tx: &mut Tx,
     a: &Actor,
     user: Uuid,
-    input: Option<&Value>,
+    input: Option<&MemberUpdate>,
 ) -> Result<Value> {
     a.require("members.manage")?;
     let (access_before, functions_before) = member_snapshot(tx, a, user).await?;
@@ -724,7 +729,7 @@ pub(crate) async fn change_member(
         &[id(a.org), id(user)],
     )
     .await?;
-    let role = input.and_then(|v| v["role"].as_str());
+    let role = input.map(|v| v.role.as_str());
     // Owners and administrators are changed or removed by an owner only; a member is
     // removed by any manager of the members, within the rule below.
     if row["role"] != "member" || (input.is_some() && role != Some("member")) {
@@ -743,8 +748,7 @@ pub(crate) async fn change_member(
         }
     }
     if let Some(v) = input {
-        let role = string(v, "role")?;
-        let access = member_access_role(tx, a, role, v).await?;
+        let access = member_access_role(tx, a, v.role, v.access_role_id).await?;
         // A delegated manager keeps their own access role: only someone else changes it.
         if user == a.user && a.role == auth::Role::Member {
             let current = db::one(
@@ -768,10 +772,10 @@ pub(crate) async fn change_member(
         db::execute(
             tx,
             "UPDATE memberships SET role=$3,access_role_id=$4 WHERE org_id=$1 AND user_id=$2",
-            &[id(a.org), id(user), text(role), access],
+            &[id(a.org), id(user), text(v.role.as_str()), access],
         )
         .await?;
-        assign(tx, a, user, v).await?;
+        assign(tx, a, user, &v.role_ids).await?;
     } else {
         db::execute(
             tx,
@@ -812,10 +816,10 @@ pub(crate) async fn set_member_active(
     tx: &mut Tx,
     a: &Actor,
     user: Uuid,
-    input: &Value,
+    input: &MemberActive,
 ) -> Result<Value> {
     a.require("members.manage")?;
-    let active = input["active"].as_bool().ok_or_else(Error::invalid)?;
+    let active = input.active;
     if user == a.user {
         return Err(Error::new(409, "SELF_DEACTIVATION"));
     }
@@ -1443,10 +1447,10 @@ pub(crate) async fn access_roles(tx: &mut Tx, a: &Actor, known: &[String]) -> Re
 }
 /// Permissions sent for a role. A delegated manager adds only what it holds itself, and may
 /// keep or remove what the role already had.
-fn granted(a: &Actor, input: &Value, known: &[String], kept: &[String]) -> Result<Vec<String>> {
+fn granted(a: &Actor, sent: &[String], known: &[String], kept: &[String]) -> Result<Vec<String>> {
     let mut keys: Vec<String> = Vec::new();
-    for key in input["permissions"].as_array().ok_or_else(Error::invalid)? {
-        let key = key.as_str().ok_or_else(Error::invalid)?;
+    for key in sent {
+        let key = key.as_str();
         if !known.iter().any(|k| k == key) {
             return Err(Error::invalid());
         }
@@ -1497,11 +1501,11 @@ pub(crate) async fn save_access_role(
     tx: &mut Tx,
     a: &Actor,
     target: Option<Uuid>,
-    input: &Value,
+    input: &AccessRoleInput,
     known: &[String],
 ) -> Result<Value> {
     a.require("roles.manage")?;
-    let name = string(input, "name")?;
+    let name = input.name.as_str();
     let permissions: Vec<String>;
     let role = if let Some(target) = target {
         let row = db::one(
@@ -1526,7 +1530,7 @@ pub(crate) async fn save_access_role(
             .flatten()
             .filter_map(|key| key.as_str().map(str::to_owned))
             .collect();
-        permissions = with_dependencies(granted(a, input, known, &kept)?, known);
+        permissions = with_dependencies(granted(a, &input.permissions, known, &kept)?, known);
         if row["systemKey"].is_null() {
             db::execute(
                 tx,
@@ -1548,7 +1552,7 @@ pub(crate) async fn save_access_role(
         }
         target
     } else {
-        permissions = with_dependencies(granted(a, input, known, &[])?, known);
+        permissions = with_dependencies(granted(a, &input.permissions, known, &[])?, known);
         auth::capacity(tx, a, "access_roles", 50, None).await?;
         let created = Uuid::new_v4();
         db::execute(
@@ -1751,13 +1755,13 @@ pub(crate) async fn sso_provisioning(
 pub(crate) async fn save_sso_provisioning(
     tx: &mut Tx,
     a: &Actor,
-    input: &Value,
+    input: &SsoProvisioningInput,
     identity: Option<&Value>,
 ) -> Result<Value> {
     if !identity.is_some_and(|facts| facts["instanceAdmin"] == true) {
         return Err(Error::new(403, "INSTANCE_ADMIN_REQUIRED"));
     }
-    let role = optional_id(&input["accessRoleId"])?;
+    let role = Param::Id(input.access_role_id);
     db::one(
         tx,
         "SELECT scalengi_save_sso_provisioning($1,$2) AS saved",
@@ -1770,7 +1774,7 @@ pub(crate) async fn save_sso_provisioning(
         "sso.provisioning.saved",
         a.org,
         None,
-        json!({"accessRoleId":input["accessRoleId"]}),
+        json!({"accessRoleId":input.access_role_id}),
     )
     .await?;
     sso_provisioning(tx, a, identity, None).await

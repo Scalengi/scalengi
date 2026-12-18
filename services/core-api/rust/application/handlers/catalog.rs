@@ -39,7 +39,14 @@ pub(super) async fn execute(
         }
         Operation::AccessRoles => org::access_roles(tx, a, &p.permissions()).await,
         Operation::CreateAccessRole => {
-            org::save_access_role(tx, a, None, &input("accessRoleInput")?, &p.permissions()).await
+            org::save_access_role(
+                tx,
+                a,
+                None,
+                &p.typed("accessRoleInput", v.clone())?,
+                &p.permissions(),
+            )
+            .await
         }
         Operation::UpdateAccessRole => {
             let role = target.id()?;
@@ -47,7 +54,7 @@ pub(super) async fn execute(
                 tx,
                 a,
                 Some(role),
-                &input("accessRoleInput")?,
+                &p.typed("accessRoleInput", v.clone())?,
                 &p.permissions(),
             )
             .await
@@ -59,7 +66,13 @@ pub(super) async fn execute(
         Operation::RenameOrganization => org::rename(tx, a, &input("organizationInput")?).await,
         Operation::Members => org::members(tx, a).await,
         Operation::AddMember => {
-            org::add_member(tx, a, &input("memberInput")?, target.identity.as_ref()).await
+            org::add_member(
+                tx,
+                a,
+                &p.typed("memberInput", v.clone())?,
+                target.identity.as_ref(),
+            )
+            .await
         }
         Operation::MemberAuthentications => {
             org::member_authentications(tx, a, target.identity.as_ref()).await
@@ -84,16 +97,22 @@ pub(super) async fn execute(
             org::save_sso_provisioning(
                 tx,
                 a,
-                &input("ssoProvisioningInput")?,
+                &p.typed("ssoProvisioningInput", v.clone())?,
                 target.identity.as_ref(),
             )
             .await
         }
         Operation::ChangeMember => {
-            org::change_member(tx, a, target.id()?, Some(&input("memberUpdate")?)).await
+            org::change_member(
+                tx,
+                a,
+                target.id()?,
+                Some(&p.typed("memberUpdate", v.clone())?),
+            )
+            .await
         }
         Operation::SetMemberActive => {
-            org::set_member_active(tx, a, target.id()?, &input("memberActive")?).await
+            org::set_member_active(tx, a, target.id()?, &p.typed("memberActive", v.clone())?).await
         }
         Operation::DeleteMember => org::change_member(tx, a, target.id()?, None).await,
         Operation::Roles => org::roles(tx, a).await,
