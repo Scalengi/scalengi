@@ -380,7 +380,9 @@ try {
       exact: true,
     })
     .click();
-  await page.getByRole("button", { name: "Approbateur", exact: true }).click();
+  await page
+    .getByRole("menuitemradio", { name: "Approbateur", exact: true })
+    .click();
   await page.getByRole("button", { name: "Fonctions", exact: true }).click();
   await page
     .getByRole("combobox", {
@@ -579,7 +581,9 @@ try {
       exact: true,
     })
     .click();
-  await page.getByRole("button", { name: "Informé", exact: true }).click();
+  await page
+    .getByRole("menuitemradio", { name: "Informé", exact: true })
+    .click();
   await businessInspector
     .getByRole("combobox", {
       name: "Choisir un utilisateur ou une fonction",

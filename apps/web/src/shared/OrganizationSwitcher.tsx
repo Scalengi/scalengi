@@ -1,7 +1,14 @@
-import { useRef, useState } from "react";
+import { lazy, Suspense, useRef, useState } from "react";
 import { Check, ChevronsUpDown } from "lucide-react";
 import type { Workspace } from "@scalengi/contracts";
 import { AnchoredPopover } from "./AnchoredPopover.js";
+
+// Loaded when the list opens: the component library stays out of the shell's bundle.
+const OptionList = lazy(() =>
+  import("./overlays/public.js").then((module) => ({
+    default: module.OptionList,
+  })),
+);
 import { useI18n } from "./i18n/public.js";
 import { useBranding } from "./branding.js";
 export function OrganizationSwitcher({
@@ -63,55 +70,32 @@ export function OrganizationSwitcher({
           onClose={() => setOpen(false)}
           className="organization-menu"
         >
-          <div
-            role="listbox"
-            aria-label={t("organizations.list")}
-            onKeyDown={(event) => {
-              if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key))
-                return;
-              const options = Array.from(
-                event.currentTarget.querySelectorAll<HTMLButtonElement>(
-                  "[role=option]",
+          <Suspense fallback={null}>
+            <OptionList
+              label={t("organizations.list")}
+              selectedId={id}
+              onChoose={(chosen) => {
+                setOpen(false);
+                onChange(chosen);
+              }}
+              options={organizations.map((item) => ({
+                id: item.id,
+                textValue: item.name,
+                content: (
+                  <>
+                    <span className="organization-mark">
+                      {item.name.slice(0, 1).toUpperCase()}
+                    </span>
+                    <span>
+                      <strong>{item.name}</strong>
+                      <small>{roleLabel(item)}</small>
+                    </span>
+                    {item.id === id && <Check size={15} />}
+                  </>
                 ),
-              );
-              const index = options.indexOf(
-                document.activeElement as HTMLButtonElement,
-              );
-              const next =
-                event.key === "Home"
-                  ? 0
-                  : event.key === "End"
-                    ? options.length - 1
-                    : (index +
-                        (event.key === "ArrowDown" ? 1 : -1) +
-                        options.length) %
-                      options.length;
-              event.preventDefault();
-              options[next]?.focus();
-            }}
-          >
-            {organizations.map((item) => (
-              <button
-                type="button"
-                role="option"
-                aria-selected={item.id === id}
-                key={item.id}
-                onClick={() => {
-                  setOpen(false);
-                  onChange(item.id);
-                }}
-              >
-                <span className="organization-mark">
-                  {item.name.slice(0, 1).toUpperCase()}
-                </span>
-                <span>
-                  <strong>{item.name}</strong>
-                  <small>{roleLabel(item)}</small>
-                </span>
-                {item.id === id && <Check size={15} />}
-              </button>
-            ))}
-          </div>
+              }))}
+            />
+          </Suspense>
         </AnchoredPopover>
       )}
     </>

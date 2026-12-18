@@ -1,4 +1,10 @@
 @scope ([data-scalengi-ui]) to ([data-scalengi-package]) {
+  /* The component library would inject this rule at run time; the CSP
+     (style-src 'self') refuses inline styles, so index.html marks it present
+     and the stylesheet carries it: no double-tap zoom delay on its controls. */
+  [data-react-aria-pressable] {
+    touch-action: pan-x pan-y pinch-zoom;
+  }
   .tooltip-anchor {
     position: relative;
     display: inline-flex;

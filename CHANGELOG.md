@@ -19,6 +19,7 @@ All notable changes to Scalengi are recorded here. Versions follow [Semantic Ver
 - **Typed organization writes.** Adding, changing and deactivating members, saving access roles, promoting instance administrators and single sign-on provisioning now read typed inputs in the Core instead of untyped JSON. A renamed or missing field no longer passes silently. Nothing changes for API clients.
 - **Diagram editor split.** The editor's loading, presence, session checkpoint, RACI dock, record panel and presentation links are now separate hooks and components; the editor itself shrinks from 2,125 to about 1,660 lines. Nothing changes on screen.
 - **Verbatim cloud and metamodel map.** Each now lives in the feature that shows it, with its texts in the interface catalogs and its style on the interface's colours. The former view registry, configuration and second dictionary are gone. Nothing changes on screen.
+- **Accessible menus and lists.** The organization list, the RACI letter menu and the catalog or inventory scope of a link are real lists and menus for keyboards and screen readers: arrow keys, Home and End, typing to jump, Escape returns to the button. The organization list loads its code when it first opens. The inline style the component library tried to inject, refused by the CSP, is gone (ADR 0050).
 
 ### Fixed
 

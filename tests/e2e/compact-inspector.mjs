@@ -267,7 +267,10 @@ try {
   await scopeTrigger.click();
   const scopes = page.getByLabel("Catalogues accessibles", { exact: true });
   await expect(
-    scopes.getByRole("button", { name: "Tous les catalogues", exact: true }),
+    scopes.getByRole("menuitemradio", {
+      name: "Tous les catalogues",
+      exact: true,
+    }),
   ).toBeVisible();
   await mkdir(resolve("reports/screenshots/compact-inspector-2"), {
     recursive: true,
@@ -280,7 +283,7 @@ try {
     animations: "disabled",
   });
   await scopes
-    .getByRole("button", { name: "Tous les catalogues", exact: true })
+    .getByRole("menuitemradio", { name: "Tous les catalogues", exact: true })
     .click();
   await expect(
     page.getByRole("button", { name: "Catalogues", exact: true }),

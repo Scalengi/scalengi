@@ -52,6 +52,10 @@ import { useCan } from "../../shared/access.js";
 import { useOrganizationModules } from "../../shared/modules.js";
 import { shapeTitle } from "./shape-title.js";
 import type { InventoryObjectTarget } from "./InventoryObjectProperties.js";
+import { ChoiceMenu } from "../../shared/overlays/public.js";
+
+/** Menu key of "every catalog or inventory": scope ids are UUIDs. */
+const ALL_SCOPES = "all-scopes";
 /**
  * The organization of the diagram showing the link travels with it: a new tab
  * opens the target there, whatever organization another tab chose since.
@@ -695,31 +699,55 @@ function LinkTargetPicker({
             className="responsibility-role-menu element-link-scope-menu"
             aria-label={t(`modeling.links.${kind}Scopes`)}
           >
-            <button
-              type="button"
-              aria-pressed={scope === null}
-              onClick={() => choose(null)}
-            >
-              <LinkIndicator kind={kind} />
-              <span className="element-link-scope-name">
-                {t(`modeling.links.${kind}AllScopes`)}
-              </span>
-            </button>
+            <ChoiceMenu
+              label={t(`modeling.links.${kind}Scopes`)}
+              selectedId={scope?.id ?? ALL_SCOPES}
+              onChoose={(id) =>
+                choose(
+                  id === ALL_SCOPES
+                    ? null
+                    : scopes.status === "ready"
+                      ? (scopes.data.scopes.find((item) => item.id === id) ??
+                        null)
+                      : null,
+                )
+              }
+              onClose={() => {
+                setMenu(false);
+                trigger.current?.focus();
+              }}
+              items={[
+                {
+                  id: ALL_SCOPES,
+                  textValue: t(`modeling.links.${kind}AllScopes`),
+                  content: (
+                    <>
+                      <LinkIndicator kind={kind} />
+                      <span className="element-link-scope-name">
+                        {t(`modeling.links.${kind}AllScopes`)}
+                      </span>
+                    </>
+                  ),
+                },
+                ...(scopes.status === "ready" ? scopes.data.scopes : []).map(
+                  (item) => ({
+                    id: item.id,
+                    textValue: item.name,
+                    content: (
+                      <>
+                        <LinkIndicator kind={kind} />
+                        <span className="element-link-scope-name">
+                          {item.name}
+                        </span>
+                        <small>{item.count}</small>
+                      </>
+                    ),
+                  }),
+                ),
+              ]}
+            />
             {scopes.status === "loading" && <Loading />}
             {scopes.status === "error" && <ErrorNotice error={scopes.error} />}
-            {scopes.status === "ready" &&
-              scopes.data.scopes.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  aria-pressed={scope?.id === item.id}
-                  onClick={() => choose(item)}
-                >
-                  <LinkIndicator kind={kind} />
-                  <span className="element-link-scope-name">{item.name}</span>
-                  <small>{item.count}</small>
-                </button>
-              ))}
             {scopes.status === "ready" && !scopes.data.scopes.length && (
               <p className="muted small">
                 {t(`modeling.links.${kind}NoScope`)}

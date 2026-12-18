@@ -500,6 +500,7 @@
     cursor: pointer;
   }
   .organization-menu [role="option"]:hover,
+  .organization-menu [role="option"][data-focus-visible],
   .organization-menu [aria-selected="true"] {
     background: var(--secondary);
   }

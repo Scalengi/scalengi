@@ -25,6 +25,7 @@ import { useWorkspaceModeBlock } from "../workspace-mode/public.js";
 import { ErrorNotice } from "../ui.js";
 import "./style.css";
 import { useI18n } from "../i18n/public.js";
+import { ChoiceMenu } from "../overlays/public.js";
 
 export type ResponsibilitySubject = {
   id: string;
@@ -238,29 +239,37 @@ export function ResponsibilityEditor({
                   className="responsibility-role-menu"
                   aria-label={t("modeling.responsibilities.type")}
                 >
-                  {Object.entries(responsibilityRoles).map(([id, role]) => {
-                    const Icon = role.icon;
-                    return (
-                      <button
-                        key={id}
-                        type="button"
-                        onClick={() => {
-                          setType(id as typeof type);
-                          setMenu(false);
-                          menuRef.current?.querySelector("button")?.focus();
-                        }}
-                      >
-                        <span
-                          className={`responsibility-indicator responsibility-${id}`}
-                        >
-                          <Icon size={12} />
-                        </span>
-                        {t(
+                  <ChoiceMenu
+                    label={t("modeling.responsibilities.type")}
+                    selectedId={type}
+                    onChoose={(id) => setType(id as typeof type)}
+                    onClose={() => {
+                      setMenu(false);
+                      roleTrigger.current?.focus();
+                    }}
+                    items={Object.entries(responsibilityRoles).map(
+                      ([id, role]) => {
+                        const Icon = role.icon;
+                        const name = t(
                           `modeling.responsibilities.roles.${id as keyof typeof responsibilityRoles}`,
-                        )}
-                      </button>
-                    );
-                  })}
+                        );
+                        return {
+                          id,
+                          textValue: name,
+                          content: (
+                            <>
+                              <span
+                                className={`responsibility-indicator responsibility-${id}`}
+                              >
+                                <Icon size={12} />
+                              </span>
+                              {name}
+                            </>
+                          ),
+                        };
+                      },
+                    )}
+                  />
                 </div>
               )}
             </div>

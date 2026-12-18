@@ -259,6 +259,7 @@ describe("field library boundary (ADR 0040)", () => {
     const offenders = files(root).filter(
       (file) =>
         !file.includes("/shared/fields/") &&
+        !file.includes("/shared/overlays/") &&
         /from "(react-aria|react-aria-components|@internationalized\/date)"/.test(
           readFileSync(file, "utf8"),
         ),
