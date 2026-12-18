@@ -4,9 +4,17 @@ All notable changes to Scalengi are recorded here. Versions follow [Semantic Ver
 
 ## Unreleased
 
+### Added
+
+- **Open sessions.** Mon compte lists the browsers where your account is signed in, with the browser, the address and when it was last used. Close one, or all the others at once. An instance administrator can close every session of a person, from Administration → Users. Each close is in the security log.
+
 ### Changed
 
 - **One Cargo workspace.** The Core and the identity service share one `Cargo.toml` at the root, one `Cargo.lock`, one `target/` folder and one toolchain file. The identity service moves to the 2024 edition, and the Core to uuid 1.29.3 like the identity service.
+
+### Upgrade
+
+- The identity database gets migration 004, applied by the usual upgrade. A session opened before the upgrade is listed from its next use.
 
 ## 1.2.0 — 2026-12-15
 

@@ -53,12 +53,19 @@ pub async fn enforce(State(limits): State<Limits>, request: Request, next: Next)
         && let Some(user) = auth_session.user().await
     {
         let now = OffsetDateTime::now_utc().unix_timestamp();
-        let keep = match auth_session.session.get::<i64>(SIGNED_IN_AT).await {
-            Ok(Some(since)) => !expired(since, now, limits.max_age),
-            Ok(None) => auth_session.session.insert(SIGNED_IN_AT, now).await.is_ok(),
-            Err(_) => false,
+        let since = match auth_session.session.get::<i64>(SIGNED_IN_AT).await {
+            Ok(Some(since)) if !expired(since, now, limits.max_age) => Some(since),
+            Ok(Some(_)) | Err(_) => None,
+            Ok(None) => auth_session
+                .session
+                .insert(SIGNED_IN_AT, now)
+                .await
+                .is_ok()
+                .then_some(now),
         };
-        if !keep {
+        if let Some(since) = since {
+            crate::devices::seen(&limits.pool, &auth_session.session, &user, since).await;
+        } else {
             let _ = auth_session.logout().await;
             crate::journal::Event::own("session.expired", &user)
                 .record(&limits.pool)

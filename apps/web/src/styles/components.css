@@ -623,6 +623,49 @@
       flex-wrap: wrap;
     }
   }
+  /* Open sessions of the account, in Mon compte. */
+  .profile-settings > .settings-card {
+    margin-top: 16px;
+  }
+  .account-sessions {
+    display: grid;
+    gap: 0;
+    margin: 0 0 12px;
+    padding: 0;
+    list-style: none;
+  }
+  .account-sessions > li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .account-sessions > li > svg {
+    color: var(--muted);
+    flex: none;
+  }
+  .account-session-text {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+    gap: 2px;
+  }
+  .account-session-text strong {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+  }
+  .account-session-text small {
+    color: var(--muted);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+  .account-sessions > li > .inline-confirm {
+    flex-basis: 100%;
+  }
   .profile-identity {
     display: flex;
     align-items: center;

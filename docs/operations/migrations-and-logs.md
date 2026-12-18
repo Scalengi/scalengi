@@ -24,6 +24,8 @@ Core and identity write JSON to stdout. A request is correlated by an identifier
 
 The **security log** (Administration → Security log) keeps the sign-ins, refusals, locks and changes of accounts and sign-in settings of the whole instance in the identity database ([ADR 0046](../adr/0046-security-journal.md)). Only instance administrators read it, export it to CSV or change its retention (365 days by default). It holds names, e-mail addresses and client addresses: set the retention your policy requires. Behind a proxy, the client address is right only if `TRUSTED_PROXY_IPS` is set. It is separate from the audit log of each organization, and is part of the backup of the identity database.
 
+**Open sessions** ([ADR 0048](../adr/0048-open-sessions.md)): each person sees in Mon compte the browsers where their account is signed in, and can close them; an instance administrator can close every session of an account from Administration → Users. The browser and the client address of each session are kept in the identity database for as long as the session lasts.
+
 The host must collect and protect these logs, set their retention, configure alerts and provide infrastructure metrics. No external collection service is configured. Test reports include only synthetic accounts; cookies are redacted before archiving.
 
 ## Extension migrations

@@ -16,6 +16,7 @@ import * as versions from "./versions.js";
 import * as notifications from "./notifications.js";
 import * as audit from "./audit.js";
 import * as securityJournal from "./security-journal.js";
+import * as accountSessions from "./account-sessions.js";
 import { z } from "zod";
 import * as authentication from "./authentication.js";
 import {
@@ -235,6 +236,9 @@ export function publicJsonSchemas() {
         securityExport: securityJournal.securityExportSchema,
         securityExportInput: securityJournal.securityExportInputSchema,
         securityRetention: securityJournal.securityRetentionSchema,
+        accountSessions: accountSessions.accountSessionsSchema,
+        sessionsClosed: accountSessions.sessionsClosedSchema,
+        closeSessionsInput: accountSessions.closeSessionsInputSchema,
         auditEventList: audit.auditEventListSchema,
         auditEventsQueryInput: audit.auditEventsQueryInputSchema,
         auditRetention: audit.auditRetentionSchema,

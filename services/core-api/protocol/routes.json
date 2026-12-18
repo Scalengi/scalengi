@@ -1587,6 +1587,42 @@
     "kind": "identity"
   },
   {
+    "path": "/api/auth/sessions",
+    "method": "get",
+    "operation": "AccountSessions",
+    "response": "accountSessions",
+    "input": null,
+    "public": false,
+    "kind": "identity"
+  },
+  {
+    "path": "/api/auth/sessions/close-others",
+    "method": "post",
+    "operation": "CloseOtherSessions",
+    "response": "sessionsClosed",
+    "input": "closeSessionsInput",
+    "public": false,
+    "kind": "identity"
+  },
+  {
+    "path": "/api/auth/sessions/{session}",
+    "method": "delete",
+    "operation": "CloseAccountSession",
+    "response": "sessionsClosed",
+    "input": null,
+    "public": false,
+    "kind": "identity"
+  },
+  {
+    "path": "/api/admin/users/{account}/sessions/close",
+    "method": "post",
+    "operation": "CloseMemberSessions",
+    "response": "sessionsClosed",
+    "input": "closeSessionsInput",
+    "public": false,
+    "kind": "identity"
+  },
+  {
     "path": "/api/auth/oidc/start",
     "method": "get",
     "operation": "OidcStart",

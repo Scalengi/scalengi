@@ -7,6 +7,7 @@ import { useMutation } from "../../shared/use-resource.js";
 import { Panel, Form, Field, Button, Modal } from "../../shared/ui.js";
 import { localeNames, useI18n } from "../../shared/i18n/public.js";
 import { SsoAccountLink } from "./SsoAccountLink.js";
+import { AccountSessions } from "./AccountSessions.js";
 const colors = [
   "zinc",
   "red",
@@ -194,6 +195,7 @@ export function ProfileSettings({
         </Form>
       </Panel>
       <SsoAccountLink api={api} />
+      <AccountSessions api={api} />
       {passwordOpen && (
         <PasswordSettings
           api={api}

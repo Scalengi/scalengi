@@ -21,6 +21,9 @@ pub(super) async fn handle(
     if request.headers().contains_key(header::AUTHORIZATION) {
         return Err(Error::new(401, "UNAUTHORIZED"));
     }
+    if super::account_sessions::handles(operation) {
+        return super::account_sessions::handle(&state, request, operation).await;
+    }
     if super::security_journal::handles(operation) {
         return super::security_journal::handle(&state, request, operation).await;
     }

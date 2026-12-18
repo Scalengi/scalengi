@@ -264,6 +264,38 @@ impl Identity {
             .await
     }
 
+    /// The sessions of the caller's account, and closing them; an administrator closes
+    /// every session of another account. The identity service checks the session, the
+    /// security token and the administrator role.
+    pub async fn account_sessions(
+        &self,
+        path: &str,
+        method: &str,
+        raw_cookie: &str,
+        csrf: &str,
+        origin: &str,
+        body: Option<&Value>,
+    ) -> Result<Relay> {
+        let segments: Vec<&str> = path.split('/').collect();
+        let allowed = match (method, segments.as_slice()) {
+            ("GET", ["", "api", "auth", "sessions"]) => true,
+            ("POST", ["", "api", "auth", "sessions", "close-others"]) => true,
+            ("DELETE", ["", "api", "auth", "sessions", handle]) => {
+                uuid::Uuid::parse_str(handle).is_ok()
+            }
+            ("POST", ["", "api", "admin", "users", account, "sessions", "close"]) => {
+                uuid::Uuid::parse_str(account).is_ok()
+            }
+            _ => false,
+        };
+        if !allowed {
+            return Err(Error::new(404, "NOT_FOUND"));
+        }
+        // 100 sessions of a few hundred bytes.
+        self.send(path, method, raw_cookie, csrf, origin, body, 256 * 1024)
+            .await
+    }
+
     #[allow(clippy::too_many_arguments)]
     async fn send(
         &self,
