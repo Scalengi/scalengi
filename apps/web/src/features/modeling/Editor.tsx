@@ -13,10 +13,8 @@ import {
   AnimatedSurface,
 } from "@scalengi/modeling/react";
 import type { ProcessContext } from "@scalengi/contracts";
-import { processContextSchema, processDraftSchema } from "@scalengi/contracts";
+import { processContextSchema } from "@scalengi/contracts";
 import {
-  PanelLeftClose,
-  PanelLeftOpen,
   Download,
   Upload,
   ShieldUser,
@@ -45,7 +43,6 @@ import type {
   ModelingHost,
 } from "../../extensions/contract.js";
 import { useModelingContributions } from "../../extensions/modeling.js";
-import { statusLabels } from "../../shared/labels.js";
 import { useFullscreen } from "../../shared/use-fullscreen.js";
 import type { WorkspaceMode } from "../../shared/workspace-mode/public.js";
 import {
@@ -64,30 +61,14 @@ import {
 import { ElementResponsibilities } from "./ElementResponsibilities.js";
 import { presentationSteps } from "./presentation.js";
 import { PresentationControls } from "./PresentationControls.js";
-import {
-  PresentationAside,
-  readAsides,
-  saveAsides,
-  type PresentationAsides,
-  type PresentationLink,
-} from "./PresentationAside.js";
-import { ProcessMetadata } from "./ProcessMetadata.js";
-import { ProcessDeletion } from "./ProcessDeletion.js";
-import { ProcessPlacement } from "./ProcessPlacement.js";
-import {
-  numberIn,
-  ProcessChildren,
-  ProcessOrder,
-  processPath,
-  useHierarchy,
-} from "./ProcessHierarchy.js";
-import { ProcessFavorite } from "./ProcessFavorite.js";
+import { PresentationAside } from "./PresentationAside.js";
+import { useHierarchy } from "./ProcessHierarchy.js";
+import { ProcessRecord } from "./ProcessRecord.js";
 import { useMetadataDraft } from "./use-metadata-draft.js";
 import { ReadingToolbar } from "./ReadingToolbar.js";
 
 import "@scalengi/modeling/style.css";
 import type { ApiClient } from "../../shared/api.js";
-import { ApiError } from "../../shared/api.js";
 import { HostSlot, PackageMount } from "../../shared/package-ui.js";
 import { TooltipButton } from "../../shared/TooltipButton.js";
 import { useAdministrator, useCan } from "../../shared/access.js";
@@ -96,9 +77,8 @@ import { AnchoredPopover } from "../../shared/AnchoredPopover.js";
 import { Loading } from "../../shared/ui.js";
 import type { CanvasBadge } from "./canvas-badges.js";
 import { DraftBanner } from "./DraftBanner.js";
-import { VersionPicker, type ShownVersion } from "./VersionPicker.js";
+import type { ShownVersion } from "./VersionPicker.js";
 import { ValidationMenu } from "./ValidationMenu.js";
-import { Unarchive } from "./Unarchive.js";
 import {
   CompareCanvas,
   CompareChanges,
@@ -106,14 +86,9 @@ import {
   useComparison,
 } from "./Comparison.js";
 import { ProposalReview } from "./ProposalReview.js";
-import { ElementLinks, type ParentLink } from "./ElementLinks.js";
-import { processLinkSourcesSchema } from "@scalengi/contracts";
-import { useResource } from "../../shared/use-resource.js";
+import { ElementLinks } from "./ElementLinks.js";
 import { inheritedLinks } from "./link-inheritance.js";
-import { prefetchProcess } from "./load-process.js";
 import { sceneTransition } from "./transition.js";
-import logo from "../../assets/logo-scalengi.png";
-import { useShellNavigation } from "../../shared/shell-navigation.js";
 import { usePaletteSize } from "./use-palette-size.js";
 import { guidedRegistry, registry } from "./registry.js";
 
@@ -152,6 +127,16 @@ const RaciMatrixPanel = lazy(() =>
 import "./style.css";
 import { useCanvasDecorations } from "./use-canvas-decorations.js";
 import { useEditorConnection } from "./use-editor-connection.js";
+import { usePresentationLinks } from "./use-presentation-links.js";
+import { EditorSummary } from "./EditorSummary.js";
+import { useEditorPresence } from "./use-editor-presence.js";
+import { useRaciDock } from "./use-raci-dock.js";
+import { useProcessContext } from "./use-process-context.js";
+import { useProcessDraft } from "./use-process-draft.js";
+import {
+  useCompactLayout,
+  useSessionCheckpoint,
+} from "./use-session-checkpoint.js";
 
 type HostPanel =
   "metadata" | "sharing" | "export" | "import" | "versions" | "review";
@@ -207,15 +192,7 @@ export function Editor({
   onShow?: (next: ShownVersion) => void;
 }) {
   const surface = useRef<HTMLElement>(null);
-  const [compact, setCompact] = useState(
-    () => matchMedia("(max-width: 650px)").matches,
-  );
-  useEffect(() => {
-    const query = matchMedia("(max-width: 650px)");
-    const changed = () => setCompact(query.matches);
-    query.addEventListener("change", changed);
-    return () => query.removeEventListener("change", changed);
-  }, []);
+  const compact = useCompactLayout();
 
   const fullscreen = useFullscreen(routeSurface ?? surface, {
     keepOnUnmount: routeSurface !== undefined,
@@ -240,12 +217,14 @@ export function Editor({
   const sharingTrigger = useRef<HTMLButtonElement>(null);
   const exportTrigger = useRef<HTMLButtonElement>(null);
   const importTrigger = useRef<HTMLButtonElement>(null);
-  const raciTrigger = useRef<HTMLButtonElement>(null);
-  const raciFocusOnClose = useRef(false);
-  const [raciOpen, setRaciOpen] = useState(false);
-  const [raciHeight, setRaciHeight] = useState(() =>
-    window.innerWidth < 600 ? 220 : 300,
-  );
+  const {
+    trigger: raciTrigger,
+    open: raciOpen,
+    setOpen: setRaciOpen,
+    height: raciHeight,
+    setHeight: setRaciHeight,
+    close: closeRaci,
+  } = useRaciDock();
   const [responsibilitiesChanged, setResponsibilitiesChanged] = useState(0);
   const [inspectedElement, setInspectedElement] = useState<string | null>(null);
   /** The linked object a canvas badge opened, in the inspector. */
@@ -258,24 +237,24 @@ export function Editor({
     () => setResponsibilitiesChanged((value) => value + 1),
     [],
   );
-  function closeRaci() {
-    raciFocusOnClose.current = true;
-    setRaciOpen(false);
-  }
-  useEffect(() => {
-    // The reading dock can be replaced by the editing dock when a panel closes.
-    if (raciFocusOnClose.current && !raciOpen) {
-      raciTrigger.current?.focus();
-      raciFocusOnClose.current = false;
-    }
-  }, [raciOpen]);
-  const [context, setContext] = useState(initialContext);
+  const [panel, setPanel] = useState<HostPanel | null>(null);
+  const { error, setError, denied, setDenied, connection, live } =
+    useEditorConnection(api, session);
+  const { context, refreshContext } = useProcessContext({
+    api,
+    session,
+    initialContext,
+    onDenied: () => {
+      setDenied(true);
+      setPanel(null);
+    },
+    onError: setError,
+  });
   // Place in the catalog hierarchy (path, number, sub-diagrams).
   const { hierarchy, reload: reloadHierarchy } = useHierarchy(
     api,
     context.process.catalogId,
   );
-  const processNumber = numberIn(hierarchy, context.process.id);
   const metadata = useMetadataDraft(storageKey, context.process);
   // A diagram opens for reading; editing is one click away for those allowed.
   const [requestedMode, setRequestedMode] = useState<WorkspaceMode>(() =>
@@ -287,16 +266,12 @@ export function Editor({
     return () => setModeBlocks((count) => count - 1);
   }, []);
 
-  const [panel, setPanel] = useState<HostPanel | null>(null);
   /** Extension owning the canvas (tracking, picking, thread…). */
   const [activity, setActivity] = useState<ExtensionId | null>(null);
   const [frozenBy, setFrozenBy] = useState<ReadonlySet<ExtensionId>>(
     () => new Set(),
   );
   const frozen = frozenBy.size > 0;
-  const { error, setError, denied, setDenied, connection, live } =
-    useEditorConnection(api, session);
-  const [storageFailed, setStorageFailed] = useState(false);
   // Business badges stay folded until the reader asks for them.
   const [badgesEnabled, setBadgesEnabled] = useState(false);
   const state = useSyncExternalStore(session.subscribe, session.getSnapshot);
@@ -538,39 +513,13 @@ export function Editor({
     extensions: contributions,
   });
   const canvasReadOnly = activity !== null || !mode.editing;
-  // The draft drives the Versions panel, the banner and the validator's review.
-  // Readers get 403: none of them shows.
-  // A validator without writing rights reads the draft only while it waits for them.
-  const [decidedOnly, setDecidedOnly] = useState(false);
-  const loadDraft = useCallback(
-    (signal: AbortSignal) => {
-      void state.revision;
-      void context.process.version;
-      return context.history && !decidedOnly
-        ? api
-            .request(
-              `/api/v1/processes/${context.process.id}/draft`,
-              processDraftSchema,
-              { signal },
-            )
-            .catch(() => null)
-        : Promise.resolve(null);
-    },
-    [
-      api,
-      context.history,
-      context.process.id,
-      context.process.version,
-      decidedOnly,
-      state.revision,
-    ],
-  );
-  const draftResource = useResource(loadDraft, true);
-  const draft =
-    draftResource.state.status === "ready" ? draftResource.state.data : null;
-  const reviewable = draft?.progress?.canDecide === true;
-  // The orange mark is for the people a step names, not for every administrator.
-  const awaitsMe = reviewable && draft?.progress?.asAdministrator !== true;
+  const {
+    draft,
+    reviewable,
+    awaitsMe,
+    reload: reloadDraft,
+    stopReading: stopReadingDraft,
+  } = useProcessDraft(api, context, state.revision);
   /** The validation menu, above the toolbar in both modes (owner review 2026-12-11). */
   const [validationOpen, setValidationOpen] = useState(false);
   /** Comparing reads: from edit mode it goes back to reading first. */
@@ -589,7 +538,7 @@ export function Editor({
   const [replaced, setReplaced] = useState<unknown>(null);
   const stale = (cause: unknown) => {
     setReplaced(cause);
-    draftResource.reload();
+    reloadDraft();
     comparison.reload();
   };
   useEffect(() => {
@@ -599,8 +548,8 @@ export function Editor({
     setReplaced(null);
     setPanel(null);
     setComparing(null);
-    if (draft && !draft.editable && !draft.manageable) setDecidedOnly(true);
-    else draftResource.reload();
+    if (draft && !draft.editable && !draft.manageable) stopReadingDraft();
+    else reloadDraft();
     void refreshContext();
   };
   useEffect(() => {
@@ -708,128 +657,29 @@ export function Editor({
     );
   }
   // The side cards of the presentation and the dive into a linked diagram.
-  const [asides, setAsides] = useState<PresentationAsides>(readAsides);
-  const toggleAside = useCallback((side: keyof PresentationAsides) => {
-    setAsides((current) => {
-      const next = { ...current, [side]: !current[side] };
-      saveAsides(next);
-      return next;
-    });
-  }, []);
-  const [entering, setEntering] = useState<{
-    label: string;
-    up?: boolean;
-  } | null>(null);
-  // Parents of this diagram: elements of other diagrams linking here.
-  const loadSources = useCallback(
-    (signal: AbortSignal) =>
-      api.request(
-        `/api/v1/processes/${state.document.id}/link-sources`,
-        processLinkSourcesSchema,
-        { signal },
-      ),
-    [api, state.document.id],
-  );
-  const sourcesResource = useResource(loadSources, true);
-  useEffect(() => {
-    const timer = setInterval(sourcesResource.reload, 15000);
-    return () => clearInterval(timer);
-  }, [sourcesResource.reload]);
-  const sources = useMemo(
-    () =>
-      sourcesResource.state.status === "ready"
-        ? sourcesResource.state.data.sources
-        : [],
-    [sourcesResource.state],
-  );
-  /**
-   * Parents shown for an element: links aiming at it, then links to the whole
-   * diagram, which every element inherits (the diagram is its outermost
-   * container). The overview shows every parent.
-   */
-  const parentsFor = useCallback(
-    (elementId: string | null): ParentLink[] =>
-      elementId === null
-        ? sources.map((source) => ({ source }))
-        : [
-            ...sources
-              .filter((source) => source.targetElementId === elementId)
-              .map((source) => ({ source })),
-            ...sources
-              .filter((source) => !source.targetElementId)
-              .map((source) => ({
-                source,
-                inheritedFrom: context.process.name,
-              })),
-          ],
-    [sources, context.process.name],
-  );
-  // Going back up returns to the element this diagram was entered from.
-  const cameFrom = useMemo<ParentLink | undefined>(() => {
-    if (!cameFromRoute) return undefined;
-    const source = sources.find(
-      (item) => item.processId === cameFromRoute.processId,
-    );
-    return source
-      ? { source: { ...source, elementId: cameFromRoute.elementId } }
-      : undefined;
-  }, [cameFromRoute, sources]);
-  const openDiagram = useCallback(
-    (link: PresentationLink, from?: string) => {
-      if (link.targetType !== "process" || entering) return;
-      const element =
-        link.targetElementId && !link.targetElementMissing
-          ? `&element=${encodeURIComponent(link.targetElementId)}`
-          : "";
-      const dive = from ?? focused ?? link.elementId;
-      const origin = `&from=${state.document.id}&fromElement=${encodeURIComponent(dive)}`;
-      const go = () => {
-        location.hash = `#modeling/${link.targetId}?organizationId=${api.organizationId}&returnTo=${encodeURIComponent(returnTo)}&present=1${element}${origin}`;
-      };
-      setEntering({ label: link.label });
-      // Loaded during the dive; a cover fades in over its last part, so the
-      // route switch underneath is never seen.
-      prefetchProcess(api.readingPublished(), link.targetId);
-      sceneTransition.begin();
-      // The camera dives into the object, then the next diagram takes over.
-      if (from) setFocused(from);
-      focusElement(dive, "dive", go);
-    },
-    [api, returnTo, focused, focusElement, entering, state.document.id],
-  );
-  /** Back up to a parent: the camera rises, the parent emerges from its element. */
-  const goUp = useCallback(
-    (parent: ParentLink) => {
-      if (entering) return;
-      const { processId, elementId } = parent.source;
-      const go = () => {
-        location.hash = `#modeling/${processId}?organizationId=${api.organizationId}&returnTo=${encodeURIComponent(returnTo)}&present=1&via=up&element=${encodeURIComponent(elementId)}`;
-      };
-      setEntering({ label: parent.source.processName, up: true });
-      prefetchProcess(api.readingPublished(), processId);
-      sceneTransition.begin();
-      focusElement(null, "rise", go);
-    },
-    [api, returnTo, focusElement, entering],
-  );
-  // Diagrams entered by "Next" at the end of a chain: the object's own, else
-  // those inherited from its containers.
-  const presentationDiagrams = useMemo(() => {
-    if (!focused) return [];
-    const own = (decorations.projection?.links ?? []).filter(
-      (link) => link.elementId === focused && link.targetType === "process",
-    );
-    return own.length
-      ? own
-      : inheritedLinks(
-          state.document,
-          registry,
-          decorations.projection,
-          focused,
-        )
-          .map(({ link }) => link)
-          .filter((link) => link.targetType === "process");
-  }, [focused, decorations.projection, state.document]);
+  const {
+    asides,
+    toggleAside,
+    entering,
+    leave,
+    sources,
+    parentsFor,
+    cameFrom,
+    openDiagram,
+    goUp,
+    diagrams: presentationDiagrams,
+  } = usePresentationLinks({
+    api,
+    document: state.document,
+    processName: context.process.name,
+    returnTo,
+    cameFromRoute,
+    presenting,
+    focused,
+    setFocused,
+    focusElement,
+    projection: decorations.projection,
+  });
   const arrivedPresenting = useRef(false);
   useEffect(() => {
     if (!initialPresentation || arrivedPresenting.current || !canPresent)
@@ -857,23 +707,15 @@ export function Editor({
     const timer = setTimeout(() => sceneTransition.reveal(), 2500);
     return () => clearTimeout(timer);
   }, [initialPresentation]);
-  useEffect(() => {
-    // The single diagram "Next" would enter is fetched ahead, so the entry is instant.
-    const only = presentationDiagrams.length === 1 && presentationDiagrams[0];
-    if (presenting && only)
-      prefetchProcess(api.readingPublished(), only.targetId);
-    if (presenting && cameFrom)
-      prefetchProcess(api.readingPublished(), cameFrom.source.processId);
-  }, [presenting, presentationDiagrams, cameFrom, api]);
   const exitPresentation = useCallback(() => {
     fullscreen.exit();
     setPresenting(false);
-    setEntering(null);
+    leave();
     setFocused(null);
     connection.publishPresence({ selectedElementIds: [] });
     setInspectedElement(null);
     focusElement();
-  }, [fullscreen.exit, connection, focusElement]);
+  }, [fullscreen.exit, connection, focusElement, leave]);
   useEffect(() => {
     if (denied) {
       exitPresentation();
@@ -913,13 +755,11 @@ export function Editor({
     [mode.mode, activity, presenting, steps, focusPresentation],
   );
   // Presence is for editing: reading shows nobody, and only those editing show.
-  const editors = mode.editing
-    ? live.participants.filter(
-        (peer) =>
-          peer.sessionId === live.sessionId || peer.presence.editing !== false,
-      )
-    : [];
-  const peers = editors.filter((peer) => peer.sessionId !== live.sessionId);
+  const {
+    editors,
+    presence: diagramPresence,
+    interactions: diagramInteractions,
+  } = useEditorPresence(live, mode.editing);
   const inspectedNode = state.document.nodes.find(
     (node) => node.id === inspectedElement,
   );
@@ -994,7 +834,7 @@ export function Editor({
                             setSelected([]);
                             setPanel(null);
                             setInspectedElement(null);
-                            draftResource.reload();
+                            reloadDraft();
                             void refreshContext();
                             refreshResponsibilities();
                           }}
@@ -1065,7 +905,7 @@ export function Editor({
                         circuit={context.circuit}
                         pending={state.pending.length > 0}
                         onChanged={() => {
-                          draftResource.reload();
+                          reloadDraft();
                           void refreshContext();
                         }}
                         revision={state.revision}
@@ -1096,48 +936,16 @@ export function Editor({
                           }
                         }}
                       >
-                        <ProcessMetadata
+                        <ProcessRecord
                           api={api}
                           context={context}
-                          draft={metadata.draft}
-                          values={metadata.values}
-                          onChange={metadata.update}
-                          onDiscard={metadata.discard}
-                          storageFailed={metadata.storageFailed}
-                          onClose={closeInspector}
-                          onSaved={() => {
-                            closeInspector();
-                            void refreshContext();
-                          }}
-                        />
-                        <ProcessPlacement
-                          api={api}
-                          context={context}
+                          metadata={metadata}
                           hierarchy={hierarchy}
                           linkedParentIds={sources.map((s) => s.processId)}
-                          onSaved={() => {
-                            reloadHierarchy();
-                            void refreshContext();
-                          }}
-                        />
-                        <ProcessOrder
-                          api={api}
-                          context={context}
-                          hierarchy={hierarchy}
-                          onChanged={reloadHierarchy}
-                        />
-                        <ProcessChildren
-                          api={api}
-                          context={context}
-                          hierarchy={hierarchy}
                           returnTo={returnTo}
-                          onChanged={reloadHierarchy}
-                        />
-                        <ProcessDeletion
-                          api={api}
-                          context={context}
-                          returnTo={returnTo}
-                          onDeleted={metadata.discard}
+                          onClose={closeInspector}
+                          onContextChanged={() => void refreshContext()}
+                          onHierarchyChanged={reloadHierarchy}
                         />
                       </div>
                     </HostSlot>
@@ -1201,133 +1009,18 @@ export function Editor({
                     ),
                   }
                 : undefined;
-  const diagramPresence = [
-    ...peers.map((peer) => ({
-      sessionId: peer.sessionId,
-      name: peer.name,
-      color: peer.color,
-      selectedElementIds: peer.presence.selectedElementIds,
-      ...(peer.presence.cursor ? { cursor: peer.presence.cursor } : {}),
-    })),
-  ];
-  const diagramInteractions = peers.flatMap((peer) =>
-    peer.interaction
-      ? [
-          {
-            sessionId: peer.sessionId,
-            name: peer.name,
-            color: peer.color,
-            interaction: peer.interaction,
-          },
-        ]
-      : [],
+  const storageFailed = useSessionCheckpoint(
+    session,
+    storageKey,
+    metadata.current,
   );
-
-  useEffect(() => {
-    const save = () => {
-      try {
-        sessionStorage.setItem(
-          storageKey,
-          JSON.stringify(session.checkpoint()),
-        );
-        setStorageFailed(false);
-      } catch {
-        setStorageFailed(true);
-      }
-    };
-    save();
-    return session.subscribe(save);
-  }, [session, storageKey]);
-  useEffect(() => {
-    const preventLoss = (event: BeforeUnloadEvent) => {
-      if (session.getSnapshot().pending.length || metadata.current.current) {
-        event.preventDefault();
-        event.returnValue = "";
-      }
-    };
-    window.addEventListener("beforeunload", preventLoss);
-    return () => window.removeEventListener("beforeunload", preventLoss);
-  }, [session, metadata.current]);
-  const refreshContext = useCallback(
-    async (signal?: AbortSignal) => {
-      try {
-        const value = await api.request(
-          `/api/v1/processes/${session.getSnapshot().document.id}/context`,
-          processContextSchema,
-          signal ? { signal } : {},
-        );
-        if (!signal?.aborted) setContext(value);
-      } catch (error) {
-        if (signal?.aborted) return;
-        if (
-          error instanceof ApiError &&
-          [401, 403, 404].includes(error.status)
-        ) {
-          setDenied(true);
-          setPanel(null);
-        }
-        setError(error);
-      }
-    },
-    [api, session],
-  );
-  useEffect(() => {
-    const controller = new AbortController();
-    const timer = setInterval(
-      () => void refreshContext(controller.signal),
-      5000,
-    );
-    return () => {
-      clearInterval(timer);
-      controller.abort();
-    };
-  }, [refreshContext]);
   useEffect(() => {
     if (restoreTarget !== null && state.revision >= restoreTarget) {
       setRestoreTarget(null);
       void refreshContext();
     }
   }, [restoreTarget, state.revision, refreshContext]);
-  const shellNavigation = useShellNavigation();
   const [paletteSize, setPaletteSize] = usePaletteSize();
-  // One calm indicator: a dot while everything is fine, words only when the
-  // user must notice something (lost access, reconnection, failed save). The
-  // mode itself is already shown by the mode control.
-  const sync: {
-    tone: "ok" | "busy" | "idle" | "warning" | "error";
-    label: string;
-    visible: boolean;
-  } = denied
-    ? { tone: "error", label: t("modeling.sync.denied"), visible: true }
-    : !live.connected
-      ? {
-          tone: "warning",
-          label: t("modeling.sync.reconnecting"),
-          visible: true,
-        }
-      : !mode.editing
-        ? restoreTarget !== null
-          ? { tone: "busy", label: t("modeling.restore.busy"), visible: true }
-          : {
-              tone: "idle",
-              label: presenting
-                ? t("modeling.toolbar.present")
-                : t("modeling.sync.viewing"),
-              visible: false,
-            }
-        : error
-          ? {
-              tone: "error",
-              label: t("modeling.sync.interrupted"),
-              visible: true,
-            }
-          : state.pending.length
-            ? {
-                tone: "busy",
-                label: t("modeling.sync.saving"),
-                visible: false,
-              }
-            : { tone: "ok", label: t("modeling.sync.saved"), visible: false };
   const toolbarActions = (
     <>
       <TooltipButton
@@ -1505,169 +1198,24 @@ export function Editor({
         <div className="modeling-canvas" ref={canvas}>
           <div className="modeling-overlay">
             <div className="modeling-header">
-              <div className="modeling-summary">
-                <a
-                  className="modeling-home"
-                  href={returnTo}
-                  aria-label={t("modeling.editor.back")}
-                  title={t("modeling.editor.back")}
-                >
-                  <img src={logo} alt="" />
-                </a>
-                {shellNavigation.available && (
-                  <TooltipButton
-                    side="bottom"
-                    className="modeling-navigation-toggle"
-                    data-navigation-control=""
-                    aria-label={
-                      shellNavigation.hidden
-                        ? t("modeling.editor.showNavigation")
-                        : t("modeling.editor.hideNavigation")
-                    }
-                    tooltip={
-                      shellNavigation.hidden
-                        ? t("modeling.editor.showNavigation")
-                        : t("modeling.editor.hideNavigationHint")
-                    }
-                    aria-controls="scalengi-navigation"
-                    aria-expanded={!shellNavigation.hidden}
-                    onClick={shellNavigation.toggle}
-                  >
-                    {shellNavigation.hidden ? (
-                      <PanelLeftOpen size={16} />
-                    ) : (
-                      <PanelLeftClose size={16} />
-                    )}
-                  </TooltipButton>
-                )}
-                <span
-                  className="modeling-summary-separator"
-                  aria-hidden="true"
-                />
-                <h1 title={processPath(context, hierarchy)}>
-                  {processNumber && (
-                    <>
-                      <span className="process-number">
-                        {processNumber}
-                      </span>{" "}
-                    </>
-                  )}
-                  {context.process.name}
-                </h1>
-                {context.circuit && context.process.status !== "archived" ? (
-                  <VersionPicker
-                    shown={
-                      context.reading === "published" &&
-                      context.published?.status === "published"
-                        ? "published"
-                        : "draft"
-                    }
-                    published={
-                      context.published?.status === "published"
-                        ? context.published.number
-                        : null
-                    }
-                    inApproval={
-                      draft?.state === "in_approval" ||
-                      context.published?.status === "review"
-                    }
-                    onShow={
-                      onShow &&
-                      context.level !== "view" &&
-                      !mode.editing &&
-                      !state.pending.length
-                        ? onShow
-                        : undefined
-                    }
-                  />
-                ) : (
-                  <span className={`badge status-${context.process.status}`}>
-                    {t(statusLabels[context.process.status])}
-                  </span>
-                )}
-                {context.process.status === "archived" &&
-                  context.level === "manage" && (
-                    <Unarchive
-                      api={api}
-                      context={context}
-                      onDone={() => void refreshContext()}
-                    />
-                  )}
-                {context.process.status === "archived" && (
-                  <ProcessDeletion
-                    compact
-                    api={api}
-                    context={context}
-                    returnTo={returnTo}
-                    onDeleted={() => undefined}
-                  />
-                )}
-                {!denied && (
-                  <ProcessFavorite
-                    api={api}
-                    process={context.process}
-                    onChanged={() => void refreshContext()}
-                  />
-                )}
-                <span
-                  role="status"
-                  className="modeling-sync"
-                  data-tone={sync.tone}
-                  title={t("modeling.sync.revision", {
-                    status: sync.label,
-                    revision: state.revision,
-                  })}
-                >
-                  <span className="modeling-sync-dot" aria-hidden="true" />
-                  <span className="sr-only">{sync.label}</span>
-                  <span className="sr-only">
-                    {" · "}
-                    {t("modeling.sync.revisionShort", {
-                      revision: state.revision,
-                    })}
-                  </span>
-                </span>
-                {editors.length > 1 && (
-                  <div
-                    className="modeling-participants"
-                    aria-label={t("modeling.editor.participants")}
-                  >
-                    {editors.slice(0, 4).map((peer) => (
-                      <span
-                        key={peer.sessionId}
-                        title={
-                          peer.sessionId === live.sessionId
-                            ? t("modeling.editor.you", { name: peer.name })
-                            : peer.name
-                        }
-                        aria-label={
-                          peer.sessionId === live.sessionId
-                            ? t("modeling.editor.you", { name: peer.name })
-                            : peer.name
-                        }
-                        style={{ backgroundColor: peer.color }}
-                      >
-                        {initials(peer.name)}
-                      </span>
-                    ))}
-                    {editors.length > 4 && (
-                      <span className="modeling-participants-more">
-                        +{editors.length - 4}
-                      </span>
-                    )}
-                  </div>
-                )}
-                <span
-                  className="modeling-connection sr-only"
-                  aria-label={t("modeling.editor.collaboration")}
-                >
-                  {live.connected
-                    ? t("modeling.editor.connected", {
-                        count: Math.max(editors.length, 1),
-                      })
-                    : t("modeling.editor.connecting")}
-                </span>
-              </div>
+              <EditorSummary
+                api={api}
+                context={context}
+                hierarchy={hierarchy}
+                draft={draft}
+                returnTo={returnTo}
+                editing={mode.editing}
+                presenting={presenting}
+                pending={state.pending.length > 0}
+                revision={state.revision}
+                denied={denied}
+                error={error}
+                restoring={restoreTarget !== null}
+                live={live}
+                editors={editors}
+                onShow={onShow}
+                onChanged={() => void refreshContext()}
+              />
             </div>
             <div
               className="modeling-actions"
@@ -1945,7 +1493,7 @@ export function Editor({
                                 reviewable={reviewable}
                                 onClose={() => setValidationOpen(false)}
                                 onChanged={() => {
-                                  draftResource.reload();
+                                  reloadDraft();
                                   void refreshContext();
                                 }}
                                 onCompare={consult}
@@ -2113,13 +1661,4 @@ export function Editor({
       </section>
     </WorkspaceModeBoundary>
   );
-}
-
-function initials(name: string) {
-  return name
-    .trim()
-    .split(/\s+/)
-    .map((part) => part[0])
-    .slice(0, 2)
-    .join("");
 }
