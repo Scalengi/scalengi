@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
-import type { InventoryDefinition, InventoryObject } from "@scalengi/contracts";
-import { viewRegistry } from "../src/features/renderers/public.js";
+import type { InventoryDefinition } from "@scalengi/contracts";
 const date = "2026-10-13T00:00:00Z";
 const attributes = [
   "title",
@@ -36,42 +35,6 @@ const inventory: InventoryDefinition = {
   createdAt: date,
   updatedAt: date,
 };
-const item: InventoryObject = {
-  id: randomUUID(),
-  inventoryId: inventory.id,
-  values: {
-    title: "Transformation",
-    role: "Architecte",
-    text: "La recherche est rapide",
-    sentiment: "Positif",
-    category: "Recherche",
-    group: "Métier",
-    current: 2,
-    target: 4,
-    mapping: 3,
-    code: "A",
-    status: "En cours",
-    progress: 35,
-  },
-  version: 1,
-  createdAt: date,
-  updatedAt: date,
-};
-
-// Reports and Views were removed from V1: only the renderers of the inventory
-// metamodel and of the feedback verbatims remain.
-describe("kept renderers", () => {
-  it("offers only the metamodel and the verbatim cloud", () => {
-    expect(
-      viewRegistry
-        .list()
-        .map((view) => view.id)
-        .sort(),
-    ).toEqual(["si-metamodel", "verbatim-cloud"]);
-    expect(viewRegistry.get("partition-view")).toBeUndefined();
-    expect(item.values.title).toBe("Transformation");
-  });
-});
 
 // A metamodel describes types and incoming links even before any business object exists.
 describe("complete metamodel projection", () => {
@@ -105,22 +68,18 @@ describe("complete metamodel projection", () => {
       ],
     };
     const result = prepareMetamodel([target, isolated, source], []);
-    expect(
-      result.configuration.sections
-        .find((s) => s.id === "objectTypes")!
-        .items.map((i) => i.id),
-    ).toEqual([target.id, isolated.id, source.id]);
-    expect(
-      result.configuration.sections.find((s) => s.id === "relationTypes")!
-        .items,
-    ).toEqual([
+    expect(result.objectTypes.map((i) => i.id)).toEqual([
+      target.id,
+      isolated.id,
+      source.id,
+    ]);
+    expect(result.relationTypes).toEqual([
       expect.objectContaining({
         sourceTypeId: source.id,
         targetTypeId: target.id,
         targetCardinality: "1",
       }),
     ]);
-    expect(result.data.partitionItems).toEqual([]);
   });
   it("never inserts builtin example objects or relations to a missing type", async () => {
     const { prepareMetamodel } =
@@ -140,14 +99,8 @@ describe("complete metamodel projection", () => {
       ],
     };
     const result = prepareMetamodel([source], []);
-    expect(
-      result.configuration.sections.find((s) => s.id === "relationTypes")!
-        .items,
-    ).toEqual([]);
-    expect(result.configuration.exampleData).toBeUndefined();
-    expect(
-      result.configuration.sections.find((s) => s.id === "objectTypes")!.items,
-    ).toHaveLength(1);
+    expect(result.relationTypes).toEqual([]);
+    expect(result.objectTypes).toHaveLength(1);
   });
   // The organization's own layers, in their order; other types fall back.
   it("draws the organization's layers in order and puts types without a layer in Other types", async () => {
@@ -171,16 +124,13 @@ describe("complete metamodel projection", () => {
         { id: randomUUID(), label: "Vide", typeIds: [] },
       ],
     );
-    const sections = result.configuration.sections;
+    expect(result.layers.map((i) => i.label)).toEqual([
+      "Pilotage",
+      "Usine",
+      "Autres types",
+    ]);
     expect(
-      sections.find((s) => s.id === "layers")!.items.map((i) => i.label),
-    ).toEqual(["Pilotage", "Usine", "Autres types"]);
-    expect(
-      Object.fromEntries(
-        sections
-          .find((s) => s.id === "objectTypes")!
-          .items.map((i) => [i.label, i.layerId]),
-      ),
+      Object.fromEntries(result.objectTypes.map((i) => [i.label, i.layerId])),
     ).toEqual({ Usine: plant, Pilotage: pilot, Libre: "custom" });
   });
 });

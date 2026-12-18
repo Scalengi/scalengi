@@ -1,20 +1,14 @@
-/* Views renderers (ADR 0034). The surface takes Scalengi's tokens directly:
-   --surface and --muted are inherited, the others are named as the renderers expect. */
+/* Surface of the canvases kept from Views: the verbatim cloud and the metamodel map
+   (backlog #19). It reads the host's tokens and adds only the few it derives from them. */
 .scalengi-views-surface {
-  --background: var(--bg);
-  --surface-soft: var(--secondary);
-  --foreground: var(--text);
-  --border: var(--line);
-  --primary: var(--accent);
-  --primary-soft: color-mix(in srgb, var(--primary) 8%, var(--surface));
-  --primary-border: color-mix(in srgb, var(--primary) 30%, var(--border));
-  --sidebar-accent: var(--surface-soft);
-  --rf-grid: color-mix(in srgb, var(--foreground) 15%, var(--surface));
-  --shadow: 0 4px 12px rgb(0 0 0 / 10%);
+  --view-accent-soft: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  --view-accent-border: color-mix(in srgb, var(--accent) 30%, var(--line));
+  --view-grid: color-mix(in srgb, var(--text) 15%, var(--surface));
+  --view-shadow: 0 4px 12px rgb(0 0 0 / 10%);
   height: 100%;
   min-height: 0;
-  color: var(--foreground);
-  background: var(--background);
+  color: var(--text);
+  background: var(--bg);
   font: inherit;
 }
 @scope (.scalengi-views-surface) {
@@ -25,17 +19,17 @@
     gap: 6px;
     min-height: 30px;
     padding: 4px 10px;
-    border: 1px solid var(--border);
+    border: 1px solid var(--line);
     border-radius: 6px;
-    color: var(--foreground);
+    color: var(--text);
     background: var(--surface);
     font: inherit;
     font-size: 12px;
     cursor: pointer;
   }
   .secondary-button:hover {
-    border-color: var(--primary-border);
-    background: var(--primary-soft);
+    border-color: var(--view-accent-border);
+    background: var(--view-accent-soft);
   }
   /* Shared React Flow view surface */
   .rf-view-workspace {
@@ -44,13 +38,13 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    background: var(--background);
+    background: var(--bg);
   }
   .rf-view-workspace:fullscreen {
     width: 100vw;
     height: 100vh;
-    background: var(--background);
-    color: var(--foreground);
+    background: var(--bg);
+    color: var(--text);
   }
   .rf-fullscreen-button {
     height: 36px;
@@ -58,17 +52,17 @@
     align-items: center;
     gap: 7px;
     padding: 0 11px;
-    border: 1px solid var(--border);
+    border: 1px solid var(--line);
     border-radius: 8px;
-    color: var(--foreground);
+    color: var(--text);
     background: var(--surface);
     font-size: 12px;
     font-weight: 600;
   }
   .rf-fullscreen-button:hover {
-    color: var(--primary);
-    border-color: var(--primary-border);
-    background: var(--primary-soft);
+    color: var(--accent);
+    border-color: var(--view-accent-border);
+    background: var(--view-accent-soft);
   }
   .rf-canvas-area {
     position: relative;
@@ -76,7 +70,7 @@
     width: 100%;
     height: 100%;
     min-height: 0;
-    background: var(--background);
+    background: var(--bg);
   }
   .rf-view-workspace:fullscreen .rf-canvas-area {
     height: 100%;
@@ -84,7 +78,7 @@
   .rf-canvas-area .react-flow {
     width: 100%;
     height: 100%;
-    background: var(--background);
+    background: var(--bg);
   }
   .view-flow-frame {
     position: absolute;
@@ -98,29 +92,23 @@
   }
   .rf-canvas-area .react-flow__controls {
     overflow: hidden;
-    border: 1px solid var(--border);
+    border: 1px solid var(--line);
     border-radius: 9px;
-    box-shadow: var(--shadow);
+    box-shadow: var(--view-shadow);
   }
   .rf-canvas-area .react-flow__controls-button {
-    border-bottom-color: var(--border);
-    color: var(--foreground);
+    border-bottom-color: var(--line);
+    color: var(--text);
     background: var(--surface);
   }
   .rf-canvas-area .react-flow__controls-button:hover {
-    background: var(--sidebar-accent);
+    background: var(--secondary);
   }
   .rf-canvas-area .react-flow__controls-button svg {
     fill: currentColor;
   }
 
   /* Collaborator galaxy — extracted from the Scalengi React Flow language */
-  @keyframes rf-pulse {
-    50% {
-      opacity: 0.35;
-      transform: scale(1.18);
-    }
-  }
   .react-flow__node-orbit {
     pointer-events: none !important;
   }
@@ -156,10 +144,6 @@
       left: 10px;
       width: auto;
     }
-    .search-control {
-      width: 100%;
-      max-width: none;
-    }
   }
   @media (max-width: 760px) {
     .rf-view-workspace {
@@ -183,7 +167,7 @@
     gap: 7px;
     min-width: 210px;
     padding: 0 10px;
-    border: 1px solid var(--border);
+    border: 1px solid var(--line);
     border-radius: 8px;
     color: var(--muted);
     background: var(--surface);
@@ -192,7 +176,7 @@
     width: 100%;
     border: 0;
     outline: 0;
-    color: var(--foreground);
+    color: var(--text);
     background: transparent;
     font-size: 12px;
   }
@@ -214,7 +198,7 @@
     justify-content: space-between;
     gap: 18px;
     padding: 0 22px;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--line);
     background: var(--surface);
   }
   .metamodel-header .eyebrow {
@@ -233,9 +217,9 @@
     height: 34px;
     min-width: 160px;
     padding: 0 28px 0 10px;
-    border: 1px solid var(--border);
+    border: 1px solid var(--line);
     border-radius: 8px;
-    color: var(--foreground);
+    color: var(--text);
     background: var(--surface);
     font-size: 12px;
   }
@@ -253,9 +237,9 @@
     flex-direction: column;
     gap: 5px;
     padding: 13px 15px;
-    border: 1px solid var(--border);
+    border: 1px solid var(--line);
     border-radius: 9px;
-    color: var(--foreground);
+    color: var(--text);
     background: var(--surface);
     box-shadow: 0 2px 8px rgba(15, 23, 42, 0.045);
   }
@@ -295,7 +279,7 @@
     background: var(--metamodel-color);
   }
   .react-flow__node.selected .metamodel-node {
-    outline: 2px solid color-mix(in srgb, var(--primary) 55%, transparent);
+    outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent);
     outline-offset: 3px;
   }
   /* A type or relation beside the graph: the view on its own, or in full screen
@@ -312,9 +296,9 @@
     box-sizing: border-box;
     padding: 16px 18px;
     overflow: auto;
-    border: 1px solid var(--border);
+    border: 1px solid var(--line);
     border-radius: 10px;
-    color: var(--foreground);
+    color: var(--text);
     background: var(--surface);
     box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
   }
@@ -333,8 +317,8 @@
     background: transparent;
   }
   .metamodel-detail > .panel-close:hover {
-    color: var(--foreground);
-    background: var(--sidebar-accent);
+    color: var(--text);
+    background: var(--secondary);
   }
   .metamodel-detail > .eyebrow {
     margin: 0 36px 4px 0;
@@ -365,13 +349,13 @@
     gap: 4px 8px;
     padding: 9px 0;
     border: 0;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--line);
     text-align: left;
-    color: var(--foreground);
+    color: var(--text);
     background: transparent;
   }
   .metamodel-relation-row span {
-    color: var(--primary);
+    color: var(--accent);
     font-size: 11px;
     font-weight: 700;
   }
@@ -401,18 +385,18 @@
     justify-content: center;
     gap: 7px;
     padding: 8px;
-    border: 1px solid var(--border);
+    border: 1px solid var(--line);
     border-radius: 9px;
     text-align: center;
     font-size: 12px;
     font-weight: 700;
-    background: var(--surface-soft);
+    background: var(--secondary);
   }
   .metamodel-relation-path small {
-    color: var(--primary);
+    color: var(--accent);
   }
   .metamodel-relation-path i {
-    color: var(--primary);
+    color: var(--accent);
     text-align: center;
     font-style: normal;
   }
@@ -459,12 +443,12 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    background: var(--background);
+    background: var(--bg);
   }
   .verbatim-cloud-workspace:fullscreen {
     height: 100vh;
     min-height: 100vh;
-    background: var(--background);
+    background: var(--bg);
   }
   .verbatim-toolbar {
     flex: 0 0 74px;
@@ -473,7 +457,7 @@
     justify-content: space-between;
     gap: 20px;
     padding: 0 20px;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--line);
     background: var(--surface);
   }
   .verbatim-toolbar > div,
@@ -502,9 +486,9 @@
   .verbatim-filters select,
   .verbatim-search {
     height: 34px;
-    border: 1px solid var(--border);
+    border: 1px solid var(--line);
     border-radius: 8px;
-    color: var(--foreground);
+    color: var(--text);
     background: var(--surface);
     font-size: 12px;
   }
@@ -514,9 +498,9 @@
   }
   .verbatim-filters .cloud-shape-select {
     min-width: 105px;
-    color: var(--primary);
-    border-color: var(--primary-border);
-    background: var(--primary-soft);
+    color: var(--accent);
+    border-color: var(--view-accent-border);
+    background: var(--view-accent-soft);
     font-weight: 700;
   }
   .verbatim-search {
@@ -531,7 +515,7 @@
     width: 100%;
     border: 0;
     outline: 0;
-    color: var(--foreground);
+    color: var(--text);
     background: transparent;
     font-size: 12px;
   }
@@ -541,8 +525,8 @@
     align-items: center;
     gap: 20px;
     padding: 0 20px;
-    border-bottom: 1px solid var(--border);
-    background: var(--surface-soft);
+    border-bottom: 1px solid var(--line);
+    background: var(--secondary);
   }
   .verbatim-kpis span {
     display: flex;
@@ -552,10 +536,10 @@
     font-size: 12px;
   }
   .verbatim-kpis svg {
-    color: var(--primary);
+    color: var(--accent);
   }
   .verbatim-kpis strong {
-    color: var(--foreground);
+    color: var(--text);
   }
   .verbatim-layout {
     flex: 1;
@@ -569,7 +553,7 @@
   .verbatim-details {
     min-height: 0;
     overflow: hidden;
-    border: 1px solid var(--border);
+    border: 1px solid var(--line);
     border-radius: 12px;
     background: var(--surface);
   }
@@ -584,7 +568,7 @@
     flex-wrap: wrap;
     gap: 12px;
     padding: 0 16px;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--line);
   }
   .word-cloud-legend span {
     display: flex;
@@ -657,7 +641,7 @@
   .verbatim-details > p {
     margin: 0;
     padding: 0 17px 14px;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--line);
     color: var(--muted);
     font-size: 12px;
     line-height: 1.5;
@@ -669,9 +653,9 @@
   }
   .verbatim-quote-list article {
     padding: 11px;
-    border: 1px solid var(--border);
+    border: 1px solid var(--line);
     border-radius: 8px;
-    background: var(--surface-soft);
+    background: var(--secondary);
   }
   .verbatim-quote-list article > div {
     display: flex;
@@ -693,7 +677,7 @@
   }
   .verbatim-quote-list blockquote {
     margin: 9px 0;
-    color: var(--foreground);
+    color: var(--text);
     font-size: 12px;
     line-height: 1.5;
   }
@@ -712,7 +696,7 @@
     text-align: center;
   }
   .verbatim-empty strong {
-    color: var(--foreground);
+    color: var(--text);
     font-size: 12px;
   }
   .verbatim-empty p {
@@ -764,7 +748,7 @@
   /* Readable SI metamodel */
   .metamodel-workspace {
     --metamodel-node-width: 210px;
-    --metamodel-edge: color-mix(in srgb, var(--foreground) 42%, transparent);
+    --metamodel-edge: color-mix(in srgb, var(--text) 42%, transparent);
   }
   .metamodel-header {
     min-height: 52px;
@@ -788,10 +772,10 @@
     gap: 6px;
     height: 32px;
     padding: 0 10px;
-    border: 1px solid var(--border);
+    border: 1px solid var(--line);
     border-radius: 8px;
     background: var(--surface);
-    color: var(--foreground);
+    color: var(--text);
     font-size: 13px;
     cursor: pointer;
     list-style: none;
@@ -804,7 +788,7 @@
     font-size: 12px;
   }
   .metamodel-menu[open] > summary {
-    border-color: var(--primary);
+    border-color: var(--accent);
   }
   .metamodel-menu-panel {
     position: absolute;
@@ -815,11 +799,10 @@
     gap: 6px;
     min-width: 240px;
     padding: 10px;
-    border: 1px solid var(--border);
+    border: 1px solid var(--line);
     border-radius: 10px;
     background: var(--surface);
-    box-shadow: 0 10px 28px
-      color-mix(in srgb, var(--foreground) 14%, transparent);
+    box-shadow: 0 10px 28px color-mix(in srgb, var(--text) 14%, transparent);
   }
   .metamodel-menu-panel.metamodel-layer-filters {
     display: grid;
@@ -837,7 +820,7 @@
     gap: 2px;
     padding: 3px;
     border-radius: 8px;
-    background: var(--surface-soft);
+    background: var(--secondary);
   }
   .metamodel-relation-modes button {
     width: 30px;
@@ -853,15 +836,15 @@
     font-size: 12px;
   }
   .metamodel-relation-modes button:hover {
-    color: var(--foreground);
+    color: var(--text);
   }
   .metamodel-relation-modes button.active {
-    color: var(--foreground);
+    color: var(--text);
     background: var(--surface);
     box-shadow: 0 1px 3px #0002;
   }
   .metamodel-relation-modes button:focus-visible {
-    outline: 2px solid var(--primary);
+    outline: 2px solid var(--accent);
     outline-offset: 1px;
   }
   .metamodel-layer-filters {
@@ -888,15 +871,15 @@
     align-items: center;
     gap: 5px;
     padding: 0 8px;
-    border: 1px solid var(--border);
+    border: 1px solid var(--line);
     border-radius: 999px;
     color: var(--muted);
     background: var(--surface);
     font-size: 12px;
   }
   .metamodel-layer-filters button.active {
-    border-color: color-mix(in srgb, var(--foreground) 22%, var(--border));
-    color: var(--foreground);
+    border-color: color-mix(in srgb, var(--text) 22%, var(--line));
+    color: var(--text);
     background: var(--surface);
   }
   .metamodel-layer-filters button > i {
@@ -910,14 +893,14 @@
     opacity: 1;
   }
   .metamodel-layer-filters button strong {
-    color: var(--foreground);
+    color: var(--text);
     font-size: 12px;
   }
   .metamodel-layer-filters button em {
     padding: 2px 4px;
     border-radius: 5px;
     color: var(--muted);
-    background: var(--surface-soft);
+    background: var(--secondary);
     font-size: 12px;
     font-style: normal;
     font-weight: 800;
@@ -933,7 +916,7 @@
     min-width: 132px;
     height: 32px;
     padding: 0 10px;
-    border: 1px solid var(--border);
+    border: 1px solid var(--line);
     border-radius: 8px;
     color: var(--muted);
     background: var(--surface);
@@ -949,12 +932,12 @@
     flex: 0 0 auto;
     width: 110px;
     margin: 0;
-    accent-color: var(--primary);
+    accent-color: var(--accent);
   }
   /* Plain page background under the layers and types, never tinted. */
   .metamodel-canvas,
   .metamodel-canvas .react-flow {
-    background: var(--background);
+    background: var(--bg);
   }
   .metamodel-canvas {
     height: 100%;
@@ -979,7 +962,7 @@
     width: 100%;
     height: 100%;
     overflow: hidden;
-    border: 1px solid var(--border);
+    border: 1px solid var(--line);
     border-radius: 16px;
     background: var(--surface);
     box-shadow: 0 10px 34px rgba(15, 23, 42, 0.045);
@@ -990,7 +973,7 @@
     align-items: center;
     gap: 9px;
     padding: 0 16px;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--line);
     background: var(--surface);
   }
   .metamodel-layer > header > span {
@@ -1001,7 +984,7 @@
     place-items: center;
     border-radius: 8px;
     color: var(--metamodel-color);
-    background: var(--surface-soft);
+    background: var(--secondary);
   }
   .metamodel-layer > header > div {
     min-width: 0;
@@ -1010,7 +993,7 @@
     gap: 2px;
   }
   .metamodel-layer > header strong {
-    color: var(--foreground);
+    color: var(--text);
     font-size: 10px;
   }
   .metamodel-layer > header small {
@@ -1025,7 +1008,7 @@
     padding: 4px 7px;
     border-radius: 10px;
     color: var(--muted);
-    background: var(--surface-soft);
+    background: var(--secondary);
     font-size: 7px;
     font-style: normal;
     font-weight: 800;
@@ -1048,7 +1031,7 @@
       transform 0.18s;
   }
   .metamodel-node:hover {
-    border-color: color-mix(in srgb, var(--metamodel-color) 30%, var(--border));
+    border-color: color-mix(in srgb, var(--metamodel-color) 30%, var(--line));
     box-shadow: 0 5px 14px rgba(15, 23, 42, 0.07);
   }
   .metamodel-node.dimmed {
@@ -1073,7 +1056,7 @@
     align-items: center;
     gap: 6px;
     padding: 7px 9px;
-    border: 1px solid var(--border);
+    border: 1px solid var(--line);
     border-radius: 8px;
     color: var(--muted);
     background: color-mix(in srgb, var(--surface) 94%, transparent);
@@ -1083,7 +1066,7 @@
     backdrop-filter: blur(10px);
   }
   .metamodel-reading-status svg {
-    color: var(--primary);
+    color: var(--accent);
   }
   .metamodel-detail {
     top: 126px;
@@ -1147,7 +1130,7 @@
     gap: 8px;
     padding: 0 12px 0 16px;
     overflow: visible;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--line);
     background: var(--surface);
   }
   .common-view-toolbar-title {
@@ -1164,8 +1147,8 @@
     display: grid;
     place-items: center;
     border-radius: 7px;
-    color: var(--primary);
-    background: var(--primary-soft);
+    color: var(--accent);
+    background: var(--view-accent-soft);
   }
   .common-view-toolbar-title > strong {
     overflow: hidden;
@@ -1181,15 +1164,6 @@
     justify-content: flex-end;
     gap: 8px;
     overflow: hidden;
-  }
-  .common-view-toolbar-extension {
-    position: relative;
-    z-index: 30;
-    flex: 0 0 auto;
-    display: flex;
-    align-items: center;
-    padding-left: 8px;
-    border-left: 1px solid var(--border);
   }
   .toolbar-icon-button.toolbar-icon-button {
     position: relative;
@@ -1278,11 +1252,6 @@
       justify-content: stretch;
       overflow-x: auto;
     }
-    .common-view-toolbar-extension {
-      position: absolute;
-      top: 8px;
-      right: 10px;
-    }
   }
 }
 @scope (.scalengi-views-surface) {
@@ -1339,14 +1308,13 @@
     pointer-events: none;
   }
   .is-floating .common-view-toolbar-title,
-  .is-floating .common-view-toolbar-content,
-  .is-floating .common-view-toolbar-extension {
+  .is-floating .common-view-toolbar-content {
     pointer-events: auto;
     padding: 6px 8px;
-    border: 1px solid var(--border);
+    border: 1px solid var(--line);
     border-radius: 10px;
     background: var(--surface);
-    box-shadow: var(--shadow);
+    box-shadow: var(--view-shadow);
   }
   .is-floating .common-view-toolbar-title {
     max-width: 240px;
@@ -1364,10 +1332,6 @@
     min-width: 0;
     margin: 0;
     overflow-x: auto;
-  }
-  .is-floating .common-view-toolbar-extension {
-    position: static;
-    flex-shrink: 0;
   }
   .view-workspace:has(> .common-view-toolbar.is-floating) .view-flow-frame {
     top: 102px;
@@ -1388,26 +1352,6 @@
   .verbatim-quote-list small {
     font-size: 12px;
   }
-  .search-control {
-    height: 32px;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 0 8px;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    color: var(--muted);
-    background: var(--surface);
-  }
-  .search-control input {
-    min-width: 0;
-    width: 100%;
-    border: 0;
-    color: var(--foreground);
-    background: transparent;
-    font: inherit;
-    outline-offset: 2px;
-  }
   @media (max-width: 760px) {
     .common-view-toolbar.is-floating {
       gap: 6px;
@@ -1419,9 +1363,6 @@
     .is-floating .common-view-toolbar-content {
       max-width: 100%;
     }
-    .is-floating .common-view-toolbar-extension {
-      margin-left: auto;
-    }
   }
 }
 
@@ -1429,11 +1370,11 @@
 @scope (.scalengi-views-surface) {
   :scope .react-flow__controls-button {
     background: var(--surface);
-    color: var(--foreground);
-    fill: var(--foreground);
-    border-color: var(--border);
+    color: var(--text);
+    fill: var(--text);
+    border-color: var(--line);
   }
   :scope .react-flow__controls-button:hover {
-    background: var(--surface-soft);
+    background: var(--secondary);
   }
 }
