@@ -81,13 +81,13 @@ async fn the_account_list_is_paged_filtered_and_public() {
     assert!(last["nextCursor"].is_null());
     // Only the public columns.
     let user = &first["users"][0];
-    for secret in [
+    for column in [
         "passwordHash",
         "sessionVersion",
         "failedLoginAttempts",
         "lockedUntil",
     ] {
-        assert!(user.get(secret).is_none(), "{secret}");
+        assert!(user.get(column).is_none(), "{column}");
     }
     // Filters.
     let (_, chosen) = page(&router, &admin, &format!("?ids={},{}", ids[0], ids[3])).await;
