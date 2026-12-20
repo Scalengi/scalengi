@@ -26,6 +26,8 @@ struct Entry {
     value: Value,
     raw: String,
     expires: Instant,
+    /// Something the other participants can see changed since the last announcement.
+    news: bool,
 }
 struct Counter {
     count: u32,
@@ -85,7 +87,18 @@ impl Memory {
             // A stale write never extends the lifetime of the accepted presence.
             return Ok(());
         }
-        let mut value = json!({"sequence": sequence, "presence": serde_json::to_string(presence)?, "interaction": if interaction.is_null() { Value::Null } else { json!(serde_json::to_string(interaction)?) }, "interactionSequence": interaction["sequence"].as_i64().unwrap_or(0)});
+        let presence = serde_json::to_string(presence)?;
+        let news = !interaction.is_null()
+            || old.is_none_or(|old| old.news || old.value["presence"] != presence);
+        let mut value = json!({"sequence": sequence, "presence": presence, "interaction": if interaction.is_null() { Value::Null } else { json!(serde_json::to_string(interaction)?) }, "interactionSequence": interaction["sequence"].as_i64().unwrap_or(0)});
+        // Until its SQL commit, a write leaves the accepted presence readable.
+        if let Some(old) = old {
+            value["previous"] = if old.value["sequence"] == sequence {
+                old.value["previous"].clone()
+            } else {
+                json!({"sequence": old.value["sequence"], "presence": old.value["presence"]})
+            };
+        }
         if interaction.is_null()
             && let Some(old) = old
         {
@@ -107,10 +120,25 @@ impl Memory {
                 value,
                 raw,
                 expires: now + TTL,
+                news,
             },
         );
         data.bytes = bytes;
         Ok(())
+    }
+    /// Wakes the others after a committed presence, unless it only kept the session alive.
+    /// Streams also read once a second, so a lock taken by a heartbeat is never missed.
+    pub async fn notify_presence(&self, room: EditorContext) {
+        let news = self
+            .data
+            .lock()
+            .await
+            .sessions
+            .get_mut(&(room.organization, room.document, room.editor))
+            .is_none_or(|entry| std::mem::take(&mut entry.news));
+        if news {
+            self.notify(room.organization, room.document).await;
+        }
     }
     pub async fn overlay(&self, org: Uuid, doc: Uuid, peers: &mut [Value]) -> Result<()> {
         if peers.len() > 100 {
@@ -314,6 +342,11 @@ mod tests {
         store
             .overlay(room.organization, room.document, &mut peers)
             .await?;
+        assert_eq!(peers[0]["presence"], presence);
+        let mut peers = peer(room, 4, 1);
+        store
+            .overlay(room.organization, room.document, &mut peers)
+            .await?;
         assert!(peers[0]["presence"]["cursor"].is_null());
         store.store(room, 3, &presence, &Value::Null).await?;
         let mut foreign = peer(room, 3, 1);
@@ -363,6 +396,37 @@ mod tests {
         drop(two);
         store.notify(room.organization, room.document).await;
         assert!(store.rooms.lock().await.is_empty());
+        Ok(())
+    }
+    #[tokio::test]
+    async fn memory_announces_what_changed_and_keeps_quiet_heartbeats() -> Result<()> {
+        let store = Memory::default();
+        let room = room();
+        let mut peer = store.subscribe(room).await?;
+        let mut announced = async |sequence, cursor, interaction: Value| -> Result<bool> {
+            store
+                .store(
+                    room,
+                    sequence,
+                    &json!({"cursor":{"x":cursor}}),
+                    &interaction,
+                )
+                .await?;
+            store.notify_presence(room).await;
+            let changed = peer.receiver.has_changed().map_err(|_| unavailable())?;
+            peer.receiver.mark_unchanged();
+            Ok(changed)
+        };
+        assert!(announced(1, 2, Value::Null).await?);
+        assert!(!announced(2, 2, Value::Null).await?);
+        assert!(announced(3, 5, Value::Null).await?);
+        assert!(announced(4, 5, json!({"sequence":1})).await?);
+        assert!(!announced(5, 5, Value::Null).await?);
+        // A change whose commit failed is announced with the next accepted write.
+        store
+            .store(room, 6, &json!({"cursor":{"x":9}}), &Value::Null)
+            .await?;
+        assert!(announced(7, 9, Value::Null).await?);
         Ok(())
     }
     #[tokio::test]

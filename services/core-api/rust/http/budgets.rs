@@ -61,10 +61,13 @@ pub(super) fn network(path: &str, method: &str) -> Budget {
             maximum: 1200,
         };
     }
+    // A company often reaches the server from one address: 50 people editing live there
+    // send about 1,500 heartbeats a minute at rest, and moving cursors add more. Each
+    // member keeps their own budget below (owner decision, backlog #12).
     if path.starts_with("/api/v1/processes/") && path.contains("/document/live/") {
         return Budget {
             key: "live",
-            maximum: 3000,
+            maximum: 15000,
         };
     }
     let read = matches!(method, "GET" | "HEAD")
@@ -189,6 +192,11 @@ mod tests {
                 key: "join",
                 maximum: 120
             }
+        );
+        // Fifty people behind one address, each at their own presence budget, mostly fit.
+        assert!(
+            network("/api/v1/processes/id/document/live/editor", "POST").maximum
+                >= 10 * actor(Operation::UpdatePresence).maximum
         );
         // Leaving never consumes the join budget.
         assert_eq!(actor(Operation::Leave).key, "live");

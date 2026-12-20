@@ -355,6 +355,11 @@ impl Workspace {
         } else {
             None
         };
+        let alive = if operation == Operation::UpdatePresence {
+            Some(target.child()?)
+        } else {
+            None
+        };
         let leaving = if operation == Operation::Leave {
             Some(target.child()?)
         } else {
@@ -528,7 +533,19 @@ impl Workspace {
                 tracing::warn!("Temporary session cleanup deferred to expiry");
             }
             // A successful SQL commit stays successful if a notification is lost. Journal reconciliation repairs it.
-            if self.temporary.notify(organization, document).await.is_err() {
+            let notified = match alive {
+                Some(editor) => {
+                    self.temporary
+                        .notify_presence(EditorContext {
+                            organization,
+                            document,
+                            editor,
+                        })
+                        .await
+                }
+                None => self.temporary.notify(organization, document).await,
+            };
+            if notified.is_err() {
                 tracing::warn!("Collaboration notification unavailable; durable journal retained");
             }
         }
