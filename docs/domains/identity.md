@@ -16,4 +16,6 @@ Security log ([ADR 0046](../adr/0046-security-journal.md)): `GET /api/admin/secu
 
 Open sessions ([ADR 0048](../adr/0048-open-sessions.md)): `GET /api/auth/sessions`, `POST /api/auth/sessions/close-others` and `DELETE /api/auth/sessions/{session}` for the signed-in account, `POST /api/admin/users/{account}/sessions/close` for instance administrators. A session is named by a random handle, never by its cookie. Contracts: `packages/contracts/src/account-sessions.ts`.
 
+Account list of the instance (backlog #14): the identity service answers `GET /api/admin/users` for instance administrators by pages of at most 500 accounts, with their public columns only, ordered by name then address. Filters `ids` (up to 1000), `email`, `role`, `search`, then `after` and `limit`. The Core never reads the whole list: it names the members of the organization, the address it adds or the administrators it shows.
+
 Sign-in protections: after 50 consecutive failed passwords an account is locked for 15 minutes; from a session, wrong current passwords count toward the same lock and the fifth one ends the session.

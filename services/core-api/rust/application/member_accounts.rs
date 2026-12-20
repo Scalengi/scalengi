@@ -9,7 +9,7 @@ use crate::{
     },
     context::{Origin, Session},
     error::{Error, Result},
-    infrastructure::identity::{Account, Identity, Relay},
+    infrastructure::identity::{Account, AccountLookup, Identity, Relay},
     protocol::Protocol,
 };
 use serde_json::{Value, json};
@@ -82,16 +82,41 @@ impl Call<'_> {
             )
             .await
     }
-    async fn admit(&self) -> Result<Vec<Account>> {
+    /// The accounts of `lookup`, for an instance administrator only.
+    async fn admit(&self, lookup: &AccountLookup) -> Result<Vec<Account>> {
         self.identity
-            .accounts(self.caller.raw_cookie)
+            .accounts(self.caller.raw_cookie, lookup)
             .await?
             .ok_or_else(|| Error::new(403, "IDENTITY_ADMIN_REQUIRED"))
+    }
+    /// The accounts the use case may need, after its own rights checks: the identity
+    /// service is then asked for those only.
+    async fn candidates(&self, command: &Command) -> Result<Vec<Uuid>> {
+        self.service
+            .account_candidates(
+                self.caller.session,
+                self.caller.organization,
+                command.operation,
+            )
+            .await
     }
 }
 
 async fn list(call: Call<'_>, mut command: Command) -> Result<Value> {
-    let accounts = call.identity.accounts(call.caller.raw_cookie).await?;
+    // A refusal is left to the use case below, which answers and records it.
+    let ids = if call.identity.instance_admin(call.caller.raw_cookie).await? {
+        call.candidates(&command).await.ok()
+    } else {
+        None
+    };
+    let accounts = match ids {
+        Some(ids) => {
+            call.identity
+                .accounts(call.caller.raw_cookie, &AccountLookup::Ids(ids))
+                .await?
+        }
+        None => None,
+    };
     command.target.identity = accounts.map(|accounts| {
         json!({"accounts": accounts
             .iter()
@@ -120,12 +145,12 @@ async fn add(call: Call<'_>, mut command: Command) -> Result<Value> {
         Err(error) if error.code == "ACCOUNT_NOT_REGISTERED" && input.get("account").is_some() => {}
         other => return other,
     }
-    let accounts = call.admit().await?;
     let email = input["email"]
         .as_str()
         .ok_or_else(Error::invalid)?
         .trim()
         .to_lowercase();
+    let accounts = call.admit(&AccountLookup::Email(email.clone())).await?;
     // An account that exists but never opened Scalengi is added as it is.
     let (account, created, password) = if let Some(existing) = accounts
         .iter()
@@ -232,7 +257,7 @@ async fn change(call: Call<'_>, command: Command) -> Result<Value> {
         query: json!({}),
     })
     .await?;
-    let accounts = call.admit().await?;
+    let accounts = call.admit(&AccountLookup::Ids(vec![user])).await?;
     let current = accounts
         .into_iter()
         .find(|a| a.id == user)
@@ -293,7 +318,20 @@ async fn change(call: Call<'_>, command: Command) -> Result<Value> {
 /// Who administers the instance. The accounts come from the identity
 /// service for an instance administrator only.
 async fn instance_admins(call: Call<'_>, mut command: Command) -> Result<Value> {
-    let accounts = call.identity.accounts(call.caller.raw_cookie).await?;
+    let ids = if call.identity.instance_admin(call.caller.raw_cookie).await? {
+        call.candidates(&command).await.ok()
+    } else {
+        None
+    };
+    let accounts = if let Some(ids) = ids {
+        let mut accounts = call.admit(&AccountLookup::Admins).await?;
+        let known: std::collections::HashSet<Uuid> = accounts.iter().map(|a| a.id).collect();
+        let ids = ids.into_iter().filter(|id| !known.contains(id)).collect();
+        accounts.extend(call.admit(&AccountLookup::Ids(ids)).await?);
+        Some(accounts)
+    } else {
+        None
+    };
     command.target.identity = accounts.map(|accounts| {
         json!({"accounts": accounts
             .iter()
@@ -325,7 +363,9 @@ async fn set_instance_admin(call: Call<'_>, command: Command) -> Result<Value> {
         input: json!({}),
         query: json!({}),
     };
-    call.admit().await?;
+    if !call.identity.instance_admin(call.caller.raw_cookie).await? {
+        return Err(Error::new(403, "IDENTITY_ADMIN_REQUIRED"));
+    }
     call.run(step(false)).await?;
     let relay = call
         .identity

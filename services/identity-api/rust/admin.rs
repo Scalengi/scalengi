@@ -2,11 +2,11 @@ use crate::models::UserRecord;
 
 use axum::{
     Json,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::{HeaderMap, StatusCode},
     response::IntoResponse,
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
@@ -16,8 +16,8 @@ use crate::{
     error::ApiError,
     journal::Event,
     models::{
-        AdminCreateUserInput, AdminUpdateUserInput, PublicUser, RegistrationSettingInput,
-        USER_COLUMNS,
+        AdminCreateUserInput, AdminUpdateUserInput, PUBLIC_USER_COLUMNS, PublicUser,
+        RegistrationSettingInput,
     },
     security::{
         hash_password, normalize_email, random_token, validate_auth_provider,
@@ -27,10 +27,17 @@ use crate::{
     state::AppState,
 };
 
+/// Most accounts one page holds; also the default page.
+const MAX_PAGE: i64 = 500;
+/// Most identifiers one request names.
+const MAX_IDS: usize = 1000;
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UsersResponse {
     users: Vec<PublicUser>,
+    /// `after` of the next page; null on the last one.
+    next_cursor: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -38,24 +45,143 @@ pub struct RegistrationResponse {
     enabled: bool,
 }
 
+/// Filters of the account list (backlog #14): every one is optional and they add up.
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct UsersQuery {
+    /// Account identifiers separated by commas, at most 1000.
+    ids: Option<String>,
+    /// One address, compared without case.
+    email: Option<String>,
+    /// `admin` or `member`.
+    role: Option<String>,
+    /// Part of a name or an address.
+    search: Option<String>,
+    /// Identifier of the last account of the previous page.
+    after: Option<String>,
+    /// 1 to 500, 500 by default.
+    limit: Option<i64>,
+}
+
+#[derive(Debug, PartialEq)]
+struct Selection {
+    ids: Option<Vec<String>>,
+    email: Option<String>,
+    role: Option<String>,
+    search: Option<String>,
+    after: Option<String>,
+    limit: i64,
+}
+
+fn invalid(field: &'static str) -> ApiError {
+    ApiError::bad_request("invalid_filter", "Filtre invalide.", Some(field))
+}
+
+impl UsersQuery {
+    fn selection(self) -> Result<Selection, ApiError> {
+        let filled = |value: Option<String>| {
+            value
+                .map(|text| text.trim().to_owned())
+                .filter(|text| !text.is_empty())
+        };
+        let ids = match filled(self.ids) {
+            None => None,
+            Some(text) => {
+                let ids = text
+                    .split(',')
+                    .map(|id| Uuid::parse_str(id.trim()).map(|id| id.to_string()))
+                    .collect::<Result<Vec<_>, _>>()
+                    .map_err(|_| invalid("ids"))?;
+                if ids.len() > MAX_IDS {
+                    return Err(invalid("ids"));
+                }
+                Some(ids)
+            }
+        };
+        let email = filled(self.email)
+            .map(|email| normalize_email(&email).map_err(|_| invalid("email")))
+            .transpose()?;
+        let role = filled(self.role)
+            .map(|role| {
+                validate_role(&role)
+                    .map(str::to_owned)
+                    .map_err(|_| invalid("role"))
+            })
+            .transpose()?;
+        let search = filled(self.search)
+            .filter(|text| text.chars().count() <= 120)
+            .map(|text| text.to_lowercase());
+        let after = filled(self.after)
+            .map(|id| {
+                Uuid::parse_str(&id)
+                    .map(|id| id.to_string())
+                    .map_err(|_| invalid("after"))
+            })
+            .transpose()?;
+        let limit = self.limit.unwrap_or(MAX_PAGE);
+        if !(1..=MAX_PAGE).contains(&limit) {
+            return Err(invalid("limit"));
+        }
+        Ok(Selection {
+            ids,
+            email,
+            role,
+            search,
+            after,
+            limit,
+        })
+    }
+}
+
+/// One page of the installation's accounts for an instance administrator, by name then
+/// address, with only their public columns.
 pub async fn list_users(
     State(state): State<AppState>,
     auth_session: AuthSession,
+    Query(query): Query<UsersQuery>,
 ) -> Result<Json<UsersResponse>, ApiError> {
     let user = authenticated_user(&auth_session).await?;
     require_admin(&user)?;
+    let selection = query.selection()?;
+    if let Some(after) = &selection.after {
+        let known: Option<String> =
+            crate::postgres::query_scalar("SELECT id FROM users WHERE id = $1")
+                .bind(after)
+                .fetch_optional(&state.pool)
+                .await?;
+        if known.is_none() {
+            return Err(invalid("after"));
+        }
+    }
     let mut query = crate::postgres::QueryBuilder::<crate::postgres::Postgres>::new("SELECT ");
-    query
-        .push(USER_COLUMNS)
-        .push(" FROM users ORDER BY lower(display_name), email");
-    let users = query
-        .build_query_as::<UserRecord>()
+    query.push(PUBLIC_USER_COLUMNS).push(
+        " FROM users \
+         WHERE ($1::text[] IS NULL OR id = ANY($1)) \
+         AND ($2::text IS NULL OR lower(email) = $2) \
+         AND ($3::text IS NULL OR role = $3) \
+         AND ($4::text IS NULL OR strpos(lower(display_name || ' ' || email), $4) > 0) \
+         AND ($5::text IS NULL OR (lower(display_name), email, id) > \
+              (SELECT lower(display_name), email, id FROM users WHERE id = $5)) \
+         ORDER BY lower(display_name), email, id \
+         LIMIT $6",
+    );
+    let mut users = query
+        .build_query_as::<PublicUser>()
+        .bind(&selection.ids)
+        .bind(&selection.email)
+        .bind(&selection.role)
+        .bind(&selection.search)
+        .bind(&selection.after)
+        .bind(selection.limit + 1)
         .fetch_all(&state.pool)
-        .await?
-        .into_iter()
-        .map(PublicUser::from)
-        .collect();
-    Ok(Json(UsersResponse { users }))
+        .await?;
+    let next_cursor = if users.len() as i64 > selection.limit {
+        users.truncate(selection.limit as usize);
+        users.last().map(|user| user.id.clone())
+    } else {
+        None
+    };
+    Ok(Json(UsersResponse { users, next_cursor }))
 }
 
 pub async fn create_user(
@@ -389,5 +515,55 @@ async fn password_for_provider(
             "Un mot de passe est requis pour la connexion locale.",
             Some("password"),
         )),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::UsersQuery;
+
+    fn query(set: impl FnOnce(&mut UsersQuery)) -> UsersQuery {
+        let mut query = UsersQuery::default();
+        set(&mut query);
+        query
+    }
+
+    #[test]
+    fn filters_are_checked_before_any_query() {
+        let selection = query(|_| {}).selection().ok();
+        assert_eq!(selection.map(|s| s.limit), Some(500));
+        let id = "5f0f4a52-6a0e-4c0e-9d0e-2f3f7d1f6a01";
+        let selection = query(|q| {
+            q.ids = Some(format!("{id}, {id}"));
+            q.email = Some(" Ada@Example.com ".into());
+            q.role = Some("admin".into());
+            q.search = Some("  Lou ".into());
+            q.limit = Some(2);
+        })
+        .selection()
+        .ok();
+        assert_eq!(
+            selection.as_ref().and_then(|s| s.ids.clone()),
+            Some(vec![id.to_owned(), id.to_owned()])
+        );
+        assert_eq!(
+            selection.as_ref().and_then(|s| s.email.clone()).as_deref(),
+            Some("ada@example.com")
+        );
+        assert_eq!(
+            selection.as_ref().and_then(|s| s.search.clone()).as_deref(),
+            Some("lou")
+        );
+        for bad in [
+            query(|q| q.ids = Some("1,2".into())),
+            query(|q| q.ids = Some(vec![id; 1001].join(","))),
+            query(|q| q.role = Some("owner".into())),
+            query(|q| q.email = Some("not an address".into())),
+            query(|q| q.after = Some("x".into())),
+            query(|q| q.limit = Some(0)),
+            query(|q| q.limit = Some(501)),
+        ] {
+            assert!(bad.selection().is_err());
+        }
     }
 }

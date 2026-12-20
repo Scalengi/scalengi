@@ -1,7 +1,6 @@
 use crate::postgres::FromRow;
 use serde::{Deserialize, Serialize};
 
-pub const USER_COLUMNS: &str = "id, email, display_name, password_hash, auth_provider, session_version, role, is_active, failed_login_attempts, locked_until, last_login_at, created_at, must_change_password";
 pub const USER_SELECT_BY_ID: &str = "SELECT id, email, display_name, password_hash, auth_provider, session_version, \
      role, is_active, failed_login_attempts, locked_until, last_login_at, \
      created_at, must_change_password \
@@ -45,6 +44,27 @@ impl<'r> FromRow<'r, sqlx_postgres::PgRow> for UserRecord {
             is_active: row.try_get("is_active")?,
             failed_login_attempts: row.try_get("failed_login_attempts")?,
             locked_until: row.try_get("locked_until")?,
+            last_login_at: row.try_get("last_login_at")?,
+            created_at: row.try_get("created_at")?,
+            must_change_password: row.try_get("must_change_password")?,
+        })
+    }
+}
+
+/// The public columns of an account, the only ones a list reads.
+pub const PUBLIC_USER_COLUMNS: &str = "id, email, display_name, role, auth_provider, is_active, \
+     last_login_at, created_at, must_change_password";
+
+impl<'r> FromRow<'r, sqlx_postgres::PgRow> for PublicUser {
+    fn from_row(row: &'r sqlx_postgres::PgRow) -> Result<Self, crate::postgres::Error> {
+        use crate::postgres::Row;
+        Ok(Self {
+            id: row.try_get("id")?,
+            email: row.try_get("email")?,
+            display_name: row.try_get("display_name")?,
+            role: row.try_get("role")?,
+            auth_provider: row.try_get("auth_provider")?,
+            is_active: row.try_get("is_active")?,
             last_login_at: row.try_get("last_login_at")?,
             created_at: row.try_get("created_at")?,
             must_change_password: row.try_get("must_change_password")?,

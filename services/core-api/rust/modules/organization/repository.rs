@@ -597,6 +597,35 @@ pub(crate) async fn member_authentications(
     }
     Ok(json!({"canManage":true,"accounts":members}))
 }
+/// The accounts whose sign-in mode `member_authentications` may show: the members of
+/// this organization, for a holder of members.manage and auth.manage. The HTTP layer asks
+/// the identity service for these accounts only (backlog #14).
+pub(crate) async fn member_account_ids(tx: &mut Tx, a: &Actor) -> Result<Vec<Uuid>> {
+    a.require("members.manage")?;
+    if !a.can("auth.manage") {
+        return Ok(Vec::new());
+    }
+    let rows = db::rows(
+        tx,
+        "SELECT user_id AS id FROM memberships WHERE org_id=$1 ORDER BY user_id LIMIT 1000",
+        &[id(a.org)],
+    )
+    .await?;
+    rows.iter().map(|row| uuid(&row["id"])).collect()
+}
+/// The active members `instance_admins` may propose, whose accounts the HTTP layer reads.
+pub(crate) async fn instance_admin_candidate_ids(tx: &mut Tx, a: &Actor) -> Result<Vec<Uuid>> {
+    let rows = db::rows(
+        tx,
+        "SELECT a.id FROM memberships m JOIN accounts a ON a.id=m.user_id \
+         WHERE m.org_id=$1 AND m.deactivated_at IS NULL \
+         ORDER BY a.name,a.id \
+         LIMIT 1000",
+        &[id(a.org)],
+    )
+    .await?;
+    rows.iter().map(|row| uuid(&row["id"])).collect()
+}
 /// Checks, then records, a change of a member's sign-in mode. The HTTP layer
 /// calls it before the identity service applies the change (`applied: false`) and once
 /// it did (`applied: true`, audited). Never for the actor themselves; an owner or an
