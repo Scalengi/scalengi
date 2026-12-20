@@ -168,7 +168,7 @@ export async function createApp(
   const binary =
     process.env["SCALENGI_CORE_API_BINARY"] ??
     fileURLToPath(
-      new URL("../target/debug/scalengi-core-api", import.meta.url),
+      new URL("../../../target/debug/scalengi-core-api", import.meta.url),
     );
   // Built interface of the Telemetry extension: served by whichever process holds it.
   const telemetryWeb = fileURLToPath(

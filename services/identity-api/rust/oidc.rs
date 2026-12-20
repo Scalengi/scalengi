@@ -3,12 +3,12 @@ use std::sync::Arc;
 use crate::oidc_transport::OidcTransport;
 use crate::postgres::{Postgres, Transaction};
 use axum::{
+    Json,
     extract::{Query, State},
     http::{HeaderMap, StatusCode},
     response::Redirect,
-    Json,
 };
-use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
+use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use oauth2::{
     AuthorizationCode, CsrfToken, PkceCodeChallenge, PkceCodeVerifier, Scope, TokenResponse,
 };
@@ -22,10 +22,10 @@ use crate::{
         authenticate_mutation, authenticated_user, ensure_csrf_token, require_admin,
         require_allowed_origin,
     },
-    backend::{find_user_by_id, AuthBackend},
+    backend::{AuthBackend, find_user_by_id},
     config::OidcConfig,
     error::ApiError,
-    journal::{refused_sign_in, Event},
+    journal::{Event, refused_sign_in},
     models::UserRecord,
     security::{constant_time_value_matches, normalize_email, random_token, verify_password},
     session::AuthSession,
@@ -543,8 +543,10 @@ pub async fn update_admin_configuration(
                     .as_deref()
                     .is_some_and(|expected| constant_time_value_matches(expected, &proof.binding))
         }) {
-            return Err(ApiError::conflict("oidc_admin_signin_required",
-                "Connectez-vous d’abord en SSO avec cet administrateur, ce fournisseur et cet identifiant client avant de retirer le secours local."));
+            return Err(ApiError::conflict(
+                "oidc_admin_signin_required",
+                "Connectez-vous d’abord en SSO avec cet administrateur, ce fournisseur et cet identifiant client avant de retirer le secours local.",
+            ));
         }
     }
     let value = serde_json::to_string(&settings)

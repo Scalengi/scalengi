@@ -4,7 +4,7 @@
 //! installation from the published image needs neither the repository nor Python. The
 //! runtime role `identity_app` never runs DDL; this command reads the migrator URL from
 //! `SCALENGI_IDENTITY_MIGRATION_DATABASE_URL` (or its `_FILE` variant).
-use crate::postgres::{query, query_scalar, raw_sql, PgPoolOptions};
+use crate::postgres::{PgPoolOptions, query, query_scalar, raw_sql};
 use sha2::{Digest, Sha256};
 
 const MIGRATIONS: [(i64, &str); 3] = [

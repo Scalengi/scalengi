@@ -1,10 +1,10 @@
 use crate::models::UserRecord;
 
 use axum::{
+    Json,
     extract::{Path, State},
     http::{HeaderMap, StatusCode},
     response::IntoResponse,
-    Json,
 };
 use serde::Serialize;
 use time::OffsetDateTime;
@@ -170,7 +170,9 @@ pub async fn update_user(
                 .as_deref()
                 .is_some_and(|provider| provider != current.auth_provider))
     {
-        return Err(ApiError::forbidden("Vous ne pouvez pas retirer vos propres droits, désactiver votre compte ou modifier votre méthode de connexion."));
+        return Err(ApiError::forbidden(
+            "Vous ne pouvez pas retirer vos propres droits, désactiver votre compte ou modifier votre méthode de connexion.",
+        ));
     }
     let next_name = match body.display_name {
         Some(value) => validate_display_name(&value)?,

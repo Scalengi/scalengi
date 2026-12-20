@@ -31,7 +31,7 @@ def session(response):
 try:
     for port in ports:
         env=dict(os.environ,SCALENGI_AUTH_DATABASE_URL=os.environ['SCALENGI_IDENTITY_TEST_APP_DATABASE_URL'],SCALENGI_AUTH_BIND=f'127.0.0.1:{port}',SCALENGI_AUTH_ALLOWED_ORIGINS=origin,SCALENGI_AUTH_COOKIE_SECURE='false',SCALENGI_AUTH_BOOTSTRAP_TOKEN=setup_token,RUST_LOG='error')
-        process=subprocess.Popen([str(root/'services/identity-api/target/debug/scalengi-identity-api')],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        process=subprocess.Popen([str(root/'target/debug/scalengi-identity-api')],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         processes.append(process)
         for _ in range(80):
             if process.poll() is not None: raise RuntimeError('Native identity failed to start')

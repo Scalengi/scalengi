@@ -11,6 +11,6 @@ for p in root.glob('services/*/Cargo.toml'):
     package=p.read_text().split('[package]',1)[1].split('\n[',1)[0]
     name=re.search(r'^name = "([^"]+)"$',package,re.M).group(1)
     assert re.search(r'^version = "'+re.escape(version)+'"$',package,re.M),f'Version drift: {p}'
-    lock=p.with_name('Cargo.lock').read_text()
+    lock=(root/'Cargo.lock').read_text()
     assert re.search(r'\[\[package\]\]\nname = "'+re.escape(name)+r'"\nversion = "'+re.escape(version)+'"',lock),f'Lock version drift: {p}'
 print('Platform release version verified: '+version)

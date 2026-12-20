@@ -25,12 +25,15 @@ RUN set -eu; \
     rustup target add "$target"; \
     echo "$target" > /rust-target
 WORKDIR /workspace
-COPY services/identity-api/Cargo.toml services/identity-api/Cargo.lock ./services/identity-api/
+# One Cargo workspace (backlog #18): its manifest, its lockfile and every member manifest.
+COPY Cargo.toml Cargo.lock ./
+COPY services/identity-api/Cargo.toml ./services/identity-api/
+COPY services/core-api/Cargo.toml ./services/core-api/
 COPY services/identity-api/rust ./services/identity-api/rust
 COPY services/identity-api/migrations ./services/identity-api/migrations
 RUN target=$(cat /rust-target) && \
-    cargo auditable build --locked --release --manifest-path services/identity-api/Cargo.toml --target "$target" && \
-    cp "services/identity-api/target/$target/release/scalengi-identity-api" /scalengi-identity-api
+    cargo auditable build --locked --release -p scalengi-identity-api --target "$target" && \
+    cp "target/$target/release/scalengi-identity-api" /scalengi-identity-api
 
 # Distroless (Debian 13; binaries built against the older glibc of bookworm run on it): glibc, libgcc, CA certificates and tzdata only; no shell, no package manager.
 FROM gcr.io/distroless/cc-debian13:nonroot@sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd

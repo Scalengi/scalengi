@@ -4,7 +4,7 @@ use aws_lc_rs::{
     rsa::{KeyPair, KeySize, PublicKeyComponents},
     signature::{KeyPair as _, RSA_PKCS1_SHA256},
 };
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 struct Signer {
     key: KeyPair,
@@ -131,26 +131,30 @@ fn contract_oidc_rs256_claims_and_attack_matrix() {
         json!({"alg":"RS256","b64":false}),
         json!({"alg":"RS256","typ":"at+jwt"}),
     ] {
-        assert!(verify_token(
-            &signer.token(bad_header, claims()),
+        assert!(
+            verify_token(
+                &signer.token(bad_header, claims()),
+                &signer.keys(),
+                "https://id.example.com",
+                "scalengi",
+                "single-use-nonce",
+                "access-token"
+            )
+            .is_err()
+        );
+    }
+    let forgery = Signer::new("key-1").token(header(), claims());
+    assert!(
+        verify_token(
+            &forgery,
             &signer.keys(),
             "https://id.example.com",
             "scalengi",
             "single-use-nonce",
             "access-token"
         )
-        .is_err());
-    }
-    let forgery = Signer::new("key-1").token(header(), claims());
-    assert!(verify_token(
-        &forgery,
-        &signer.keys(),
-        "https://id.example.com",
-        "scalengi",
-        "single-use-nonce",
-        "access-token"
-    )
-    .is_err());
+        .is_err()
+    );
     for (field, value) in [
         ("use", json!("enc")),
         ("alg", json!("RS512")),
@@ -159,7 +163,21 @@ fn contract_oidc_rs256_claims_and_attack_matrix() {
         let mut key = signer.jwk.clone();
         key[field] = value;
         let keys = serde_json::from_value(json!({"keys":[key]})).unwrap();
-        assert!(verify_token(
+        assert!(
+            verify_token(
+                &signer.token(header(), claims()),
+                &keys,
+                "https://id.example.com",
+                "scalengi",
+                "single-use-nonce",
+                "access-token"
+            )
+            .is_err()
+        );
+    }
+    let keys = serde_json::from_value(json!({"keys":[signer.jwk,signer.jwk]})).unwrap();
+    assert!(
+        verify_token(
             &signer.token(header(), claims()),
             &keys,
             "https://id.example.com",
@@ -167,18 +185,8 @@ fn contract_oidc_rs256_claims_and_attack_matrix() {
             "single-use-nonce",
             "access-token"
         )
-        .is_err());
-    }
-    let keys = serde_json::from_value(json!({"keys":[signer.jwk,signer.jwk]})).unwrap();
-    assert!(verify_token(
-        &signer.token(header(), claims()),
-        &keys,
-        "https://id.example.com",
-        "scalengi",
-        "single-use-nonce",
-        "access-token"
-    )
-    .is_err());
+        .is_err()
+    );
 }
 
 #[derive(Clone)]
@@ -194,9 +202,9 @@ async fn provider(
     signer: &Signer,
 ) -> (ProviderState, tokio::task::JoinHandle<()>) {
     use axum::{
+        Json, Router,
         extract::State,
         routing::{get, post},
-        Json, Router,
     };
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     config.issuer_url = format!("http://{}", listener.local_addr().unwrap());
@@ -270,33 +278,41 @@ async fn contract_oidc_discovery_exchange_rotation_and_network_refusals() {
         .request_async(&transport)
         .await
         .unwrap();
-    assert!(transport
-        .verify(
-            response.extra_fields().id_token.as_deref().unwrap(),
-            "single-use-nonce",
-            response.access_token().secret()
-        )
-        .await
-        .is_ok());
+    assert!(
+        transport
+            .verify(
+                response.extra_fields().id_token.as_deref().unwrap(),
+                "single-use-nonce",
+                response.access_token().secret()
+            )
+            .await
+            .is_ok()
+    );
     let rotated = Signer::new("rotated-key");
     *provider.keys.lock().unwrap() = json!({"keys":[rotated.jwk]});
     let token = rotated.token(json!({"alg":"RS256","kid":"rotated-key"}), data.clone());
-    assert!(transport
-        .verify(&token, "single-use-nonce", "access-token")
-        .await
-        .is_ok());
-    assert!(transport
-        .verify(
-            &signer.token(header(), data),
-            "single-use-nonce",
-            "access-token"
-        )
-        .await
-        .is_err());
-    assert!(transport
-        .verify(&"x".repeat(MAX_ID_TOKEN_BYTES + 1), "nonce", "access")
-        .await
-        .is_err());
+    assert!(
+        transport
+            .verify(&token, "single-use-nonce", "access-token")
+            .await
+            .is_ok()
+    );
+    assert!(
+        transport
+            .verify(
+                &signer.token(header(), data),
+                "single-use-nonce",
+                "access-token"
+            )
+            .await
+            .is_err()
+    );
+    assert!(
+        transport
+            .verify(&"x".repeat(MAX_ID_TOKEN_BYTES + 1), "nonce", "access")
+            .await
+            .is_err()
+    );
     provider.metadata.lock().unwrap()["issuer"] = json!("https://attacker.example.com");
     assert!(OidcTransport::discover(&config).await.is_err());
     provider.metadata.lock().unwrap()["issuer"] = json!(config.issuer_url);
@@ -351,7 +367,10 @@ async fn contract_oidc_discovery_exchange_rotation_and_network_refusals() {
             assert!(request.len() < 64 * 1024);
         }
         let body = "x".repeat(MAX_RESPONSE_BYTES + 1);
-        let response = format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n{:x}\r\n{body}\r\n0\r\n\r\n", body.len());
+        let response = format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n{:x}\r\n{body}\r\n0\r\n\r\n",
+            body.len()
+        );
         let _ = socket.write_all(response.as_bytes()).await;
     });
     let error = get_json::<Value>(&transport.http_client, &url)
@@ -450,10 +469,12 @@ async fn oidc_real_callback_creates_distinct_accounts_and_rejects_replay() {
             .await
             .unwrap();
         if invalid {
-            assert!(callback.headers()["location"]
-                .to_str()
-                .unwrap()
-                .contains("oidc_token_invalid"));
+            assert!(
+                callback.headers()["location"]
+                    .to_str()
+                    .unwrap()
+                    .contains("oidc_token_invalid")
+            );
         } else {
             assert_eq!(callback.headers()["location"], "/account");
             let authenticated_cookie = callback.headers()["set-cookie"]
@@ -493,10 +514,12 @@ async fn oidc_real_callback_creates_distinct_accounts_and_rejects_replay() {
             )
             .await
             .unwrap();
-        assert!(replay.headers()["location"]
-            .to_str()
-            .unwrap()
-            .contains("oidc_flow_missing"));
+        assert!(
+            replay.headers()["location"]
+                .to_str()
+                .unwrap()
+                .contains("oidc_flow_missing")
+        );
     }
     assert_ne!(ids[0], ids[1]);
     assert_eq!(

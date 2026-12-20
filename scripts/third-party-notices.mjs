@@ -23,11 +23,7 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const output = join(root, "THIRD-PARTY-NOTICES.md");
-const locks = [
-  "pnpm-lock.yaml",
-  "services/core-api/Cargo.lock",
-  "services/identity-api/Cargo.lock",
-];
+const locks = ["pnpm-lock.yaml", "Cargo.lock"];
 const crates = ["services/core-api", "services/identity-api"];
 const platforms = ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"];
 const webPackage = "@scalengi/web";

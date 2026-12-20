@@ -26,6 +26,7 @@
         "docs/foundations/design-system.md",
         "services/core-api/rust/application/handlers",
         "rust-toolchain.toml",
+        "Cargo.toml",
         "apps/web/src/shared/csv.ts",
         "apps/web/tests/csv-security.test.ts"
       ],

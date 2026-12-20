@@ -1,7 +1,7 @@
 //! tower-sessions removal cookies omit security attributes; emit the same policy as live cookies.
 use axum::{
     extract::{Request, State},
-    http::{header, HeaderValue},
+    http::{HeaderValue, header},
     middleware::Next,
     response::Response,
 };

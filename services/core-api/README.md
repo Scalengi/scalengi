@@ -31,14 +31,14 @@ Inputs are validated by versioned schemas and native refinements; limits on payl
 
 ## Build and check
 
-Rust 1.100.1, exact dependencies and Cargo.lock. From this folder:
+Rust 1.100.1, exact dependencies and the workspace `Cargo.lock` at the root, shared with the identity service; binaries land in the root `target/`. From this folder:
 
 ```sh
 cargo build --locked
 cargo fmt --check
 cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
-cargo audit --file Cargo.lock
+cargo audit --file ../../Cargo.lock
 node export-protocol.mjs --check
 node tests/export-native-fixtures.mjs --check
 ```

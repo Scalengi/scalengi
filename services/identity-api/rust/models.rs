@@ -2,14 +2,12 @@ use crate::postgres::FromRow;
 use serde::{Deserialize, Serialize};
 
 pub const USER_COLUMNS: &str = "id, email, display_name, password_hash, auth_provider, session_version, role, is_active, failed_login_attempts, locked_until, last_login_at, created_at, must_change_password";
-pub const USER_SELECT_BY_ID: &str =
-    "SELECT id, email, display_name, password_hash, auth_provider, session_version, \
+pub const USER_SELECT_BY_ID: &str = "SELECT id, email, display_name, password_hash, auth_provider, session_version, \
      role, is_active, failed_login_attempts, locked_until, last_login_at, \
      created_at, must_change_password \
      FROM users \
      WHERE id = $1";
-pub const USER_SELECT_BY_EMAIL: &str =
-    "SELECT id, email, display_name, password_hash, auth_provider, session_version, \
+pub const USER_SELECT_BY_EMAIL: &str = "SELECT id, email, display_name, password_hash, auth_provider, session_version, \
      role, is_active, failed_login_attempts, locked_until, last_login_at, \
      created_at, must_change_password \
      FROM users \

@@ -89,7 +89,7 @@ async function session(ctx) {
 const headers = (account) => ({ origin, "x-csrf-token": account.csrfToken });
 try {
   await start(
-    "services/identity-api/target/debug/scalengi-identity-api",
+    "target/debug/scalengi-identity-api",
     {
       SCALENGI_AUTH_DATABASE_URL:
         process.env.SCALENGI_IDENTITY_TEST_APP_DATABASE_URL,
@@ -101,7 +101,7 @@ try {
     `${identityUrl}/health`,
   );
   await start(
-    "services/core-api/target/debug/scalengi-core-api",
+    "target/debug/scalengi-core-api",
     {
       DATABASE_URL: process.env.TEST_DATABASE_URL,
       IDENTITY_URL: identityUrl,

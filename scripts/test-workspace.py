@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 
 HAS_TELEMETRY = Path('services/extensions/telemetry/Cargo.toml').is_file()
-CORE_BINARY = 'services/core-api/target/debug/scalengi-core-api'
+CORE_BINARY = 'target/debug/scalengi-core-api'
 FULL_BINARY = 'services/extensions/telemetry/target/debug/scalengi-full-api'
 TELEMETRY_BINARY = 'services/extensions/telemetry/target/debug/scalengi-telemetry'
 VITEST = ['pnpm', '--filter', '@scalengi/core-api', 'exec', 'vitest', 'run', '--maxWorkers=2',

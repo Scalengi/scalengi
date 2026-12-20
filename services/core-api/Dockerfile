@@ -32,7 +32,10 @@ RUN set -eu; \
     rustup target add "$target"; \
     echo "$target" > /rust-target
 WORKDIR /workspace
-COPY services/core-api/Cargo.toml services/core-api/Cargo.lock ./services/core-api/
+# One Cargo workspace (backlog #18): its manifest, its lockfile and every member manifest.
+COPY Cargo.toml Cargo.lock ./
+COPY services/core-api/Cargo.toml ./services/core-api/
+COPY services/identity-api/Cargo.toml ./services/identity-api/
 COPY services/core-api/rust ./services/core-api/rust
 COPY services/core-api/protocol ./services/core-api/protocol
 COPY config/metamodels ./config/metamodels
@@ -41,8 +44,8 @@ COPY db/manifest.json ./db/manifest.json
 COPY db/migrations ./db/migrations
 COPY docs/contracts/core-openapi.json ./docs/contracts/core-openapi.json
 RUN target=$(cat /rust-target) && \
-    cargo auditable build --locked --release --manifest-path services/core-api/Cargo.toml --target "$target" && \
-    cp "services/core-api/target/$target/release/scalengi-core-api" /scalengi-core-api
+    cargo auditable build --locked --release -p scalengi-core-api --target "$target" && \
+    cp "target/$target/release/scalengi-core-api" /scalengi-core-api
 
 # Distroless (Debian 13; binaries built against the older glibc of bookworm run on it): glibc, libgcc, CA certificates and tzdata only; no shell, no package manager.
 FROM gcr.io/distroless/cc-debian13:nonroot@sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd AS runtime

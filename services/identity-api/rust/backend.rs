@@ -6,7 +6,7 @@ use time::OffsetDateTime;
 
 use crate::{
     error::ApiError,
-    journal::{refused_sign_in, Event},
+    journal::{Event, refused_sign_in},
     models::{Credentials, UserRecord},
     security::{normalize_email, verify_password},
 };
@@ -322,17 +322,21 @@ mod tests {
         let wrong_password = strong_test_password();
 
         for _ in 0..MAX_FAILED_LOGINS - 1 {
-            assert!(backend
-                .authenticate(credentials(&wrong_password))
-                .await
-                .expect("failed authentication")
-                .is_none());
+            assert!(
+                backend
+                    .authenticate(credentials(&wrong_password))
+                    .await
+                    .expect("failed authentication")
+                    .is_none()
+            );
         }
-        assert!(backend
-            .authenticate(credentials(&password))
-            .await
-            .expect("successful authentication")
-            .is_some());
+        assert!(
+            backend
+                .authenticate(credentials(&password))
+                .await
+                .expect("successful authentication")
+                .is_some()
+        );
         assert_eq!(
             crate::postgres::query_scalar::<_, i64>(
                 "SELECT failed_login_attempts FROM users WHERE id = $1"
@@ -345,17 +349,21 @@ mod tests {
         );
 
         for _ in 0..MAX_FAILED_LOGINS {
-            assert!(backend
-                .authenticate(credentials(&wrong_password))
-                .await
-                .expect("failed authentication")
-                .is_none());
+            assert!(
+                backend
+                    .authenticate(credentials(&wrong_password))
+                    .await
+                    .expect("failed authentication")
+                    .is_none()
+            );
         }
-        assert!(backend
-            .authenticate(credentials(&password))
-            .await
-            .expect("locked authentication")
-            .is_none());
+        assert!(
+            backend
+                .authenticate(credentials(&password))
+                .await
+                .expect("locked authentication")
+                .is_none()
+        );
         let locked_until =
             crate::postgres::query_scalar::<_, i64>("SELECT locked_until FROM users WHERE id = $1")
                 .bind(&id)
@@ -369,25 +377,29 @@ mod tests {
     #[ignore = "dedicated PostgreSQL fixture: scripts/test-identity.py"]
     async fn unknown_inactive_and_sso_only_accounts_never_authenticate_locally() {
         let (backend, pool, id, password) = backend_with_local_user().await;
-        assert!(backend
-            .authenticate(Credentials {
-                email: "missing@example.com".into(),
-                password: password.clone(),
-            })
-            .await
-            .expect("unknown authentication")
-            .is_none());
+        assert!(
+            backend
+                .authenticate(Credentials {
+                    email: "missing@example.com".into(),
+                    password: password.clone(),
+                })
+                .await
+                .expect("unknown authentication")
+                .is_none()
+        );
 
         crate::postgres::query("UPDATE users SET is_active = FALSE WHERE id = $1")
             .bind(&id)
             .execute(&pool)
             .await
             .expect("deactivate user");
-        assert!(backend
-            .authenticate(credentials(&password))
-            .await
-            .expect("inactive authentication")
-            .is_none());
+        assert!(
+            backend
+                .authenticate(credentials(&password))
+                .await
+                .expect("inactive authentication")
+                .is_none()
+        );
 
         crate::postgres::query(
             "UPDATE users SET is_active = TRUE, auth_provider = 'oidc' WHERE id = $1",
@@ -396,11 +408,13 @@ mod tests {
         .execute(&pool)
         .await
         .expect("switch provider");
-        assert!(backend
-            .authenticate(credentials(&password))
-            .await
-            .expect("SSO-only authentication")
-            .is_none());
+        assert!(
+            backend
+                .authenticate(credentials(&password))
+                .await
+                .expect("SSO-only authentication")
+                .is_none()
+        );
     }
     #[tokio::test]
     #[ignore = "dedicated PostgreSQL fixture: scripts/test-identity.py"]
@@ -425,9 +439,10 @@ mod tests {
             assert!(task.await.unwrap().is_none());
         }
         let user = find_user_by_id(&pool, &id).await.unwrap().unwrap();
-        assert!(user
-            .locked_until
-            .is_some_and(|until| until > time::OffsetDateTime::now_utc().unix_timestamp()));
+        assert!(
+            user.locked_until
+                .is_some_and(|until| until > time::OffsetDateTime::now_utc().unix_timestamp())
+        );
         assert_eq!(user.failed_login_attempts, 0);
     }
 }

@@ -1,0 +1,17 @@
+# One Cargo workspace for the Rust services (backlog #18): one lockfile, one build
+# directory (`target/`), one toolchain (`rust-toolchain.toml`) and one `clippy` run.
+[workspace]
+members = ["services/core-api", "services/identity-api"]
+resolver = "3"
+
+# The rules of both services: no unsafe code, no unwrap or expect outside tests.
+[workspace.lints.rust]
+unsafe_code = "forbid"
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+
+# Smaller release binaries: symbols stripped, thin link-time optimisation.
+[profile.release]
+strip = "symbols"
+lto = "thin"

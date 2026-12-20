@@ -36,13 +36,12 @@ jobs:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-            services/core-api/target
-            services/identity-api/target
+            target
             .tools/rust-audit
-          key: rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}-audit-0.22.2-${{ hashFiles('services/**/Cargo.lock') }}-${{ github.job }}
+          key: rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}-audit-0.22.2-${{ hashFiles('Cargo.lock') }}-${{ github.job }}
           # A dependency update starts from the previous build: Cargo rebuilds what changed.
           restore-keys: |
-            rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}-audit-0.22.2-${{ hashFiles('services/**/Cargo.lock') }}-
+            rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}-audit-0.22.2-${{ hashFiles('Cargo.lock') }}-
             rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}-audit-0.22.2-
       - name: Rust toolchain and audit
         run: |

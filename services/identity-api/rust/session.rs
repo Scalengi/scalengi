@@ -3,7 +3,7 @@ use std::ops::Deref;
 
 use axum::{
     extract::FromRequestParts,
-    http::{request::Parts, Extensions},
+    http::{Extensions, request::Parts},
 };
 use tower_sessions::Session;
 

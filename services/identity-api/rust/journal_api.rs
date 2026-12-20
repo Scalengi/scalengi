@@ -1,12 +1,12 @@
 //! Reading the security journal and choosing its retention, for instance administrators.
 //! Nothing here edits or removes an event.
 use axum::{
+    Json,
     extract::{Query, State},
     http::HeaderMap,
-    Json,
 };
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use time::{Date, Month, OffsetDateTime, Time};
 
 use crate::{
@@ -379,18 +379,22 @@ mod tests {
         assert!(family("signin").selection().is_ok());
         assert!(family("Signin").selection().is_err());
         assert!(family("a.b").selection().is_err());
-        assert!(Filters {
-            outcome: Some("maybe".into()),
-            ..Filters::default()
-        }
-        .selection()
-        .is_err());
-        assert!(Filters {
-            search: Some("x".repeat(121)),
-            ..Filters::default()
-        }
-        .selection()
-        .is_err());
+        assert!(
+            Filters {
+                outcome: Some("maybe".into()),
+                ..Filters::default()
+            }
+            .selection()
+            .is_err()
+        );
+        assert!(
+            Filters {
+                search: Some("x".repeat(121)),
+                ..Filters::default()
+            }
+            .selection()
+            .is_err()
+        );
         assert_eq!(cursor("12"), Some(12));
         for bad in ["", "0", "-1", "1a", "1234567890123456789"] {
             assert_eq!(cursor(bad), None, "{bad}");
