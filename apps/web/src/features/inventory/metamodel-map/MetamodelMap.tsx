@@ -27,10 +27,11 @@ import {
   Search,
   X,
 } from "lucide-react";
-import { sectionOf, type ConfigurationItem } from "./configuration.js";
-import { countText, useFlowAriaLabels, useI18n } from "./i18n.js";
-import type { ViewRendererProps } from "./view-registry.js";
-import { ViewToolbar } from "./ViewToolbar.js";
+import { useI18n } from "../../../shared/i18n/public.js";
+import {
+  ViewToolbar,
+  useFlowAriaLabels,
+} from "../../../shared/view-surface/public.js";
 import {
   labelPoint,
   roundedPath,
@@ -41,7 +42,7 @@ import {
 
 type LayerLayout = "stacked" | "transverse";
 type LayerSide = "left" | "right";
-type Layer = {
+export type Layer = {
   id: string;
   label: string;
   description: string;
@@ -51,14 +52,14 @@ type Layer = {
   row: number;
   column: number;
 };
-type ObjectType = {
+export type ObjectType = {
   id: string;
   label: string;
   layerId: string;
   description: string;
   color: string;
 };
-type RelationType = {
+export type RelationType = {
   id: string;
   label: string;
   sourceTypeId: string;
@@ -92,37 +93,14 @@ const spacingForLevel = (level: number) => {
   };
 };
 
-const asLayer = (item: ConfigurationItem, index: number): Layer => ({
-  id: item.id,
-  label: String(item.label ?? item.id),
-  description: String(item.description ?? ""),
-  color: String(item.color ?? "#2563eb"),
-  layout: item.layout === "transverse" ? "transverse" : "stacked",
-  side: item.side === "left" ? "left" : "right",
-  row:
-    Number.isInteger(Number(item.row)) && Number(item.row) > 0
-      ? Number(item.row)
-      : index + 1,
+/** Row and column numbers start at 1; a missing one follows the order. */
+const placed = (layer: Layer, index: number): Layer => ({
+  ...layer,
+  row: Number.isInteger(layer.row) && layer.row > 0 ? layer.row : index + 1,
   column:
-    Number.isInteger(Number(item.column)) && Number(item.column) > 0
-      ? Number(item.column)
+    Number.isInteger(layer.column) && layer.column > 0
+      ? layer.column
       : index + 1,
-});
-const asObjectType = (item: ConfigurationItem): ObjectType => ({
-  id: item.id,
-  label: String(item.label ?? item.id),
-  layerId: String(item.layerId ?? ""),
-  description: String(item.description ?? ""),
-  color: String(item.color ?? "#2563eb"),
-});
-const asRelationType = (item: ConfigurationItem): RelationType => ({
-  id: item.id,
-  label: String(item.label ?? item.id),
-  sourceTypeId: String(item.sourceTypeId ?? ""),
-  targetTypeId: String(item.targetTypeId ?? ""),
-  sourceCardinality: String(item.sourceCardinality ?? ""),
-  targetCardinality: String(item.targetCardinality ?? ""),
-  description: String(item.description ?? ""),
 });
 
 const MetamodelLayer = memo(function MetamodelLayer({
@@ -150,7 +128,7 @@ const MetamodelLayer = memo(function MetamodelLayer({
 const MetamodelNode = memo(function MetamodelNode({
   data,
 }: NodeProps<Node<ObjectNodeData>>) {
-  const { locale, t } = useI18n();
+  const { t } = useI18n();
   return (
     <article
       className={`metamodel-node${data.dimmed ? " dimmed" : ""}`}
@@ -169,14 +147,18 @@ const MetamodelNode = memo(function MetamodelNode({
       <Handle id="source-right" type="source" position={Position.Right} />
       <Handle id="source-bottom" type="source" position={Position.Bottom} />
       <Handle id="source-left" type="source" position={Position.Left} />
-      <span>{data.layer?.label ?? t("Couche inconnue")}</span>
+      <span>
+        {data.layer?.label ?? t("inventory.metamodel.map.unknownLayer")}
+      </span>
       <strong>{data.objectType.label}</strong>
       {data.objectType.description && (
         <small>{data.objectType.description}</small>
       )}
       <em>
         <Link2 size={11} />{" "}
-        {countText(locale, t, data.relationCount, "relation", "relations")}
+        {t("inventory.metamodel.map.relationCount", {
+          count: data.relationCount,
+        })}
       </em>
     </article>
   );
@@ -338,7 +320,7 @@ function MetamodelCanvas({
   relationMode: RelationMode;
   density: number;
 }) {
-  const { locale, t } = useI18n();
+  const { t } = useI18n();
   const ariaLabels = useFlowAriaLabels();
   const spacing = spacingForLevel(density);
   const objectById = useMemo(
@@ -677,24 +659,12 @@ function MetamodelCanvas({
   );
   const relationStatus =
     relationMode === "hidden"
-      ? t("Relations masquées")
+      ? t("inventory.metamodel.map.hidden")
       : relationMode === "all"
-        ? countText(
-            locale,
-            t,
-            edges.length,
-            "relation affichée",
-            "relations affichées",
-          )
+        ? t("inventory.metamodel.map.shownCount", { count: edges.length })
         : selected
-          ? countText(
-              locale,
-              t,
-              edges.length,
-              "relation au focus",
-              "relations au focus",
-            )
-          : t("Sélectionnez un type pour afficher ses relations");
+          ? t("inventory.metamodel.map.focusCount", { count: edges.length })
+          : t("inventory.metamodel.map.pickType");
 
   return (
     <div className="view-flow-frame">
@@ -719,7 +689,7 @@ function MetamodelCanvas({
         onPaneClick={onClearSelection}
         proOptions={{ hideAttribution: true }}
       >
-        <Background gap={24} size={1} color="var(--rf-grid)" />
+        <Background gap={24} size={1} color="var(--view-grid)" />
         <Controls position="bottom-left" showInteractive={false} />
         <FitController
           signature={`${density}:${nodes.map((node) => node.id).join("|")}:${edges.map((edge) => edge.id).join("|")}`}
@@ -731,9 +701,7 @@ function MetamodelCanvas({
         </div>
         {!objects.length && (
           <div className="rf-empty-overlay">
-            {t(
-              "Sélectionnez au moins une couche contenant des types d’objets.",
-            )}
+            {t("inventory.metamodel.map.empty")}
           </div>
         )}
       </ReactFlow>
@@ -741,11 +709,23 @@ function MetamodelCanvas({
   );
 }
 
-export function SIMetamodelView({
-  configuration,
+export function MetamodelMap({
+  title,
+  layers: givenLayers,
+  objectTypes: allObjects,
+  relationTypes: allRelations,
   onOpenItem,
   selectedItemId,
-}: ViewRendererProps) {
+}: {
+  title: string;
+  layers: readonly Layer[];
+  objectTypes: readonly ObjectType[];
+  relationTypes: readonly RelationType[];
+  /** A click on a type opens it in the page, never inside the canvas. */
+  onOpenItem?: ((id: string) => void) | undefined;
+  /** Type shown in the page's detail panel; the map highlights it. */
+  selectedItemId?: string | undefined;
+}) {
   // Hosted: the page shows the type in its own panel; the canvas only selects.
   const hosted = Boolean(onOpenItem);
   const { t } = useI18n();
@@ -771,22 +751,7 @@ export function SIMetamodelView({
   const [relationMode, setRelationMode] = useState<RelationMode>("hidden");
   const [density, setDensity] = useState(DEFAULT_DENSITY);
   const [fullscreen, setFullscreen] = useState(false);
-  const layers = useMemo(
-    () => (sectionOf(configuration, "layers")?.items ?? []).map(asLayer),
-    [configuration],
-  );
-  const allObjects = useMemo(
-    () =>
-      (sectionOf(configuration, "objectTypes")?.items ?? []).map(asObjectType),
-    [configuration],
-  );
-  const allRelations = useMemo(
-    () =>
-      (sectionOf(configuration, "relationTypes")?.items ?? []).map(
-        asRelationType,
-      ),
-    [configuration],
-  );
+  const layers = useMemo(() => givenLayers.map(placed), [givenLayers]);
   const needle = query.trim().toLocaleLowerCase("fr");
   const visibleLayerIds = useMemo(
     () =>
@@ -877,12 +842,12 @@ export function SIMetamodelView({
     >
       <ViewToolbar
         className="metamodel-header"
-        title={configuration?.label ?? t("Métamodèle du SI")}
+        title={title}
         icon={<Layers3 size={16} />}
       >
         <details className="metamodel-menu">
           <summary>
-            {t("Couches")}
+            {t("inventory.metamodel.map.layers")}
             <strong>
               {visibleLayerIds.size}/{layers.length}
             </strong>
@@ -910,8 +875,15 @@ export function SIMetamodelView({
                   </strong>
                   {layer.layout === "transverse" && (
                     <em>
-                      {t(layer.side === "left" ? "Gauche" : "Droite")} ·{" "}
-                      {t("col.")} {layer.column}
+                      {t(
+                        layer.side === "left"
+                          ? "inventory.metamodel.map.left"
+                          : "inventory.metamodel.map.right",
+                      )}{" "}
+                      ·{" "}
+                      {t("inventory.metamodel.map.column", {
+                        column: layer.column,
+                      })}
                     </em>
                   )}
                 </button>
@@ -920,11 +892,14 @@ export function SIMetamodelView({
           </div>
         </details>
         {/* Spacing straight in the toolbar, without a menu to open. */}
-        <label className="metamodel-density" title={t("Espacement")}>
-          <span>{t("Espacement")}</span>
+        <label
+          className="metamodel-density"
+          title={t("inventory.metamodel.map.spacing")}
+        >
+          <span>{t("inventory.metamodel.map.spacing")}</span>
           <input
             type="range"
-            aria-label={t("Espacement")}
+            aria-label={t("inventory.metamodel.map.spacing")}
             min="0"
             max="10"
             step="1"
@@ -938,48 +913,54 @@ export function SIMetamodelView({
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder={t("Rechercher un type…")}
+              placeholder={t("inventory.metamodel.map.search")}
             />
           </label>
           <div
             className="segmented-control metamodel-relation-modes"
             role="group"
-            aria-label={t("Affichage des relations")}
+            aria-label={t("inventory.metamodel.map.relationDisplay")}
           >
             <button
               className={relationMode === "hidden" ? "active" : ""}
               aria-pressed={relationMode === "hidden"}
-              aria-label={t("Masquer les relations")}
+              aria-label={t("inventory.metamodel.map.hide")}
               onClick={() => setRelationMode("hidden")}
-              title={t("Masquer les relations")}
+              title={t("inventory.metamodel.map.hide")}
             >
               <EyeOff size={14} />
             </button>
             <button
               className={relationMode === "focus" ? "active" : ""}
               aria-pressed={relationMode === "focus"}
-              aria-label={t(
-                "Afficher uniquement les relations du type sélectionné",
-              )}
+              aria-label={t("inventory.metamodel.map.focus")}
               onClick={() => setRelationMode("focus")}
-              title={t("Afficher uniquement les relations du type sélectionné")}
+              title={t("inventory.metamodel.map.focus")}
             >
               <Focus size={14} />
             </button>
             <button
               className={relationMode === "all" ? "active" : ""}
               aria-pressed={relationMode === "all"}
-              aria-label={t("Afficher toutes les relations")}
+              aria-label={t("inventory.metamodel.map.all")}
               onClick={() => setRelationMode("all")}
-              title={t("Afficher toutes les relations")}
+              title={t("inventory.metamodel.map.all")}
             >
               <Eye size={14} />
             </button>
           </div>
           <button
             className="rf-fullscreen-button toolbar-icon-button"
-            aria-label={t(fullscreen ? "Quitter" : "Plein écran")}
-            title={t(fullscreen ? "Quitter" : "Plein écran")}
+            aria-label={t(
+              fullscreen
+                ? "inventory.metamodel.map.exitFullscreen"
+                : "inventory.metamodel.map.fullscreen",
+            )}
+            title={t(
+              fullscreen
+                ? "inventory.metamodel.map.exitFullscreen"
+                : "inventory.metamodel.map.fullscreen",
+            )}
             onClick={() => void toggleFullscreen()}
           >
             {fullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
@@ -1008,7 +989,7 @@ export function SIMetamodelView({
           <button
             className="panel-close"
             onClick={() => setSelection(null)}
-            aria-label={t("Fermer le détail")}
+            aria-label={t("inventory.metamodel.map.closeDetail")}
           >
             <X size={16} />
           </button>
@@ -1016,15 +997,15 @@ export function SIMetamodelView({
             <>
               <p className="eyebrow">
                 {layers.find((layer) => layer.id === selectedObject.layerId)
-                  ?.label ?? t("Type d’objet")}
+                  ?.label ?? t("inventory.metamodel.map.objectType")}
               </p>
               <h2>{selectedObject.label}</h2>
               <p>
                 {selectedObject.description ||
-                  t("Aucune définition renseignée.")}
+                  t("inventory.metamodel.map.noDefinition")}
               </p>
               <div className="panel-section">
-                <h3>{t("Relations autorisées")}</h3>
+                <h3>{t("inventory.metamodel.map.allowedRelations")}</h3>
                 {allRelations
                   .filter(
                     (item) =>
@@ -1052,7 +1033,10 @@ export function SIMetamodelView({
                         <span>
                           {outgoing ? "→" : "←"} {relation.label}
                         </span>
-                        <strong>{other?.label ?? t("Type inconnu")}</strong>
+                        <strong>
+                          {other?.label ??
+                            t("inventory.metamodel.map.unknownType")}
+                        </strong>
                         <small>
                           {outgoing
                             ? `${relation.sourceCardinality} → ${relation.targetCardinality}`
@@ -1065,10 +1049,13 @@ export function SIMetamodelView({
             </>
           ) : selectedRelation ? (
             <>
-              <p className="eyebrow">{t("Relation autorisée")}</p>
+              <p className="eyebrow">
+                {t("inventory.metamodel.map.allowedRelation")}
+              </p>
               <h2>{selectedRelation.label}</h2>
               <p>
-                {selectedRelation.description || t("Aucune règle documentée.")}
+                {selectedRelation.description ||
+                  t("inventory.metamodel.map.noRule")}
               </p>
               <div className="metamodel-relation-path">
                 <span>

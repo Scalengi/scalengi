@@ -1,7 +1,8 @@
-import { ViewReport, viewLocale } from "../renderers/public.js";
 import { useI18n } from "../../shared/i18n/public.js";
 import { useMemo } from "react";
 import { PackageMount } from "../../shared/package-ui.js";
+import { ViewSurface } from "../../shared/view-surface/public.js";
+import { MetamodelMap } from "./metamodel-map/MetamodelMap.js";
 import {
   prepareMetamodel,
   type MetamodelDefinition,
@@ -21,21 +22,25 @@ export function MetamodelView({
   onOpen?: ((id: string) => void) | undefined;
 }) {
   const { locale } = useI18n();
-  const report = useMemo(
+  // The texts of the projection follow the language: recompute on a change.
+  const map = useMemo(
     () => prepareMetamodel(definitions, groups),
-    [definitions, groups],
+    [definitions, groups, locale],
   );
   return (
     <div className="settings-metamodel-canvas">
       <PackageMount>
-        <ViewReport
-          {...report}
-          locale={viewLocale(locale)}
+        <ViewSurface
+          label={map.title}
           toolbarMode={onOpen ? "bar" : "floating"}
           showTitle={!onOpen}
-          onOpenItem={onOpen}
-          selectedItemId={selectedId ?? undefined}
-        />
+        >
+          <MetamodelMap
+            {...map}
+            onOpenItem={onOpen}
+            selectedItemId={selectedId ?? undefined}
+          />
+        </ViewSurface>
       </PackageMount>
     </div>
   );

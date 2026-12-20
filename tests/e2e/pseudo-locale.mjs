@@ -19,7 +19,7 @@ import {
 // ADR 0033: the interface walked in the pseudo-language. Every catalog text is
 // shown as ⟦àççéñtéd⟧; a plain text that is not data of the recipe is a text written
 // outside the catalogs, and fails the recipe. The Modeling canvas (its own package) is skipped;
-// the Views renderers, mounted the same way but owned by Scalengi, are checked.
+// the verbatim cloud and the metamodel map, mounted the same way but owned by Scalengi, are checked.
 const pg = createRequire(
   new URL("../../services/core-api/package.json", import.meta.url),
 )("pg");

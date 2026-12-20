@@ -1,9 +1,5 @@
-import {
-  ViewReport,
-  viewLocale,
-  createEmptyDataset,
-  viewRegistry,
-} from "../renderers/public.js";
+import { ViewSurface } from "../../shared/view-surface/public.js";
+import { VerbatimCloud } from "./verbatim-cloud/VerbatimCloud.js";
 import { useCan } from "../../shared/access.js";
 import { useI18n } from "../../shared/i18n/public.js";
 import { catalogsResponseSchema, okSchema } from "@scalengi/contracts";
@@ -62,9 +58,12 @@ function initialQuery() {
   const query = feedbackReportQuerySchema.safeParse(values);
   return query.success ? query.data : feedbackReportQuerySchema.parse({});
 }
+/** Colours of the categories, in their order of appearance. */
+const CATEGORY_COLORS = ["#2563eb", "#7c3aed", "#059669", "#d97706"];
+
 export function FeedbackReport({ api }: { api: ApiClient }) {
   const canManage = useCan()("process.comment");
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
 
   const [query, setQuery] = useState<FeedbackReportQuery>(initialQuery);
   const [controls, setControls] = useState(false);
@@ -103,24 +102,11 @@ export function FeedbackReport({ api }: { api: ApiClient }) {
   const catalogs = useResource(loadCatalogs);
   const prepared = useMemo(() => {
     if (result.state.status !== "ready") return null;
-    const data = createEmptyDataset();
-    data.verbatims = result.state.data.verbatims;
-    const definition = viewRegistry.get("verbatim-cloud")!;
-    const configuration = definition.createDefaultConfiguration();
-    delete configuration.exampleData;
-    const categories = configuration.sections.find(
-      (s) => s.id === "categories",
-    )!;
-    categories.minItems = 0;
-    categories.items = [...new Set(data.verbatims.map((v) => v.category))].map(
-      (id, index) => ({
-        id,
-        label: id,
-        description: "",
-        color: ["#2563eb", "#7c3aed", "#059669", "#d97706"][index % 4]!,
-      }),
+    const verbatims = result.state.data.verbatims;
+    const categories = [...new Set(verbatims.map((v) => v.category))].map(
+      (id, index) => ({ id, label: id, color: CATEGORY_COLORS[index % 4]! }),
     );
-    return { data, configuration, definition };
+    return { verbatims, categories };
   }, [result.state]);
   function patch(value: Partial<FeedbackReportQuery>) {
     setSelected(undefined);
@@ -414,15 +400,16 @@ export function FeedbackReport({ api }: { api: ApiClient }) {
           prepared && (
             <div className="feedback-report-view">
               <PackageMount>
-                <ViewReport
-                  definition={prepared.definition}
-                  data={prepared.data}
-                  configuration={prepared.configuration}
-                  locale={viewLocale(locale)}
-                  toolbarMode="bar"
+                <ViewSurface
+                  label={t("feedback.cloud.title")}
                   showTitle={false}
-                  onOpenItem={setSelected}
-                />
+                >
+                  <VerbatimCloud
+                    verbatims={prepared.verbatims}
+                    categories={prepared.categories}
+                    onOpenItem={setSelected}
+                  />
+                </ViewSurface>
               </PackageMount>
             </div>
           )

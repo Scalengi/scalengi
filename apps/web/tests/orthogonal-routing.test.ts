@@ -4,7 +4,7 @@ import {
   routeOrthogonal,
   type Box,
   type Point,
-} from "../src/features/renderers/orthogonal-routing.js";
+} from "../src/features/inventory/metamodel-map/orthogonal-routing.js";
 
 const box = (x: number, y: number): Box => ({ x, y, width: 210, height: 100 });
 const segments = (points: Point[]) =>

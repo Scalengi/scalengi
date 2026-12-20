@@ -237,7 +237,7 @@
     {
       "id": "renderers",
       "status": "active",
-      "purpose": "Renderers gardés après le retrait des Rapports et Vues : nuage de verbatims des remontées et carte du métamodèle",
+      "purpose": "Surfaces gardées après le retrait des Rapports et Vues : nuage de verbatims des remontées et carte du métamodèle, posées sur les jetons et les textes de l'hôte",
       "keywords": [
         "renderer",
         "verbatims",
@@ -247,8 +247,10 @@
       ],
       "paths": [
         "docs/domains/views.md",
-        "apps/web/src/features/renderers",
-        "apps/web/tests/renderers-i18n.test.ts",
+        "apps/web/src/shared/view-surface",
+        "apps/web/src/features/feedback/verbatim-cloud",
+        "apps/web/src/features/inventory/metamodel-map",
+        "apps/web/src/styles/views.css",
         "apps/web/tests/metamodel-projection.test.ts",
         "services/core-api/rust/modules/feedback/analyses.rs"
       ],

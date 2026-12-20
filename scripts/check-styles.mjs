@@ -14,9 +14,9 @@ const rootProperties = new Set([
   "color-scheme",
 ]);
 
-// The renderers kept from Views mount inside a package boundary, like the Modeling canvas: their own
-// controls stay out of the host's element styles. Their stylesheet keeps its surface
-// scope instead of the host scope (ADR 0034).
+// The verbatim cloud and the metamodel map mount inside a package boundary, like the Modeling
+// canvas: their own controls stay out of the host's element styles. Their stylesheet keeps its
+// surface scope instead of the host scope, and reads the host's tokens (ADR 0034, backlog #19).
 export const rendererSurfaces = new Map([
   ["styles/views.css", ".scalengi-views-surface"],
 ]);

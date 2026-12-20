@@ -7,11 +7,20 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { optionOf, sectionOf } from "./configuration.js";
-import { countText, useI18n } from "./i18n.js";
-import { sentimentLabels, type Verbatim } from "./types.js";
-import type { ViewRendererProps } from "./view-registry.js";
-import { ViewToolbar } from "./ViewToolbar.js";
+import { useI18n } from "../../../shared/i18n/public.js";
+import { ViewToolbar } from "../../../shared/view-surface/public.js";
+
+/** Neutral codes; the cloud shows them in the interface language. */
+export type VerbatimSentiment = "positive" | "neutral" | "negative" | "unknown";
+export type Verbatim = {
+  id: string;
+  text: string;
+  category: string;
+  team: string;
+  sentiment: VerbatimSentiment;
+  weight: number;
+};
+export type VerbatimCategory = { id: string; label: string; color: string };
 
 type CloudShape = "cloud" | "round" | "rectangle";
 type CloudWord = {
@@ -28,15 +37,44 @@ type PlacedCloudWord = CloudWord & {
   bounds: WordBounds;
 };
 type WordBounds = { left: number; right: number; top: number; bottom: number };
-const cloudShapes: Array<{ value: CloudShape; label: string }> = [
-  { value: "cloud", label: "Nuage" },
-  { value: "round", label: "Rond" },
-  { value: "rectangle", label: "Rectangle" },
-];
+const cloudShapes: readonly CloudShape[] = ["cloud", "round", "rectangle"];
 const asCloudShape = (value: unknown): CloudShape =>
-  cloudShapes.some((shape) => shape.value === value)
-    ? (value as CloudShape)
-    : "cloud";
+  cloudShapes.find((shape) => shape === value) ?? "cloud";
+/** Common words left out of the cloud so that the useful terms stand out. */
+const STOP_WORDS = [
+  "avec",
+  "avoir",
+  "avons",
+  "cette",
+  "chaque",
+  "comme",
+  "dans",
+  "elle",
+  "elles",
+  "entre",
+  "être",
+  "faire",
+  "leur",
+  "leurs",
+  "mais",
+  "même",
+  "nous",
+  "notre",
+  "pour",
+  "plus",
+  "plusieurs",
+  "quand",
+  "sans",
+  "sont",
+  "tout",
+  "tous",
+  "très",
+  "trop",
+  "une",
+  "vous",
+];
+const MIN_WORD_LENGTH = 4;
+const MAX_WORDS = 45;
 const VIEW_WIDTH = 800;
 const VIEW_HEIGHT = 500;
 
@@ -196,71 +234,50 @@ const normalizeWord = (value: string) => {
 const tokensOf = (value: string) =>
   value.replace(/[’']/g, " ").match(/[\p{L}\p{N}][\p{L}\p{N}-]*/gu) ?? [];
 
-export function VerbatimCloudView({
-  data,
-  configuration,
+export function VerbatimCloud({
+  verbatims,
+  categories,
   onOpenItem,
-}: ViewRendererProps) {
-  const { locale, t } = useI18n();
+}: {
+  verbatims: readonly Verbatim[];
+  categories: readonly VerbatimCategory[];
+  onOpenItem?: ((id: string) => void) | undefined;
+}) {
+  const { t } = useI18n();
   const [category, setCategory] = useState("all");
   const [team, setTeam] = useState("all");
   const [query, setQuery] = useState("");
   const [selectedWord, setSelectedWord] = useState<string | null>(null);
   const [visibleQuotes, setVisibleQuotes] = useState(12);
-  const [shape, setShape] = useState<CloudShape>(() =>
-    asCloudShape(optionOf(configuration, "cloudShape", "cloud")),
-  );
-  const categories = useMemo(
-    () => sectionOf(configuration, "categories")?.items ?? [],
-    [configuration],
-  );
+  const [shape, setShape] = useState<CloudShape>("cloud");
   const categoryById = useMemo(
     () =>
       new Map(
         categories.map((item) => [
-          String(item.id),
-          {
-            label: String(item.label ?? item.id),
-            color: String(item.color ?? "#2563eb"),
-          },
+          item.id,
+          { label: item.label, color: item.color },
         ]),
       ),
     [categories],
   );
   const teams = useMemo(
     () =>
-      [
-        ...new Set(data.verbatims.map((item) => item.team).filter(Boolean)),
-      ].sort((a, b) => a.localeCompare(b, "fr")),
-    [data.verbatims],
-  );
-  const stopWords = useMemo(
-    () =>
-      new Set(
-        (sectionOf(configuration, "stopWords")?.items ?? []).map((item) =>
-          normalizeWord(String(item.word ?? item.id)),
-        ),
+      [...new Set(verbatims.map((item) => item.team).filter(Boolean))].sort(
+        (a, b) => a.localeCompare(b, "fr"),
       ),
-    [configuration],
+    [verbatims],
   );
-  const minWordLength = Math.max(
-    2,
-    Number(optionOf(configuration, "minWordLength", 4)),
-  );
-  const maxWords = Math.min(
-    100,
-    Math.max(10, Number(optionOf(configuration, "maxWords", 45))),
-  );
+  const stopWords = useMemo(() => new Set(STOP_WORDS.map(normalizeWord)), []);
 
   const filtered = useMemo(() => {
     const needle = normalizeWord(query.trim());
-    return data.verbatims.filter(
+    return verbatims.filter(
       (item) =>
         (category === "all" || item.category === category) &&
         (team === "all" || item.team === team) &&
         (!needle || normalizeWord(item.text).includes(needle)),
     );
-  }, [category, data.verbatims, query, team]);
+  }, [category, verbatims, query, team]);
 
   const words = useMemo(() => {
     const frequencies = new Map<
@@ -277,7 +294,7 @@ export function VerbatimCloudView({
       for (const token of tokensOf(verbatim.text)) {
         const key = normalizeWord(token).replace(/^['’-]+|['’-]+$/g, "");
         if (
-          key.length < minWordLength ||
+          key.length < MIN_WORD_LENGTH ||
           stopWords.has(key) ||
           /^\d+$/.test(key)
         )
@@ -312,8 +329,8 @@ export function VerbatimCloudView({
         };
       })
       .sort((a, b) => b.score - a.score || a.label.localeCompare(b.label, "fr"))
-      .slice(0, maxWords);
-  }, [categoryById, filtered, maxWords, minWordLength, stopWords]);
+      .slice(0, MAX_WORDS);
+  }, [categoryById, filtered, stopWords]);
 
   const selectedVerbatims = useMemo(() => {
     if (!selectedWord) return filtered;
@@ -342,32 +359,32 @@ export function VerbatimCloudView({
     <div className="verbatim-cloud-workspace">
       <ViewToolbar
         className="verbatim-toolbar"
-        title={t("Analyse des verbatims")}
+        title={t("feedback.cloud.title")}
         icon={<Cloud size={16} />}
       >
         <div className="word-cloud-legend">
           {categories.map((item) => (
             <span key={item.id}>
-              <i style={{ background: String(item.color ?? "#2563eb") }} />
-              {String(item.label ?? item.id)}
+              <i style={{ background: item.color }} />
+              {item.label}
             </span>
           ))}
         </div>
         <div className="verbatim-kpis">
           <span>
             <MessageSquareText size={14} />
-            <strong>{filtered.length}</strong> {t("verbatims")}
+            <strong>{filtered.length}</strong> {t("feedback.cloud.verbatims")}
           </span>
           <span>
             <Users size={14} />
             <strong>
               {new Set(filtered.map((item) => item.team).filter(Boolean)).size}
             </strong>{" "}
-            {t("équipes")}
+            {t("feedback.cloud.teams")}
           </span>
           <span>
             <Cloud size={14} />
-            <strong>{words.length}</strong> {t("termes significatifs")}
+            <strong>{words.length}</strong> {t("feedback.cloud.terms")}
           </span>
         </div>
         <div className="verbatim-filters">
@@ -379,7 +396,7 @@ export function VerbatimCloudView({
                 setQuery(event.target.value);
                 setVisibleQuotes(12);
               }}
-              placeholder={t("Rechercher un verbatim")}
+              placeholder={t("feedback.cloud.search")}
             />
           </label>
           <select
@@ -389,12 +406,12 @@ export function VerbatimCloudView({
               setSelectedWord(null);
               setVisibleQuotes(12);
             }}
-            aria-label={t("Filtrer par catégorie")}
+            aria-label={t("feedback.cloud.filterCategory")}
           >
-            <option value="all">{t("Toutes les catégories")}</option>
+            <option value="all">{t("feedback.cloud.allCategories")}</option>
             {categories.map((item) => (
-              <option key={item.id} value={String(item.id)}>
-                {String(item.label ?? item.id)}
+              <option key={item.id} value={item.id}>
+                {item.label}
               </option>
             ))}
           </select>
@@ -405,9 +422,9 @@ export function VerbatimCloudView({
               setSelectedWord(null);
               setVisibleQuotes(12);
             }}
-            aria-label={t("Filtrer par équipe")}
+            aria-label={t("feedback.cloud.filterTeam")}
           >
-            <option value="all">{t("Toutes les équipes")}</option>
+            <option value="all">{t("feedback.cloud.allTeams")}</option>
             {teams.map((item) => (
               <option key={item}>{item}</option>
             ))}
@@ -416,19 +433,19 @@ export function VerbatimCloudView({
             className="cloud-shape-select"
             value={shape}
             onChange={(event) => setShape(asCloudShape(event.target.value))}
-            aria-label={t("Forme du nuage de mots")}
+            aria-label={t("feedback.cloud.shape")}
           >
             {cloudShapes.map((item) => (
-              <option key={item.value} value={item.value}>
-                {t(item.label)}
+              <option key={item} value={item}>
+                {t(`feedback.cloud.shapes.${item}`)}
               </option>
             ))}
           </select>
           <button
             className="icon-button toolbar-icon-button"
             onClick={fullscreen}
-            aria-label={t("Afficher en plein écran")}
-            title={t("Afficher en plein écran")}
+            aria-label={t("feedback.cloud.fullscreen")}
+            title={t("feedback.cloud.fullscreen")}
           >
             <Maximize2 size={17} />
           </button>
@@ -444,7 +461,9 @@ export function VerbatimCloudView({
                 data-shape={shape}
                 viewBox={shapeViewBox}
                 role="img"
-                aria-label={`${t("Nuage de mots — forme")} ${t(cloudShapes.find((item) => item.value === shape)?.label ?? "Nuage")}`}
+                aria-label={t("feedback.cloud.shapeLabel", {
+                  shape: t(`feedback.cloud.shapes.${shape}`),
+                })}
               >
                 {placedWords.map((word) => (
                   <text
@@ -458,7 +477,10 @@ export function VerbatimCloudView({
                     role="button"
                     tabIndex={0}
                     className={selectedWord === word.key ? "selected" : ""}
-                    aria-label={`${word.label}, ${word.count} ${t("verbatims")}`}
+                    aria-label={t("feedback.cloud.word", {
+                      word: word.label,
+                      count: word.count,
+                    })}
                     onClick={() =>
                       setSelectedWord((current) =>
                         current === word.key ? null : word.key,
@@ -479,8 +501,8 @@ export function VerbatimCloudView({
           ) : (
             <div className="verbatim-empty">
               <Cloud size={34} />
-              <strong>{t("Aucun terme à afficher")}</strong>
-              <p>{t("Ajoutez des verbatims ou élargissez les filtres.")}</p>
+              <strong>{t("feedback.cloud.emptyTitle")}</strong>
+              <p>{t("feedback.cloud.emptyHint")}</p>
             </div>
           )}
         </section>
@@ -488,18 +510,18 @@ export function VerbatimCloudView({
         <aside className="verbatim-details">
           <header>
             <div>
-              <p className="eyebrow">{t("Verbatims associés")}</p>
+              <p className="eyebrow">{t("feedback.cloud.related")}</p>
               <h2>
                 {selectedLabel
                   ? `« ${selectedLabel} »`
-                  : t("Retours du terrain")}
+                  : t("feedback.cloud.fieldFeedback")}
               </h2>
             </div>
             {selectedWord && (
               <button
                 className="icon-button"
                 onClick={() => setSelectedWord(null)}
-                aria-label={t("Effacer la sélection")}
+                aria-label={t("feedback.cloud.clear")}
               >
                 <X size={16} />
               </button>
@@ -507,20 +529,16 @@ export function VerbatimCloudView({
           </header>
           <p>
             {selectedLabel
-              ? countText(
-                  locale,
-                  t,
-                  selectedVerbatims.length,
-                  "retour contient ce terme.",
-                  "retours contiennent ce terme.",
-                )
-              : t(
-                  "Sélectionnez un mot pour retrouver immédiatement les commentaires qui l’expliquent.",
-                )}
+              ? t("feedback.cloud.matching", {
+                  count: selectedVerbatims.length,
+                })
+              : t("feedback.cloud.pickWord")}
           </p>
           <p aria-live="polite">
-            {Math.min(visibleQuotes, selectedVerbatims.length)} /{" "}
-            {selectedVerbatims.length} {t("verbatims")}
+            {t("feedback.cloud.shown", {
+              shown: Math.min(visibleQuotes, selectedVerbatims.length),
+              total: selectedVerbatims.length,
+            })}
           </p>
           <div className="verbatim-quote-list">
             {selectedVerbatims.slice(0, visibleQuotes).map((item) => (
@@ -537,7 +555,7 @@ export function VerbatimCloudView({
               className="secondary-button"
               onClick={() => setVisibleQuotes((count) => count + 12)}
             >
-              {t("Afficher plus")}
+              {t("feedback.cloud.more")}
             </button>
           )}
         </aside>
@@ -568,12 +586,12 @@ function VerbatimQuote({
         >
           {category?.label ?? item.category}
         </span>
-        <em>{t(sentimentLabels[item.sentiment])}</em>
+        <em>{t(`feedback.cloud.sentiment.${item.sentiment}`)}</em>
       </div>
       <blockquote>« {item.text} »</blockquote>
       <small>
         {item.team ? `${item.team} · ` : ""}
-        {t("poids")} {item.weight}
+        {t("feedback.cloud.weight", { weight: item.weight })}
       </small>
       {onOpenItem && (
         <button
@@ -581,7 +599,7 @@ function VerbatimQuote({
           className="secondary-button"
           onClick={() => onOpenItem(item.id)}
         >
-          {t("Ouvrir le feedback")}
+          {t("feedback.cloud.open")}
         </button>
       )}
     </article>
