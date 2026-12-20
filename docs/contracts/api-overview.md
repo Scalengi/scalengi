@@ -38,7 +38,7 @@ Requests are counted over a fixed 60-second window, per client address and per s
 | Sign-in                       | 10          |            |
 | Reads                         | 600         | 360        |
 | Writes                        | 300         | 120        |
-| Live collaboration (presence) | 3000        | 1500       |
+| Live collaboration (presence) | 15000       | 1500       |
 | Joining a live session        |             | 120        |
 
 ## Concurrency
