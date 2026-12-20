@@ -87,23 +87,9 @@ fn entra_signed_token_must_belong_to_the_pinned_tenant() {
 }
 
 #[test]
-fn random_nonce() -> String {
-    let rng = SystemRandom::new();
-    let mut bytes = [0u8; 16];
-    rng.fill(&mut bytes).unwrap();
-    let mut out = String::with_capacity(32);
-    for b in bytes {
-        out.push_str(&format!("{:02x}", b));
-    }
-    out
-}
-
 fn contract_oidc_rs256_claims_and_attack_matrix() {
     let signer = Signer::new("key-1");
-    let nonce = random_nonce();
-    let mut base_claims = claims();
-    base_claims["nonce"] = json!(nonce.clone());
-    assert_eq!(check(&signer, base_claims).unwrap().sub, "subject-1");
+    assert_eq!(check(&signer, claims()).unwrap().sub, "subject-1");
     for (field, bad) in [
         ("iss", json!("https://attacker.example.com")),
         ("aud", json!("foreign-client")),
@@ -145,32 +131,26 @@ fn contract_oidc_rs256_claims_and_attack_matrix() {
         json!({"alg":"RS256","b64":false}),
         json!({"alg":"RS256","typ":"at+jwt"}),
     ] {
-        let loop_nonce = random_nonce();
-        let mut loop_claims = claims();
-        loop_claims["nonce"] = json!(loop_nonce.clone());
         assert!(
             verify_token(
-                &signer.token(bad_header, loop_claims),
+                &signer.token(bad_header, claims()),
                 &signer.keys(),
                 "https://id.example.com",
                 "scalengi",
-                loop_nonce.as_str(),
+                "single-use-nonce",
                 "access-token"
             )
             .is_err()
         );
     }
-    let forgery_nonce = random_nonce();
-    let mut forgery_claims = claims();
-    forgery_claims["nonce"] = json!(forgery_nonce.clone());
-    let forgery = Signer::new("key-1").token(header(), forgery_claims);
+    let forgery = Signer::new("key-1").token(header(), claims());
     assert!(
         verify_token(
             &forgery,
             &signer.keys(),
             "https://id.example.com",
             "scalengi",
-            forgery_nonce.as_str(),
+            "single-use-nonce",
             "access-token"
         )
         .is_err()
@@ -183,32 +163,26 @@ fn contract_oidc_rs256_claims_and_attack_matrix() {
         let mut key = signer.jwk.clone();
         key[field] = value;
         let keys = serde_json::from_value(json!({"keys":[key]})).unwrap();
-        let loop_nonce = random_nonce();
-        let mut loop_claims = claims();
-        loop_claims["nonce"] = json!(loop_nonce.clone());
         assert!(
             verify_token(
-                &signer.token(header(), loop_claims),
+                &signer.token(header(), claims()),
                 &keys,
                 "https://id.example.com",
                 "scalengi",
-                loop_nonce.as_str(),
+                "single-use-nonce",
                 "access-token"
             )
             .is_err()
         );
     }
     let keys = serde_json::from_value(json!({"keys":[signer.jwk,signer.jwk]})).unwrap();
-    let dup_nonce = random_nonce();
-    let mut dup_claims = claims();
-    dup_claims["nonce"] = json!(dup_nonce.clone());
     assert!(
         verify_token(
-            &signer.token(header(), dup_claims),
+            &signer.token(header(), claims()),
             &keys,
             "https://id.example.com",
             "scalengi",
-            dup_nonce.as_str(),
+            "single-use-nonce",
             "access-token"
         )
         .is_err()
