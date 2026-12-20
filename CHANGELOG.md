@@ -2,7 +2,7 @@
 
 All notable changes to Scalengi are recorded here. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 1.3.0 — 2026-12-21
 
 ### Added
 
@@ -25,9 +25,14 @@ All notable changes to Scalengi are recorded here. Versions follow [Semantic Ver
 
 - Another person's cursor and selection no longer vanish for an instant while their next position is being saved.
 
+### Security
+
+- The development tooling moves to semver 7.8.6, which fixes a slow regular expression advisory. The images never contained it.
+
 ### Upgrade
 
 - The identity database gets migration 004, applied by the usual upgrade. A session opened before the upgrade is listed from its next use.
+- Signed-in people stay signed in.
 
 ## 1.2.0 — 2026-12-15
 
