@@ -6,6 +6,9 @@
     <meta name="color-scheme" content="light dark" />
     <title>Scalengi</title>
     <link rel="icon" type="image/png" href="/favicon.png" />
+    <!-- The component library injects an inline style with this id unless it finds
+         it; the CSP blocks inline styles, and the host stylesheet carries the rule. -->
+    <meta id="react-aria-pressable-style" name="scalengi-pressable-style" />
   </head>
   <body>
     <div id="root" data-scalengi-ui></div>

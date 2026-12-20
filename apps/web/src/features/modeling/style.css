@@ -1521,7 +1521,9 @@
     align-items: center;
     gap: 6px;
   }
-  .element-link-editor .responsibility-role-menu button[aria-pressed="true"] {
+  .element-link-editor
+    .responsibility-role-menu
+    [role^="menuitem"][aria-checked="true"] {
     background: var(--secondary);
   }
   /* One section per kind of link; the first button names the
@@ -1551,7 +1553,7 @@
   }
   .element-link-editor
     .responsibility-role-menu.element-link-scope-menu
-    button {
+    [role^="menuitem"] {
     font-size: 11px;
     text-align: left;
   }

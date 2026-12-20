@@ -1,9 +1,4 @@
 @scope ([data-scalengi-ui]) to ([data-scalengi-package]) {
-  /* The primitives inject this rule at run time; the CSP (style-src 'self') blocks it,
-     so the stylesheet carries it: no double-tap zoom delay on pressable controls. */
-  [data-react-aria-pressable] {
-    touch-action: pan-x pan-y pinch-zoom;
-  }
   /* Typed fields: one label, one control, an optional hint or error. */
   .typed-field {
     display: grid;
