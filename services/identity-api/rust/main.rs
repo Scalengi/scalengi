@@ -126,8 +126,8 @@ async fn main() {
     {
         match create_admin::create(&pool, email.trim(), "Administrator", true).await {
             Ok(Some(created)) => println!(
-                "\n  Scalengi administrator created.\n    Email     {}\n    Password  {}\n  This password works for the first sign-in only: you will choose your own.\n",
-                created.email, created.password
+                "\n  Scalengi administrator created.\n    Email     {}\n  A one-time password was generated for first sign-in.\n",
+                created.email
             ),
             Ok(None) => {}
             Err(cause) => panic!("initial administrator: {cause}"),
