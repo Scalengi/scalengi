@@ -6,9 +6,9 @@
 //! session that ends takes them with it. The handle is what screens show and what a close
 //! names; the session identifier, the secret of the cookie, never leaves the service.
 use axum::{
+    Json,
     extract::{Path, State},
     http::HeaderMap,
-    Json,
 };
 use serde::Serialize;
 use time::OffsetDateTime;
@@ -16,7 +16,7 @@ use tower_sessions::Session;
 
 use crate::{
     auth::{authenticate_mutation, authenticated_user, require_admin, require_allowed_origin},
-    backend::{find_user_by_id, AuthBackend},
+    backend::{AuthBackend, find_user_by_id},
     error::ApiError,
     journal::Event,
     models::UserRecord,

@@ -83,9 +83,11 @@ async fn a_person_lists_their_sessions_and_closes_one_or_all_others() {
         .expect("current");
     assert_eq!(current["userAgent"], "Laptop/1.0");
     assert_eq!(current["clientAddress"], "192.0.2.7");
-    assert!(current["signedInAt"]
-        .as_str()
-        .is_some_and(|t| t.ends_with('Z')));
+    assert!(
+        current["signedInAt"]
+            .as_str()
+            .is_some_and(|t| t.ends_with('Z'))
+    );
     // The handle is never the session identifier carried by the cookie.
     for session in &listed {
         let handle = session["id"].as_str().expect("handle");
