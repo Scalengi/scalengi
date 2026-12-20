@@ -17,6 +17,7 @@ All notable changes to Scalengi are recorded here. Versions follow [Semantic Ver
 - **Lighter live sessions.** People who keep a diagram open without moving no longer cause any traffic to the others. With 50 people on one diagram, the database load at rest falls about eight times.
 - **Live editing behind one company address.** The live budget of one address rises from 3,000 to 15,000 requests a minute, so 50 people reaching the server through the same address are no longer cut off. Each member keeps their own limit of 1,500.
 - **Typed organization writes.** Adding, changing and deactivating members, saving access roles, promoting instance administrators and single sign-on provisioning now read typed inputs in the Core instead of untyped JSON. A renamed or missing field no longer passes silently. Nothing changes for API clients.
+- **Diagram editor split.** The editor's loading, presence, session checkpoint, RACI dock, record panel and presentation links are now separate hooks and components; the editor itself shrinks from 2,125 to about 1,660 lines. Nothing changes on screen.
 
 ### Fixed
 
