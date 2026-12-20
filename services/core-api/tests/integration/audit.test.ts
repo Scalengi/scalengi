@@ -456,14 +456,16 @@ it("exports the filtered events and records who took them", async () => {
 });
 
 it("filters by period and by person, and the export holds the same events", async () => {
-  // Two events of the member, a day and a month old, and one of the owner today.
+  // Two events of the member, a day and three weeks old, and one of the owner today.
+  // Three weeks, not a month: the retention test leaves this organization at 30 days,
+  // and a Core starting meanwhile (other files share the database) purges older events.
   const dated = (actor: IdentitySession, action: string, days: number) =>
     admin.query(
       "INSERT INTO audit_events(org_id,actor_id,action,resource_id,created_at) VALUES($1,$2,$3,$1,now()-make_interval(days=>$4))",
       [organization, actor.user.id, action, days],
     );
   // Written in the order they happened, as the trail always is.
-  await dated(member, "period.old", 30);
+  await dated(member, "period.old", 21);
   await dated(member, "period.recent", 1);
   await dated(owner, "period.today", 0);
   const day = (offset: number) =>
