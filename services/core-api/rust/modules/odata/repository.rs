@@ -128,6 +128,7 @@ pub(crate) async fn revoke(tx: &mut Tx, a: &Actor, key: Uuid) -> Result<Value> {
             &[id(a.org), id(a.user), id(key)],
         )
         .await?;
+        auth::audit_unchanged(tx).await?;
     } else {
         auth::audit(tx, a, "odata.token.revoked", key).await?;
     }
@@ -185,6 +186,7 @@ pub(crate) async fn revoke_member_token(tx: &mut Tx, a: &Actor, key: Uuid) -> Re
                 &[id(a.org), id(key)],
             )
             .await?;
+            auth::audit_unchanged(tx).await?;
         }
     }
     Ok(json!({ "ok": true }))

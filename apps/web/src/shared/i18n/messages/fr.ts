@@ -2439,6 +2439,8 @@ export const fr = {
       description:
         "Modifications enregistrées dans cette organisation, des plus récentes aux plus anciennes. Chaque événement garde son auteur, l’élément concerné, l’origine de la requête et le détail du changement. Le journal ne peut pas être modifié depuis l’application.",
       search: "Rechercher un utilisateur ou un élément",
+      onlyActor: "Voir seulement ses actions",
+      clearActor: "Afficher toutes les personnes, au lieu de {name} seulement",
       family: "Catégorie",
       allFamilies: "Toutes les catégories",
       date: "Date",
@@ -2478,6 +2480,9 @@ export const fr = {
           created: "Catalogue créé",
           updated: "Catalogue modifié",
           deleted: "Catalogue supprimé",
+          hierarchy: {
+            imported: "Hiérarchie importée",
+          },
           validation: {
             configured: "Circuit de validation du catalogue configuré",
           },
@@ -2500,6 +2505,9 @@ export const fr = {
         process: {
           created: "Schéma créé",
           imported: "Schéma importé",
+          diagram: {
+            created: "Schéma ajouté à l’entrée",
+          },
           metadata: {
             saved: "Fiche du schéma enregistrée",
             deleted: "Schéma supprimé",
@@ -2552,6 +2560,7 @@ export const fr = {
         },
         inventory: {
           imported: "Inventaires importés",
+          exported: "Inventaires exportés",
           access: {
             saved: "Accès à l’inventaire modifié",
           },
@@ -2696,6 +2705,17 @@ export const fr = {
         empty: "Aucune valeur",
       },
       fields: {
+        order: "Ordre",
+        rank: "Rang",
+        highlighted: "À la une",
+        archived: "Archivée",
+        format: "Format",
+        types: "Types",
+        diagrams: "Schémas",
+        documents: "Contenus importés",
+        actor: "Utilisateur",
+        from: "Du",
+        to: "Au",
         count: "Nombre d’événements",
         search: "Recherche",
         family: "Catégorie",

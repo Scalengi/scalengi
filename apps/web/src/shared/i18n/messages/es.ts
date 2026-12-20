@@ -2433,6 +2433,8 @@ export const es: Messages = {
       description:
         "Cambios registrados en esta organización, del más reciente al más antiguo. Cada evento conserva su autor, el elemento afectado, el origen de la solicitud y el detalle del cambio. El registro no se puede modificar desde la aplicación.",
       search: "Buscar un usuario o un elemento",
+      onlyActor: "Ver solo sus acciones",
+      clearActor: "Mostrar a todas las personas, no solo a {name}",
       family: "Categoría",
       allFamilies: "Todas las categorías",
       date: "Fecha",
@@ -2472,6 +2474,9 @@ export const es: Messages = {
           created: "Catálogo creado",
           updated: "Catálogo modificado",
           deleted: "Catálogo eliminado",
+          hierarchy: {
+            imported: "Jerarquía importada",
+          },
           validation: {
             configured: "Circuito de validación del catálogo configurado",
           },
@@ -2494,6 +2499,9 @@ export const es: Messages = {
         process: {
           created: "Esquema creado",
           imported: "Esquema importado",
+          diagram: {
+            created: "Diagrama añadido a la entrada",
+          },
           metadata: {
             saved: "Ficha del esquema guardada",
             deleted: "Esquema eliminado",
@@ -2546,6 +2554,7 @@ export const es: Messages = {
         },
         inventory: {
           imported: "Inventarios importados",
+          exported: "Inventarios exportados",
           access: {
             saved: "Acceso al inventario modificado",
           },
@@ -2690,6 +2699,17 @@ export const es: Messages = {
         empty: "Sin valor",
       },
       fields: {
+        order: "Orden",
+        rank: "Posición",
+        highlighted: "Destacada",
+        archived: "Archivada",
+        format: "Formato",
+        types: "Tipos",
+        diagrams: "Diagramas",
+        documents: "Contenidos importados",
+        actor: "Usuario",
+        from: "Desde",
+        to: "Hasta",
         count: "Número de eventos",
         search: "Búsqueda",
         family: "Categoría",

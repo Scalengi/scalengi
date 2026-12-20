@@ -296,6 +296,25 @@ impl Operation {
                     | Self::MarkNotificationsRead
             )
     }
+    /// Writes that leave no audit event, each for its reason (ADR 0047). Any other
+    /// write must write one, or say that nothing changed.
+    pub fn unaudited(self) -> bool {
+        matches!(
+            self,
+            // Live editing: presence is temporary, and the diagram's own history
+            // records every committed change with its author.
+            Self::Join
+                | Self::Leave
+                | Self::UpdatePresence
+                | Self::Commit
+                | Self::Resume
+                // Personal choices: a favourite, a vote on a message, a notification read.
+                | Self::Favorite
+                | Self::VoteFeedback
+                | Self::MarkNotificationRead
+                | Self::MarkNotificationsRead
+        )
+    }
     pub fn writes(self) -> bool {
         if let Self::Extension(route) = self {
             return route.writes;

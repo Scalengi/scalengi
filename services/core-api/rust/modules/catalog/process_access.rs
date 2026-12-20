@@ -436,6 +436,8 @@ pub(crate) async fn import_receipt(
         }
         let id = uuid(&row["process_id"])?;
         process_access(tx, a, id, false).await?;
+        // A retry answers the import that was already done and audited.
+        auth::audit_unchanged(tx).await?;
         Ok(Some(id))
     } else {
         Ok(None)

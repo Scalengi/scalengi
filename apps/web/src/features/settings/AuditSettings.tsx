@@ -33,7 +33,8 @@ import {
 } from "../../shared/settings-page/SettingsPage.js";
 import { useI18n, type MessageKey } from "../../shared/i18n/public.js";
 import { csvFile, downloadCsv } from "../../shared/csv.js";
-import { Archive, Download } from "lucide-react";
+import { Archive, Download, UserRound, X } from "lucide-react";
+import { PeriodFilter, usePeriod } from "./PeriodFilter.js";
 
 type Translate = ReturnType<typeof useI18n>["t"];
 
@@ -249,9 +250,12 @@ export function DetailValue({
 function AuditEventPanel({
   event,
   onClose,
+  onActor,
 }: {
   event: AuditEvent;
   onClose: () => void;
+  /** Keeps only the events of the member who acted. */
+  onActor: () => void;
 }) {
   const { t, formatDate } = useI18n();
   const details = Object.entries(event.details).sort(detailCompare);
@@ -296,6 +300,12 @@ function AuditEventPanel({
         <dt>{t("settings.audit.detail.actorId")}</dt>
         <dd>
           <code>{event.actorId}</code>
+        </dd>
+        <dt className="sr-only">{t("settings.audit.onlyActor")}</dt>
+        <dd>
+          <Button onClick={onActor}>
+            <UserRound size={14} /> {t("settings.audit.onlyActor")}
+          </Button>
         </dd>
         {event.resourceId && (
           <>
@@ -388,6 +398,8 @@ export function AuditSettings({
   const [search, setSearch] = useState("");
   const [term, setTerm] = useState("");
   const [family, setFamily] = useState("");
+  const [actor, setActor] = useState<{ id: string; name: string } | null>(null);
+  const { bounds, control } = usePeriod();
   const [events, setEvents] = useState<AuditEvent[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -397,11 +409,19 @@ export function AuditSettings({
     const timer = setTimeout(() => setTerm(search.trim()), 300);
     return () => clearTimeout(timer);
   }, [search]);
+  // The list and the export apply the same filters, so the file holds what is shown.
+  const filters = useMemo(
+    () => ({
+      ...(term ? { search: term } : {}),
+      ...(family ? { family } : {}),
+      ...(actor ? { actor: actor.id } : {}),
+      ...bounds,
+    }),
+    [term, family, actor, bounds],
+  );
   const read = useCallback(
     (before: string | null, signal?: AbortSignal) => {
-      const query = new URLSearchParams({ limit: "50" });
-      if (term) query.set("search", term);
-      if (family) query.set("family", family);
+      const query = new URLSearchParams({ limit: "50", ...filters });
       if (before) query.set("before", before);
       return api.request(
         `/api/v1/audit-events?${query.toString()}`,
@@ -409,7 +429,7 @@ export function AuditSettings({
         signal ? { signal } : {},
       );
     },
-    [api, term, family],
+    [api, filters],
   );
   const reload = useCallback(
     async (signal?: AbortSignal) => {
@@ -514,10 +534,7 @@ export function AuditSettings({
         auditExportSchema,
         {
           method: "POST",
-          body: {
-            ...(term ? { search: term } : {}),
-            ...(family ? { family } : {}),
-          },
+          body: filters,
         },
       );
       setTruncated(exported.truncated);
@@ -548,6 +565,16 @@ export function AuditSettings({
               </option>
             ))}
           </select>
+          <PeriodFilter control={control} />
+          {actor && (
+            <Button
+              aria-label={t("settings.audit.clearActor", { name: actor.name })}
+              title={t("settings.audit.clearActor", { name: actor.name })}
+              onClick={() => setActor(null)}
+            >
+              <UserRound size={14} /> {actor.name} <X size={14} />
+            </Button>
+          )}
           <Button disabled={exporting.busy} onClick={exportEvents}>
             <Download size={14} />{" "}
             {exporting.busy
@@ -581,6 +608,15 @@ export function AuditSettings({
                 key={open.id}
                 event={open}
                 onClose={() => setOpenId(null)}
+                onActor={() =>
+                  setActor({
+                    id: open.actorId,
+                    name:
+                      open.actorName ??
+                      open.actorEmail ??
+                      t("settings.audit.removedActor"),
+                  })
+                }
               />
             )
           )

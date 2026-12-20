@@ -6,6 +6,6 @@ pub(crate) use super::journal::{
 pub(crate) use super::repository::current_actor;
 pub use super::repository::{
     Actor, CORE_PERMISSIONS, Permissions, Role, audit, audit_detail, audit_field_changes,
-    audit_list_changes, audit_name, audit_quiet, uuid,
+    audit_list_changes, audit_name, audit_quiet, audit_unchanged, unaudited, uuid,
 };
 pub(crate) use super::repository::{capacity, ids, nested_user, scoped, scoped_user};

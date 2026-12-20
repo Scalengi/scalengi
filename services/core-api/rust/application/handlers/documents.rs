@@ -232,6 +232,7 @@ pub(super) async fn execute(
         // it keeps its place, category and children.
         Operation::CreateDiagram => {
             documents::create_empty(tx, a, target.id()?, p).await?;
+            auth::audit(tx, a, "process.diagram.created", target.id()?).await?;
             Ok(json!({"ok":true}))
         }
         Operation::ImportDiagram => {
@@ -426,7 +427,21 @@ async fn import_hierarchy(
     if let Some(first) = first {
         catalog::record_import(tx, a, first, value, &fingerprint).await?;
     }
-    Ok(json!({"categories":created_categories,"diagrams":diagrams,"documents":imported}))
+    let counts = json!({"categories":created_categories,"diagrams":diagrams,"documents":imported});
+    if created_categories + diagrams > 0 {
+        auth::audit_detail(
+            tx,
+            a,
+            "catalog.hierarchy.imported",
+            catalog_id,
+            None,
+            counts.clone(),
+        )
+        .await?;
+    } else {
+        auth::audit_unchanged(tx).await?;
+    }
+    Ok(counts)
 }
 
 /// The decision of a validator: approve or reject.

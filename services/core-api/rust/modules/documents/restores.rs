@@ -281,6 +281,8 @@ pub(crate) async fn restoration_receipt(
     {
         return Err(Error::new(409, "RESTORE_REQUEST_REUSED"));
     }
+    // A retry answers the restoration that was already done and audited.
+    auth::audit_unchanged(tx).await?;
     Ok(Some(row["result"].clone()))
 }
 

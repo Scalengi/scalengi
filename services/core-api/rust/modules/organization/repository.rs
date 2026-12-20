@@ -681,6 +681,8 @@ pub(crate) async fn set_member_authentication(
             )
         };
         auth::audit_detail(tx, a, action, user, None, details).await?;
+    } else {
+        auth::audit_unchanged(tx).await?;
     }
     Ok(json!({"authProvider":after}))
 }
@@ -1711,6 +1713,8 @@ pub(crate) async fn set_instance_admin(
             json!({"admin":admin}),
         )
         .await?;
+    } else {
+        auth::audit_unchanged(tx).await?;
     }
     Ok(json!({"admin":admin}))
 }

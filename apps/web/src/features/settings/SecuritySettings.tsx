@@ -41,6 +41,7 @@ import {
   detailCompare,
   DetailValue,
 } from "./AuditSettings.js";
+import { PeriodFilter, usePeriod } from "./PeriodFilter.js";
 
 type Translate = ReturnType<typeof useI18n>["t"];
 
@@ -84,21 +85,6 @@ function detailValue(
 }
 
 const person = (name: string | null, email: string | null) => name ?? email;
-
-type Period = "all" | "day" | "week" | "month" | "custom";
-const periods: readonly Period[] = ["all", "day", "week", "month", "custom"];
-const hours: Partial<Record<Period, number>> = {
-  day: 24,
-  week: 7 * 24,
-  month: 30 * 24,
-};
-/** Midnight of a chosen day in the reader's time zone, as a UTC instant. */
-function midnight(day: string, offset = 0): string | undefined {
-  const date = new Date(`${day}T00:00:00`);
-  if (!day || Number.isNaN(date.getTime())) return undefined;
-  date.setDate(date.getDate() + offset);
-  return date.toISOString();
-}
 
 /** The events as a spreadsheet file: one line per event, everything it recorded. */
 function securityCsv(t: Translate, events: SecurityEvent[]): string {
@@ -343,10 +329,7 @@ export function SecuritySettings({ api }: { api: ApiClient }) {
   const [term, setTerm] = useState("");
   const [family, setFamily] = useState("");
   const [outcome, setOutcome] = useState("");
-  const [period, setPeriod] = useState<Period>("all");
-  const [since, setSince] = useState<string | undefined>();
-  const [firstDay, setFirstDay] = useState("");
-  const [lastDay, setLastDay] = useState("");
+  const { bounds, control } = usePeriod();
   const [events, setEvents] = useState<SecurityEvent[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -356,18 +339,15 @@ export function SecuritySettings({ api }: { api: ApiClient }) {
     const timer = setTimeout(() => setTerm(search.trim()), 300);
     return () => clearTimeout(timer);
   }, [search]);
-  const filters = useMemo(() => {
-    const from = period === "custom" ? midnight(firstDay) : since;
-    // The last day is included: the bound is the midnight that follows it.
-    const to = period === "custom" ? midnight(lastDay, 1) : undefined;
-    return {
+  const filters = useMemo(
+    () => ({
       ...(term ? { search: term } : {}),
       ...(family ? { family } : {}),
       ...(outcome ? { outcome } : {}),
-      ...(from ? { from } : {}),
-      ...(to ? { to } : {}),
-    };
-  }, [term, family, outcome, period, since, firstDay, lastDay]);
+      ...bounds,
+    }),
+    [term, family, outcome, bounds],
+  );
   const read = useCallback(
     (before: string | null, signal?: AbortSignal) => {
       const query = new URLSearchParams({ limit: "50", ...filters });
@@ -531,44 +511,7 @@ export function SecuritySettings({ api }: { api: ApiClient }) {
               </option>
             ))}
           </select>
-          <select
-            aria-label={t("settings.security.period")}
-            value={period}
-            onChange={(event) => {
-              const next = event.target.value as Period;
-              const length = hours[next];
-              setPeriod(next);
-              setSince(
-                length
-                  ? new Date(Date.now() - length * 3_600_000).toISOString()
-                  : undefined,
-              );
-            }}
-          >
-            {periods.map((key) => (
-              <option key={key} value={key}>
-                {t(`settings.security.periods.${key}`)}
-              </option>
-            ))}
-          </select>
-          {period === "custom" && (
-            <>
-              <input
-                type="date"
-                aria-label={t("settings.security.from")}
-                value={firstDay}
-                max={lastDay || undefined}
-                onChange={(event) => setFirstDay(event.target.value)}
-              />
-              <input
-                type="date"
-                aria-label={t("settings.security.to")}
-                value={lastDay}
-                min={firstDay || undefined}
-                onChange={(event) => setLastDay(event.target.value)}
-              />
-            </>
-          )}
+          <PeriodFilter control={control} />
           <Button disabled={exporting.busy} onClick={exportEvents}>
             <Download size={14} />{" "}
             {exporting.busy
