@@ -14,4 +14,6 @@ SSO administration and Entra ID ([ADR 0035](../adr/0035-identity-administration-
 
 Security log ([ADR 0046](../adr/0046-security-journal.md)): `GET /api/admin/security-events`, `POST /api/admin/security-events/export` and `GET/PATCH /api/admin/settings/security-retention`, for instance administrators only. Events live in `security_events`, which the runtime can only append to and read; a new action, reason or detail needs its label in the three catalogs, and a web test checks it. Contracts: `packages/contracts/src/security-journal.ts`.
 
+Open sessions ([ADR 0048](../adr/0048-open-sessions.md)): `GET /api/auth/sessions`, `POST /api/auth/sessions/close-others` and `DELETE /api/auth/sessions/{session}` for the signed-in account, `POST /api/admin/users/{account}/sessions/close` for instance administrators. A session is named by a random handle, never by its cookie. Contracts: `packages/contracts/src/account-sessions.ts`.
+
 Sign-in protections: after 50 consecutive failed passwords an account is locked for 15 minutes; from a session, wrong current passwords count toward the same lock and the fifth one ends the session.

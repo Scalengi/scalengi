@@ -1988,6 +1988,28 @@ export const en: Messages = {
     title: "My account",
     close: "Close My account",
     changePassword: "Change password",
+    sessions: {
+      title: "Open sessions",
+      hint: "The browsers where your account is signed in. Close a session you do not recognise, then change your password.",
+      current: "This session",
+      browserOn: "{browser} on {system}",
+      unknownBrowser: "Unknown browser",
+      lastSeen: "seen {date}",
+      signedIn: "opened {date}",
+      close: "Close",
+      closeNamed: "Close the session {name}",
+      closeOneTitle: "Close this session?",
+      closeOneHint: "{name} will be signed out at its next action.",
+      closeOthers: "Close all other sessions",
+      closeOthersTitle: "Close all other sessions?",
+      closeOthersHint:
+        "All your other browsers will be signed out, even those not listed. This one stays signed in.",
+      closed: {
+        zero: "No other session was open.",
+        one: "{count} session closed.",
+        other: "{count} sessions closed.",
+      },
+    },
     appearance: "Appearance",
     theme: "Theme",
     light: "Light",
@@ -2233,6 +2255,9 @@ export const en: Messages = {
           signed_out: "Signed out",
           expired: "Session expired",
           closed: "Session closed for safety",
+          revoked: "Session closed from My account",
+          others_revoked: "Other sessions closed",
+          revoked_by_admin: "Sessions closed by an administrator",
         },
         password: {
           changed: "Password changed",
@@ -2302,6 +2327,8 @@ export const en: Messages = {
         oidc_token_invalid: "Invalid identity token",
       },
       fields: {
+        sessions: "Sessions closed",
+        browser: "Browser",
         method: "Sign-in method",
         role: "Role on the instance",
         signIn: "Sign-in method",
@@ -2824,6 +2851,11 @@ export const en: Messages = {
       },
     },
     members: {
+      sessions: "Sessions",
+      closeSessions: "Close all their sessions",
+      closeSessionsTitle: "Close all sessions of {name}?",
+      closeSessionsHint:
+        "This account will be signed out of every browser. It can sign in again. Also change its password if a device was lost.",
       notManageable:
         "This member has administration permissions you do not hold: only an administrator can change them.",
       showPassword: "Show the password",
@@ -3117,6 +3149,7 @@ export const en: Messages = {
         "You can only grant or remove permissions you hold yourself.",
       SYSTEM_ROLE_ADMIN_ONLY:
         "Only an administrator can change the system roles.",
+      CURRENT_SESSION: "Close this session by signing out.",
       PASSWORD_CHANGE_REQUIRED: "Choose a new password before you continue.",
       PASSWORD_CONTAINS_EMAIL:
         "The password must not contain the email address.",

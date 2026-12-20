@@ -91,6 +91,32 @@ export async function createApp(
         response.end(JSON.stringify(session));
         return;
       }
+      // Open sessions of the account (ADR 0048): the fixture knows only the
+      // session of the request, so it lists that one.
+      if (
+        request.url === "/api/auth/sessions" &&
+        request.method === "GET" &&
+        deps
+      ) {
+        await deps.identity.session(request.headers.cookie ?? "");
+        const now = new Date().toISOString().replace(/\.\d+Z$/, "Z");
+        response.setHeader("content-type", "application/json");
+        response.end(
+          JSON.stringify({
+            sessions: [
+              {
+                id: "00000000-0000-4000-8000-000000000001",
+                signedInAt: now,
+                lastSeenAt: now,
+                userAgent: String(request.headers["user-agent"] ?? "") || null,
+                clientAddress: "127.0.0.1",
+                current: true,
+              },
+            ],
+          }),
+        );
+        return;
+      }
       // Account administration, and the sign-in settings.
       if (
         (request.url?.startsWith("/api/admin/users") ||

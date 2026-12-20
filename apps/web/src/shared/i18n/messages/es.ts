@@ -2018,6 +2018,28 @@ export const es: Messages = {
     title: "Mi cuenta",
     close: "Cerrar Mi cuenta",
     changePassword: "Cambiar la contraseña",
+    sessions: {
+      title: "Sesiones abiertas",
+      hint: "Los navegadores donde su cuenta tiene la sesión iniciada. Cierre una sesión que no reconozca y cambie luego su contraseña.",
+      current: "Esta sesión",
+      browserOn: "{browser} en {system}",
+      unknownBrowser: "Navegador desconocido",
+      lastSeen: "vista {date}",
+      signedIn: "abierta {date}",
+      close: "Cerrar",
+      closeNamed: "Cerrar la sesión {name}",
+      closeOneTitle: "¿Cerrar esta sesión?",
+      closeOneHint: "{name} se desconectará en su próxima acción.",
+      closeOthers: "Cerrar todas las demás sesiones",
+      closeOthersTitle: "¿Cerrar todas las demás sesiones?",
+      closeOthersHint:
+        "Todos sus demás navegadores se desconectarán, incluso los que no aparecen. Este sigue conectado.",
+      closed: {
+        zero: "No había otra sesión abierta.",
+        one: "{count} sesión cerrada.",
+        other: "{count} sesiones cerradas.",
+      },
+    },
     appearance: "Apariencia",
     theme: "Tema",
     light: "Claro",
@@ -2273,6 +2295,9 @@ export const es: Messages = {
           signed_out: "Cierre de sesión",
           expired: "Sesión caducada",
           closed: "Sesión cerrada por seguridad",
+          revoked: "Sesión cerrada desde Mi cuenta",
+          others_revoked: "Otras sesiones cerradas",
+          revoked_by_admin: "Sesiones cerradas por un administrador",
         },
         password: {
           changed: "Contraseña modificada",
@@ -2343,6 +2368,8 @@ export const es: Messages = {
         oidc_token_invalid: "Token de identidad no válido",
       },
       fields: {
+        sessions: "Sesiones cerradas",
+        browser: "Navegador",
         method: "Modo de conexión",
         role: "Rol en la instancia",
         signIn: "Modo de conexión",
@@ -2867,6 +2894,11 @@ export const es: Messages = {
       },
     },
     members: {
+      sessions: "Sesiones",
+      closeSessions: "Cerrar todas sus sesiones",
+      closeSessionsTitle: "¿Cerrar todas las sesiones de {name}?",
+      closeSessionsHint:
+        "Esta cuenta se desconectará de todos sus navegadores. Podrá volver a iniciar sesión. Cambie también su contraseña si se perdió un dispositivo.",
       notManageable:
         "Este miembro tiene permisos de administración que usted no tiene: solo un administrador puede modificarlo.",
       showPassword: "Mostrar la contraseña",
@@ -3162,6 +3194,7 @@ export const es: Messages = {
         "Solo puede conceder o quitar permisos que tenga usted.",
       SYSTEM_ROLE_ADMIN_ONLY:
         "Solo un administrador puede modificar los roles del sistema.",
+      CURRENT_SESSION: "Cierre esta sesión cerrando la sesión.",
       PASSWORD_CHANGE_REQUIRED:
         "Elija una nueva contraseña antes de continuar.",
       PASSWORD_CONTAINS_EMAIL:

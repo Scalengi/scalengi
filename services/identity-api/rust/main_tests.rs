@@ -1226,3 +1226,6 @@ async fn oidc_configuration_refreshes_between_instances_and_invalid_storage_fail
 
 #[path = "journal_tests.rs"]
 mod journal_tests;
+
+#[path = "devices_tests.rs"]
+mod devices_tests;

@@ -7,6 +7,7 @@ mod config;
 mod cookie_policy;
 mod create_admin;
 mod db;
+mod devices;
 mod error;
 mod installation;
 mod journal;
@@ -30,7 +31,7 @@ use crate::session_store::PostgresStore;
 use axum::{
     Router,
     http::{HeaderValue, Method, header},
-    routing::{get, patch, post},
+    routing::{delete, get, patch, post},
 };
 use axum_login::AuthManagerLayerBuilder;
 use backend::AuthBackend;
@@ -225,12 +226,16 @@ async fn app(state: AppState) -> Result<Router, String> {
         .route("/api/auth/me", get(auth::me).patch(auth::update_profile))
         .route("/api/auth/password", post(auth::change_password))
         .route("/api/auth/logout", post(auth::logout))
+        .route("/api/auth/sessions", get(devices::list))
+        .route("/api/auth/sessions/close-others", post(devices::close_others))
+        .route("/api/auth/sessions/{handle}", delete(devices::close))
         .route("/api/auth/oidc/config", get(oidc::configuration))
         .route("/api/auth/oidc/start", get(oidc::start))
         .route("/api/auth/oidc/link", post(oidc::link_account))
         .route("/api/auth/oidc/callback", get(oidc::callback))
         .route("/api/admin/users", get(admin::list_users).post(admin::create_user))
         .route("/api/admin/users/{id}", patch(admin::update_user).delete(admin::delete_user))
+        .route("/api/admin/users/{id}/sessions/close", post(devices::close_account))
         .route("/api/admin/security-events", get(journal_api::list))
         .route("/api/admin/security-events/export", post(journal_api::export))
         .route("/api/admin/settings/security-retention", get(journal_api::retention).patch(journal_api::save_retention))

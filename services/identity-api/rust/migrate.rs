@@ -7,13 +7,14 @@
 use crate::postgres::{PgPoolOptions, query, query_scalar, raw_sql};
 use sha2::{Digest, Sha256};
 
-const MIGRATIONS: [(i64, &str); 3] = [
+const MIGRATIONS: [(i64, &str); 4] = [
     (1, include_str!("../migrations/001-identity.sql")),
     (
         2,
         include_str!("../migrations/002-forced-password-change.sql"),
     ),
     (3, include_str!("../migrations/003-security-events.sql")),
+    (4, include_str!("../migrations/004-session-devices.sql")),
 ];
 
 fn url() -> Result<String, String> {

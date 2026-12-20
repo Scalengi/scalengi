@@ -2024,6 +2024,28 @@ export const fr = {
     title: "Mon compte",
     close: "Fermer Mon compte",
     changePassword: "Changer le mot de passe",
+    sessions: {
+      title: "Sessions ouvertes",
+      hint: "Les navigateurs où votre compte est connecté. Fermez une session que vous ne reconnaissez pas, puis changez votre mot de passe.",
+      current: "Cette session",
+      browserOn: "{browser} sur {system}",
+      unknownBrowser: "Navigateur inconnu",
+      lastSeen: "vue {date}",
+      signedIn: "ouverte {date}",
+      close: "Fermer",
+      closeNamed: "Fermer la session {name}",
+      closeOneTitle: "Fermer cette session ?",
+      closeOneHint: "{name} sera déconnecté à sa prochaine action.",
+      closeOthers: "Fermer toutes les autres sessions",
+      closeOthersTitle: "Fermer toutes les autres sessions ?",
+      closeOthersHint:
+        "Tous vos autres navigateurs seront déconnectés, même ceux qui ne sont pas listés. Celui-ci reste connecté.",
+      closed: {
+        zero: "Aucune autre session ouverte.",
+        one: "{count} session fermée.",
+        other: "{count} sessions fermées.",
+      },
+    },
     appearance: "Apparence",
     theme: "Thème",
     light: "Clair",
@@ -2280,6 +2302,9 @@ export const fr = {
           signed_out: "Déconnexion",
           expired: "Session expirée",
           closed: "Session fermée par sécurité",
+          revoked: "Session fermée depuis Mon compte",
+          others_revoked: "Autres sessions fermées",
+          revoked_by_admin: "Sessions fermées par un administrateur",
         },
         password: {
           changed: "Mot de passe modifié",
@@ -2349,6 +2374,8 @@ export const fr = {
         oidc_token_invalid: "Jeton d’identité invalide",
       },
       fields: {
+        sessions: "Sessions fermées",
+        browser: "Navigateur",
         method: "Mode de connexion",
         role: "Rôle sur l’instance",
         signIn: "Mode de connexion",
@@ -2873,6 +2900,11 @@ export const fr = {
       },
     },
     members: {
+      sessions: "Sessions",
+      closeSessions: "Fermer toutes ses sessions",
+      closeSessionsTitle: "Fermer toutes les sessions de {name} ?",
+      closeSessionsHint:
+        "Ce compte sera déconnecté de tous ses navigateurs. Il pourra se reconnecter. Changez aussi son mot de passe si un appareil a été perdu.",
       notManageable:
         "Ce membre a des droits d’administration que vous ne détenez pas : seul un administrateur peut le modifier.",
       showPassword: "Afficher le mot de passe",
@@ -3174,6 +3206,7 @@ export const fr = {
         "Vous ne pouvez accorder ou retirer que des droits que vous détenez vous-même.",
       SYSTEM_ROLE_ADMIN_ONLY:
         "Seul un administrateur peut modifier les rôles système.",
+      CURRENT_SESSION: "Fermez cette session avec la déconnexion.",
       PASSWORD_CHANGE_REQUIRED:
         "Choisissez un nouveau mot de passe avant de continuer.",
       PASSWORD_CONTAINS_EMAIL:

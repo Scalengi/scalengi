@@ -18,6 +18,7 @@ import type {
 import type { ApiClient } from "../../shared/api.js";
 import { useResource, useMutation } from "../../shared/use-resource.js";
 import { Button, Empty, ErrorNotice, Field, text } from "../../shared/ui.js";
+import { MemberSessions } from "./AccountSessions.js";
 import { Copy, Eye, EyeOff, KeyRound, Plus, UserMinus } from "lucide-react";
 import { useI18n } from "../../shared/i18n/public.js";
 import { useAccessRoleName } from "./AccessRolesSettings.js";
@@ -798,6 +799,9 @@ function MemberPanel({
             )}
           </section>
         )}
+      {member && canManageAccounts && !self && (
+        <MemberSessions api={api} member={member} />
+      )}
       {member && removing && (
         <InlineConfirm
           title={t("settings.members.removeTitle", { name: member.name })}

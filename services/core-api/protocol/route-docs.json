@@ -857,6 +857,30 @@
       "summary": "Set the security journal retention in days",
       "description": "Instance administrators only. 0, or 30 to 3650 days: the last 30 days can never be removed. The change is recorded in the journal."
     },
+    "AccountSessions": {
+      "operationId": "listAccountSessions",
+      "tag": "Authentication",
+      "summary": "List the open sessions of your account",
+      "description": "The browsers where you are signed in: when the session started and was last used, the browser and the client address. `id` is a handle, never the session cookie."
+    },
+    "CloseOtherSessions": {
+      "operationId": "closeOtherSessions",
+      "tag": "Authentication",
+      "summary": "Close all your other sessions",
+      "description": "Signs out every other browser of your account, including sessions opened before they were listed. This session stays signed in under a new cookie. Recorded in the security journal."
+    },
+    "CloseAccountSession": {
+      "operationId": "closeAccountSession",
+      "tag": "Authentication",
+      "summary": "Close one of your other sessions",
+      "description": "That browser is signed out at its next request and its live connections end. Close the current session by signing out. Recorded in the security journal."
+    },
+    "CloseMemberSessions": {
+      "operationId": "closeMemberSessions",
+      "tag": "Authentication",
+      "summary": "Close every session of an account",
+      "description": "Instance administrators only, for another account than their own. Recorded in the security journal."
+    },
     "OidcStart": {
       "operationId": "startOidc",
       "tag": "Authentication",

@@ -12,6 +12,7 @@ MIGRATIONS = [
     (1, 'services/identity-api/migrations/001-identity.sql'),
     (2, 'services/identity-api/migrations/002-forced-password-change.sql'),
     (3, 'services/identity-api/migrations/003-security-events.sql'),
+    (4, 'services/identity-api/migrations/004-session-devices.sql'),
 ]
 sql = """BEGIN;
 SELECT pg_advisory_xact_lock(1935897190);

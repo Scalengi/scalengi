@@ -16,6 +16,10 @@ pub(crate) enum Operation {
     ExportSecurityEvents,
     SecurityRetention,
     SaveSecurityRetention,
+    AccountSessions,
+    CloseOtherSessions,
+    CloseAccountSession,
+    CloseMemberSessions,
     CreateOrganization,
     Preferences,
     RenameOrganization,
@@ -305,6 +309,7 @@ impl Operation {
                 | Self::SecurityEvents
                 | Self::ExportSecurityEvents
                 | Self::SecurityRetention
+                | Self::AccountSessions
                 | Self::OidcStart
                 | Self::OidcCallback
                 | Self::ModelingGuidance

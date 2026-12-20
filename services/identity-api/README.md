@@ -24,6 +24,8 @@ Tools run from the repository root. See [Run the identity database](../../docs/o
 
 The security log of the instance ([ADR 0046](../../docs/adr/0046-security-journal.md)) lives in `security_events`: `journal.rs` writes the events, in the transaction of the change they describe, and applies the retention every hour; `journal_api.rs` reads and exports them for instance administrators. The runtime role cannot change or delete an event.
 
+Open sessions ([ADR 0048](../../docs/adr/0048-open-sessions.md)): identity migration 004 adds to each row of `tower_sessions` its account, a random handle, its dates, browser and client address. `devices.rs` describes a session at most once a minute, lists the sessions of an account and closes them; each close is written to the security log.
+
 JSON logs for sign-in, sign-out, sensitive access and administrative actions are built in; their collection and retention are configured by the host. E-mail invitations and password recovery are not provided.
 
 Dependency audit: RSA/openidconnect and the unused MySQL driver are removed from the lockfile, and cargo-audit passes without exception ([decision](../../docs/adr/0013-identity-oidc-aws-lc.md), [review](../../docs/security/identity-rsa-review.md)). This does not replace TLS, SSO and MFA qualification with a real external provider.
