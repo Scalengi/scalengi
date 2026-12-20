@@ -75,22 +75,20 @@ impl SessionStore for PostgresStore {
         }
         Err(failure("session ID collision limit"))
     }
+    /// Updates a session that is still stored, and never recreates one. A session closed
+    /// from another browser (backlog #68) or removed at sign-out stays closed, even when a
+    /// request it had in flight saves it afterwards: that browser is signed out at its next
+    /// request. New sessions go through `create`.
     async fn save(&self, record: &Record) -> session_store::Result<()> {
         let data = rmp_serde::to_vec(record).map_err(failure)?;
-        self.query(
-            "INSERT INTO ",
-            "(id,data,expiry_date) \
-             VALUES($1,$2,$3) \
-             ON CONFLICT(id) \
-             DO UPDATE SET data=excluded.data,expiry_date=excluded.expiry_date",
-        )
-        .build()
-        .bind(record.id.to_string())
-        .bind(data)
-        .bind(record.expiry_date)
-        .execute(&self.pool)
-        .await
-        .map_err(failure)?;
+        self.query("UPDATE ", " SET data=$2,expiry_date=$3 WHERE id=$1")
+            .build()
+            .bind(record.id.to_string())
+            .bind(data)
+            .bind(record.expiry_date)
+            .execute(&self.pool)
+            .await
+            .map_err(failure)?;
         Ok(())
     }
     async fn load(&self, id: &Id) -> session_store::Result<Option<Record>> {
@@ -200,6 +198,12 @@ mod tests {
             0
         );
         store.delete(&first.id).await.unwrap();
+        assert!(store.load(&first.id).await.unwrap().is_none());
+        // A request still in flight for a closed session saves it: it stays closed.
+        first
+            .data
+            .insert("marker".into(), serde_json::json!("late"));
+        store.save(&first).await.unwrap();
         assert!(store.load(&first.id).await.unwrap().is_none());
         assert!(
             PostgresStore::new(pool)

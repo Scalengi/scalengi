@@ -13,6 +13,7 @@ A person could not see where their account was signed in, nor sign out a browser
 - **What a person does** (Mon compte → Open sessions): list their sessions, this one marked; close one other session; close all the others. The current session closes with the usual sign-out. Closing all the others also changes the account's session version, so a session opened before the upgrade and never described is closed too; this session signs in again under a new cookie.
 - **What an administrator does** (Administration → Users, for an instance administrator): close every session of another account. Their own sessions are closed from Mon compte.
 - **Rights and traces**. Every close needs the session and its security token; the administrator route also needs the instance administrator role, checked by the identity service. Each close is an event of the security log: `session.revoked`, `session.others_revoked`, `session.revoked_by_admin`.
+- **A closed session stays closed**. The session store only updates a session that is still stored and never recreates one: a request of the closed browser that was already in flight, and saves its session after the close, cannot bring it back.
 - **Live connections**. The Core checks the session of a live stream every second; a closed session fails that check, and the stream ends with its presence released, as for a sign-out.
 
 ## Consequences
