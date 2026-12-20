@@ -3,6 +3,7 @@ pub(crate) use super::branding::{
     DEFAULT_TOOL_NAME, Image as BrandingImage, branding, public_branding,
     public_image as public_branding_image, save_branding,
 };
+pub(crate) use super::inputs::{AuthProvider, InstanceAdmin, MemberAuthentication, MemberInput};
 pub use super::repository::modules;
 #[cfg(test)]
 pub(crate) use super::repository::subject_types_of;

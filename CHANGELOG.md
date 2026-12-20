@@ -16,6 +16,7 @@ All notable changes to Scalengi are recorded here. Versions follow [Semantic Ver
 - **Large installations.** The Users and instance administrator screens no longer load every account of the installation: the identity service answers by pages, and the Core asks only for the accounts of the organization it shows.
 - **Lighter live sessions.** People who keep a diagram open without moving no longer cause any traffic to the others. With 50 people on one diagram, the database load at rest falls about eight times.
 - **Live editing behind one company address.** The live budget of one address rises from 3,000 to 15,000 requests a minute, so 50 people reaching the server through the same address are no longer cut off. Each member keeps their own limit of 1,500.
+- **Typed organization writes.** Adding, changing and deactivating members, saving access roles, promoting instance administrators and single sign-on provisioning now read typed inputs in the Core instead of untyped JSON. A renamed or missing field no longer passes silently. Nothing changes for API clients.
 
 ### Fixed
 

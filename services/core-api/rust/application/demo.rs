@@ -60,7 +60,7 @@ pub(crate) async fn install(
     // Custom access roles beside the system ones, through the roles command.
     let permissions = protocol.permissions();
     for role in list(&data["accessRoles"])? {
-        let input = protocol.input(
+        let input = protocol.typed(
             "accessRoleInput",
             json!({"name":role["name"],"permissions":role["permissions"]}),
         )?;

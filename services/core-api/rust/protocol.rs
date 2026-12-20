@@ -243,6 +243,17 @@ impl Protocol {
             .as_array()
             .is_some_and(|versions| versions.contains(version))
     }
+    /// Checks an input against its contract schema, then reads it as a typed value.
+    /// A value that passes the schema but not the type is an internal mismatch
+    /// between the contract and the Core, not the caller's error.
+    pub(crate) fn typed<T: serde::de::DeserializeOwned>(
+        &self,
+        name: &str,
+        value: Value,
+    ) -> Result<T> {
+        let value = self.input(name, value)?;
+        serde_json::from_value(value).map_err(|_| Error::internal())
+    }
     pub fn input(&self, name: &str, mut value: Value) -> Result<Value> {
         let schema = &self.metadata["schemas"][name];
         if let Some(props) = schema["properties"].as_object()

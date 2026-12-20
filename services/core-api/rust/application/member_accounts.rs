@@ -2,6 +2,7 @@
 //! service is called with the caller's own session, so only an instance administrator
 //! creates accounts or changes how they sign in; the organization rights, the
 //! membership and the audit trail stay with the workspace use cases.
+use crate::modules::organization::public as org;
 use crate::{
     application::{
         request::{Command, Operation, Target},
@@ -129,7 +130,7 @@ async fn list(call: Call<'_>, mut command: Command) -> Result<Value> {
 /// First as usual; only an unknown address with `account` goes to the identity service,
 /// once the organization rights and the chosen roles have been accepted.
 async fn add(call: Call<'_>, mut command: Command) -> Result<Value> {
-    let input = call.protocol.input("memberInput", command.input.clone())?;
+    let input: org::MemberInput = call.protocol.typed("memberInput", command.input.clone())?;
     // Only an instance administrator attaches an account of another organization.
     let instance_admin = call.identity.instance_admin(call.caller.raw_cookie).await?;
     let first = Command {
@@ -142,14 +143,11 @@ async fn add(call: Call<'_>, mut command: Command) -> Result<Value> {
         query: command.query.clone(),
     };
     match call.run(first).await {
-        Err(error) if error.code == "ACCOUNT_NOT_REGISTERED" && input.get("account").is_some() => {}
+        Err(error) if error.code == "ACCOUNT_NOT_REGISTERED" && input.account.is_some() => {}
         other => return other,
     }
-    let email = input["email"]
-        .as_str()
-        .ok_or_else(Error::invalid)?
-        .trim()
-        .to_lowercase();
+    let new_account = input.account.as_ref().ok_or_else(Error::internal)?;
+    let email = input.email.trim().to_lowercase();
     let accounts = call.admit(&AccountLookup::Email(email.clone())).await?;
     // An account that exists but never opened Scalengi is added as it is.
     let (account, created, password) = if let Some(existing) = accounts
@@ -158,18 +156,16 @@ async fn add(call: Call<'_>, mut command: Command) -> Result<Value> {
     {
         (existing.clone(), false, None)
     } else {
-        let provider = input["account"]["authProvider"]
-            .as_str()
-            .ok_or_else(Error::invalid)?;
-        let chosen = input["account"]["password"].as_str().map(str::to_owned);
-        let password = match (provider, chosen) {
-            ("oidc", _) => None,
+        let provider = new_account.auth_provider.as_str();
+        let chosen = new_account.password.clone();
+        let password = match (new_account.auth_provider, chosen) {
+            (org::AuthProvider::Oidc, _) => None,
             (_, Some(chosen)) => Some(Secret::Chosen(chosen)),
             _ => Some(Secret::Generated(temporary_password(&email)?)),
         };
         let body = json!({
             "email": email,
-            "displayName": input["account"]["displayName"],
+            "displayName": new_account.display_name,
             "role": "member",
             "authProvider": provider,
             "password": password.as_ref().map(Secret::value),
@@ -237,13 +233,10 @@ async fn change(call: Call<'_>, command: Command) -> Result<Value> {
     if user == call.caller.session.user.id {
         return Err(Error::new(403, "SELF_AUTHENTICATION"));
     }
-    let input = call
+    let input: org::MemberAuthentication = call
         .protocol
-        .input("memberAuthenticationInput", command.input)?;
-    let next = input["authProvider"]
-        .as_str()
-        .ok_or_else(Error::invalid)?
-        .to_owned();
+        .typed("memberAuthenticationInput", command.input)?;
+    let next = input.auth_provider.as_str().to_owned();
     // The organization rights are checked before the identity
     // service is asked anything.
     call.run(Command {
@@ -277,10 +270,10 @@ async fn change(call: Call<'_>, command: Command) -> Result<Value> {
         query: json!({}),
     };
     let checked = call.run(step(false)).await?;
-    let chosen = input["password"]
-        .as_str()
-        .filter(|_| next != "oidc")
-        .map(|value| Secret::Chosen(value.to_owned()));
+    let chosen = input
+        .password
+        .filter(|_| input.auth_provider != org::AuthProvider::Oidc)
+        .map(Secret::Chosen);
     if current.auth_provider == next && chosen.is_none() {
         return Ok(checked);
     }
@@ -349,10 +342,10 @@ async fn instance_admins(call: Call<'_>, mut command: Command) -> Result<Value> 
 /// the last active administrator), then audited.
 async fn set_instance_admin(call: Call<'_>, command: Command) -> Result<Value> {
     let user = command.target.id()?;
-    let input = call
+    let input: org::InstanceAdmin = call
         .protocol
-        .input("instanceAdminInput", command.input.clone())?;
-    let admin = input["admin"].as_bool().ok_or_else(Error::invalid)?;
+        .typed("instanceAdminInput", command.input.clone())?;
+    let admin = input.admin;
     let step = |applied: bool| Command {
         operation: Operation::SetInstanceAdmin,
         target: Target {
