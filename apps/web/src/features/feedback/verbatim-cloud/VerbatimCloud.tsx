@@ -513,7 +513,7 @@ export function VerbatimCloud({
               <p className="eyebrow">{t("feedback.cloud.related")}</p>
               <h2>
                 {selectedLabel
-                  ? `« ${selectedLabel} »`
+                  ? t("common.quoted", { text: selectedLabel })
                   : t("feedback.cloud.fieldFeedback")}
               </h2>
             </div>
@@ -588,7 +588,7 @@ function VerbatimQuote({
         </span>
         <em>{t(`feedback.cloud.sentiment.${item.sentiment}`)}</em>
       </div>
-      <blockquote>« {item.text} »</blockquote>
+      <blockquote>{t("common.quoted", { text: item.text })}</blockquote>
       <small>
         {item.team ? `${item.team} · ` : ""}
         {t("feedback.cloud.weight", { weight: item.weight })}

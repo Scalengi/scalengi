@@ -64,6 +64,7 @@ export const en: Messages = {
       "SSO sign-in was refused or expired. Try again or contact your administrator.",
   },
   common: {
+    quoted: "“{text}”",
     save: "Save",
     saving: "Saving…",
     cancel: "Cancel",
@@ -884,6 +885,7 @@ export const en: Messages = {
       collaboration: "Collaboration",
     },
     sync: {
+      lockExpired: "The lock expired. Check the change, then apply it again.",
       saving: "Saving…",
       denied: "Access removed",
       reconnecting: "Reconnecting…",

@@ -67,6 +67,7 @@ export const fr = {
       "La connexion SSO a été refusée ou a expiré. Réessayez ou contactez votre administrateur.",
   },
   common: {
+    quoted: "« {text} »",
     save: "Enregistrer",
     saving: "Enregistrement…",
     cancel: "Annuler",
@@ -906,6 +907,8 @@ export const fr = {
       collaboration: "Collaboration",
     },
     sync: {
+      lockExpired:
+        "Le verrou a expiré. Réappliquez la modification après vérification.",
       saving: "Enregistrement…",
       denied: "Accès retiré",
       reconnecting: "Reconnexion…",

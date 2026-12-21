@@ -59,7 +59,7 @@ export function ImportProcess({
     setBusy(true);
     try {
       if (file.size > 5_000_000)
-        throw new Error("Le fichier dépasse la limite de 5 Mo.");
+        throw new Error(t("modeling.canvasImport.tooLarge"));
       const result = await codec.decode!(await file.text(), registry);
       setPreview({
         document: result.value,

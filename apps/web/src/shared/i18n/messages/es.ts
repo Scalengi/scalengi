@@ -64,6 +64,7 @@ export const es: Messages = {
       "El inicio SSO fue rechazado o ha caducado. Reinténtelo o contacte con su administrador.",
   },
   common: {
+    quoted: "«{text}»",
     save: "Guardar",
     saving: "Guardando…",
     cancel: "Cancelar",
@@ -905,6 +906,8 @@ export const es: Messages = {
       collaboration: "Colaboración",
     },
     sync: {
+      lockExpired:
+        "El bloqueo ha caducado. Compruebe el cambio y vuelva a aplicarlo.",
       saving: "Guardando…",
       denied: "Acceso retirado",
       reconnecting: "Reconectando…",
