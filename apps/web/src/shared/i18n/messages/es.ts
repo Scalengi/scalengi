@@ -64,6 +64,7 @@ export const es: Messages = {
       "El inicio SSO fue rechazado o ha caducado. Reinténtelo o contacte con su administrador.",
   },
   common: {
+    quoted: "«{text}»",
     save: "Guardar",
     saving: "Guardando…",
     cancel: "Cancelar",
@@ -735,7 +736,7 @@ export const es: Messages = {
       thenPublished:
         "La versión restaurada se publica después de inmediato y pasa a ser la versión vigente.",
       thenReplaced:
-        "El contenido restaurado sustituye al esquema actual; un gestor lo publicará como nueva versión.",
+        "El contenido restaurado sustituye al diagrama actual; un gestor lo publicará como nueva versión.",
       objects:
         "Objetos añadidos: {added} · quitados: {removed} · modificados: {changed}.",
       kept: "Asignaciones cambiadas: {responsibilities} · vínculos cambiados: {links}.",
@@ -905,6 +906,8 @@ export const es: Messages = {
       collaboration: "Colaboración",
     },
     sync: {
+      lockExpired:
+        "El bloqueo ha caducado. Compruebe el cambio y vuelva a aplicarlo.",
       saving: "Guardando…",
       denied: "Acceso retirado",
       reconnecting: "Reconectando…",
@@ -967,7 +970,7 @@ export const es: Messages = {
   catalog: {
     validation: {
       intro:
-        "Cada esquema sigue el circuito por defecto, salvo si su categoría elige otro.",
+        "Cada diagrama sigue el circuito por defecto, salvo si su categoría elige otro.",
       default: "Circuito por defecto",
       noValidation: "Sin validación",
       workflowName: "Nombre del circuito",
@@ -1204,7 +1207,7 @@ export const es: Messages = {
       openProcesses: "Ver los diagramas",
       noDescription: "Sin descripción",
       managersOnly:
-        "Los ajustes están reservados a los responsables de este catálogo.",
+        "Los ajustes están reservados a los gestores de este catálogo.",
     },
     levels: {
       preset: "Modelo de niveles",
@@ -2151,7 +2154,7 @@ export const es: Messages = {
     },
     language: "Idioma de la interfaz",
     languageHint:
-      "Entre los idiomas que ofrece su organización. Las pantallas aún no traducidas siguen en francés.",
+      "Entre los idiomas que ofrece su organización. Una pantalla aún no traducida permanece en inglés.",
     organizationLanguage: "Idioma de la organización ({language})",
     motion: "Animaciones",
     motionHint:
@@ -2192,20 +2195,20 @@ export const es: Messages = {
     createdAt: "Creado el",
     revokeTitle: "Revocar · {name}",
     revokeDescription:
-      "Las herramientas que leen la fuente con este token perderán el acceso. Esta acción es definitiva.",
+      "Las herramientas que leen el flujo con este token perderán el acceso. Esta acción es definitiva.",
     revoking: "Revocando…",
-    title: "Fuente OData",
+    title: "Flujo OData",
     description:
       "Lea sus catálogos y diagramas desde Excel, Power BI u otra herramienta, en solo lectura y con sus permisos.",
     personal:
-      "Sus tokens son personales: cada miembro solo ve, revoca y elimina los suyos, y la fuente devuelve lo que su propietario puede leer.",
-    allUrl: "Dirección de la fuente, todos los catálogos",
-    catalogUrl: "Dirección de la fuente de este catálogo",
+      "Sus tokens son personales: cada miembro solo ve, revoca y elimina los suyos, y el flujo devuelve lo que su propietario puede leer.",
+    allUrl: "Dirección del flujo, todos los catálogos",
+    catalogUrl: "Dirección del flujo de este catálogo",
     catalogHint:
-      "Para conectarse desde Excel o Power BI, cree un token en Ajustes › Fuente OData.",
+      "Para conectarse desde Excel o Power BI, cree un token en Ajustes › Flujo OData.",
     copy: "Copiar",
     copied: "Copiado",
-    tokens: "Tokens de la fuente",
+    tokens: "Tokens del flujo",
     tokensEmpty: "Todavía no hay ningún token.",
     name: "Nombre del token",
     namePlaceholder: "Power BI dirección",
@@ -2229,14 +2232,14 @@ export const es: Messages = {
     deleteDescription:
       "El token desaparece de la lista; el registro de auditoría conserva una traza. Esta acción es definitiva.",
     deleteActiveDescription:
-      "El token sigue activo: las herramientas que leen la fuente con él pierden el acceso y después desaparece de la lista. Esta acción es definitiva.",
+      "El token sigue activo: las herramientas que leen el flujo con él pierden el acceso y después desaparece de la lista. Esta acción es definitiva.",
     deleting: "Eliminando…",
     howTo: "Conectarse desde Excel o Power BI",
     step1: "Cree un token arriba y cópielo.",
     step2:
       "Excel: Datos › Obtener datos › Desde una fuente OData. Power BI: Obtener datos › Fuente OData.",
     step3:
-      "Pegue la dirección de la fuente: todos los catálogos o la de un catálogo (ajustes del catálogo).",
+      "Pegue la dirección del flujo: todos los catálogos o la de un catálogo (ajustes del catálogo).",
     step4:
       "Elija la autenticación Básica: nombre de usuario libre, contraseña = el token. Aparecen tres tablas: Catalogs, Categories, Diagrams.",
   },
@@ -2248,7 +2251,7 @@ export const es: Messages = {
       modeling: "Modelado",
       modules: "Módulos",
       catalogs: "Catálogos",
-      odata: "Fuente OData",
+      odata: "Flujo OData",
     },
     admin: {
       title: "Administración",
@@ -2301,7 +2304,7 @@ export const es: Messages = {
     branding: {
       title: "Personalización",
       description:
-        "Dé a la herramienta el nombre, el icono y el logotipo de su organización. Aparecen en la pestaña del navegador, en la parte superior del menú y en las vistas previas de enlaces compartidos. El lienzo de los esquemas conserva el logotipo de Scalengi.",
+        "Dé a la herramienta el nombre, el icono y el logotipo de su organización. Aparecen en la pestaña del navegador, en la parte superior del menú y en las vistas previas de enlaces compartidos. El lienzo de los diagramas conserva el logotipo de Scalengi.",
       toolName: "Nombre de la herramienta",
       toolNameHint: "Déjelo vacío para «Scalengi». 60 caracteres como máximo.",
       icon: "Icono",
@@ -2546,8 +2549,8 @@ export const es: Messages = {
       families: {
         catalog: "Catálogos",
         category: "Categorías de catálogo",
-        process: "Esquemas",
-        document: "Contenido de los esquemas",
+        process: "Diagramas",
+        document: "Contenido de los diagramas",
         permission: "Acceso a los catálogos",
         inventory: "Inventarios",
         feedback: "Comentarios",
@@ -2590,27 +2593,27 @@ export const es: Messages = {
           removed: "Acceso al catálogo retirado",
         },
         process: {
-          created: "Esquema creado",
-          imported: "Esquema importado",
+          created: "Diagrama creado",
+          imported: "Diagrama importado",
           diagram: {
             created: "Diagrama añadido a la entrada",
           },
           metadata: {
-            saved: "Ficha del esquema guardada",
-            deleted: "Esquema eliminado",
+            saved: "Ficha del diagrama guardada",
+            deleted: "Diagrama eliminado",
           },
           permission: {
-            saved: "Acceso al esquema concedido",
-            removed: "Acceso al esquema retirado",
+            saved: "Acceso al diagrama concedido",
+            removed: "Acceso al diagrama retirado",
           },
           placement: {
-            saved: "Esquema movido en la jerarquía",
+            saved: "Diagrama movido en la jerarquía",
           },
           position: {
-            saved: "Posición del esquema modificada",
+            saved: "Posición del diagrama modificada",
           },
           version: {
-            capture: "Versión del esquema creada",
+            capture: "Versión del diagrama creada",
             submit: "Versión enviada a validación",
             approve: "Versión aprobada",
             reject: "Versión rechazada",
@@ -2625,14 +2628,14 @@ export const es: Messages = {
           },
         },
         document: {
-          committed: "Contenido del esquema modificado",
-          edited: "Esquema modificado",
-          renamed: "Esquema renombrado",
+          committed: "Contenido del diagrama modificado",
+          edited: "Diagrama modificado",
+          renamed: "Diagrama renombrado",
           elements: {
-            updated: "Elementos del esquema añadidos o retirados",
+            updated: "Elementos del diagrama añadidos o retirados",
           },
           links: {
-            updated: "Enlaces de un elemento modificados",
+            updated: "Vínculos de un elemento modificados",
           },
           responsibilities: {
             updated: "Responsabilidades modificadas",
@@ -2723,7 +2726,7 @@ export const es: Messages = {
             installed: "Datos de demostración instalados",
           },
           "modeling-guidance": {
-            updated: "Guía de modelado modificada",
+            updated: "Ayuda al modelado modificada",
           },
           "responsibility-mode": {
             updated: "Modo de responsabilidad modificado",
@@ -2820,7 +2823,7 @@ export const es: Messages = {
         elementsRemoved: "Elementos retirados",
         windowMinutes: "Ventana de agrupación (minutos)",
         reason: "Motivo",
-        element: "Elemento del esquema",
+        element: "Elemento del diagrama",
         inventory: "Inventario",
         days: "Duración (días)",
         expiresAt: "Caducidad",
@@ -2834,10 +2837,10 @@ export const es: Messages = {
         default: "Idioma predeterminado",
         module: "Módulo",
         visibility: "Visibilidad",
-        bpmn: "Guía BPMN",
-        archimate: "Guía ArchiMate",
-        grafcet: "Guía GRAFCET",
-        uml: "Guía UML",
+        bpmn: "Ayuda al modelado BPMN",
+        archimate: "Ayuda al modelado ArchiMate",
+        grafcet: "Ayuda al modelado GRAFCET",
+        uml: "Ayuda al modelado UML",
         description: "Descripción",
         icon: "Icono",
         color: "Color",
@@ -2866,7 +2869,7 @@ export const es: Messages = {
         scheduleEvery: "Frecuencia",
         libraries: "Bibliotecas",
         levels: "Niveles",
-        childrenTitle: "Título de los subesquemas",
+        childrenTitle: "Título de los subdiagramas",
         numbering: "Numeración",
         allInventories: "Todos los inventarios",
         circuit: "Circuito",
@@ -2888,7 +2891,7 @@ export const es: Messages = {
         code: "Código de rechazo",
         operation: "Operación solicitada",
         catalogs: "Catálogos",
-        processes: "Esquemas",
+        processes: "Diagramas",
         member: "Miembro",
         odataTokensRevoked: "Tokens OData revocados",
         authProvider: "Modo de conexión",
@@ -2965,7 +2968,7 @@ export const es: Messages = {
       toggle: "{family}: mostrar u ocultar los permisos",
       notHeld: "Solo puede conceder los permisos que tiene.",
       readOnly:
-        "Está consultando los roles. Modificarlos requiere el permiso «Gestionar roles».",
+        "Está consultando los roles. Modificarlos requiere el permiso «Gestionar roles de acceso».",
       discard: "Descartar los cambios",
       save: "Guardar los permisos",
       saved: "Permisos guardados.",
@@ -3142,7 +3145,7 @@ export const es: Messages = {
       PROCESS_CATEGORY_FOLLOWS_PARENT:
         "Una subentrada sigue la categoría de su padre. Cambie la categoría del padre.",
       PROCESS_PARENT_TOO_DEEP:
-        "Este lugar superaría cuatro niveles. Elija un padre más alto.",
+        "Este lugar superaría cinco niveles. Elija un padre más alto.",
       FEEDBACK_SCOPE_TOO_LARGE:
         "Este ámbito supera los 500 comentarios o 1 MB de texto. Añada filtros para analizar un corpus completo.",
       FEEDBACK_VERSION_CONFLICT:
@@ -3180,9 +3183,9 @@ export const es: Messages = {
       VALIDATOR_UNAVAILABLE:
         "Una persona o función del circuito ya no está disponible.",
       REVIEW_CONTRIBUTOR_CANNOT_VALIDATE:
-        "Usted cambió el sentido de esta propuesta: otro validador o el suplente decide este paso.",
+        "Usted cambió el sentido de esta propuesta: otro validador o el suplente decide esta etapa.",
       REVIEW_AUTHOR_CANNOT_VALIDATE:
-        "Usted presentó esta propuesta: otro validador decide este paso.",
+        "Usted presentó esta propuesta: otro validador decide esta etapa.",
       REVIEW_VALIDATOR_REQUIRED:
         "Solo un validador de la etapa actual puede decidir.",
       PUBLISHED_VERSION_REQUIRED:
@@ -3207,9 +3210,9 @@ export const es: Messages = {
       RESTORE_REQUEST_REUSED:
         "Esta solicitud de restauración corresponde a otra intención.",
       LINK_CONFLICT:
-        "Los enlaces cambiaron. Vuelva a cargar la lista antes de editar.",
+        "Los vínculos cambiaron. Vuelva a cargar la lista antes de editar.",
       LINK_TARGET_UNAVAILABLE:
-        "Un destino enlazado ya no es accesible. No se ha guardado ningún cambio.",
+        "Un destino vinculado ya no es accesible. No se ha guardado ningún cambio.",
       RESPONSIBILITY_SUBJECT_UNAVAILABLE:
         "Una persona o función histórica ya no está disponible.",
       CATEGORY_UNAVAILABLE:
@@ -3229,7 +3232,7 @@ export const es: Messages = {
       DRAFT_STATE_CONFLICT:
         "La propuesta cambió entretanto: ya está actualizada, reléala antes de actuar.",
       VALIDATION_DISABLED:
-        "Este catálogo no tiene circuito de validación: un responsable publica el borrador.",
+        "Este catálogo no tiene circuito de validación: un gestor publica el borrador.",
       VALIDATION_REQUIRED:
         "Este catálogo tiene un circuito de validación: envíe el borrador a validación.",
       PUBLISHED_VERSION_ONLY:

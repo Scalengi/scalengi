@@ -319,6 +319,23 @@ it("follows the creator's language and leaves other organizations empty", async 
       "Procedures and work instructions",
     ].sort(),
   );
+  const german = await create({ name: "Demo", demo: true, locale: "de" });
+  expect(
+    (
+      (await request("/catalogs", "GET", undefined, german)).catalogs as Array<{
+        name: string;
+      }>
+    )
+      .map((c) => c.name)
+      .sort(),
+  ).toEqual(
+    [
+      "Freier Bereich",
+      "Geschäftsprozesse",
+      "IT-Architektur",
+      "Verfahren und Arbeitsanweisungen",
+    ].sort(),
+  );
   const plain = await create({ name: "Sans démo" });
   expect(
     (await request("/catalogs", "GET", undefined, plain)).catalogs,

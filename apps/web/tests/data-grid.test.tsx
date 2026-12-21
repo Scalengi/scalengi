@@ -235,6 +235,9 @@ describe("server query", () => {
     expect(gridLocaleText("es", false).noRowsToShow).not.toBe(
       gridLocaleText("en", false).noRowsToShow,
     );
+    expect(gridLocaleText("de", false).noRowsToShow).not.toBe(
+      gridLocaleText("en", false).noRowsToShow,
+    );
     expect(gridLocaleText("en", true).page).toMatch(/^⟦.*⟧$/);
   });
 

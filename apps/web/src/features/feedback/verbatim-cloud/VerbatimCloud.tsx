@@ -72,6 +72,106 @@ const STOP_WORDS = [
   "trop",
   "une",
   "vous",
+  // German
+  "aber",
+  "alle",
+  "allem",
+  "allen",
+  "aller",
+  "alles",
+  "also",
+  "andere",
+  "anderen",
+  "auch",
+  "beim",
+  "bereits",
+  "bleibt",
+  "damit",
+  "dann",
+  "dass",
+  "deine",
+  "denn",
+  "dessen",
+  "diese",
+  "diesem",
+  "diesen",
+  "dieser",
+  "dieses",
+  "doch",
+  "durch",
+  "eine",
+  "einem",
+  "einen",
+  "einer",
+  "eines",
+  "einige",
+  "erst",
+  "etwas",
+  "euch",
+  "euer",
+  "gegen",
+  "haben",
+  "hatte",
+  "hier",
+  "ihnen",
+  "ihre",
+  "ihrem",
+  "ihren",
+  "ihrer",
+  "immer",
+  "jede",
+  "jedem",
+  "jeden",
+  "jeder",
+  "jedes",
+  "jetzt",
+  "kann",
+  "kein",
+  "keine",
+  "keinen",
+  "können",
+  "machen",
+  "mehr",
+  "mein",
+  "meine",
+  "mich",
+  "muss",
+  "müssen",
+  "nach",
+  "nicht",
+  "noch",
+  "oder",
+  "ohne",
+  "schon",
+  "sehr",
+  "sein",
+  "seine",
+  "seinen",
+  "seiner",
+  "sich",
+  "sind",
+  "sollte",
+  "sollten",
+  "soll",
+  "über",
+  "unser",
+  "unsere",
+  "unserem",
+  "unseren",
+  "unter",
+  "viel",
+  "viele",
+  "vielen",
+  "wann",
+  "warum",
+  "wegen",
+  "weil",
+  "wenn",
+  "werden",
+  "wird",
+  "wurde",
+  "wurden",
+  "zwischen",
 ];
 const MIN_WORD_LENGTH = 4;
 const MAX_WORDS = 45;
@@ -243,7 +343,7 @@ export function VerbatimCloud({
   categories: readonly VerbatimCategory[];
   onOpenItem?: ((id: string) => void) | undefined;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [category, setCategory] = useState("all");
   const [team, setTeam] = useState("all");
   const [query, setQuery] = useState("");
@@ -300,7 +400,8 @@ export function VerbatimCloud({
         )
           continue;
         const entry = frequencies.get(key) ?? {
-          label: token.toLocaleLowerCase("fr"),
+          // German nouns keep their capital.
+          label: locale === "de" ? token : token.toLocaleLowerCase("fr"),
           count: 0,
           score: 0,
           categories: new Map<string, number>(),
@@ -330,7 +431,7 @@ export function VerbatimCloud({
       })
       .sort((a, b) => b.score - a.score || a.label.localeCompare(b.label, "fr"))
       .slice(0, MAX_WORDS);
-  }, [categoryById, filtered, stopWords]);
+  }, [categoryById, filtered, locale, stopWords]);
 
   const selectedVerbatims = useMemo(() => {
     if (!selectedWord) return filtered;
@@ -513,7 +614,7 @@ export function VerbatimCloud({
               <p className="eyebrow">{t("feedback.cloud.related")}</p>
               <h2>
                 {selectedLabel
-                  ? `« ${selectedLabel} »`
+                  ? t("common.quoted", { text: selectedLabel })
                   : t("feedback.cloud.fieldFeedback")}
               </h2>
             </div>
@@ -588,7 +689,7 @@ function VerbatimQuote({
         </span>
         <em>{t(`feedback.cloud.sentiment.${item.sentiment}`)}</em>
       </div>
-      <blockquote>« {item.text} »</blockquote>
+      <blockquote>{t("common.quoted", { text: item.text })}</blockquote>
       <small>
         {item.team ? `${item.team} · ` : ""}
         {t("feedback.cloud.weight", { weight: item.weight })}

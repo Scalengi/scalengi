@@ -4,6 +4,7 @@
 - [Architecture](foundations/architecture.md)
 - [Code standards](foundations/code-standards.md)
 - [Development and tests](foundations/running-workspace.md)
+- [Interface glossary](foundations/glossary.md)
 - [Pipeline](pipeline.md)
 - [Versioning](versioning.md)
 - [Operations](operations/exploitation.md)

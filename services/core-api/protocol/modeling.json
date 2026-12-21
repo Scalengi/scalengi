@@ -11534,7 +11534,7 @@
         "defaultLocale": {
           "default": "en",
           "type": "string",
-          "enum": ["fr", "en", "es"]
+          "enum": ["fr", "en", "es", "de"]
         },
         "publicOrigin": { "default": null, "type": ["string", "null"] }
       },
@@ -12379,11 +12379,11 @@
       "properties": {
         "available": {
           "minItems": 1,
-          "maxItems": 3,
+          "maxItems": 4,
           "type": "array",
-          "items": { "type": "string", "enum": ["fr", "en", "es"] }
+          "items": { "type": "string", "enum": ["fr", "en", "es", "de"] }
         },
-        "default": { "type": "string", "enum": ["fr", "en", "es"] }
+        "default": { "type": "string", "enum": ["fr", "en", "es", "de"] }
       },
       "required": ["available", "default"],
       "additionalProperties": false
@@ -12418,7 +12418,7 @@
           "type": "string",
           "enum": ["enterprise", "empty"]
         },
-        "locale": { "type": "string", "enum": ["fr", "en", "es"] },
+        "locale": { "type": "string", "enum": ["fr", "en", "es", "de"] },
         "demo": { "default": false, "type": "boolean" }
       },
       "required": ["name"],
@@ -12723,11 +12723,17 @@
                 "properties": {
                   "available": {
                     "minItems": 1,
-                    "maxItems": 3,
+                    "maxItems": 4,
                     "type": "array",
-                    "items": { "type": "string", "enum": ["fr", "en", "es"] }
+                    "items": {
+                      "type": "string",
+                      "enum": ["fr", "en", "es", "de"]
+                    }
                   },
-                  "default": { "type": "string", "enum": ["fr", "en", "es"] }
+                  "default": {
+                    "type": "string",
+                    "enum": ["fr", "en", "es", "de"]
+                  }
                 },
                 "required": ["available", "default"],
                 "additionalProperties": false
@@ -12811,7 +12817,7 @@
             "locale": {
               "default": "organization",
               "type": "string",
-              "enum": ["organization", "fr", "en", "es"]
+              "enum": ["organization", "fr", "en", "es", "de"]
             },
             "motion": {
               "default": "full",
@@ -14760,7 +14766,7 @@
         "locale": {
           "default": "organization",
           "type": "string",
-          "enum": ["organization", "fr", "en", "es"]
+          "enum": ["organization", "fr", "en", "es", "de"]
         },
         "motion": {
           "default": "full",

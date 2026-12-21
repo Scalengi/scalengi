@@ -67,6 +67,7 @@ export const fr = {
       "La connexion SSO a été refusée ou a expiré. Réessayez ou contactez votre administrateur.",
   },
   common: {
+    quoted: "« {text} »",
     save: "Enregistrer",
     saving: "Enregistrement…",
     cancel: "Annuler",
@@ -852,7 +853,7 @@ export const fr = {
       inherited: "{name} (hérité)",
       list: "{kind} : {items}",
       executor: "Responsable",
-      supervisor: "Accountable",
+      supervisor: "Approbateur",
       improver: "Consulté",
       viewer: "Informé",
       process: "Sous-processus",
@@ -906,6 +907,8 @@ export const fr = {
       collaboration: "Collaboration",
     },
     sync: {
+      lockExpired:
+        "Le verrou a expiré. Réappliquez la modification après vérification.",
       saving: "Enregistrement…",
       denied: "Accès retiré",
       reconnecting: "Reconnexion…",
@@ -1427,7 +1430,7 @@ export const fr = {
       zoomOut: "Zoom arrière",
       fitView: "Ajuster à la vue",
       interactive: "Verrouiller l’interactivité",
-      minimap: "Mini-carte",
+      minimap: "Minicarte",
       handle: "Poignée",
     },
   },
@@ -2157,7 +2160,7 @@ export const fr = {
     },
     language: "Langue de l’interface",
     languageHint:
-      "Parmi les langues proposées par votre organisation. Les écrans pas encore traduits restent en français.",
+      "Parmi les langues proposées par votre organisation. Un écran pas encore traduit reste en anglais.",
     organizationLanguage: "Langue de l’organisation ({language})",
     motion: "Animations",
     motionHint:
@@ -2729,7 +2732,7 @@ export const fr = {
             installed: "Données de démonstration installées",
           },
           "modeling-guidance": {
-            updated: "Guidage de modélisation modifié",
+            updated: "Aide à la modélisation modifiée",
           },
           "responsibility-mode": {
             updated: "Mode de responsabilité modifié",
@@ -2840,10 +2843,10 @@ export const fr = {
         default: "Langue par défaut",
         module: "Module",
         visibility: "Visibilité",
-        bpmn: "Guidage BPMN",
-        archimate: "Guidage ArchiMate",
-        grafcet: "Guidage GRAFCET",
-        uml: "Guidage UML",
+        bpmn: "Aide à la modélisation BPMN",
+        archimate: "Aide à la modélisation ArchiMate",
+        grafcet: "Aide à la modélisation GRAFCET",
+        uml: "Aide à la modélisation UML",
         description: "Description",
         icon: "Icône",
         color: "Couleur",
@@ -2971,7 +2974,7 @@ export const fr = {
       toggle: "{family} : afficher ou masquer les droits",
       notHeld: "Vous ne pouvez accorder que les droits que vous détenez.",
       readOnly:
-        "Vous consultez les rôles. Les modifier demande le droit « Gérer les rôles ».",
+        "Vous consultez les rôles. Les modifier demande le droit « Gérer les rôles d’accès ».",
       discard: "Annuler les modifications",
       save: "Enregistrer les droits",
       saved: "Droits enregistrés.",
@@ -3150,7 +3153,7 @@ export const fr = {
       PROCESS_CATEGORY_FOLLOWS_PARENT:
         "Une sous-entrée suit la catégorie de son parent. Changez la catégorie du parent.",
       PROCESS_PARENT_TOO_DEEP:
-        "Cette place dépasserait quatre niveaux. Choisissez un parent plus haut.",
+        "Cette place dépasserait cinq niveaux. Choisissez un parent plus haut.",
       FEEDBACK_SCOPE_TOO_LARGE:
         "Ce périmètre dépasse 500 commentaires ou 1 Mo de texte. Ajoutez des filtres pour analyser un corpus complet.",
       FEEDBACK_VERSION_CONFLICT:
@@ -3189,11 +3192,11 @@ export const fr = {
       VALIDATOR_UNAVAILABLE:
         "Une personne ou fonction du circuit n’est plus disponible.",
       REVIEW_CONTRIBUTOR_CANNOT_VALIDATE:
-        "Vous avez modifié le sens de cette proposition : un autre validateur ou le suppléant décide de cette étape.",
+        "Vous avez modifié le sens de cette proposition : un autre valideur ou le suppléant décide de cette étape.",
       REVIEW_AUTHOR_CANNOT_VALIDATE:
-        "Vous avez soumis cette proposition : un autre validateur décide de cette étape.",
+        "Vous avez soumis cette proposition : un autre valideur décide de cette étape.",
       REVIEW_VALIDATOR_REQUIRED:
-        "Seul un validateur de l’étape actuelle peut décider.",
+        "Seul un valideur de l’étape actuelle peut décider.",
       PUBLISHED_VERSION_REQUIRED:
         "Publiez une version avant de créer un lien public.",
       RESPONSIBILITY_CONFLICT:

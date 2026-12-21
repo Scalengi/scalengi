@@ -4,6 +4,7 @@ use super::inputs::{
 };
 use crate::protocol::string;
 use crate::{
+    config::LOCALES,
     context::Session,
     error::{Error, Result},
     infrastructure::database::{self as db, Param, Tx, id, json, optional_id, text},
@@ -111,10 +112,19 @@ pub(crate) async fn create(
     if count["count"].as_i64().unwrap_or(100) >= 100 {
         return Err(Error::new(409, "ORGANIZATION_LIMIT"));
     }
+    // Every shipped language, not the column default: that one is frozen with its migration.
+    let available = LOCALES.iter().map(|&locale| locale.to_owned()).collect();
     db::execute(
         tx,
-        "INSERT INTO organizations(id,name,creator_id,default_locale) VALUES($1,$2,$3,$4)",
-        &[id(target), text(name), id(s.user.id), text(locale)],
+        "INSERT INTO organizations(id,name,creator_id,available_locales,default_locale) \
+         VALUES($1,$2,$3,$4,$5)",
+        &[
+            id(target),
+            text(name),
+            id(s.user.id),
+            Param::Texts(available),
+            text(locale),
+        ],
     )
     .await?;
     db::execute(

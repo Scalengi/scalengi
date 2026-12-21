@@ -2,6 +2,21 @@
 
 All notable changes to Scalengi are recorded here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- **The interface in German.** Sign-in, screens, messages, lists, the enterprise metamodel and the demo organization exist in German. A new organization offers it; in an existing one, an administrator adds it in **Tool settings → General**. `SCALENGI_DEFAULT_LANGUAGE` accepts `de`. The tools of the diagram editor stay in English for a German interface until the next version of Modeling.
+
+### Changed
+
+- **One word per notion.** A glossary (`docs/foundations/glossary.md`) sets the terms of the interface in French, English, Spanish and German, and the texts follow it. In English, the approval screens now say _approver_, _workflow_ and _approve_ everywhere, people who read what is published are _viewers_, and the A of RACI is _Accountable_. In Spanish, a diagram is always _diagrama_ and an OData feed _flujo_.
+
+### Fixed
+
+- The tools of the diagram editor (library, properties, menus) follow the language of the interface. They stayed in French in an English or Spanish interface.
+- The message that refuses a diagram placed too deep now gives the real limit, five levels.
+
 ## 1.3.0 — 2026-12-21
 
 ### Added

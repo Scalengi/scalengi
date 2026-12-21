@@ -45,7 +45,7 @@ const metamodel = JSON.parse(
   readFileSync(resolve(root, "config/metamodels/enterprise-v4.json"), "utf8"),
 );
 const registry = createRegistryFromLibraries(bundledLibraries);
-const locales = ["fr", "en", "es"];
+const locales = ["fr", "en", "es", "de"];
 
 /** Stable RFC 4122 v5 identifiers, so regenerating gives the same files. */
 const NAMESPACE = Buffer.from("6f1d3c52a0b94e8c9d2f7a41c3e5b812", "hex");

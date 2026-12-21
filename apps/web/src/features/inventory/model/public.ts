@@ -192,7 +192,7 @@ export function repositoryToYaml(repository: unknown): string {
 /** Parsing only: the API validates every field of an import. */
 export function parseRepositoryText(content: string): unknown {
   if (new TextEncoder().encode(content).byteLength > MAX_IMPORT_BYTES)
-    throw new Error("Le fichier dépasse la taille maximale de 5 Mo.");
+    throw new Error("File larger than the import limit");
   try {
     return JSON.parse(content) as unknown;
   } catch {

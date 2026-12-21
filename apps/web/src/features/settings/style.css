@@ -781,11 +781,11 @@
       padding: 12px;
     }
     .access-levels {
-      flex-wrap: nowrap;
+      flex-wrap: wrap;
       width: 100%;
     }
     .access-levels button {
-      flex: 1;
+      flex: 1 0 auto;
       padding: 0 4px;
       font-size: 12px;
     }

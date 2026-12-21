@@ -49,7 +49,8 @@ Read [SECURITY.md](SECURITY.md) and [docs/pipeline.md](docs/pipeline.md) first.
 
 ## Interface
 
-- Every visible string comes from the `fr`, `en` and `es` catalogs through `t()`;
+- Every visible string comes from the `fr`, `en`, `es` and `de` catalogs through `t()`, with the terms of the
+  [glossary](docs/foundations/glossary.md);
   ESLint refuses literal text in JSX.
 - Keep the existing Scalengi design; a substantial visual change needs an
   explicit request. Refresh the screenshots of changed screens in the same pull
