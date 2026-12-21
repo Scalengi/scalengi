@@ -1,5 +1,5 @@
 # Scalengi Core: API and web interface in one image. Build context: repository root.
-FROM --platform=$BUILDPLATFORM node:24.24.0-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS web
+FROM --platform=$BUILDPLATFORM node:24.24.0-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS web
 WORKDIR /workspace
 RUN npm install --global pnpm@10.32.1 && chown node:node /workspace
 COPY --chown=node:node . .
