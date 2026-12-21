@@ -16,9 +16,18 @@ with module.Stack(args.core_image,args.identity_image,build=not args.core_image)
         folder=module.WORK/('zap-'+mode);folder.mkdir(exist_ok=True);folder.chmod(0o777)
         for stale in ('authentication-proof.json','report.json'):(folder/stale).unlink(missing_ok=True)
         (folder/'fixture.json').write_text(json.dumps(session if mode=='authenticated' else {}))
-        args=['docker','run','--rm','--network',module.PROJECT+'_default','-v',str(folder)+':/zap/wrk:rw','-v',str(ROOT/'tests/security/zap-hook.py')+':/zap/hooks.py:ro',config['zapImage'],'zap-baseline.py','-t','https://proxy:8443/','--autooff','--hook','/zap/hooks.py','-m','1','-T','5','-J','report.json','-s']
+        args=['docker','run','--rm','--network',module.PROJECT+'_default','-v',str(folder)+':/zap/wrk:rw','-v',str(ROOT/'tests/security/zap-hook.py')+':/zap/hooks.py:ro',config['zapImage'],'zap-baseline.py','-t','https://proxy:8443/','--autooff','--hook','/zap/hooks.py','-m','1','-T','5','-J','report.json','-s',
+              # Silent: ZAP makes no request of its own (add-on updates, news), so it starts
+              # from the add-ons of the pinned image instead of waiting on the internet.
+              '-z','-silent']
         with (folder/'scan.log').open('wb') as log:
             result=subprocess.run(args,cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,timeout=600)
+        log=(folder/'scan.log').read_text(errors='replace')
+        for secret in stack.secrets:log=log.replace(secret,'[REDACTED]')
+        (output/(mode+'-scan.log')).write_text(log)
+        if not (folder/'authentication-proof.json').is_file():
+            print(log[-4000:])
+            raise SystemExit('ZAP stopped before its start hook ('+mode+' scan, exit '+str(result.returncode)+'); see reports/dast/'+mode+'-scan.log')
         proof=json.loads((folder/'authentication-proof.json').read_text())
         assert proof['seeded'] and proof['authenticated']==(mode=='authenticated')
         report=folder/'report.json'
