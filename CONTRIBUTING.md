@@ -46,7 +46,7 @@ The full rules are in [Code standards](docs/foundations/code-standards.md). The 
 - **Rust:** no `unsafe`, no `unwrap` or `expect` outside tests. SQL is parameterized; user input is never interpolated.
 - **Permissions:** checked on the server for every read, search, export and live session. The organization comes from the session, never from the request.
 - **TypeScript:** strict mode, no `any`.
-- **Interface text:** every visible string comes from the `en`, `fr` and `es` catalogs in `apps/web/src/shared/i18n/messages`. ESLint refuses literal text in JSX.
+- **Interface text:** every visible string comes from the `en`, `fr` and `es` catalogs in `apps/web/src/shared/i18n/messages`. ESLint refuses literal text in JSX. Use the terms of the [glossary](docs/foundations/glossary.md).
 - **Styles:** host styles stay scoped to Scalengi and never restyle the diagram editor's internals.
 - **Migrations:** a new SQL file in `db/migrations`, registered in `db/manifest.json` with its checksum. A merged migration is never edited.
 - **Upgrades:** every release must upgrade an installation of the previous one. A migration only adds to what the previous release wrote: it never assumes an empty database, and it keeps working when several releases are skipped at once. The release runs `scripts/test-upgrade.py`, which installs the previous release from its published `compose.yml`, fills it with the demonstration data, upgrades to the new images and checks that nothing was lost.
