@@ -1,8 +1,8 @@
 //! The draft of a diagram, its proposal in approval and the frozen copies that were in force
 //! (ADR 0043).
 use super::public::{
-    fingerprint, link_revision, link_snapshot, responsibility_revision, responsibility_snapshot,
-    snapshot, visible_links,
+    DraftAction, DraftInput, VersionCapture, fingerprint, link_revision, link_snapshot,
+    responsibility_revision, responsibility_snapshot, snapshot, visible_links,
 };
 use crate::{
     domain::modeling,
@@ -235,7 +235,7 @@ pub(crate) async fn capture_backup(
     tx: &mut Tx,
     a: &Actor,
     process: Uuid,
-    input: &Value,
+    input: &VersionCapture,
     p: &Protocol,
 ) -> Result<Value> {
     capture(tx, a, process, input, p, true).await
@@ -244,12 +244,12 @@ async fn capture(
     tx: &mut Tx,
     a: &Actor,
     process: Uuid,
-    input: &Value,
+    input: &VersionCapture,
     p: &Protocol,
     unchanged: bool,
 ) -> Result<Value> {
     catalog::process_access(tx, a, process, true).await?;
-    let request_id = auth::uuid(&input["requestId"])?;
+    let request_id = input.request_id;
     let hash = fingerprint(&json!({"actor":a.user,"input":input}))?;
     let previous = db::rows(
         tx,
@@ -267,10 +267,10 @@ async fn capture(
     }
     let mut captured = snapshot(tx, a, process, false, p).await?;
     let record = catalog::process_record(tx, a, process).await?;
-    if captured["revision"] != input["documentRevision"]
-        || record["version"] != input["processVersion"]
-        || responsibility_revision(tx, a, process).await? != input["responsibilityRevision"]
-        || link_revision(tx, a, process).await? != input["linkRevision"]
+    if captured["revision"] != input.document_revision
+        || record["version"] != input.process_version
+        || responsibility_revision(tx, a, process).await? != input.responsibility_revision
+        || link_revision(tx, a, process).await? != input.link_revision
     {
         return Err(Error::new(409, "VERSION_CAPTURE_CONFLICT"));
     }
@@ -299,22 +299,10 @@ async fn capture(
             &[
                 id(a.org),
                 id(process),
-                Param::Int(
-                    input["documentRevision"]
-                        .as_i64()
-                        .ok_or_else(Error::invalid)?,
-                ),
-                Param::Int(
-                    input["processVersion"]
-                        .as_i64()
-                        .ok_or_else(Error::invalid)?,
-                ),
-                Param::Int(
-                    input["responsibilityRevision"]
-                        .as_i64()
-                        .ok_or_else(Error::invalid)?,
-                ),
-                Param::Int(input["linkRevision"].as_i64().ok_or_else(Error::invalid)?),
+                Param::Int(input.document_revision),
+                Param::Int(input.process_version),
+                Param::Int(input.responsibility_revision),
+                Param::Int(input.link_revision),
             ],
         )
         .await?;
@@ -342,25 +330,13 @@ async fn capture(
             id(request_id),
             id(a.user),
             text(hash),
-            Param::Int(
-                input["documentRevision"]
-                    .as_i64()
-                    .ok_or_else(Error::invalid)?,
-            ),
-            Param::Int(
-                input["processVersion"]
-                    .as_i64()
-                    .ok_or_else(Error::invalid)?,
-            ),
+            Param::Int(input.document_revision),
+            Param::Int(input.process_version),
             param_json(&captured),
             param_json(&metadata),
-            Param::Int(
-                input["responsibilityRevision"]
-                    .as_i64()
-                    .ok_or_else(Error::invalid)?,
-            ),
+            Param::Int(input.responsibility_revision),
             param_json(&captured_responsibilities),
-            Param::Int(input["linkRevision"].as_i64().ok_or_else(Error::invalid)?),
+            Param::Int(input.link_revision),
             param_json(&captured_links),
         ],
     )
@@ -669,13 +645,14 @@ async fn freeze(
     p: &Protocol,
 ) -> Result<Uuid> {
     let (metadata, revision, responsibilities) = heads(tx, a, process).await?;
-    let input = json!({
-        "requestId": request,
-        "processVersion": metadata,
-        "documentRevision": revision,
-        "responsibilityRevision": responsibilities,
-        "linkRevision": link_revision(tx, a, process).await?,
-    });
+    let whole = |value: Value| value.as_i64().ok_or_else(Error::internal);
+    let input = VersionCapture {
+        request_id: request,
+        process_version: whole(metadata)?,
+        document_revision: whole(revision)?,
+        responsibility_revision: whole(responsibilities)?,
+        link_revision: whole(link_revision(tx, a, process).await?)?,
+    };
     auth::uuid(&capture(tx, a, process, &input, p, true).await?["id"])
 }
 /// After a change to a draft in approval (backlog item 32): a change of meaning freezes a
@@ -767,8 +744,8 @@ pub(crate) async fn draft_action(
     tx: &mut Tx,
     a: &Actor,
     process: Uuid,
-    action: &str,
-    input: &Value,
+    action: DraftAction,
+    input: &DraftInput,
     p: &Protocol,
 ) -> Result<Value> {
     act(tx, a, process, action, input, p, true).await
@@ -778,24 +755,23 @@ pub(crate) async fn demo_submit(
     tx: &mut Tx,
     a: &Actor,
     process: Uuid,
-    input: &Value,
+    input: &DraftInput,
     p: &Protocol,
 ) -> Result<Value> {
-    act(tx, a, process, "submit", input, p, false).await
+    act(tx, a, process, DraftAction::Submit, input, p, false).await
 }
 async fn act(
     tx: &mut Tx,
     a: &Actor,
     process: Uuid,
-    action: &str,
-    input: &Value,
+    action: DraftAction,
+    input: &DraftInput,
     p: &Protocol,
     require_change: bool,
 ) -> Result<Value> {
-    let reason = string(input, "reason")?;
+    let reason = input.reason.as_str();
     // A retried submission or publication answers like the first one.
-    if let Some(request) = input.get("requestId").filter(|v| !v.is_null()) {
-        let request = auth::uuid(request)?;
+    if let Some(request) = input.request_id {
         let replay = db::rows(
             tx,
             "SELECT 1 FROM process_versions WHERE org_id=$1 AND process_id=$2 AND request_id=$3",
@@ -811,8 +787,8 @@ async fn act(
     let circuit = super::reviews::enabled(tx, a, process).await?;
     let open = proposal(tx, a, process).await?;
     match action {
-        "submit" | "publish" => {
-            if action == "submit" {
+        DraftAction::Submit | DraftAction::Publish => {
+            if action == DraftAction::Submit {
                 catalog::process_access(tx, a, process, true).await?;
                 if !circuit {
                     return Err(Error::new(409, "VALIDATION_DISABLED"));
@@ -830,10 +806,10 @@ async fn act(
             if require_change && !differs(tx, a, process, published.as_ref(), p).await? {
                 return Err(Error::new(409, "DRAFT_UNCHANGED"));
             }
-            let request = auth::uuid(&input["requestId"])?;
+            let request = input.request_id.ok_or_else(Error::invalid)?;
             let version = freeze(tx, a, process, request, p).await?;
             let row = summary(tx, a, process, version).await?;
-            if action == "submit" {
+            if action == DraftAction::Submit {
                 super::reviews::start(tx, a, process, version).await?;
                 change(
                     tx,
@@ -875,12 +851,12 @@ async fn act(
                     .await?;
             }
         }
-        "withdraw" | "approve" | "reject" => {
+        DraftAction::Withdraw | DraftAction::Approve | DraftAction::Reject => {
             let Some(row) = open else {
                 return Err(Error::new(409, "DRAFT_NOT_IN_APPROVAL"));
             };
             let version = auth::uuid(&row["id"])?;
-            if action == "withdraw" {
+            if action == DraftAction::Withdraw {
                 let (_, editable) = catalog::process_access(tx, a, process, false).await?;
                 let manages = a.can("process.edit") && catalog::manages(tx, a, process).await?;
                 if !editable && !manages {
@@ -891,18 +867,17 @@ async fn act(
             }
             // Each proposal ends at the same state version: the id tells a revision
             // frozen meanwhile from the proposal the person reviewed.
-            if row["stateVersion"] != input["stateVersion"]
-                || input
-                    .get("versionId")
-                    .filter(|v| !v.is_null())
-                    .is_some_and(|v| *v != row["id"])
+            if input
+                .state_version
+                .is_none_or(|state| row["stateVersion"] != state.get())
+                || input.version_id.is_some_and(|seen| seen != version)
             {
                 return Err(Error::new(409, "DRAFT_STATE_CONFLICT"));
             }
-            if action == "reject" && reason.trim().is_empty() {
+            if action == DraftAction::Reject && reason.trim().is_empty() {
                 return Err(Error::invalid());
             }
-            if action == "withdraw" {
+            if action == DraftAction::Withdraw {
                 change(
                     tx,
                     a,
@@ -923,7 +898,7 @@ async fn act(
                 let (stage, last, as_administrator) =
                     super::reviews::decide(tx, a, process, version, action, reason).await?;
                 let to = match action {
-                    "reject" => "draft",
+                    DraftAction::Reject => "draft",
                     _ if last => "approved",
                     _ => "review",
                 };
@@ -934,7 +909,7 @@ async fn act(
                     version,
                     &row,
                     Transition {
-                        action,
+                        action: action.as_str(),
                         from: Some("review"),
                         to,
                         reason,
@@ -943,7 +918,7 @@ async fn act(
                     },
                 )
                 .await?;
-                if action == "reject" {
+                if action == DraftAction::Reject {
                     super::reviews::notify_authors(
                         tx,
                         a,
@@ -981,7 +956,6 @@ async fn act(
             }
             sync_status(tx, a, process).await?;
         }
-        _ => return Err(Error::invalid()),
     }
     Ok(json!({"ok":true}))
 }
@@ -1115,8 +1089,13 @@ pub(super) async fn publish_restored(
         tx,
         a,
         process,
-        "publish",
-        &json!({"requestId":Uuid::new_v4(),"reason":""}),
+        DraftAction::Publish,
+        &DraftInput {
+            request_id: Some(Uuid::new_v4()),
+            state_version: None,
+            version_id: None,
+            reason: String::new(),
+        },
         p,
         true,
     )

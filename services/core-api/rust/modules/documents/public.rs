@@ -1,6 +1,10 @@
 //! Supported module surface; implementation and SQL remain private.
 pub(crate) use super::changes::changes;
 pub(crate) use super::decorations::canvas_projection;
+pub(crate) use super::inputs::{
+    DiagramImportInput, DraftAction, DraftDecisionInput, DraftInput, HierarchyImportInput,
+    ProcessImportInput, VersionCapture, VersionRestoreInput, Whole,
+};
 pub(crate) use super::repository::{create_empty, fingerprint, import_new};
 pub(crate) use super::repository::{
     journal, live_commits, neighborhood, persist, reader_snapshot, receipt, resume, search,

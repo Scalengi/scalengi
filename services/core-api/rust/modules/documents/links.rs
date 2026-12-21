@@ -1,6 +1,7 @@
 //! Links owned by occurrences, to diagrams, inventory objects or external pages; Catalogue
 //! and Inventory supply current, permission-filtered target labels. An external link holds
 //! its own label and address: it names nothing in Scalengi, so no right hides it.
+use super::inputs::{ElementLink, ElementLinksInput, LinkTarget};
 use crate::{
     domain::modeling,
     error::{Error, Result},
@@ -10,7 +11,6 @@ use crate::{
         catalog::public as catalog,
         inventory::public as inventory,
     },
-    protocol::string,
 };
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
@@ -38,17 +38,17 @@ fn web_address(value: &str) -> bool {
         })
 }
 /// `label` and `url` belong to external links, which need both and aim at no element.
-fn valid_external_fields(link: &Value) -> bool {
-    if !external(link) {
-        return link.get("label").is_none() && link.get("url").is_none();
+fn valid_external_fields(link: &ElementLink) -> bool {
+    if link.target_type != LinkTarget::External {
+        return link.label.is_none() && link.url.is_none();
     }
-    link.get("targetElementId").is_none()
-        && link["label"].as_str().is_some_and(|label| {
+    link.target_element_id.is_none()
+        && link.label.as_deref().is_some_and(|label| {
             !label.trim().is_empty()
                 && label.chars().count() <= 120
                 && !label.chars().any(char::is_control)
         })
-        && link["url"].as_str().is_some_and(web_address)
+        && link.url.as_deref().is_some_and(web_address)
 }
 fn object_ids(links: &[Value]) -> Vec<Uuid> {
     links
@@ -267,7 +267,7 @@ pub(crate) async fn save_element_links(
     a: &Actor,
     process: Uuid,
     element: &str,
-    input: &Value,
+    input: &ElementLinksInput,
 ) -> Result<Value> {
     catalog::process_access(tx, a, process, true).await?;
     db::one(
@@ -276,24 +276,35 @@ pub(crate) async fn save_element_links(
         &[id(a.org), id(process), text(element)],
     )
     .await?;
-    if link_revision(tx, a, process).await? != input["revision"] {
+    if link_revision(tx, a, process).await? != input.revision.get() {
         return Err(Error::new(409, "LINK_CONFLICT"));
     }
-    let links = input["links"].as_array().ok_or_else(Error::invalid)?;
+    let links = &input.links;
     let mut unique = HashSet::new();
     for l in links {
-        if !unique.insert((string(l, "targetType")?, string(l, "targetId")?)) {
+        if !unique.insert((l.target_type, l.target_id)) {
             return Err(Error::invalid());
         }
         if !valid_external_fields(l) {
             return Err(Error::invalid());
         }
     }
-    let externals = links.iter().filter(|l| external(l)).count();
+    let externals = links
+        .iter()
+        .filter(|l| l.target_type == LinkTarget::External)
+        .count();
     if externals > EXTERNAL_MAX {
         return Err(Error::new(409, "CAPACITY_REACHED"));
     }
-    let targets = resolve_targets(tx, a, links).await?;
+    let rows = links
+        .iter()
+        .map(|l| {
+            let mut row = json!(l);
+            row["elementId"] = json!(element);
+            row
+        })
+        .collect::<Vec<_>>();
+    let targets = resolve_targets(tx, a, &rows).await?;
     if targets.len() + externals != links.len() {
         return Err(Error::new(403, "LINK_TARGET_UNAVAILABLE"));
     }
@@ -304,18 +315,16 @@ pub(crate) async fn save_element_links(
     }
     // A diagram link may name one element of its readable target.
     for l in links {
-        let Some(element) = l.get("targetElementId") else {
+        let Some(element) = l.target_element_id.as_deref() else {
             continue;
         };
-        let element = element.as_str().ok_or_else(Error::invalid)?;
-        if l["targetType"] != "process" || !modeling::identifier(element) {
+        if l.target_type != LinkTarget::Process || !modeling::identifier(element) {
             return Err(Error::invalid());
         }
-        let target = Uuid::parse_str(string(l, "targetId")?).map_err(|_| Error::invalid())?;
         if db::rows(
             tx,
             "SELECT id FROM modeling_elements WHERE org_id=$1 AND document_id=$2 AND id=$3",
-            &[id(a.org), id(target), text(element)],
+            &[id(a.org), id(l.target_id), text(element)],
         )
         .await?
         .is_empty()
@@ -357,19 +366,6 @@ pub(crate) async fn save_element_links(
         ],
     )
     .await?;
-    let rows = links
-        .iter()
-        .map(|l| {
-            let mut row =
-                json!({"elementId":element,"targetType":l["targetType"],"targetId":l["targetId"]});
-            for field in OPTIONAL {
-                if let Some(value) = l.get(field) {
-                    row[field] = value.clone();
-                }
-            }
-            row
-        })
-        .collect::<Vec<_>>();
     insert_links(tx, a, process, &json!(rows)).await?;
     bump_links(tx, a, process).await?;
     auth::audit_detail(
@@ -751,7 +747,7 @@ pub(crate) async fn link_sources(tx: &mut Tx, a: &Actor, process: Uuid) -> Resul
 
 #[cfg(test)]
 mod tests {
-    use super::{valid_external_fields, web_address};
+    use super::{ElementLink, valid_external_fields, web_address};
     use serde_json::{Value, json};
 
     #[test]
@@ -781,29 +777,30 @@ mod tests {
     }
 
     #[test]
-    fn label_and_address_belong_to_external_links() {
+    fn label_and_address_belong_to_external_links() -> Result<(), serde_json::Error> {
         let link = |extra: Value| {
-            let mut link = json!({"targetType":"external","targetId":"x"});
+            let mut link = json!({"targetType":"external","targetId":uuid::Uuid::nil()});
             for (key, value) in extra.as_object().into_iter().flatten() {
                 link[key] = value.clone();
             }
-            link
+            serde_json::from_value::<ElementLink>(link)
         };
         assert!(valid_external_fields(&link(
             json!({"label":"Form","url":"https://example.org"})
-        )));
+        )?));
         assert!(!valid_external_fields(&link(
             json!({"label":" ","url":"https://example.org"})
-        )));
-        assert!(!valid_external_fields(&link(json!({"label":"Form"}))));
+        )?));
+        assert!(!valid_external_fields(&link(json!({"label":"Form"}))?));
         assert!(!valid_external_fields(&link(
             json!({"label":"Form","url":"https://example.org","targetElementId":"a"})
-        )));
+        )?));
         assert!(!valid_external_fields(&link(
             json!({"targetType":"process","url":"https://example.org"})
-        )));
+        )?));
         assert!(valid_external_fields(&link(
             json!({"targetType":"process"})
-        )));
+        )?));
+        Ok(())
     }
 }

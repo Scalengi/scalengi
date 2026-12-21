@@ -1,5 +1,5 @@
 //! Preview and atomically restore an immutable copy, preserving the displaced working document.
-use super::public as documents;
+use super::public::{self as documents, VersionRestoreInput};
 use crate::{
     domain::modeling,
     error::{Error, Result},
@@ -8,7 +8,7 @@ use crate::{
         authorization::public::{self as auth, Actor},
         catalog::public as catalog,
     },
-    protocol::{Protocol, string},
+    protocol::Protocol,
 };
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
@@ -144,11 +144,11 @@ pub(crate) async fn restore_version(
     a: &Actor,
     process: Uuid,
     version: Uuid,
-    input: &Value,
+    input: &VersionRestoreInput,
     p: &Protocol,
 ) -> Result<Value> {
     catalog::process_access(tx, a, process, true).await?;
-    let request = auth::uuid(&input["requestId"])?;
+    let request = input.request_id;
     let hash = documents::fingerprint(&json!({"actor":a.user,"version":version,"input":input}))?;
     let previous = db::rows(
         tx,
@@ -164,19 +164,19 @@ pub(crate) async fn restore_version(
         }
         return Ok(row["result"].clone());
     }
-    let reason = string(input, "reason")?.trim();
+    let reason = input.reason.trim();
     if reason.is_empty() {
         return Err(Error::invalid());
     }
     let copy = source(tx, a, process, version, p).await?;
     let inspected = preview(tx, a, process, &copy, p).await?;
-    for key in [
-        "documentRevision",
-        "processVersion",
-        "responsibilityRevision",
-        "linkRevision",
+    for (key, seen) in [
+        ("documentRevision", input.document_revision),
+        ("processVersion", input.process_version),
+        ("responsibilityRevision", input.responsibility_revision),
+        ("linkRevision", input.link_revision),
     ] {
-        if input[key] != inspected[key] {
+        if inspected[key] != seen.get() {
             return Err(Error::new(409, "RESTORE_CONFLICT"));
         }
     }
@@ -196,17 +196,7 @@ pub(crate) async fn restore_version(
         ));
     }
     let current = documents::snapshot(tx, a, process, true, p).await?;
-    let mut capture = input.clone();
-    capture["requestId"] = json!(Uuid::new_v4());
-    capture
-        .as_object_mut()
-        .ok_or_else(Error::internal)?
-        .remove("sessionId");
-    capture
-        .as_object_mut()
-        .ok_or_else(Error::internal)?
-        .remove("reason");
-    let backup = documents::capture_backup(tx, a, process, &capture, p).await?;
+    let backup = documents::capture_backup(tx, a, process, &input.backup(), p).await?;
     let rev = replace_content(tx, a, process, &current, &copy, p).await?;
     let record = catalog::process_record(tx, a, process).await?;
     let metadata = json!({"name":copy["metadata"]["name"],"description":copy["metadata"]["description"],"status":record["status"],"categoryId":copy["metadata"]["categoryId"],"version":record["version"]});
@@ -262,14 +252,14 @@ pub(crate) async fn restoration_receipt(
     a: &Actor,
     process: Uuid,
     version: Uuid,
-    input: &Value,
+    input: &VersionRestoreInput,
 ) -> Result<Option<Value>> {
     let previous = db::rows(
         tx,
         "SELECT fingerprint,result \
          FROM process_version_restores \
          WHERE org_id=$1 AND process_id=$2 AND request_id=$3",
-        &[id(a.org), id(process), id(auth::uuid(&input["requestId"])?)],
+        &[id(a.org), id(process), id(input.request_id)],
     )
     .await?;
     let Some(row) = previous.first() else {
