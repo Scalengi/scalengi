@@ -2123,7 +2123,7 @@ export const en: Messages = {
     },
     language: "Interface language",
     languageHint:
-      "Among the languages your organization offers. Screens not yet translated stay in French.",
+      "Among the languages your organization offers. A screen not translated yet stays in English.",
     organizationLanguage: "Organization language ({language})",
     motion: "Animations",
     motionHint: "Choose Scalengi's motion independently of your computer.",

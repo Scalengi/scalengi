@@ -69,7 +69,7 @@ async function create(
   name: string,
   metamodel?: "empty" | "enterprise",
   user = users[0]!,
-  locale?: "fr" | "en" | "es",
+  locale?: "fr" | "en" | "es" | "de",
 ) {
   const response = await request(
     "/organizations",
@@ -178,6 +178,7 @@ it("creates the organization and its initial model in the creator's language", a
   for (const [locale, objectives, name, preset] of [
     ["en", "Objectives", "Name", "Enterprise architecture"],
     ["es", "Objetivos", "Nombre", "Arquitectura empresarial"],
+    ["de", "Ziele", "Name", "Unternehmensarchitektur"],
   ] as const) {
     const created = await create(
       `Langue ${locale}`,

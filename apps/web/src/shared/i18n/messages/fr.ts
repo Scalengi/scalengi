@@ -2160,7 +2160,7 @@ export const fr = {
     },
     language: "Langue de l’interface",
     languageHint:
-      "Parmi les langues proposées par votre organisation. Les écrans pas encore traduits restent en français.",
+      "Parmi les langues proposées par votre organisation. Un écran pas encore traduit reste en anglais.",
     organizationLanguage: "Langue de l’organisation ({language})",
     motion: "Animations",
     motionHint:

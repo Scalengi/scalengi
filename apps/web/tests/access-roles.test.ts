@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { corePermissions } from "@scalengi/contracts";
+import { corePermissions, supportedLocales } from "@scalengi/contracts";
 import {
   loadCatalog,
   sourceCatalog,
@@ -54,7 +54,7 @@ describe("access role matrix", () => {
   });
 
   it("labels every Core permission in every language", async () => {
-    for (const locale of ["fr", "en", "es"] as const) {
+    for (const locale of supportedLocales) {
       const catalog = await loadCatalog(locale);
       for (const key of shown) {
         const label = translate(catalog, `permissions.${key}.label`);

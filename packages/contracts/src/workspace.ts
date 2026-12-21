@@ -222,7 +222,7 @@ export const categoryPermissionSchema = categoryPermissionInputSchema.extend({
   label: z.string(),
 });
 /** Interface languages shipped with this version (ADR 0033); French is the source. */
-export const supportedLocales = ["fr", "en", "es"] as const;
+export const supportedLocales = ["fr", "en", "es", "de"] as const;
 export const localeSchema = z.enum(supportedLocales);
 export type Locale = z.infer<typeof localeSchema>;
 /** Languages an organization offers; the default must be one of them (checked in Rust and SQL too). */
@@ -238,9 +238,9 @@ export const languageSettingsSchema = z
     { message: "Default language must be one of the available languages" },
   );
 export type LanguageSettings = z.infer<typeof languageSettingsSchema>;
-/** Only for servers older than the languages field, which all ran in French. */
+/** Only for servers older than the languages field: French, and the languages of that time. */
 export const defaultLanguageSettings = {
-  available: [...supportedLocales],
+  available: ["fr", "en", "es"],
   default: "fr",
 } as const satisfies LanguageSettings;
 export const preferencesSchema = z.strictObject({

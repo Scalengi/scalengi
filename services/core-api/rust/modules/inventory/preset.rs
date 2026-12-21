@@ -9,11 +9,12 @@ use crate::{
 };
 use serde_json::{Value, json};
 
-/// French is the source of the preset; English and Spanish texts are keyed by it.
+/// French is the source of the preset; the other languages are keyed by it.
 fn localize(value: &mut Value, locale: &str) -> Result<()> {
     let source = match locale {
         "en" => include_str!("../../../../../config/metamodels/enterprise-v4.en.json"),
         "es" => include_str!("../../../../../config/metamodels/enterprise-v4.es.json"),
+        "de" => include_str!("../../../../../config/metamodels/enterprise-v4.de.json"),
         _ => return Ok(()),
     };
     let texts: serde_json::Map<String, Value> = serde_json::from_str(source)?;

@@ -12880,7 +12880,8 @@
             "enum": [
               "fr",
               "en",
-              "es"
+              "es",
+              "de"
             ]
           },
           "publicOrigin": {
@@ -14233,14 +14234,15 @@
         "properties": {
           "available": {
             "minItems": 1,
-            "maxItems": 3,
+            "maxItems": 4,
             "type": "array",
             "items": {
               "type": "string",
               "enum": [
                 "fr",
                 "en",
-                "es"
+                "es",
+                "de"
               ]
             }
           },
@@ -14249,7 +14251,8 @@
             "enum": [
               "fr",
               "en",
-              "es"
+              "es",
+              "de"
             ]
           }
         },
@@ -14318,7 +14321,8 @@
             "enum": [
               "fr",
               "en",
-              "es"
+              "es",
+              "de"
             ]
           },
           "demo": {
@@ -14756,14 +14760,15 @@
                   "properties": {
                     "available": {
                       "minItems": 1,
-                      "maxItems": 3,
+                      "maxItems": 4,
                       "type": "array",
                       "items": {
                         "type": "string",
                         "enum": [
                           "fr",
                           "en",
-                          "es"
+                          "es",
+                          "de"
                         ]
                       }
                     },
@@ -14772,7 +14777,8 @@
                       "enum": [
                         "fr",
                         "en",
-                        "es"
+                        "es",
+                        "de"
                       ]
                     }
                   },
@@ -14895,7 +14901,8 @@
                   "organization",
                   "fr",
                   "en",
-                  "es"
+                  "es",
+                  "de"
                 ]
               },
               "motion": {
@@ -17500,7 +17507,8 @@
               "organization",
               "fr",
               "en",
-              "es"
+              "es",
+              "de"
             ]
           },
           "motion": {

@@ -677,7 +677,16 @@ it("offers organization languages to members and reserves changes to its adminis
         languages: unknown;
       }[]
     ).find((entry) => entry.id === org)?.languages;
-  // Existing and new organizations offer every shipped language, French by default.
+  // A new organization offers every shipped language, French by default here.
+  expect(await languages(member, organization)).toEqual({
+    available: ["fr", "en", "es", "de"],
+    default: "fr",
+  });
+  // An organization created before a language shipped keeps its own list after an upgrade.
+  await admin.query(
+    "UPDATE organizations SET available_locales=DEFAULT WHERE id=$1",
+    [organization],
+  );
   expect(await languages(member, organization)).toEqual({
     available: ["fr", "en", "es"],
     default: "fr",
@@ -694,7 +703,7 @@ it("offers organization languages to members and reserves changes to its adminis
     { available: [], default: "fr" },
     { available: ["fr", "en"], default: "es" },
     { available: ["fr", "fr"], default: "fr" },
-    { available: ["fr", "de"], default: "fr" },
+    { available: ["fr", "it"], default: "fr" },
     { available: ["fr"], default: "fr", organizationId: foreign },
   ])
     expect((await save(owner, body)).statusCode).toBe(400);
@@ -707,11 +716,11 @@ it("offers organization languages to members and reserves changes to its adminis
   });
   // Another organization keeps its own choice.
   expect(await languages(outsider, foreign)).toEqual({
-    available: ["fr", "en", "es"],
+    available: ["fr", "en", "es", "de"],
     default: "fr",
   });
   expect(
-    (await save(owner, { available: ["fr", "en", "es"], default: "fr" }))
+    (await save(owner, { available: ["fr", "en", "es", "de"], default: "fr" }))
       .statusCode,
   ).toBe(200);
 });
@@ -720,7 +729,7 @@ it("keeps a personal interface language that older clients do not send", async (
   expect((await request(member, "/workspace")).json().preferences.locale).toBe(
     "organization",
   );
-  for (const body of [{ locale: "de" }, { locale: null }, { locale: "EN" }])
+  for (const body of [{ locale: "it" }, { locale: null }, { locale: "EN" }])
     expect(
       (await request(member, "/preferences", "PUT", body)).statusCode,
     ).toBe(400);

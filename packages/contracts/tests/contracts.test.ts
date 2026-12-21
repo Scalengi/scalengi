@@ -165,7 +165,8 @@ it("keeps existing appearance preferences compatible while rejecting unknown col
   expect(
     preferencesSchema.safeParse({ themeColor: "custom-executable" }).success,
   ).toBe(false);
-  expect(preferencesSchema.safeParse({ locale: "de" }).success).toBe(false);
+  expect(preferencesSchema.safeParse({ locale: "de" }).success).toBe(true);
+  expect(preferencesSchema.safeParse({ locale: "it" }).success).toBe(false);
 });
 
 it("offers organization languages with a default among them", async () => {
@@ -182,7 +183,7 @@ it("offers organization languages with a default among them", async () => {
     { available: ["fr", "xx"], default: "fr" },
   ])
     expect(languageSettingsSchema.safeParse(value).success).toBe(false);
-  // Older servers without the field still parse, with every shipped language.
+  // Older servers without the field still parse, with the languages of that time.
   expect(
     organizationSchema.parse({
       id: "00000000-0000-4000-8000-000000000001",

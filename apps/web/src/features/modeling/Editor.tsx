@@ -73,6 +73,7 @@ import { HostSlot, PackageMount } from "../../shared/package-ui.js";
 import { TooltipButton } from "../../shared/TooltipButton.js";
 import { useAdministrator, useCan } from "../../shared/access.js";
 import { useI18n } from "../../shared/i18n/public.js";
+import { modelingLocale } from "./modeling-locale.js";
 import { AnchoredPopover } from "../../shared/AnchoredPopover.js";
 import { Loading } from "../../shared/ui.js";
 import type { CanvasBadge } from "./canvas-badges.js";
@@ -206,7 +207,7 @@ export function Editor({
   // export and versions are explained here, the API still checks every write.
   const can = useCan();
   const administrator = useAdministrator();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const canExport = can("process.export");
   const [focused, setFocused] = useState<string | null>(null);
   const [viewportRequest, setViewportRequest] =
@@ -1363,6 +1364,7 @@ export function Editor({
           )}
           <PackageMount>
             <CollaborativeDiagramProvider
+              locale={modelingLocale(locale)}
               decorations={decorations.source}
               className={canvasReadOnly ? "modeling-viewer" : ""}
               session={session}

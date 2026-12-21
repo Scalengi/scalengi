@@ -15,7 +15,7 @@ Scalengi is a collaborative platform to model how an organization works and keep
 - **Open data.** A read-only OData feed for Power BI or Excel with per-member tokens, and a REST API described in OpenAPI.
 - **Audit and single sign-on.** An audit log for administrators, and sign-in with Microsoft Entra ID or any OpenID Connect provider.
 - **Presentation mode.** Walk through a process and dive into linked diagrams.
-- **Organizations, roles and languages.** Several organizations per installation, access roles with levels, and an interface in English, French and Spanish.
+- **Organizations, roles and languages.** Several organizations per installation, access roles with levels, and an interface in English, French, Spanish and German.
 
 ![Inventory list with its detail panel](docs/screenshots/public/inventory.png)
 
@@ -70,7 +70,7 @@ Then create an organization, and pick **With demo data** to explore a fictitious
 
 To use another e-mail or port, set `SCALENGI_ADMIN_EMAIL` or `SCALENGI_PORT` in the environment, or in a `.env` file next to `compose.yml`, before the first start.
 
-Scalengi follows the browser's language when it is English, French or Spanish, and English otherwise. A new organization starts in the language of the person who creates it. Set `SCALENGI_DEFAULT_LANGUAGE=fr` (or `es`) to fall back to another language; each organization then picks its languages in its settings, and each person their own. An upgrade never changes the language of existing organizations.
+Scalengi follows the browser's language when it is English, French, Spanish or German, and English otherwise. A new organization starts in the language of the person who creates it. Set `SCALENGI_DEFAULT_LANGUAGE=fr` (or `es`, `de`) to fall back to another language; each organization then picks its languages in its settings, and each person their own. An upgrade never changes the languages of existing organizations: an administrator adds a new one, such as German, in **Tool settings → General**.
 
 ```bash
 docker compose stop        # stop, keep the data

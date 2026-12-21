@@ -122,6 +122,7 @@ const allowed = [
   "Français",
   "English",
   "Español",
+  "Deutsch",
   "BPMN",
 ];
 const intl =

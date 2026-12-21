@@ -2,6 +2,7 @@ import {
   createModelingTranslator,
   translateDiagnostic,
 } from "@scalengi/modeling/react";
+import { modelingLocale } from "./modeling-locale.js";
 
 /**
  * Modeling refusals and converter warnings in the workspace language. They
@@ -13,13 +14,17 @@ export function modelingText(
   value: unknown,
   fallback?: string,
 ): string {
-  return translateDiagnostic(createModelingTranslator(locale), value, fallback);
+  return translateDiagnostic(
+    createModelingTranslator(modelingLocale(locale)),
+    value,
+    fallback,
+  );
 }
 
 export function modelingTexts(
   locale: string,
   values: readonly unknown[],
 ): string[] {
-  const t = createModelingTranslator(locale);
+  const t = createModelingTranslator(modelingLocale(locale));
   return values.map((value) => translateDiagnostic(t, value));
 }

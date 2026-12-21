@@ -2154,7 +2154,7 @@ export const es: Messages = {
     },
     language: "Idioma de la interfaz",
     languageHint:
-      "Entre los idiomas que ofrece su organización. Las pantallas aún no traducidas siguen en francés.",
+      "Entre los idiomas que ofrece su organización. Una pantalla aún no traducida permanece en inglés.",
     organizationLanguage: "Idioma de la organización ({language})",
     motion: "Animaciones",
     motionHint:
