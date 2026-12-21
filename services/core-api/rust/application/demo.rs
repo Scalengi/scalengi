@@ -20,6 +20,7 @@ fn source(locale: &str) -> &'static str {
     match locale {
         "en" => include_str!("../../../../config/demo/industrial.en.json"),
         "es" => include_str!("../../../../config/demo/industrial.es.json"),
+        "de" => include_str!("../../../../config/demo/industrial.de.json"),
         _ => include_str!("../../../../config/demo/industrial.fr.json"),
     }
 }

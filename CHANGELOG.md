@@ -6,7 +6,7 @@ All notable changes to Scalengi are recorded here. Versions follow [Semantic Ver
 
 ### Added
 
-- **The interface in German.** Sign-in, screens, messages, lists and the enterprise metamodel exist in German. A new organization offers it; in an existing one, an administrator adds it in **Tool settings → General**. `SCALENGI_DEFAULT_LANGUAGE` accepts `de`. The tools of the diagram editor stay in English for a German interface until the next version of Modeling.
+- **The interface in German.** Sign-in, screens, messages, lists, the enterprise metamodel and the demo organization exist in German. A new organization offers it; in an existing one, an administrator adds it in **Tool settings → General**. `SCALENGI_DEFAULT_LANGUAGE` accepts `de`. The tools of the diagram editor stay in English for a German interface until the next version of Modeling.
 
 ### Changed
 
