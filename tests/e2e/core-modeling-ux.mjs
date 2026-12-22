@@ -276,11 +276,11 @@ try {
     exact: true,
   });
   const fit = tools.getByRole("button", {
-    name: "Ajuster le diagramme",
+    name: "Ajuster le schéma",
     exact: true,
   });
   await fit.focus();
-  await expect(page.getByRole("tooltip")).toHaveText("Ajuster le diagramme");
+  await expect(page.getByRole("tooltip")).toHaveText("Ajuster le schéma");
   await fit.press("Escape");
   await expect(page.getByRole("tooltip")).toHaveCount(0);
   const fiche = page.getByRole("button", { name: "Fiche", exact: true });
@@ -428,7 +428,7 @@ try {
     )
     .toBe(true);
   await page
-    .getByRole("button", { name: "Ajuster le diagramme", exact: true })
+    .getByRole("button", { name: "Ajuster le schéma", exact: true })
     .first()
     .hover();
   await expect(page.getByRole("tooltip")).toBeVisible();

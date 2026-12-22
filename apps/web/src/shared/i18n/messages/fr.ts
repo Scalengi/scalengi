@@ -268,7 +268,7 @@ export const fr = {
     },
     toolbar: {
       drawing: "Dessin",
-      fit: "Ajuster le diagramme",
+      fit: "Ajuster le schéma",
       library: "Bibliothèque",
       consultation: "Consultation du processus",
       editorTools: "Outils de l’éditeur",
@@ -1642,7 +1642,7 @@ export const fr = {
       replaceDescription:
         "Les {attributes} attributs et les {objects} éléments actuels de l’inventaire seront remplacés par ceux du flux. Les valeurs saisies à la main seront perdues.",
       replaceLinks:
-        "{linked} éléments sont liés à des éléments de diagramme : ces liens sont conservés pour les éléments retrouvés dans le flux (même clé ou même titre) et supprimés pour les autres.",
+        "{linked} éléments sont liés à des éléments de schéma : ces liens sont conservés pour les éléments retrouvés dans le flux (même clé ou même titre) et supprimés pour les autres.",
       replaceReadOnly:
         "Tant que le flux est connecté, les attributs et les éléments sont en lecture seule ; chaque synchronisation remet l’inventaire en accord avec le flux.",
       replaceConfirm: "Remplacer et connecter",

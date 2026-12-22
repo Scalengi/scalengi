@@ -682,7 +682,7 @@ try {
   assert.equal(await editTools.count(), 0);
   for (const label of [
     "Présentation",
-    "Ajuster le diagramme",
+    "Ajuster le schéma",
     "Tableau RACI",
     "Commenter",
   ])
@@ -693,7 +693,7 @@ try {
       1,
     );
   await readingTools
-    .getByRole("button", { name: "Ajuster le diagramme", exact: true })
+    .getByRole("button", { name: "Ajuster le schéma", exact: true })
     .click();
 
   assert(

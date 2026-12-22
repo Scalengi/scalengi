@@ -11,6 +11,8 @@ All notable changes to Scalengi are recorded here. Versions follow [Semantic Ver
 ### Fixed
 
 - The message that refuses a diagram placed too deep now gives the real limit, five levels.
+- The editor takes its phone layout, without the minimap, even when the window shrinks while the diagram is loading.
+- Import and live editing messages that stayed in French now follow the language of the interface.
 
 ## 1.3.0 — 2026-12-21
 

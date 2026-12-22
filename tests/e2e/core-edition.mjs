@@ -294,7 +294,7 @@ try {
     reading.getByRole("button", { name: "Lecture classique", exact: true }),
   ).toHaveCount(0);
   await expect(
-    reading.getByRole("button", { name: "Ajuster le diagramme", exact: true }),
+    reading.getByRole("button", { name: "Ajuster le schéma", exact: true }),
   ).toHaveCount(1);
   await expect(status).toContainText("Visualisation");
   await page.screenshot({
@@ -385,7 +385,7 @@ try {
     .getByText("1 participant connecté", { exact: true })
     .waitFor();
   await page
-    .getByRole("button", { name: "Ajuster le diagramme", exact: true })
+    .getByRole("button", { name: "Ajuster le schéma", exact: true })
     .click();
   await page.waitForTimeout(500);
   await page.screenshot({
