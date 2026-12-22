@@ -93,7 +93,8 @@ export function CanvasImport({
       onImported();
     } catch (error) {
       setMessage(t("modeling.canvasImport.failed"));
-      if (error instanceof Error) setReason(error.message.slice(0, 300));
+      if (error instanceof Error)
+        setReason(modelingText(locale, error).slice(0, 300));
     }
   }
 

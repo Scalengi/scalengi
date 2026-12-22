@@ -23,6 +23,7 @@ import {
 } from "@scalengi/contracts";
 import type { ApiClient } from "../../shared/api.js";
 import { ApiError, errorMessage } from "../../shared/api.js";
+import { activeCatalog, translate } from "../../shared/i18n/catalog.js";
 import { snapshotParser } from "./transport.js";
 export type LiveState = CollaborationState & { connected: boolean };
 const empty: LiveState = {
@@ -213,7 +214,7 @@ export class ModelingConnection {
       },
     );
     if (signal.aborted)
-      throw new DOMException("Connexion remplacée", "AbortError");
+      throw new DOMException("Connection replaced", "AbortError");
     this.session.synchronize(
       snapshotParser.parse(resume.snapshot),
       resume.resolutions,
@@ -245,7 +246,7 @@ export class ModelingConnection {
           if (tx.mutations.some((m) => m.type !== "add"))
             this.session.reject(
               tx.id,
-              "Le verrou a expiré. Réappliquez la modification après vérification.",
+              translate(activeCatalog(), "modeling.sync.lockExpired"),
             );
       }
       this.dirty = true;
@@ -267,11 +268,10 @@ export class ModelingConnection {
         while (!inactive()) {
           const chunk = await reader.read();
           if (inactive()) return;
-          if (chunk.done)
-            throw new Error("Connexion collaborative interrompue");
+          if (chunk.done) throw new Error("Live connection closed");
           buffer += decoder.decode(chunk.value, { stream: true });
           if (buffer.length > 10000000)
-            throw new Error("Flux collaboratif trop grand");
+            throw new Error("Live stream too large");
           let end: number;
           while ((end = buffer.indexOf("\n\n")) !== -1) {
             const message = buffer.slice(0, end);
@@ -300,7 +300,7 @@ export class ModelingConnection {
                 typeof failed.status !== "number" ||
                 typeof failed.code !== "string"
               )
-                throw new Error("Erreur collaborative invalide");
+                throw new Error("Invalid live failure event");
               throw new ApiError(failed.code, failed.status);
             }
             this.receive(collaborationFrameSchema.parse(JSON.parse(data)));
@@ -326,7 +326,7 @@ export class ModelingConnection {
   }
   private receive(frame: CollaborationFrame) {
     if (frame.sessionId !== this.sessionId)
-      throw new Error("Session collaborative incompatible");
+      throw new Error("Unexpected live session");
     // A concurrent HTTP receipt can overtake a frame already buffered by the network.
     if (frame.revision < this.session.getSnapshot().revision) return;
     for (const commit of frame.commits)
@@ -366,7 +366,7 @@ export class ModelingConnection {
       return this.flush(extra);
     }
     if (this.stopped || !this.sessionId)
-      throw new Error("Connexion collaborative indisponible");
+      throw new Error("Live connection unavailable");
     const generation = this.generation;
     const confirmed = this.session.checkpoint().confirmed.document;
     const known = new Set(
@@ -418,7 +418,7 @@ export class ModelingConnection {
     try {
       const value = await this.sending;
       if (generation !== this.generation)
-        throw new DOMException("Connexion remplacée", "AbortError");
+        throw new DOMException("Connection replaced", "AbortError");
       this.accept(value);
       return value;
     } finally {
