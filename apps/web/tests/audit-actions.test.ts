@@ -11,20 +11,27 @@ import {
 } from "../src/shared/i18n/catalog.js";
 
 // The server writes `process.version.<action>` for each transition it accepts.
-const versions = readFileSync(
-  new URL(
-    "../../../services/core-api/rust/modules/documents/versions.rs",
-    import.meta.url,
-  ),
-  "utf8",
+const source = (file: string) =>
+  readFileSync(
+    new URL(
+      `../../../services/core-api/rust/modules/documents/${file}`,
+      import.meta.url,
+    ),
+    "utf8",
+  );
+const versions = source("versions.rs");
+const inputs = source("inputs.rs");
+const draftAction = inputs.slice(
+  inputs.indexOf("impl DraftAction"),
+  inputs.indexOf("struct DraftInput"),
 );
 const transitions = new Set([
   ...[...versions.matchAll(/action: "([a-z_]+)"/g)].map((match) => match[1]),
   ...[...versions.matchAll(/\("([a-z_]+)", (?:"|s\)|\()/g)].map(
     (match) => match[1],
   ),
-  // The decisions are the arms of the draft action: `"withdraw" | "approve" | "reject" =>`.
-  ...[...versions.matchAll(/"([a-z_]+)"(?= \||\s*=>)/g)].map(
+  // The decisions are the names of the draft action: `Self::Approve => "approve"`.
+  ...[...draftAction.matchAll(/Self::\w+ => "([a-z_]+)"/g)].map(
     (match) => match[1],
   ),
   "stage_approved",

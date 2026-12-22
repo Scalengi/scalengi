@@ -231,7 +231,8 @@ it("refuses a deeply nested OData filter and keeps serving", async () => {
     const body = (await response.json()) as { error: { code: string } };
     expect(body.error.code).toBe("ODATA_INVALID_QUERY");
   }
-  // Longer still, the address itself is refused before the feed reads it.
-  expect([400, 414]).toContain((await read(nested(100_000))).status);
+  // Longer still, the HTTP server refuses the address before the feed reads it: 414, or
+  // 431 when the whole request head is over its limit.
+  expect([400, 414, 431]).toContain((await read(nested(100_000))).status);
   expect((await read("(((name eq 'Schéma')))")).status).toBe(200);
 });
