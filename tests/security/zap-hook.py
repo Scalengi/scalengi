@@ -13,5 +13,6 @@ def zap_started(zap, target):
         for path in ['api/v1/catalogs','api/v1/inventories','api/v1/processes']:
             body=zap.urlopen(target+path)
             if 'error' in json.loads(body): raise RuntimeError('Authenticated seed request failed')
-    Path('/zap/wrk/authentication-proof.json').write_text(json.dumps({'authenticated':bool(fixture.get('cookie')),'seeded':True}))
+    beta=sum(rule['quality'].lower()=='beta' for rule in zap.pscan.scanners)
+    Path('/zap/wrk/authentication-proof.json').write_text(json.dumps({'authenticated':bool(fixture.get('cookie')),'seeded':True,'betaRules':beta}))
     return zap,target

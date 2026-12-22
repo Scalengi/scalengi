@@ -37,6 +37,8 @@ Trivy and dependency audits do not replace semantic SAST or a penetration test. 
 
 Node 24.24.0, pnpm 10.32.1, Rust 1.100.1, cargo-audit 0.22.2 and Docker Compose; Python 3.9+ (3.12 in CI). `pnpm install --frozen-lockfile`, `pnpm build`, `pnpm lint`, `pnpm check:contracts`, `pnpm check:architecture`, `make check`, then `python3 scripts/check-components.py`. `python3 scripts/dast.py` builds and destroys its isolated stack; never give it customer data. Other tests and prerequisites are described in the development and operations guides.
 
+ZAP makes no request of its own during a scan: `config/dast.json` pins the image by digest and its beta passive rules by SHA-256, and the scan fails when those rules are not loaded. Update both together, from the add-on list of the same ZAP version.
+
 ZAP sources: [official baseline](https://www.zaproxy.org/docs/docker/baseline-scan/) and [official hooks](https://www.zaproxy.org/docs/docker/scan-hooks/). [Decisions and limits](adr/0027-observable-delivery-and-migration-integrity.md), [versioning](versioning.md), [operations](operations/exploitation.md).
 
 ## Identity and SSO test
