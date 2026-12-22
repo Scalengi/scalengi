@@ -4,7 +4,7 @@
 
 A file carries one identifiable responsibility; explicit names, limited public exports, precise imports. Comments explain why and the invariants, not a line-by-line paraphrase. No feature hidden in the initialization of an import. Keep barrels for a controlled public API; no cascading re-exports.
 
-Strict TypeScript; avoid `any` and casts that bypass validation; `unknown` for untrusted input. Rust: errors propagated explicitly, no `unwrap` on network or storage input. A write the Core reads field by field takes a typed input: `Protocol::typed` checks the contract schema, then deserializes into a struct with `deny_unknown_fields` (see `modules/organization/inputs.rs`); `serde_json::Value` stays for documents and pass-through payloads. Formatters and linters defined per runtime, exact versions and lockfiles. Parameterized SQL in the adapters, canonical and verifiable migrations.
+Strict TypeScript; avoid `any` and casts that bypass validation; `unknown` for untrusted input. Rust: errors propagated explicitly, no `unwrap` on network or storage input. A write the Core reads field by field takes a typed input: `Protocol::typed` checks the contract schema, then deserializes into a struct with `deny_unknown_fields` (see `modules/organization/inputs.rs` and `modules/documents/inputs.rs`); `serde_json::Value` stays for diagrams and pass-through payloads. Formatters and linters defined per runtime, exact versions and lockfiles. Parameterized SQL in the adapters, canonical and verifiable migrations.
 
 ## Use cases
 

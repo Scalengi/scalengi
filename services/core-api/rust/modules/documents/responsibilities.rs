@@ -1,4 +1,5 @@
 //! Organization-scoped business assignments, separate from native diagram properties.
+use super::inputs::{MAX_SAFE_INTEGER, ResponsibilitiesInput, SubjectType};
 use super::reading::{Reading, reading};
 use crate::{
     error::{Error, Result},
@@ -199,7 +200,7 @@ pub(crate) async fn save_responsibilities(
     a: &Actor,
     process: Uuid,
     element: &str,
-    input: &Value,
+    input: &ResponsibilitiesInput,
 ) -> Result<Value> {
     catalog::process_access(tx, a, process, true).await?;
     db::one(
@@ -208,10 +209,10 @@ pub(crate) async fn save_responsibilities(
         &[id(a.org), id(process), text(element)],
     )
     .await?;
-    if responsibility_revision(tx, a, process).await? != input["revision"] {
+    if responsibility_revision(tx, a, process).await? != input.revision.get() {
         return Err(Error::new(409, "RESPONSIBILITY_CONFLICT"));
     }
-    let assignments = input["assignments"].as_array().ok_or_else(Error::invalid)?;
+    let assignments = &input.assignments;
     // A subject type turned off by the responsibility mode accepts no new
     // assignment. Those already held by this element are kept: nothing is lost.
     let (allow_users, allow_roles) = org::responsibility_subject_types(tx, a).await?;
@@ -225,23 +226,15 @@ pub(crate) async fn save_responsibilities(
             &[id(a.org), id(process), text(element)],
         )
         .await?;
-        let held = held
-            .iter()
-            .map(|r| {
-                (
-                    r["type"].clone(),
-                    r["subjectType"].clone(),
-                    r["subjectId"].clone(),
-                )
-            })
-            .collect::<Vec<_>>();
         for entry in assignments {
-            let allowed = match entry["subjectType"].as_str() {
-                Some("user") => allow_users,
-                _ => allow_roles,
+            let allowed = match entry.subject_type {
+                SubjectType::User => allow_users,
+                SubjectType::Role => allow_roles,
             };
-            let kept = held.iter().any(|(t, k, s)| {
-                *t == entry["type"] && *k == entry["subjectType"] && *s == entry["subjectId"]
+            let kept = held.iter().any(|row| {
+                row["type"] == entry.kind.as_str()
+                    && row["subjectType"] == entry.subject_type.as_str()
+                    && row["subjectId"] == entry.subject_id.to_string()
             });
             if !allowed && !kept {
                 return Err(Error::new(409, "RESPONSIBILITY_SUBJECT_TYPE_DISABLED"));
@@ -252,25 +245,18 @@ pub(crate) async fn save_responsibilities(
     let mut users = Vec::new();
     let mut roles = Vec::new();
     for entry in assignments {
-        let key = (
-            string(entry, "type")?,
-            string(entry, "subjectType")?,
-            string(entry, "subjectId")?,
-        );
-        if !keys.insert(key) {
+        if !keys.insert(entry) {
             return Err(Error::invalid());
         }
-        let subject = auth::uuid(&entry["subjectId"])?;
-        if entry["subjectType"] == "user" {
-            users.push(subject)
-        } else {
-            roles.push(subject)
+        match entry.subject_type {
+            SubjectType::User => users.push(entry.subject_id),
+            SubjectType::Role => roles.push(entry.subject_id),
         }
     }
     let labels = org::labels(tx, a, users, roles).await?;
     if assignments
         .iter()
-        .any(|v| !labels.contains_key(v["subjectId"].as_str().unwrap_or("")))
+        .any(|v| !labels.contains_key(&v.subject_id.to_string()))
     {
         return Err(Error::invalid());
     }
@@ -285,7 +271,7 @@ pub(crate) async fn save_responsibilities(
     if count["n"].as_u64().unwrap_or(10000) + assignments.len() as u64 > 10000 {
         return Err(Error::new(409, "CAPACITY_REACHED"));
     }
-    if input["revision"].as_u64().unwrap_or(u64::MAX) >= 9007199254740991 {
+    if input.revision.get() >= MAX_SAFE_INTEGER {
         return Err(Error::new(409, "CAPACITY_REACHED"));
     }
     db::execute(
@@ -296,8 +282,8 @@ pub(crate) async fn save_responsibilities(
     )
     .await?;
     for entry in assignments {
-        let subject = auth::uuid(&entry["subjectId"])?;
-        let user = entry["subjectType"] == "user";
+        let subject = entry.subject_id;
+        let user = entry.subject_type == SubjectType::User;
         db::execute(
             tx,
             "INSERT INTO modeling_responsibilities(org_id,process_id,element_id,\
@@ -307,8 +293,8 @@ pub(crate) async fn save_responsibilities(
                 id(a.org),
                 id(process),
                 text(element),
-                text(string(entry, "type")?),
-                text(string(entry, "subjectType")?),
+                text(entry.kind.as_str()),
+                text(entry.subject_type.as_str()),
                 id(subject),
                 Param::Id(user.then_some(subject)),
                 Param::Id((!user).then_some(subject)),

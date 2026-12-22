@@ -251,7 +251,10 @@ impl Protocol {
         name: &str,
         value: Value,
     ) -> Result<T> {
-        let value = self.input(name, value)?;
+        Self::read(self.input(name, value)?)
+    }
+    /// The second half of `typed`, for a write that also hashes the value it received.
+    pub(crate) fn read<T: serde::de::DeserializeOwned>(value: Value) -> Result<T> {
         serde_json::from_value(value).map_err(|_| Error::internal())
     }
     pub fn input(&self, name: &str, mut value: Value) -> Result<Value> {

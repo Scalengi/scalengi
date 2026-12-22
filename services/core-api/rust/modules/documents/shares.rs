@@ -1,4 +1,5 @@
 //! Opaque bearer links point to one immutable published copy, never a live document.
+use super::inputs::PublicShareInput;
 use crate::{
     error::{Error, Result},
     infrastructure::database::{self as db, Tx, id, text},
@@ -26,7 +27,12 @@ pub(crate) async fn list(tx: &mut Tx, a: &Actor, process: Uuid) -> Result<Value>
                 LIMIT 64"),&[id(a.org),id(process)]).await?}),
     )
 }
-pub(crate) async fn create(tx: &mut Tx, a: &Actor, process: Uuid, input: &Value) -> Result<Value> {
+pub(crate) async fn create(
+    tx: &mut Tx,
+    a: &Actor,
+    process: Uuid,
+    input: &PublicShareInput,
+) -> Result<Value> {
     catalog::manage_process(tx, a, process, "process.share").await?;
     let count = db::one(
         tx,
@@ -50,7 +56,7 @@ pub(crate) async fn create(tx: &mut Tx, a: &Actor, process: Uuid, input: &Value)
     let version = published
         .first()
         .ok_or(Error::new(409, "PUBLISHED_VERSION_REQUIRED"))?;
-    let days = input["expiresInDays"].as_i64().ok_or_else(Error::invalid)?;
+    let days = input.expires_in_days.get();
     let token = format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple());
     let share = Uuid::new_v4();
     let row = db::one(

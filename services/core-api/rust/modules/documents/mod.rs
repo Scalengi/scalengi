@@ -3,6 +3,7 @@ mod repository;
 
 mod changes;
 mod decorations;
+mod inputs;
 mod journal;
 mod links;
 mod reading;
