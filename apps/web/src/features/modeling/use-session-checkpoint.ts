@@ -1,5 +1,10 @@
 import type { DiagramSession } from "@scalengi/modeling/core";
-import { useEffect, useState, type RefObject } from "react";
+import {
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type RefObject,
+} from "react";
 
 /**
  * Keeps a checkpoint of the session in the tab's storage after each change, so
@@ -41,16 +46,23 @@ export function useSessionCheckpoint(
   return storageFailed;
 }
 
-/** True on a phone-sized window, kept up to date. */
-export function useCompactLayout() {
-  const [compact, setCompact] = useState(
-    () => matchMedia("(max-width: 650px)").matches,
-  );
-  useEffect(() => {
-    const query = matchMedia("(max-width: 650px)");
-    const changed = () => setCompact(query.matches);
+const COMPACT_QUERY = "(max-width: 650px)";
+
+/**
+ * Phone-sized window, read from the media query itself rather than from a
+ * copy kept in state: a resize between the first render and the subscription
+ * is never missed.
+ */
+export const compactLayout = {
+  subscribe(changed: () => void) {
+    const query = matchMedia(COMPACT_QUERY);
     query.addEventListener("change", changed);
     return () => query.removeEventListener("change", changed);
-  }, []);
-  return compact;
+  },
+  current: () => matchMedia(COMPACT_QUERY).matches,
+};
+
+/** True on a phone-sized window, kept up to date. */
+export function useCompactLayout() {
+  return useSyncExternalStore(compactLayout.subscribe, compactLayout.current);
 }
