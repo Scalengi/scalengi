@@ -12,6 +12,7 @@ import {
 } from "../../shared/settings-page/SettingsPage.js";
 import { CreateOrganization } from "../session/public.js";
 import { BrandingSettings } from "./BrandingSettings.js";
+import { ContentLanguageSettings } from "./ContentLanguageSettings.js";
 import { LanguageSettings } from "./LanguageSettings.js";
 import { UpdateSettings } from "./UpdateSettings.js";
 
@@ -19,6 +20,7 @@ import { UpdateSettings } from "./UpdateSettings.js";
 export const generalCards: Readonly<Record<string, string>> = {
   branding: "settings-general-branding",
   languages: "settings-general-languages",
+  "content-languages": "settings-general-content-languages",
   updates: "settings-general-updates",
   "new-organization": "settings-general-create",
 };
@@ -88,6 +90,12 @@ export function GeneralSettings({
         <LanguageSettings
           api={api}
           value={organization.languages}
+          isAdmin={canSettings}
+          onSaved={onSaved}
+        />
+        <ContentLanguageSettings
+          api={api}
+          value={organization.contentLanguages}
           isAdmin={canSettings}
           onSaved={onSaved}
         />

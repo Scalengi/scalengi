@@ -105,7 +105,10 @@ impl Call<'_> {
 
 async fn list(call: Call<'_>, mut command: Command) -> Result<Value> {
     // A refusal is left to the use case below, which answers and records it.
-    let ids = if call.identity.instance_admin(call.caller.raw_cookie).await? {
+    // Whoever an administrator views as never administers the installation (ADR 0054).
+    let ids = if crate::context::viewing_as().is_none()
+        && call.identity.instance_admin(call.caller.raw_cookie).await?
+    {
         call.candidates(&command).await.ok()
     } else {
         None

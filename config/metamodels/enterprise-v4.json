@@ -181,33 +181,6 @@
           "label": "Critères de réussite",
           "type": "long_text",
           "required": false
-        },
-        {
-          "id": "0c82efea-78a9-5339-a8a3-33ee8a25260b",
-          "key": "organizations",
-          "label": "Entités concernées",
-          "type": "relation",
-          "required": false,
-          "relationInventoryId": "ccbe185a-af41-510b-9fb6-ff91c3a142cd",
-          "relationCardinality": "multiple"
-        },
-        {
-          "id": "d6d969e4-8bdb-5503-b490-d1541a0743d1",
-          "key": "platforms",
-          "label": "Plateformes alignées",
-          "type": "relation",
-          "required": false,
-          "relationInventoryId": "e2f3308e-88a6-5c76-87c0-45287f100f93",
-          "relationCardinality": "multiple"
-        },
-        {
-          "id": "ef741c4c-ad9d-53f1-93ab-a738dfd9e789",
-          "key": "parent",
-          "label": "Parent",
-          "type": "relation",
-          "required": false,
-          "relationInventoryId": "e4627384-bf08-5011-81d0-8d5553ae7897",
-          "relationCardinality": "single"
         }
       ]
     },
@@ -358,42 +331,6 @@
             }
           ],
           "choiceCardinality": "single"
-        },
-        {
-          "id": "8b26e4f5-f463-5bcf-ba8c-cbaecf66af4a",
-          "key": "capabilities",
-          "label": "Regroupe les capacités",
-          "type": "relation",
-          "required": false,
-          "relationInventoryId": "c21e801f-9ef5-5cc1-9f63-abe48dc99290",
-          "relationCardinality": "multiple"
-        },
-        {
-          "id": "5068331e-a87e-58fb-b5d5-fff41c78d7f2",
-          "key": "applications",
-          "label": "Regroupe les applications",
-          "type": "relation",
-          "required": false,
-          "relationInventoryId": "eb8b48f5-219a-5681-b58d-e1ccb869f2df",
-          "relationCardinality": "multiple"
-        },
-        {
-          "id": "3623da86-e14e-5f77-9079-e05956f9422b",
-          "key": "components",
-          "label": "Regroupe les composants IT",
-          "type": "relation",
-          "required": false,
-          "relationInventoryId": "33c1f8ba-2a57-55cf-881f-8d47ef4bd52e",
-          "relationCardinality": "multiple"
-        },
-        {
-          "id": "2b8f52b0-262b-5d5a-923c-807a086c5848",
-          "key": "organizations",
-          "label": "Entités responsables",
-          "type": "relation",
-          "required": false,
-          "relationInventoryId": "ccbe185a-af41-510b-9fb6-ff91c3a142cd",
-          "relationCardinality": "multiple"
         }
       ]
     },
@@ -557,87 +494,6 @@
           "label": "Devise",
           "type": "text",
           "required": false
-        },
-        {
-          "id": "9dbee608-c7b3-5a4f-869b-085e4b6b9d76",
-          "key": "objectives",
-          "label": "Contribue aux objectifs",
-          "type": "relation",
-          "required": false,
-          "relationInventoryId": "e4627384-bf08-5011-81d0-8d5553ae7897",
-          "relationCardinality": "multiple"
-        },
-        {
-          "id": "491ced49-380c-53a5-9082-4fbd6793c38b",
-          "key": "capabilities",
-          "label": "Transforme les capacités",
-          "type": "relation",
-          "required": false,
-          "relationInventoryId": "c21e801f-9ef5-5cc1-9f63-abe48dc99290",
-          "relationCardinality": "multiple"
-        },
-        {
-          "id": "1ae514df-ae7f-53d8-8d16-9834535dad9c",
-          "key": "applications",
-          "label": "Transforme les applications",
-          "type": "relation",
-          "required": false,
-          "relationInventoryId": "eb8b48f5-219a-5681-b58d-e1ccb869f2df",
-          "relationCardinality": "multiple"
-        },
-        {
-          "id": "2af14870-22a2-52a9-b3fd-d3512686ccb4",
-          "key": "components",
-          "label": "Transforme les composants IT",
-          "type": "relation",
-          "required": false,
-          "relationInventoryId": "33c1f8ba-2a57-55cf-881f-8d47ef4bd52e",
-          "relationCardinality": "multiple"
-        },
-        {
-          "id": "7b875692-0561-57b7-aaeb-45aeb6abace6",
-          "key": "platforms",
-          "label": "Fait évoluer les plateformes",
-          "type": "relation",
-          "required": false,
-          "relationInventoryId": "e2f3308e-88a6-5c76-87c0-45287f100f93",
-          "relationCardinality": "multiple"
-        },
-        {
-          "id": "75a45a7d-d546-5e1a-babc-f34dc2738c77",
-          "key": "organizations",
-          "label": "Entités impliquées",
-          "type": "relation",
-          "required": false,
-          "relationInventoryId": "ccbe185a-af41-510b-9fb6-ff91c3a142cd",
-          "relationCardinality": "multiple"
-        },
-        {
-          "id": "4bc14d26-4a48-537b-bf18-cdcad6c11278",
-          "key": "blockedBy",
-          "label": "Bloquée par les initiatives",
-          "type": "relation",
-          "required": false,
-          "relationInventoryId": "c4072f69-c46e-5d76-997f-39f0932748be",
-          "relationCardinality": "multiple"
-        },
-        {
-          "id": "cba4267c-9ca7-595b-b504-fe783ff5f250",
-          "key": "parent",
-          "label": "Parent",
-          "type": "relation",
-          "required": false,
-          "relationInventoryId": "c4072f69-c46e-5d76-997f-39f0932748be",
-          "relationCardinality": "single"
-        },
-        {
-          "id": "f8e5dc9e-5156-50fa-afc2-2a0c481fda38",
-          "key": "requires",
-          "label": "Dépend de",
-          "type": "relation",
-          "required": false,
-          "relationInventoryId": "c4072f69-c46e-5d76-997f-39f0932748be",
-          "relationCardinality": "multiple"
         }
       ]
     },
@@ -761,15 +617,6 @@
           "label": "Centre de coûts",
           "type": "text",
           "required": false
-        },
-        {
-          "id": "d891e8f5-3428-5895-99e8-9fd340d0c2dd",
-          "key": "parent",
-          "label": "Parent",
-          "type": "relation",
-          "required": false,
-          "relationInventoryId": "ccbe185a-af41-510b-9fb6-ff91c3a142cd",
-          "relationCardinality": "single"
         }
       ]
     },
@@ -924,33 +771,6 @@
             }
           ],
           "choiceCardinality": "single"
-        },
-        {
-          "id": "9b886749-0fff-55c1-abe6-1899d46fbdbd",
-          "key": "objectives",
-          "label": "Contribue aux objectifs",
-          "type": "relation",
-          "required": false,
-          "relationInventoryId": "e4627384-bf08-5011-81d0-8d5553ae7897",
-          "relationCardinality": "multiple"
-        },
-        {
-          "id": "80151129-79dc-5928-a9db-aaaf0a314dc7",
-          "key": "contexts",
-          "label": "Mobilisée dans les contextes",
-          "type": "relation",
-          "required": false,
-          "relationInventoryId": "14c2555e-da3e-5da5-9151-d39f1c6bf2b5",
-          "relationCardinality": "multiple"
-        },
-        {
-          "id": "e7da5120-be0a-5e44-9325-a3348dd89b38",
-          "key": "parent",
-          "label": "Parent",
-          "type": "relation",
-          "required": false,
-          "relationInventoryId": "c21e801f-9ef5-5cc1-9f63-abe48dc99290",
-          "relationCardinality": "single"
         }
       ]
     },
@@ -1086,15 +906,6 @@
             }
           ],
           "choiceCardinality": "single"
-        },
-        {
-          "id": "eb1de937-9fc8-56ba-976a-905eed22652d",
-          "key": "parent",
-          "label": "Parent",
-          "type": "relation",
-          "required": false,
-          "relationInventoryId": "14c2555e-da3e-5da5-9151-d39f1c6bf2b5",
-          "relationCardinality": "single"
         }
       ]
     },
@@ -1263,24 +1074,6 @@
           "label": "Domaine de données",
           "type": "text",
           "required": false
-        },
-        {
-          "id": "b64c8cb7-b74b-56f8-9a6a-494455ad00c9",
-          "key": "parent",
-          "label": "Parent",
-          "type": "relation",
-          "required": false,
-          "relationInventoryId": "ab0e5e56-0858-57b0-abd1-f4e571d94878",
-          "relationCardinality": "single"
-        },
-        {
-          "id": "397bc9b0-bce4-5d97-8686-e668b925c6c5",
-          "key": "requires",
-          "label": "Dépend de",
-          "type": "relation",
-          "required": false,
-          "relationInventoryId": "ab0e5e56-0858-57b0-abd1-f4e571d94878",
-          "relationCardinality": "multiple"
         }
       ]
     },
@@ -1522,69 +1315,6 @@
           "label": "Devise",
           "type": "text",
           "required": false
-        },
-        {
-          "id": "43ce2dcf-3379-5d0d-966c-c100a6706730",
-          "key": "capabilities",
-          "label": "Soutient les capacités",
-          "type": "relation",
-          "required": false,
-          "relationInventoryId": "c21e801f-9ef5-5cc1-9f63-abe48dc99290",
-          "relationCardinality": "multiple"
-        },
-        {
-          "id": "c1ce3135-957e-545b-9f23-173a2eba0148",
-          "key": "organizations",
-          "label": "Utilisée par les organisations",
-          "type": "relation",
-          "required": false,
-          "relationInventoryId": "ccbe185a-af41-510b-9fb6-ff91c3a142cd",
-          "relationCardinality": "multiple"
-        },
-        {
-          "id": "f82c9db8-3440-5639-b6ff-3a2cee86e8c0",
-          "key": "contexts",
-          "label": "Utilisée dans les contextes",
-          "type": "relation",
-          "required": false,
-          "relationInventoryId": "14c2555e-da3e-5da5-9151-d39f1c6bf2b5",
-          "relationCardinality": "multiple"
-        },
-        {
-          "id": "470501df-7629-595e-b9b4-3dc6ee505891",
-          "key": "dataObjects",
-          "label": "Manipule les données",
-          "type": "relation",
-          "required": false,
-          "relationInventoryId": "ab0e5e56-0858-57b0-abd1-f4e571d94878",
-          "relationCardinality": "multiple"
-        },
-        {
-          "id": "ebf5a8e5-0e4e-5a99-b1ea-26377e6a47c0",
-          "key": "components",
-          "label": "S’appuie sur les composants IT",
-          "type": "relation",
-          "required": false,
-          "relationInventoryId": "33c1f8ba-2a57-55cf-881f-8d47ef4bd52e",
-          "relationCardinality": "multiple"
-        },
-        {
-          "id": "5c2f345f-08e8-5e71-b25e-020072343541",
-          "key": "parent",
-          "label": "Parent",
-          "type": "relation",
-          "required": false,
-          "relationInventoryId": "eb8b48f5-219a-5681-b58d-e1ccb869f2df",
-          "relationCardinality": "single"
-        },
-        {
-          "id": "295d3e10-e998-5bbf-8de8-ceaa40c82c03",
-          "key": "requires",
-          "label": "Dépend de",
-          "type": "relation",
-          "required": false,
-          "relationInventoryId": "eb8b48f5-219a-5681-b58d-e1ccb869f2df",
-          "relationCardinality": "multiple"
         }
       ]
     },
@@ -1760,51 +1490,6 @@
           "label": "Technologie d’échange",
           "type": "text",
           "required": false
-        },
-        {
-          "id": "c46da2d9-e379-57ca-b7b7-e47ca0ad9d65",
-          "key": "providerApplication",
-          "label": "Application émettrice",
-          "type": "relation",
-          "required": false,
-          "relationInventoryId": "eb8b48f5-219a-5681-b58d-e1ccb869f2df",
-          "relationCardinality": "single"
-        },
-        {
-          "id": "128c3878-2d75-5d82-b90d-b61df97131ab",
-          "key": "consumerApplications",
-          "label": "Applications destinataires",
-          "type": "relation",
-          "required": false,
-          "relationInventoryId": "eb8b48f5-219a-5681-b58d-e1ccb869f2df",
-          "relationCardinality": "multiple"
-        },
-        {
-          "id": "e599c73c-0c24-5e0f-951b-fe8bf6975f76",
-          "key": "dataObjects",
-          "label": "Transporte les données",
-          "type": "relation",
-          "required": false,
-          "relationInventoryId": "ab0e5e56-0858-57b0-abd1-f4e571d94878",
-          "relationCardinality": "multiple"
-        },
-        {
-          "id": "7e9fbbb0-88ba-5aaf-a5c3-7b89c894bfac",
-          "key": "components",
-          "label": "Utilise les composants IT",
-          "type": "relation",
-          "required": false,
-          "relationInventoryId": "33c1f8ba-2a57-55cf-881f-8d47ef4bd52e",
-          "relationCardinality": "multiple"
-        },
-        {
-          "id": "5144c849-c645-5be9-8db6-da6d717c01be",
-          "key": "requires",
-          "label": "Dépend de",
-          "type": "relation",
-          "required": false,
-          "relationInventoryId": "7649f5e7-f589-5715-997a-28c99af7995e",
-          "relationCardinality": "multiple"
         }
       ]
     },
@@ -2114,42 +1799,6 @@
             }
           ],
           "choiceCardinality": "single"
-        },
-        {
-          "id": "6c3b10a8-ce84-5e93-bc5e-1545730a917f",
-          "key": "providers",
-          "label": "Fourni par",
-          "type": "relation",
-          "required": false,
-          "relationInventoryId": "038f6e09-4b7e-510f-92a3-08c63c760567",
-          "relationCardinality": "multiple"
-        },
-        {
-          "id": "b70e416e-b9d6-5287-9fc7-840f8752bf2a",
-          "key": "categories",
-          "label": "Classé dans les catégories",
-          "type": "relation",
-          "required": false,
-          "relationInventoryId": "f6c5418f-8030-529a-a095-a05a552cb8fd",
-          "relationCardinality": "multiple"
-        },
-        {
-          "id": "14f12908-2088-5166-87bb-e2d9d1648d99",
-          "key": "organizations",
-          "label": "Utilisé par les organisations",
-          "type": "relation",
-          "required": false,
-          "relationInventoryId": "ccbe185a-af41-510b-9fb6-ff91c3a142cd",
-          "relationCardinality": "multiple"
-        },
-        {
-          "id": "e8eb7e63-e51d-5fd9-bcf7-b4884e1865ea",
-          "key": "requires",
-          "label": "Dépend de",
-          "type": "relation",
-          "required": false,
-          "relationInventoryId": "33c1f8ba-2a57-55cf-881f-8d47ef4bd52e",
-          "relationCardinality": "multiple"
         }
       ]
     },
@@ -2274,17 +1923,610 @@
             }
           ],
           "choiceCardinality": "single"
-        },
-        {
-          "id": "38a8dff2-f848-5c19-9245-010357e36efb",
-          "key": "parent",
-          "label": "Parent",
-          "type": "relation",
-          "required": false,
-          "relationInventoryId": "f6c5418f-8030-529a-a095-a05a552cb8fd",
-          "relationCardinality": "single"
         }
       ]
+    }
+  ],
+  "relations": [
+    {
+      "id": "0c82efea-78a9-5339-a8a3-33ee8a25260b",
+      "key": "organizations",
+      "sourceTypeId": "e4627384-bf08-5011-81d0-8d5553ae7897",
+      "targetTypeId": "ccbe185a-af41-510b-9fb6-ff91c3a142cd",
+      "forwardLabel": "concerne",
+      "reverseLabel": "est concernée par",
+      "description": "",
+      "targetsPerSource": "multiple",
+      "sourcesPerTarget": "multiple",
+      "targetRequired": false,
+      "sourceRequired": false,
+      "symmetric": false,
+      "acyclic": false
+    },
+    {
+      "id": "d6d969e4-8bdb-5503-b490-d1541a0743d1",
+      "key": "platforms",
+      "sourceTypeId": "e4627384-bf08-5011-81d0-8d5553ae7897",
+      "targetTypeId": "e2f3308e-88a6-5c76-87c0-45287f100f93",
+      "forwardLabel": "oriente",
+      "reverseLabel": "est alignée sur",
+      "description": "",
+      "targetsPerSource": "multiple",
+      "sourcesPerTarget": "multiple",
+      "targetRequired": false,
+      "sourceRequired": false,
+      "symmetric": false,
+      "acyclic": false
+    },
+    {
+      "id": "ef741c4c-ad9d-53f1-93ab-a738dfd9e789",
+      "key": "parent",
+      "sourceTypeId": "e4627384-bf08-5011-81d0-8d5553ae7897",
+      "targetTypeId": "e4627384-bf08-5011-81d0-8d5553ae7897",
+      "forwardLabel": "a pour parent",
+      "reverseLabel": "est le parent de",
+      "description": "",
+      "targetsPerSource": "single",
+      "sourcesPerTarget": "multiple",
+      "targetRequired": false,
+      "sourceRequired": false,
+      "symmetric": false,
+      "acyclic": true
+    },
+    {
+      "id": "8b26e4f5-f463-5bcf-ba8c-cbaecf66af4a",
+      "key": "capabilities",
+      "sourceTypeId": "e2f3308e-88a6-5c76-87c0-45287f100f93",
+      "targetTypeId": "c21e801f-9ef5-5cc1-9f63-abe48dc99290",
+      "forwardLabel": "regroupe",
+      "reverseLabel": "fait partie de",
+      "description": "",
+      "targetsPerSource": "multiple",
+      "sourcesPerTarget": "multiple",
+      "targetRequired": false,
+      "sourceRequired": false,
+      "symmetric": false,
+      "acyclic": false
+    },
+    {
+      "id": "5068331e-a87e-58fb-b5d5-fff41c78d7f2",
+      "key": "applications",
+      "sourceTypeId": "e2f3308e-88a6-5c76-87c0-45287f100f93",
+      "targetTypeId": "eb8b48f5-219a-5681-b58d-e1ccb869f2df",
+      "forwardLabel": "regroupe",
+      "reverseLabel": "fait partie de",
+      "description": "",
+      "targetsPerSource": "multiple",
+      "sourcesPerTarget": "multiple",
+      "targetRequired": false,
+      "sourceRequired": false,
+      "symmetric": false,
+      "acyclic": false
+    },
+    {
+      "id": "3623da86-e14e-5f77-9079-e05956f9422b",
+      "key": "components",
+      "sourceTypeId": "e2f3308e-88a6-5c76-87c0-45287f100f93",
+      "targetTypeId": "33c1f8ba-2a57-55cf-881f-8d47ef4bd52e",
+      "forwardLabel": "regroupe",
+      "reverseLabel": "fait partie de",
+      "description": "",
+      "targetsPerSource": "multiple",
+      "sourcesPerTarget": "multiple",
+      "targetRequired": false,
+      "sourceRequired": false,
+      "symmetric": false,
+      "acyclic": false
+    },
+    {
+      "id": "2b8f52b0-262b-5d5a-923c-807a086c5848",
+      "key": "organizations",
+      "sourceTypeId": "e2f3308e-88a6-5c76-87c0-45287f100f93",
+      "targetTypeId": "ccbe185a-af41-510b-9fb6-ff91c3a142cd",
+      "forwardLabel": "est sous la responsabilité de",
+      "reverseLabel": "est responsable de",
+      "description": "",
+      "targetsPerSource": "multiple",
+      "sourcesPerTarget": "multiple",
+      "targetRequired": false,
+      "sourceRequired": false,
+      "symmetric": false,
+      "acyclic": false
+    },
+    {
+      "id": "9dbee608-c7b3-5a4f-869b-085e4b6b9d76",
+      "key": "objectives",
+      "sourceTypeId": "c4072f69-c46e-5d76-997f-39f0932748be",
+      "targetTypeId": "e4627384-bf08-5011-81d0-8d5553ae7897",
+      "forwardLabel": "contribue à",
+      "reverseLabel": "reçoit la contribution de",
+      "description": "",
+      "targetsPerSource": "multiple",
+      "sourcesPerTarget": "multiple",
+      "targetRequired": false,
+      "sourceRequired": false,
+      "symmetric": false,
+      "acyclic": false
+    },
+    {
+      "id": "491ced49-380c-53a5-9082-4fbd6793c38b",
+      "key": "capabilities",
+      "sourceTypeId": "c4072f69-c46e-5d76-997f-39f0932748be",
+      "targetTypeId": "c21e801f-9ef5-5cc1-9f63-abe48dc99290",
+      "forwardLabel": "transforme",
+      "reverseLabel": "est transformée par",
+      "description": "",
+      "targetsPerSource": "multiple",
+      "sourcesPerTarget": "multiple",
+      "targetRequired": false,
+      "sourceRequired": false,
+      "symmetric": false,
+      "acyclic": false
+    },
+    {
+      "id": "1ae514df-ae7f-53d8-8d16-9834535dad9c",
+      "key": "applications",
+      "sourceTypeId": "c4072f69-c46e-5d76-997f-39f0932748be",
+      "targetTypeId": "eb8b48f5-219a-5681-b58d-e1ccb869f2df",
+      "forwardLabel": "transforme",
+      "reverseLabel": "est transformée par",
+      "description": "",
+      "targetsPerSource": "multiple",
+      "sourcesPerTarget": "multiple",
+      "targetRequired": false,
+      "sourceRequired": false,
+      "symmetric": false,
+      "acyclic": false
+    },
+    {
+      "id": "2af14870-22a2-52a9-b3fd-d3512686ccb4",
+      "key": "components",
+      "sourceTypeId": "c4072f69-c46e-5d76-997f-39f0932748be",
+      "targetTypeId": "33c1f8ba-2a57-55cf-881f-8d47ef4bd52e",
+      "forwardLabel": "transforme",
+      "reverseLabel": "est transformé par",
+      "description": "",
+      "targetsPerSource": "multiple",
+      "sourcesPerTarget": "multiple",
+      "targetRequired": false,
+      "sourceRequired": false,
+      "symmetric": false,
+      "acyclic": false
+    },
+    {
+      "id": "7b875692-0561-57b7-aaeb-45aeb6abace6",
+      "key": "platforms",
+      "sourceTypeId": "c4072f69-c46e-5d76-997f-39f0932748be",
+      "targetTypeId": "e2f3308e-88a6-5c76-87c0-45287f100f93",
+      "forwardLabel": "fait évoluer",
+      "reverseLabel": "évolue grâce à",
+      "description": "",
+      "targetsPerSource": "multiple",
+      "sourcesPerTarget": "multiple",
+      "targetRequired": false,
+      "sourceRequired": false,
+      "symmetric": false,
+      "acyclic": false
+    },
+    {
+      "id": "75a45a7d-d546-5e1a-babc-f34dc2738c77",
+      "key": "organizations",
+      "sourceTypeId": "c4072f69-c46e-5d76-997f-39f0932748be",
+      "targetTypeId": "ccbe185a-af41-510b-9fb6-ff91c3a142cd",
+      "forwardLabel": "implique",
+      "reverseLabel": "est impliquée dans",
+      "description": "",
+      "targetsPerSource": "multiple",
+      "sourcesPerTarget": "multiple",
+      "targetRequired": false,
+      "sourceRequired": false,
+      "symmetric": false,
+      "acyclic": false
+    },
+    {
+      "id": "4bc14d26-4a48-537b-bf18-cdcad6c11278",
+      "key": "blockedBy",
+      "sourceTypeId": "c4072f69-c46e-5d76-997f-39f0932748be",
+      "targetTypeId": "c4072f69-c46e-5d76-997f-39f0932748be",
+      "forwardLabel": "est bloquée par",
+      "reverseLabel": "bloque",
+      "description": "",
+      "targetsPerSource": "multiple",
+      "sourcesPerTarget": "multiple",
+      "targetRequired": false,
+      "sourceRequired": false,
+      "symmetric": false,
+      "acyclic": false
+    },
+    {
+      "id": "cba4267c-9ca7-595b-b504-fe783ff5f250",
+      "key": "parent",
+      "sourceTypeId": "c4072f69-c46e-5d76-997f-39f0932748be",
+      "targetTypeId": "c4072f69-c46e-5d76-997f-39f0932748be",
+      "forwardLabel": "a pour parent",
+      "reverseLabel": "est le parent de",
+      "description": "",
+      "targetsPerSource": "single",
+      "sourcesPerTarget": "multiple",
+      "targetRequired": false,
+      "sourceRequired": false,
+      "symmetric": false,
+      "acyclic": true
+    },
+    {
+      "id": "f8e5dc9e-5156-50fa-afc2-2a0c481fda38",
+      "key": "requires",
+      "sourceTypeId": "c4072f69-c46e-5d76-997f-39f0932748be",
+      "targetTypeId": "c4072f69-c46e-5d76-997f-39f0932748be",
+      "forwardLabel": "dépend de",
+      "reverseLabel": "est nécessaire à",
+      "description": "",
+      "targetsPerSource": "multiple",
+      "sourcesPerTarget": "multiple",
+      "targetRequired": false,
+      "sourceRequired": false,
+      "symmetric": false,
+      "acyclic": false
+    },
+    {
+      "id": "d891e8f5-3428-5895-99e8-9fd340d0c2dd",
+      "key": "parent",
+      "sourceTypeId": "ccbe185a-af41-510b-9fb6-ff91c3a142cd",
+      "targetTypeId": "ccbe185a-af41-510b-9fb6-ff91c3a142cd",
+      "forwardLabel": "a pour parent",
+      "reverseLabel": "est le parent de",
+      "description": "",
+      "targetsPerSource": "single",
+      "sourcesPerTarget": "multiple",
+      "targetRequired": false,
+      "sourceRequired": false,
+      "symmetric": false,
+      "acyclic": true
+    },
+    {
+      "id": "9b886749-0fff-55c1-abe6-1899d46fbdbd",
+      "key": "objectives",
+      "sourceTypeId": "c21e801f-9ef5-5cc1-9f63-abe48dc99290",
+      "targetTypeId": "e4627384-bf08-5011-81d0-8d5553ae7897",
+      "forwardLabel": "contribue à",
+      "reverseLabel": "reçoit la contribution de",
+      "description": "",
+      "targetsPerSource": "multiple",
+      "sourcesPerTarget": "multiple",
+      "targetRequired": false,
+      "sourceRequired": false,
+      "symmetric": false,
+      "acyclic": false
+    },
+    {
+      "id": "80151129-79dc-5928-a9db-aaaf0a314dc7",
+      "key": "contexts",
+      "sourceTypeId": "c21e801f-9ef5-5cc1-9f63-abe48dc99290",
+      "targetTypeId": "14c2555e-da3e-5da5-9151-d39f1c6bf2b5",
+      "forwardLabel": "est mobilisée dans",
+      "reverseLabel": "mobilise",
+      "description": "",
+      "targetsPerSource": "multiple",
+      "sourcesPerTarget": "multiple",
+      "targetRequired": false,
+      "sourceRequired": false,
+      "symmetric": false,
+      "acyclic": false
+    },
+    {
+      "id": "e7da5120-be0a-5e44-9325-a3348dd89b38",
+      "key": "parent",
+      "sourceTypeId": "c21e801f-9ef5-5cc1-9f63-abe48dc99290",
+      "targetTypeId": "c21e801f-9ef5-5cc1-9f63-abe48dc99290",
+      "forwardLabel": "a pour parent",
+      "reverseLabel": "est le parent de",
+      "description": "",
+      "targetsPerSource": "single",
+      "sourcesPerTarget": "multiple",
+      "targetRequired": false,
+      "sourceRequired": false,
+      "symmetric": false,
+      "acyclic": true
+    },
+    {
+      "id": "eb1de937-9fc8-56ba-976a-905eed22652d",
+      "key": "parent",
+      "sourceTypeId": "14c2555e-da3e-5da5-9151-d39f1c6bf2b5",
+      "targetTypeId": "14c2555e-da3e-5da5-9151-d39f1c6bf2b5",
+      "forwardLabel": "a pour parent",
+      "reverseLabel": "est le parent de",
+      "description": "",
+      "targetsPerSource": "single",
+      "sourcesPerTarget": "multiple",
+      "targetRequired": false,
+      "sourceRequired": false,
+      "symmetric": false,
+      "acyclic": true
+    },
+    {
+      "id": "b64c8cb7-b74b-56f8-9a6a-494455ad00c9",
+      "key": "parent",
+      "sourceTypeId": "ab0e5e56-0858-57b0-abd1-f4e571d94878",
+      "targetTypeId": "ab0e5e56-0858-57b0-abd1-f4e571d94878",
+      "forwardLabel": "a pour parent",
+      "reverseLabel": "est le parent de",
+      "description": "",
+      "targetsPerSource": "single",
+      "sourcesPerTarget": "multiple",
+      "targetRequired": false,
+      "sourceRequired": false,
+      "symmetric": false,
+      "acyclic": true
+    },
+    {
+      "id": "397bc9b0-bce4-5d97-8686-e668b925c6c5",
+      "key": "requires",
+      "sourceTypeId": "ab0e5e56-0858-57b0-abd1-f4e571d94878",
+      "targetTypeId": "ab0e5e56-0858-57b0-abd1-f4e571d94878",
+      "forwardLabel": "dépend de",
+      "reverseLabel": "est nécessaire à",
+      "description": "",
+      "targetsPerSource": "multiple",
+      "sourcesPerTarget": "multiple",
+      "targetRequired": false,
+      "sourceRequired": false,
+      "symmetric": false,
+      "acyclic": false
+    },
+    {
+      "id": "43ce2dcf-3379-5d0d-966c-c100a6706730",
+      "key": "capabilities",
+      "sourceTypeId": "eb8b48f5-219a-5681-b58d-e1ccb869f2df",
+      "targetTypeId": "c21e801f-9ef5-5cc1-9f63-abe48dc99290",
+      "forwardLabel": "soutient",
+      "reverseLabel": "est soutenue par",
+      "description": "",
+      "targetsPerSource": "multiple",
+      "sourcesPerTarget": "multiple",
+      "targetRequired": false,
+      "sourceRequired": false,
+      "symmetric": false,
+      "acyclic": false
+    },
+    {
+      "id": "c1ce3135-957e-545b-9f23-173a2eba0148",
+      "key": "organizations",
+      "sourceTypeId": "eb8b48f5-219a-5681-b58d-e1ccb869f2df",
+      "targetTypeId": "ccbe185a-af41-510b-9fb6-ff91c3a142cd",
+      "forwardLabel": "est utilisée par",
+      "reverseLabel": "utilise",
+      "description": "",
+      "targetsPerSource": "multiple",
+      "sourcesPerTarget": "multiple",
+      "targetRequired": false,
+      "sourceRequired": false,
+      "symmetric": false,
+      "acyclic": false
+    },
+    {
+      "id": "f82c9db8-3440-5639-b6ff-3a2cee86e8c0",
+      "key": "contexts",
+      "sourceTypeId": "eb8b48f5-219a-5681-b58d-e1ccb869f2df",
+      "targetTypeId": "14c2555e-da3e-5da5-9151-d39f1c6bf2b5",
+      "forwardLabel": "est utilisée dans",
+      "reverseLabel": "utilise",
+      "description": "",
+      "targetsPerSource": "multiple",
+      "sourcesPerTarget": "multiple",
+      "targetRequired": false,
+      "sourceRequired": false,
+      "symmetric": false,
+      "acyclic": false
+    },
+    {
+      "id": "470501df-7629-595e-b9b4-3dc6ee505891",
+      "key": "dataObjects",
+      "sourceTypeId": "eb8b48f5-219a-5681-b58d-e1ccb869f2df",
+      "targetTypeId": "ab0e5e56-0858-57b0-abd1-f4e571d94878",
+      "forwardLabel": "manipule",
+      "reverseLabel": "est manipulé par",
+      "description": "",
+      "targetsPerSource": "multiple",
+      "sourcesPerTarget": "multiple",
+      "targetRequired": false,
+      "sourceRequired": false,
+      "symmetric": false,
+      "acyclic": false
+    },
+    {
+      "id": "ebf5a8e5-0e4e-5a99-b1ea-26377e6a47c0",
+      "key": "components",
+      "sourceTypeId": "eb8b48f5-219a-5681-b58d-e1ccb869f2df",
+      "targetTypeId": "33c1f8ba-2a57-55cf-881f-8d47ef4bd52e",
+      "forwardLabel": "utilise",
+      "reverseLabel": "est utilisé par",
+      "description": "",
+      "targetsPerSource": "multiple",
+      "sourcesPerTarget": "multiple",
+      "targetRequired": false,
+      "sourceRequired": false,
+      "symmetric": false,
+      "acyclic": false
+    },
+    {
+      "id": "5c2f345f-08e8-5e71-b25e-020072343541",
+      "key": "parent",
+      "sourceTypeId": "eb8b48f5-219a-5681-b58d-e1ccb869f2df",
+      "targetTypeId": "eb8b48f5-219a-5681-b58d-e1ccb869f2df",
+      "forwardLabel": "a pour parent",
+      "reverseLabel": "est le parent de",
+      "description": "",
+      "targetsPerSource": "single",
+      "sourcesPerTarget": "multiple",
+      "targetRequired": false,
+      "sourceRequired": false,
+      "symmetric": false,
+      "acyclic": true
+    },
+    {
+      "id": "295d3e10-e998-5bbf-8de8-ceaa40c82c03",
+      "key": "requires",
+      "sourceTypeId": "eb8b48f5-219a-5681-b58d-e1ccb869f2df",
+      "targetTypeId": "eb8b48f5-219a-5681-b58d-e1ccb869f2df",
+      "forwardLabel": "dépend de",
+      "reverseLabel": "est nécessaire à",
+      "description": "",
+      "targetsPerSource": "multiple",
+      "sourcesPerTarget": "multiple",
+      "targetRequired": false,
+      "sourceRequired": false,
+      "symmetric": false,
+      "acyclic": false
+    },
+    {
+      "id": "c46da2d9-e379-57ca-b7b7-e47ca0ad9d65",
+      "key": "providerApplication",
+      "sourceTypeId": "7649f5e7-f589-5715-997a-28c99af7995e",
+      "targetTypeId": "eb8b48f5-219a-5681-b58d-e1ccb869f2df",
+      "forwardLabel": "est émise par",
+      "reverseLabel": "émet",
+      "description": "",
+      "targetsPerSource": "single",
+      "sourcesPerTarget": "multiple",
+      "targetRequired": false,
+      "sourceRequired": false,
+      "symmetric": false,
+      "acyclic": false
+    },
+    {
+      "id": "128c3878-2d75-5d82-b90d-b61df97131ab",
+      "key": "consumerApplications",
+      "sourceTypeId": "7649f5e7-f589-5715-997a-28c99af7995e",
+      "targetTypeId": "eb8b48f5-219a-5681-b58d-e1ccb869f2df",
+      "forwardLabel": "est reçue par",
+      "reverseLabel": "reçoit",
+      "description": "",
+      "targetsPerSource": "multiple",
+      "sourcesPerTarget": "multiple",
+      "targetRequired": false,
+      "sourceRequired": false,
+      "symmetric": false,
+      "acyclic": false
+    },
+    {
+      "id": "e599c73c-0c24-5e0f-951b-fe8bf6975f76",
+      "key": "dataObjects",
+      "sourceTypeId": "7649f5e7-f589-5715-997a-28c99af7995e",
+      "targetTypeId": "ab0e5e56-0858-57b0-abd1-f4e571d94878",
+      "forwardLabel": "transporte",
+      "reverseLabel": "est transporté par",
+      "description": "",
+      "targetsPerSource": "multiple",
+      "sourcesPerTarget": "multiple",
+      "targetRequired": false,
+      "sourceRequired": false,
+      "symmetric": false,
+      "acyclic": false
+    },
+    {
+      "id": "7e9fbbb0-88ba-5aaf-a5c3-7b89c894bfac",
+      "key": "components",
+      "sourceTypeId": "7649f5e7-f589-5715-997a-28c99af7995e",
+      "targetTypeId": "33c1f8ba-2a57-55cf-881f-8d47ef4bd52e",
+      "forwardLabel": "utilise",
+      "reverseLabel": "est utilisé par",
+      "description": "",
+      "targetsPerSource": "multiple",
+      "sourcesPerTarget": "multiple",
+      "targetRequired": false,
+      "sourceRequired": false,
+      "symmetric": false,
+      "acyclic": false
+    },
+    {
+      "id": "5144c849-c645-5be9-8db6-da6d717c01be",
+      "key": "requires",
+      "sourceTypeId": "7649f5e7-f589-5715-997a-28c99af7995e",
+      "targetTypeId": "7649f5e7-f589-5715-997a-28c99af7995e",
+      "forwardLabel": "dépend de",
+      "reverseLabel": "est nécessaire à",
+      "description": "",
+      "targetsPerSource": "multiple",
+      "sourcesPerTarget": "multiple",
+      "targetRequired": false,
+      "sourceRequired": false,
+      "symmetric": false,
+      "acyclic": false
+    },
+    {
+      "id": "6c3b10a8-ce84-5e93-bc5e-1545730a917f",
+      "key": "providers",
+      "sourceTypeId": "33c1f8ba-2a57-55cf-881f-8d47ef4bd52e",
+      "targetTypeId": "038f6e09-4b7e-510f-92a3-08c63c760567",
+      "forwardLabel": "est fourni par",
+      "reverseLabel": "fournit",
+      "description": "",
+      "targetsPerSource": "multiple",
+      "sourcesPerTarget": "multiple",
+      "targetRequired": false,
+      "sourceRequired": false,
+      "symmetric": false,
+      "acyclic": false
+    },
+    {
+      "id": "b70e416e-b9d6-5287-9fc7-840f8752bf2a",
+      "key": "categories",
+      "sourceTypeId": "33c1f8ba-2a57-55cf-881f-8d47ef4bd52e",
+      "targetTypeId": "f6c5418f-8030-529a-a095-a05a552cb8fd",
+      "forwardLabel": "est classé dans",
+      "reverseLabel": "regroupe",
+      "description": "",
+      "targetsPerSource": "multiple",
+      "sourcesPerTarget": "multiple",
+      "targetRequired": false,
+      "sourceRequired": false,
+      "symmetric": false,
+      "acyclic": false
+    },
+    {
+      "id": "14f12908-2088-5166-87bb-e2d9d1648d99",
+      "key": "organizations",
+      "sourceTypeId": "33c1f8ba-2a57-55cf-881f-8d47ef4bd52e",
+      "targetTypeId": "ccbe185a-af41-510b-9fb6-ff91c3a142cd",
+      "forwardLabel": "est utilisé par",
+      "reverseLabel": "utilise",
+      "description": "",
+      "targetsPerSource": "multiple",
+      "sourcesPerTarget": "multiple",
+      "targetRequired": false,
+      "sourceRequired": false,
+      "symmetric": false,
+      "acyclic": false
+    },
+    {
+      "id": "e8eb7e63-e51d-5fd9-bcf7-b4884e1865ea",
+      "key": "requires",
+      "sourceTypeId": "33c1f8ba-2a57-55cf-881f-8d47ef4bd52e",
+      "targetTypeId": "33c1f8ba-2a57-55cf-881f-8d47ef4bd52e",
+      "forwardLabel": "dépend de",
+      "reverseLabel": "est nécessaire à",
+      "description": "",
+      "targetsPerSource": "multiple",
+      "sourcesPerTarget": "multiple",
+      "targetRequired": false,
+      "sourceRequired": false,
+      "symmetric": false,
+      "acyclic": false
+    },
+    {
+      "id": "38a8dff2-f848-5c19-9245-010357e36efb",
+      "key": "parent",
+      "sourceTypeId": "f6c5418f-8030-529a-a095-a05a552cb8fd",
+      "targetTypeId": "f6c5418f-8030-529a-a095-a05a552cb8fd",
+      "forwardLabel": "a pour parent",
+      "reverseLabel": "est le parent de",
+      "description": "",
+      "targetsPerSource": "single",
+      "sourcesPerTarget": "multiple",
+      "targetRequired": false,
+      "sourceRequired": false,
+      "symmetric": false,
+      "acyclic": true
     }
   ]
 }

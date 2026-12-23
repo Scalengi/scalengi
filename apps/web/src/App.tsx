@@ -2,7 +2,10 @@ import {
   OrganizationModulesContext,
   ModuleUnavailable,
 } from "./shared/modules.js";
-import { defaultOrganizationModules } from "@scalengi/contracts";
+import {
+  defaultOrganizationModules,
+  noContentLanguages,
+} from "@scalengi/contracts";
 import {
   AccessContext,
   AccessDenied,
@@ -18,6 +21,7 @@ import {
   useState,
   lazy,
   Suspense,
+  type ReactNode,
 } from "react";
 import {
   capabilitiesSchema,
@@ -25,10 +29,19 @@ import {
   workspaceSchema,
 } from "@scalengi/contracts";
 import type { Workspace } from "@scalengi/contracts";
-import { ApiClient, ApiError } from "./shared/api.js";
+import {
+  ApiClient,
+  ApiError,
+  errorMessage,
+  type Viewing,
+} from "./shared/api.js";
 import { useResource, type Resource } from "./shared/use-resource.js";
-import { Loading, ErrorNotice, Empty } from "./shared/ui.js";
+import { Button, Loading, ErrorNotice, Empty } from "./shared/ui.js";
 import { LoadBoundary } from "./shared/LoadBoundary.js";
+import {
+  ContentLanguagesContext,
+  contentLocale,
+} from "./shared/content-languages.js";
 import {
   I18nProvider,
   browserLocale,
@@ -38,6 +51,7 @@ import {
 } from "./shared/i18n/public.js";
 import {
   ForcedPasswordChange,
+  ForcedSecondFactor,
   Login,
   NoOrganization,
 } from "./features/session/public.js";
@@ -52,6 +66,20 @@ import {
 } from "./shared/branding.js";
 import { runtimeModelingReady } from "./extensions/runtime.js";
 import { AccountSettings } from "./features/settings/public.js";
+import {
+  ViewAsBar,
+  ViewAsDialog,
+  keepView,
+  mayViewAs,
+  noChoice,
+  readView,
+  recordView,
+  viewHeader,
+  viewNames,
+  type OpenView,
+  type ViewChoice,
+} from "./features/view-as/public.js";
+import { confirmLeave, discardUnsaved } from "./shared/unsaved-changes.js";
 import { UnsavedChangesHost } from "./shared/UnsavedChangesDialog.js";
 const Modeling = lazy(() =>
   runtimeModelingReady()
@@ -129,31 +157,39 @@ function AuthenticatedApp() {
   // Screens before an organization exists follow the browser; the application follows
   // the organization and the account (ADR 0033). Providers are siblings, never nested.
   const workspace = state.status === "ready" ? state.data.workspace : null;
-  // A password set by an administrator is changed first.
-  if (workspace?.user.mustChangePassword)
+  // A password set by an administrator is changed first, then a required second factor is
+  // set up.
+  if (
+    workspace?.user.mustChangePassword ||
+    workspace?.user.mustEnrolSecondFactor
+  ) {
+    const api = new ApiClient(
+      workspace.csrfToken,
+      null,
+      workspace.user.id,
+      reload,
+    );
     return (
       <I18nProvider locale={browserLocale()}>
         <PublicBrandingProvider api={connection}>
           <div className="standalone login-shell">
             <Brand />
-            <ForcedPasswordChange
-              api={
-                new ApiClient(
-                  workspace.csrfToken,
-                  null,
-                  workspace.user.id,
-                  reload,
-                )
-              }
-              name={workspace.user.displayName}
-              onSuccess={reload}
-            />
+            {workspace.user.mustChangePassword ? (
+              <ForcedPasswordChange
+                api={api}
+                name={workspace.user.displayName}
+                onSuccess={reload}
+              />
+            ) : (
+              <ForcedSecondFactor api={api} onSuccess={reload} />
+            )}
           </div>
         </PublicBrandingProvider>
       </I18nProvider>
     );
+  }
   return state.status === "ready" && state.data.workspace ? (
-    <Application
+    <ViewableApplication
       key={state.data.workspace.user.id}
       workspace={state.data.workspace}
       onRefresh={reload}
@@ -212,13 +248,172 @@ function Standalone({
     </>
   );
 }
-function Application({
+/** What the screens need to show a view, change it and leave it. */
+type ViewControl = {
+  /** The administrator's own client for an organization, never seen through a view. */
+  readonly ownApi: (organizationId: string) => ApiClient;
+  /** The administrator's own rights in an organization. */
+  readonly own: (
+    organizationId: string | undefined,
+  ) => Workspace["organizations"][number] | undefined;
+  readonly view: OpenView | null;
+  readonly viewing: Viewing | undefined;
+  readonly open: (organizationId: string, choice: ViewChoice) => Promise<void>;
+  readonly exit: () => Promise<void>;
+  readonly exiting: boolean;
+};
+/**
+ * The application, as the account itself or, for an administrator who asked for it, as
+ * a role and/or a function sees it (ADR 0054). A view reloads the workspace with the
+ * simulated rights and mounts every screen again: no data of one side reaches the other.
+ */
+function ViewableApplication({
   workspace,
   onRefresh,
 }: {
   workspace: Workspace;
   onRefresh: () => void;
 }) {
+  const { csrfToken, user } = workspace;
+  const [view, setView] = useState(() => readView(user.id));
+  const [lost, setLost] = useState<ApiError | null>(null);
+  const [exiting, setExiting] = useState(false);
+  useEffect(() => keepView(view), [view]);
+  const viewing = useMemo<Viewing | undefined>(
+    () => (view ? { header: viewHeader(view), onLost: setLost } : undefined),
+    [view],
+  );
+  const load = useCallback(
+    (signal: AbortSignal) =>
+      view && viewing
+        ? new ApiClient(
+            csrfToken,
+            view.organizationId,
+            user.id,
+            onRefresh,
+            false,
+            viewing,
+          ).request("/api/v1/workspace", workspaceSchema, { signal })
+        : Promise.resolve(null),
+    [view, viewing, csrfToken, user.id, onRefresh],
+  );
+  const { state, reload } = useResource(load, true);
+  const refresh = useCallback(() => {
+    onRefresh();
+    reload();
+  }, [onRefresh, reload]);
+  const ownApi = useCallback(
+    (organizationId: string) =>
+      new ApiClient(csrfToken, organizationId, user.id, onRefresh),
+    [csrfToken, user.id, onRefresh],
+  );
+  const control: ViewControl = {
+    ownApi,
+    own: (id) => workspace.organizations.find((item) => item.id === id),
+    view,
+    viewing,
+    exiting,
+    async open(organizationId, choice) {
+      if (!(await confirmLeave())) return;
+      const names = await recordView(
+        ownApi(organizationId),
+        view ? "change" : "start",
+        choice,
+      );
+      setLost(null);
+      setView({ ...choice, userId: user.id, organizationId, names });
+    },
+    async exit() {
+      if (!view || exiting) return;
+      setExiting(true);
+      // Nothing typed in a view could be saved. Leaving never waits for the log.
+      discardUnsaved();
+      await recordView(ownApi(view.organizationId), "exit", {
+        accessRoleId: view.accessRoleId,
+        functionId: view.functionId,
+      }).catch(() => {});
+      setExiting(false);
+      setLost(null);
+      setView(null);
+    },
+  };
+  if (!view)
+    return (
+      <Application
+        key="own"
+        workspace={workspace}
+        onRefresh={onRefresh}
+        control={control}
+      />
+    );
+  const error = lost ?? (state.status === "error" ? state.error : null);
+  if (error || state.status !== "ready" || !state.data)
+    return (
+      <I18nProvider
+        locale={resolveLocale(
+          workspace.preferences.locale,
+          control.own(view.organizationId)?.languages,
+        )}
+      >
+        <div className="standalone view-as-lost">
+          <Brand />
+          {error ? (
+            <LostView
+              error={error}
+              retry={lost ? undefined : reload}
+              onExit={() => void control.exit()}
+            />
+          ) : (
+            <Loading />
+          )}
+        </div>
+      </I18nProvider>
+    );
+  return (
+    <Application
+      key={viewHeader(view)}
+      workspace={state.data}
+      onRefresh={refresh}
+      control={control}
+    />
+  );
+}
+/** The view ended on the server: never shown as the administrator's own instead. */
+function LostView({
+  error,
+  retry,
+  onExit,
+}: {
+  error: unknown;
+  retry: (() => void) | undefined;
+  onExit: () => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <>
+      <h1>{t("viewAs.lostTitle")}</h1>
+      <p role="alert">{errorMessage(error)}</p>
+      <div className="form-actions">
+        {retry && <Button onClick={retry}>{t("common.retry")}</Button>}
+        <Button className="primary" onClick={onExit}>
+          {t("viewAs.exitView")}
+        </Button>
+      </div>
+    </>
+  );
+}
+function Application({
+  workspace,
+  onRefresh,
+  control,
+}: {
+  /** As the view sees it, when there is one. */
+  workspace: Workspace;
+  onRefresh: () => void;
+  control: ViewControl;
+}) {
+  const { view, viewing } = control;
+  const [choosing, setChoosing] = useState(false);
   const [requestedOrg, setRequestedOrg] = useState(initialOrganization);
   const [hash, setHash] = useState(() => location.hash || "#home");
   const [accountOpen, setAccountOpen] = useState(false);
@@ -232,6 +427,8 @@ function Application({
     workspace.preferences.catalogView,
   );
   const organization =
+    // A view belongs to one organization; opening another one ends it.
+    workspace.organizations.find((o) => o.id === view?.organizationId) ??
     workspace.organizations.find(
       (o) =>
         o.id === new URLSearchParams(hash.split("?")[1]).get("organizationId"),
@@ -257,16 +454,41 @@ function Application({
       } catch {
         /* Selection remains valid for this page. */
       }
+      if (view && view.organizationId !== linkedId) void control.exit();
     }
+    // `control` is new at each render; only the link matters here.
   }, [hash, requestedOrg, workspace.organizations]);
+  const locale = resolveLocale(
+    workspace.preferences.locale,
+    organization?.languages,
+  );
+  // Another language of the page reads the names and texts again (ADR 0057).
+  const contentLanguage = contentLocale(organization?.contentLanguages, locale);
   const api = useMemo(() => {
     return new ApiClient(
       workspace.csrfToken,
       organization?.id ?? null,
       workspace.user.id,
       onRefresh,
+      false,
+      viewing,
+      contentLanguage,
     );
-  }, [workspace.csrfToken, workspace.user.id, organization?.id, onRefresh]);
+  }, [
+    workspace.csrfToken,
+    workspace.user.id,
+    organization?.id,
+    onRefresh,
+    viewing,
+    contentLanguage,
+  ]);
+  const { ownApi } = control;
+  const own = control.own(organization?.id);
+  const organizationId = organization?.id;
+  const choiceApi = useMemo(
+    () => (organizationId ? ownApi(organizationId) : null),
+    [ownApi, organizationId],
+  );
   useEffect(() => {
     const listener = () => setHash(location.hash || "#home");
     window.addEventListener("hashchange", listener);
@@ -355,6 +577,7 @@ function Application({
     }
   }, [page, selected, organization?.role]);
   function changeOrg(id: string) {
+    if (view && view.organizationId !== id) void control.exit();
     setRequestedOrg(id);
     try {
       localStorage.setItem("scalengi.organization", id);
@@ -366,6 +589,7 @@ function Application({
   async function logout() {
     setLogoutError(null);
     try {
+      await control.exit();
       await api.request(
         "/api/auth/logout",
         { parse: () => null },
@@ -376,156 +600,210 @@ function Application({
       setLogoutError(error);
     }
   }
+  const ownRole = own?.role === "owner" ? "owner" : "admin";
   return (
-    <I18nProvider
-      locale={resolveLocale(
-        workspace.preferences.locale,
-        organization?.languages,
-      )}
-    >
+    <I18nProvider locale={locale}>
       <OrganizationModulesContext
         value={organization?.modules ?? defaultOrganizationModules}
       >
-        <AccessContext value={access}>
-          <OrganizationBrandingProvider api={api}>
-            <AppShell
-              workspace={workspace}
-              organizationId={organization?.id ?? null}
-              page={page}
-              immersive={Boolean(modelingId)}
-              accountOpen={accountOpen}
-              onOrganization={changeOrg}
-              onAccount={() => setAccountOpen(true)}
-              onLogout={() => void logout()}
-              api={organization ? api : undefined}
-            >
-              <LoadBoundary route={hash}>
-                {logoutError != null && <ErrorNotice error={logoutError} />}
-                {moved ? null : !organization &&
-                  page === "admin" &&
-                  section === "authentication" ? (
-                  <Settings
-                    api={api}
-                    workspace={workspace}
-                    area="admin"
-                    initialSection="authentication"
-                    onSaved={onRefresh}
-                  />
-                ) : !organization ? (
-                  <div className="settings-page">
-                    <Welcome />
-                    <NoOrganization api={api} onSuccess={onRefresh} />
-                  </div>
-                ) : extension && !organization.modules[extension.id] ? (
-                  <ModuleUnavailable />
-                ) : extension?.page.permission &&
-                  !canWith(access, extension.page.permission) ? (
-                  <AccessDenied />
-                ) : modelingId ? (
-                  <Suspense fallback={<Loading />}>
-                    <Modeling
-                      // One route for every diagram: the editor below is keyed by
-                      // diagram, the route keeps presentation transitions seamless.
+        <ContentLanguagesContext
+          value={organization?.contentLanguages ?? noContentLanguages}
+        >
+          <AccessContext value={access}>
+            <ViewedBranding api={api} view={view}>
+              <AppShell
+                workspace={workspace}
+                organizationId={organization?.id ?? null}
+                page={page}
+                immersive={Boolean(modelingId)}
+                accountOpen={accountOpen}
+                onOrganization={changeOrg}
+                onAccount={() => setAccountOpen(true)}
+                onLogout={() => void logout()}
+                onViewAs={mayViewAs(own) ? () => setChoosing(true) : undefined}
+                viewing={
+                  view && (
+                    <ViewAsBar
+                      view={view}
+                      exiting={control.exiting}
+                      onChange={() => setChoosing(true)}
+                      onExit={() => void control.exit()}
+                    />
+                  )
+                }
+                api={organization ? api : undefined}
+              >
+                <LoadBoundary route={hash}>
+                  {logoutError != null && <ErrorNotice error={logoutError} />}
+                  {moved ? null : !organization &&
+                    page === "admin" &&
+                    section === "authentication" ? (
+                    <Settings
+                      api={api}
+                      workspace={workspace}
+                      area="admin"
+                      initialSection="authentication"
+                      onSaved={onRefresh}
+                    />
+                  ) : !organization ? (
+                    <div className="settings-page">
+                      <Welcome />
+                      <NoOrganization api={api} onSuccess={onRefresh} />
+                    </div>
+                  ) : extension && !organization.modules[extension.id] ? (
+                    <ModuleUnavailable />
+                  ) : extension?.page.permission &&
+                    !canWith(access, extension.page.permission) ? (
+                    <AccessDenied />
+                  ) : modelingId ? (
+                    <Suspense fallback={<Loading />}>
+                      <Modeling
+                        // One route for every diagram: the editor below is keyed by
+                        // diagram, the route keeps presentation transitions seamless.
+                        key={organization.id}
+                        api={api}
+                        id={modelingId}
+                        returnTo={returnTo}
+                        focusElement={focusElement}
+                        present={presentOnArrival}
+                        edit={editOnArrival}
+                        arrival={arrival}
+                        cameFrom={cameFrom}
+                        showMinimap={workspace.preferences.showMinimap}
+                        alignmentGuides={workspace.preferences.alignmentGuides}
+                        favoriteShapeIds={favoriteShapeIds}
+                        onFavoriteShapeIdsChange={(ids) => {
+                          setFavorites(ids);
+                          void api
+                            .request("/api/v1/preferences", preferencesSchema, {
+                              method: "PUT",
+                              body: {
+                                ...workspace.preferences,
+                                favoriteShapeIds: [...ids],
+                              },
+                            })
+                            .catch(() => {
+                              /* The palette keeps the choice for this session. */
+                            });
+                        }}
+                      />
+                    </Suspense>
+                  ) : extension ? (
+                    extension.page.render({
+                      api,
+                      organizationId: organization.id,
+                      hash,
+                    })
+                  ) : page === "home" ? (
+                    <Dashboard
                       key={organization.id}
                       api={api}
-                      id={modelingId}
-                      returnTo={returnTo}
-                      focusElement={focusElement}
-                      present={presentOnArrival}
-                      edit={editOnArrival}
-                      arrival={arrival}
-                      cameFrom={cameFrom}
-                      showMinimap={workspace.preferences.showMinimap}
-                      alignmentGuides={workspace.preferences.alignmentGuides}
-                      favoriteShapeIds={favoriteShapeIds}
-                      onFavoriteShapeIdsChange={(ids) => {
-                        setFavorites(ids);
+                      name={workspace.user.displayName}
+                      isAdmin={organization.role !== "member"}
+                      catalogView={catalogView}
+                      onCatalogViewChange={(view) => {
+                        setCatalogView(view);
                         void api
                           .request("/api/v1/preferences", preferencesSchema, {
                             method: "PUT",
                             body: {
                               ...workspace.preferences,
-                              favoriteShapeIds: [...ids],
+                              catalogView: view,
                             },
                           })
                           .catch(() => {
-                            /* The palette keeps the choice for this session. */
+                            /* The page keeps the choice for this session. */
                           });
                       }}
+                      onCatalog={(id) => {
+                        location.hash = id
+                          ? `#processes?catalogId=${id}`
+                          : organization.role === "member"
+                            ? "#catalogs"
+                            : "#settings/catalogs";
+                      }}
                     />
-                  </Suspense>
-                ) : extension ? (
-                  extension.page.render({
-                    api,
-                    organizationId: organization.id,
-                    hash,
-                  })
-                ) : page === "home" ? (
-                  <Dashboard
-                    key={organization.id}
-                    api={api}
-                    name={workspace.user.displayName}
-                    isAdmin={organization.role !== "member"}
-                    catalogView={catalogView}
-                    onCatalogViewChange={(view) => {
-                      setCatalogView(view);
-                      void api
-                        .request("/api/v1/preferences", preferencesSchema, {
-                          method: "PUT",
-                          body: { ...workspace.preferences, catalogView: view },
-                        })
-                        .catch(() => {
-                          /* The page keeps the choice for this session. */
-                        });
-                    }}
-                    onCatalog={(id) => {
-                      location.hash = id
-                        ? `#processes?catalogId=${id}`
-                        : organization.role === "member"
-                          ? "#catalogs"
-                          : "#settings/catalogs";
-                    }}
-                  />
-                ) : page === "catalogs" ? (
-                  <Catalogs
-                    key={organization.id}
-                    api={api}
-                    selected={selected}
-                    onSelect={(id) => {
-                      location.hash = id ? `#catalogs/${id}` : "#catalogs";
-                    }}
-                    isAdmin={canWith(access, "catalog.create")}
-                  />
-                ) : (
-                  <Settings
-                    key={`${organization.id}:${page}`}
-                    api={api}
-                    workspace={workspace}
-                    area={page === "admin" ? "admin" : "settings"}
-                    initialSection={section}
-                    selectedCatalog={hash.split("/")[2]?.split("?")[0] ?? null}
-                    selectedType={new URLSearchParams(hash.split("?")[1]).get(
-                      "typeId",
-                    )}
-                    onSaved={onRefresh}
+                  ) : page === "catalogs" ? (
+                    <Catalogs
+                      key={organization.id}
+                      api={api}
+                      selected={selected}
+                      onSelect={(id) => {
+                        location.hash = id ? `#catalogs/${id}` : "#catalogs";
+                      }}
+                      isAdmin={canWith(access, "catalog.create")}
+                    />
+                  ) : (
+                    <Settings
+                      key={`${organization.id}:${page}`}
+                      api={api}
+                      workspace={workspace}
+                      area={page === "admin" ? "admin" : "settings"}
+                      initialSection={section}
+                      selectedCatalog={
+                        hash.split("/")[2]?.split("?")[0] ?? null
+                      }
+                      selectedType={new URLSearchParams(hash.split("?")[1]).get(
+                        "typeId",
+                      )}
+                      onSaved={onRefresh}
+                    />
+                  )}
+                  {accountOpen && (
+                    <AccountSettings
+                      api={api}
+                      workspace={workspace}
+                      onSaved={onRefresh}
+                      onClose={() => setAccountOpen(false)}
+                    />
+                  )}
+                </LoadBoundary>
+                {choosing && organization && choiceApi && (
+                  <ViewAsDialog
+                    api={choiceApi}
+                    ownRole={ownRole}
+                    initial={view ?? noChoice}
+                    changing={view !== null}
+                    onApply={(choice) => control.open(organization.id, choice)}
+                    onClose={() => setChoosing(false)}
                   />
                 )}
-                {accountOpen && (
-                  <AccountSettings
-                    api={api}
-                    workspace={workspace}
-                    onSaved={onRefresh}
-                    onClose={() => setAccountOpen(false)}
-                  />
-                )}
-              </LoadBoundary>
-              {/* The one question before unsaved changes are lost. */}
-              <UnsavedChangesHost />
-            </AppShell>
-          </OrganizationBrandingProvider>
-        </AccessContext>
+                {/* The one question before unsaved changes are lost. */}
+                <UnsavedChangesHost />
+              </AppShell>
+            </ViewedBranding>
+          </AccessContext>
+        </ContentLanguagesContext>
       </OrganizationModulesContext>
     </I18nProvider>
+  );
+}
+/** The organization's branding; a view comes first in the tab title. */
+function ViewedBranding({
+  api,
+  view,
+  children,
+}: {
+  api: ApiClient;
+  view: OpenView | null;
+  children: ReactNode;
+}) {
+  const { t } = useI18n();
+  const names = view && viewNames(t, view);
+  return (
+    <OrganizationBrandingProvider
+      api={api}
+      viewing={
+        names
+          ? t("viewAs.tabTitle", {
+              role: names.role.text,
+              function: names.function.text,
+            })
+          : undefined
+      }
+    >
+      {children}
+    </OrganizationBrandingProvider>
   );
 }
 function Welcome() {

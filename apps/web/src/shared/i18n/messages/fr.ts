@@ -650,6 +650,7 @@ export const fr = {
         name: "nom",
         description: "description",
         categoryId: "catégorie",
+        translations: "traductions",
       },
       aspect: {
         label: "renommé (avant : « {before} »)",
@@ -749,6 +750,7 @@ export const fr = {
         description: "description",
         status: "statut",
         categoryId: "catégorie",
+        translations: "traductions",
       },
       noChange: "aucun changement",
       issues: {
@@ -877,6 +879,7 @@ export const fr = {
         denied: "Accès au schéma retiré",
         connecting: "Connexion en cours",
         save: "Enregistrement à vérifier",
+        viewAs: "Lecture seule : rien n’est modifié",
         storage: "Reprise locale indisponible",
         business: "Informations métier indisponibles",
         fullscreen: "Plein écran indisponible",
@@ -939,6 +942,13 @@ export const fr = {
       deleteDescription:
         "Le schéma « {name} » et ses métadonnées seront supprimés définitivement.",
     },
+  },
+  content: {
+    title: "Traductions",
+    hint: "Langue de référence, celle des textes ci-dessus : {language}. Un champ vide affiche la référence.",
+    progress: "{done} langue(s) complète(s) sur {total}",
+    field: "{field} ({language})",
+    untranslated: "Pas encore traduit. Langue du texte affiché : {language}",
   },
   labels: {
     status: {
@@ -1124,9 +1134,18 @@ export const fr = {
         "Les schémas peuvent lier les objets de tous les inventaires.",
       inventoriesSome: "Seulement certains inventaires",
       inventoriesSomeHint:
-        "Les schémas ne proposent et n’affichent que les objets des inventaires cochés.",
+        "Les schémas ne proposent et n’affichent que les objets des inventaires cochés, en entier ou selon une vue partagée.",
       inventoriesAllowed: "Inventaires autorisés",
       inventoriesNone: "Aucun inventaire dans l’organisation.",
+      inventoryScopeOf: "Objets proposés : {name}",
+      inventoryWhole: "Tout l’inventaire",
+      inventoryViewMissing: "Vue supprimée ou plus partagée",
+      inventoryViewKept: "Vue enregistrée actuelle",
+      inventoryNoView:
+        "Pour n’en proposer qu’une partie, enregistrez une vue partagée dans cet inventaire.",
+      inventoryBrowsable: "Consultable par les membres du catalogue",
+      inventoryBrowsableReserved:
+        "Cet inventaire est réservé aux objets liés : seul un administrateur peut l’ouvrir ici.",
       moveUp: "Monter {name}",
       moveDown: "Descendre {name}",
       title: "Réglages · {name}",
@@ -1353,6 +1372,16 @@ export const fr = {
       },
       busy: "Import…",
       import: "Importer",
+    },
+    objects: {
+      contents: "Contenu du catalogue",
+      diagrams: "Schémas",
+      title: "Objets",
+      search: "Rechercher un objet",
+      inventory: "Inventaire",
+      allInventories: "Tous les inventaires",
+      empty: "Aucun objet",
+      count: { one: "{count} objet", other: "{count} objets" },
     },
     explorer: {
       pending: "En attente de ma décision",
@@ -1615,10 +1644,6 @@ export const fr = {
       attributeGroup: "Groupe de l’attribut {number}",
       noGroup: "Sans groupe",
       required: "Obligatoire",
-      target: "Inventaire cible {number}",
-      cardinality: "Cardinalité {number}",
-      single: "Une cible",
-      multiple: "Plusieurs cibles",
       moveUp: "Monter l’attribut {number}",
       defaultAttribute: "Information",
       addAttribute: "Ajouter un attribut",
@@ -1769,12 +1794,18 @@ export const fr = {
       inactive:
         "Ces partages sont inactifs tant que l’inventaire n’est pas réservé à certaines personnes.",
       title: "Accès à {name}",
-      restricted: "Réservé à certaines personnes",
-      restrictedHint:
-        "Désactivé : tous les membres qui lisent les inventaires le voient. Activé : seuls les administrateurs et les personnes ou fonctions ci-dessous le voient, partout (listes, relations, liens des schémas).",
-      openState: "Visible par tous les lecteurs d’inventaire.",
-      restrictedState:
-        "Réservé : visible seulement des administrateurs et des accès ci-dessous.",
+      mode: "Qui ouvre cet inventaire",
+      modes: {
+        open: "Selon le rôle d’accès",
+        openHint:
+          "Toutes les personnes dont le rôle d’accès lit les inventaires l’ouvrent et voient ses objets.",
+        links: "Objets liés seulement",
+        linksHint:
+          "Seuls les administrateurs ouvrent la liste. Les autres voient un objet là où un schéma y est lié.",
+        restricted: "Réservé à certaines personnes",
+        restrictedHint:
+          "Seuls les administrateurs et les personnes ou fonctions ci-dessous le voient, partout (listes, relations, liens des schémas).",
+      },
       badge: "Accès restreint",
       grant: "Accorder l’accès",
       subject: "Personne ou fonction",
@@ -1790,6 +1821,71 @@ export const fr = {
         "Un administrateur ou une personne qui configure les inventaires peut modifier ces accès.",
       lockout:
         "Accordez-vous d’abord l’accès en modification : vous ne pouvez pas vous retirer l’accès.",
+    },
+    relations: {
+      new: "Nouvelle relation",
+      create: "Créer une relation",
+      add: "Ajouter une relation",
+      delete: "Supprimer la relation",
+      deleteInUse: "Retirez d’abord les liens qui utilisent cette relation.",
+      deleteDescription:
+        "La relation disparaît de ses deux types. Aucun lien ne l’utilise.",
+      caption: "Relations du métamodèle",
+      none: "Aucune relation pour l’instant.",
+      source: "Type de départ",
+      target: "Type d’arrivée",
+      reads: "Se lit",
+      otherDirection: "Dans l’autre sens",
+      allowed: "Liens permis",
+      inUse: "Liens utilisés",
+      toComplete: "À compléter",
+      toCompleteHint:
+        "Relations dont le texte dans l’autre sens reste à écrire",
+      noText: "(texte à écrire)",
+      swap: "Inverser le sens",
+      typesInUse:
+        "Des liens utilisent cette relation : ses types ne changent plus.",
+      forward: "Texte de {from} vers {to}",
+      reverse: "Texte de {from} vers {to}, dans l’autre sens",
+      forwardExample: "utilise",
+      reverseExample: "est utilisé par",
+      preview: "La relation se lira :",
+      sameType: "Entre objets du même type",
+      symmetric: "Se lit pareil dans les deux sens",
+      acyclic:
+        "Interdire les boucles (un objet ne peut pas revenir à lui-même)",
+      howMany: "Un objet « {from} » {label} combien d’objets « {to} » ?",
+      one: "Un seul",
+      several: "Plusieurs",
+      targetRequired:
+        "Chaque objet « {from} » {label} au moins un objet « {to} » (obligatoire)",
+      sourceRequired:
+        "Chaque objet « {from} » {label} au moins un objet « {to} » (signalé, jamais bloquant)",
+      reverseOf: "{type}, sens inverse de « {label} »",
+      expected: "Au moins un lien est attendu.",
+      toCompleteCount: {
+        one: "{count} à compléter",
+        other: "{count} à compléter",
+      },
+      more: { one: "et {count} autre lien", other: "et {count} autres liens" },
+      cardinality: {
+        single_single: "Un vers un",
+        single_multiple: "Un vers plusieurs",
+        multiple_single: "Plusieurs vers un",
+        multiple_multiple: "Plusieurs vers plusieurs",
+      },
+      blockers: {
+        types:
+          "Ces objets ont déjà des liens entre les types actuels : {objects}.",
+        targets:
+          "Ces objets ont plusieurs liens alors qu’un seul serait permis : {objects}.",
+        sources:
+          "Ces objets sont liés par plusieurs objets alors qu’un seul serait permis : {objects}.",
+        loop: "Ces objets forment une boucle : {objects}.",
+        required:
+          "Ces objets n’ont aucun lien alors qu’il en faudrait un : {objects}.",
+        duplicate: "Ces objets sont déjà liés dans les deux sens : {objects}.",
+      },
     },
     metamodel: {
       map: {
@@ -1834,7 +1930,7 @@ export const fr = {
       otherTypes: "Autres types",
       title: "Métamodèle",
       views: "Présentation du métamodèle",
-      types: "Types et relations",
+      types: "Types",
       proposed: "Modèle proposé",
       counts: "{types} types · {relations} relations",
       refresh: "Actualiser le métamodèle",
@@ -1886,12 +1982,9 @@ export const fr = {
       fieldType: "Type de champ",
       yes: "Oui",
       noAttribute: "Ce type n’a pas encore d’attribut.",
-      outgoing: "Relations sortantes",
-      incoming: "Relations entrantes",
       noRelation: "Aucune relation.",
-      typeDetail: "Attributs et relations : {name}",
+      typeDetail: "Type : {name}",
       attribute: "Attribut",
-      target: "Cible",
       typeUnavailable: "Type indisponible",
       deleteDescription:
         "Un type utilisé par des objets ou relations ne peut pas être supprimé.",
@@ -2084,11 +2177,112 @@ export const fr = {
     moduleDisabledBody:
       "Un administrateur peut activer ce module et ses sources dans Paramètres de l’outil › Modules. Les données sont conservées.",
   },
+  viewAs: {
+    menu: "Voir en tant que…",
+    title: "Voir en tant que",
+    description:
+      "Parcourez l’application avec les droits d’un rôle, d’une fonction ou des deux.",
+    role: "Rôle d’accès",
+    function: "Fonction",
+    keepRole: "Garder le mien ({role})",
+    keepFunctions: "Garder les miennes",
+    noFunction: "Aucune fonction",
+    ownFunctions: "Vos fonctions",
+    chooseOne: "Choisissez un rôle, une fonction ou les deux.",
+    summary: "Vous verrez l’application avec : {role} · {function}.",
+    functionOnly:
+      "Vous gardez le rôle Administrateur, qui ouvre tout. Choisissez aussi un rôle pour voir un accès limité.",
+    noteReadOnly:
+      "Lecture seule : vous ne pouvez rien modifier tant que ce mode est actif.",
+    notePersonal:
+      "Les accès donnés personnellement à quelqu’un ne sont pas pris en compte.",
+    start: "Commencer",
+    change: "Changer",
+    exit: "Quitter",
+    changeView: "Changer de vue…",
+    exitView: "Quitter la vue",
+    barLabel: "Vous voyez en tant que :",
+    own: "{name} (à vous)",
+    readOnly: "Lecture seule",
+    tabTitle: "Vue {role} · {function}",
+    lostTitle: "Cette vue n’est plus disponible",
+  },
   organizations: {
     change: "Changer d’organisation",
     signedIn: "Compte connecté",
     title: "Organisations",
     list: "Vos organisations",
+  },
+  secondFactor: {
+    title: "Second facteur",
+    hint: "Un code de votre téléphone, demandé après votre mot de passe. Un mot de passe volé ne suffit plus.",
+    on: "Activé depuis le {date}.",
+    off: "Désactivé.",
+    unavailable:
+      "Indisponible : l’opérateur doit d’abord configurer la clé de chiffrement du serveur.",
+    required: "Votre administrateur l’exige : il ne peut pas être désactivé.",
+    enable: "Activer le second facteur",
+    replace: "Changer d’appareil",
+    disable: "Désactiver le second facteur",
+    disableHint:
+      "Votre mot de passe suffira de nouveau pour vous connecter. Vos codes de récupération ne serviront plus.",
+    applicationHint:
+      "Il vous faut une application d’authentification, sur votre téléphone ou dans votre gestionnaire de mots de passe.",
+    continue: "Continuer",
+    scan: "Scannez ce code avec votre application, puis saisissez les six chiffres qu’elle affiche.",
+    qr: "Code QR à scanner avec votre application d’authentification",
+    manual: "Je ne peux pas scanner",
+    manualHint:
+      "Saisissez cette clé dans votre application, avec le type « basé sur l’heure ».",
+    firstCode: "Code affiché par l’application",
+    firstCodeHint: "Six chiffres, renouvelés toutes les 30 secondes.",
+    confirm: "Activer",
+    code: "Code de vérification",
+    codeHint:
+      "Les six chiffres de votre application, ou un code de récupération.",
+    signIn: "Saisissez le code de votre application pour {email}.",
+    otherAccount: "Utiliser un autre compte",
+    forcedTitle: "Activez votre second facteur",
+    forcedIntro:
+      "Votre administrateur demande un second facteur pour les comptes avec mot de passe. Activez-le pour continuer.",
+    recovery: {
+      title: "Codes de récupération",
+      intro:
+        "Gardez ces codes en lieu sûr : chacun permet une connexion sans votre téléphone, une seule fois. Ils ne seront plus affichés.",
+      left: {
+        zero: "Plus aucun code de récupération : renouvelez-les.",
+        one: "{count} code de récupération restant.",
+        other: "{count} codes de récupération restants.",
+      },
+      copy: "Copier",
+      copied: "Codes copiés.",
+      download: "Télécharger",
+      done: "J’ai gardé mes codes",
+      renew: "Renouveler les codes de récupération",
+      renewHint: "Dix nouveaux codes remplacent les anciens.",
+      fileTitle: "Codes de récupération Scalengi ({address})",
+      fileName: "scalengi-codes-de-recuperation",
+    },
+    member: {
+      off: "Désactivé.",
+      reset: "Réinitialiser le second facteur",
+      resetTitle: "Réinitialiser le second facteur de {name} ?",
+      resetHint:
+        "Pour une personne qui a perdu son téléphone et ses codes de récupération. Vérifiez d’abord que la demande vient bien d’elle. Ses sessions seront fermées et son mot de passe suffira jusqu’à une nouvelle activation.",
+      done: "Second facteur réinitialisé, sessions fermées.",
+    },
+    requirement: {
+      description:
+        "Les comptes connectés par SSO gardent le second facteur de leur fournisseur.",
+      label: "Second facteur obligatoire",
+      hint: "S’applique tout de suite : une personne concernée l’active avant de continuer, même si elle est déjà connectée.",
+      off: "Pour personne",
+      admins: "Pour les administrateurs de l’instance",
+      everyone: "Pour tous les comptes avec mot de passe",
+      saved: "Réglage enregistré.",
+      noKey:
+        "Le serveur n’a pas de clé de chiffrement (SCALENGI_AUTH_ENCRYPTION_KEY) : personne ne peut activer de second facteur.",
+    },
   },
   session: {
     addressMismatch:
@@ -2170,7 +2364,7 @@ export const fr = {
     },
     language: "Langue de l’interface",
     languageHint:
-      "Parmi les langues proposées par votre organisation. Les écrans pas encore traduits restent en français.",
+      "Parmi les langues proposées par votre organisation. Un écran pas encore traduit reste en anglais.",
     organizationLanguage: "Langue de l’organisation ({language})",
     motion: "Animations",
     motionHint:
@@ -2298,6 +2492,18 @@ export const fr = {
       atLeastOne: "Gardez au moins une langue disponible.",
       adminOnly: "Un administrateur peut modifier les langues.",
     },
+    contentLanguages: {
+      title: "Langues des contenus",
+      description:
+        "Les noms et les textes des diagrammes et des objets d’inventaire peuvent être saisis en plusieurs langues. Chacun les lit dans la langue de son interface.",
+      enabled: "Traduire les contenus",
+      enabledHint:
+        "Désactivé, tout s’affiche dans la langue de référence. Les traductions déjà saisies sont conservées.",
+      reference: "Langue de référence",
+      referenceHint:
+        "La langue des textes déjà saisis. Elle s’affiche quand une traduction manque.",
+      languages: "Langues de traduction",
+    },
     guidance: {
       title: "Aide à la modélisation",
       description:
@@ -2394,6 +2600,7 @@ export const fr = {
         session: "Sessions",
         password: "Mots de passe",
         account: "Comptes",
+        second_factor: "Second facteur",
         settings: "Réglages de connexion",
         journal: "Journal de sécurité",
       },
@@ -2425,8 +2632,17 @@ export const fr = {
           sso_linked: "Compte lié au SSO",
           sso_link_failed: "Liaison au SSO refusée",
         },
+        second_factor: {
+          enabled: "Second facteur activé",
+          disabled: "Second facteur désactivé",
+          reset: "Second facteur réinitialisé par un administrateur",
+          refused: "Second facteur : demande refusée",
+          recovery_used: "Code de récupération utilisé",
+          recovery_renewed: "Codes de récupération renouvelés",
+        },
         settings: {
           sso_updated: "Réglages du SSO modifiés",
+          second_factor_updated: "Obligation du second facteur modifiée",
           registration_updated: "Inscription libre modifiée",
         },
         journal: {
@@ -2443,6 +2659,10 @@ export const fr = {
         account_changed: "Compte modifié pendant la connexion",
         password_sign_in_disabled: "Connexion par mot de passe désactivée",
         too_many_wrong_passwords: "Trop de mots de passe incorrects",
+        wrong_code: "Code du second facteur incorrect",
+        too_many_wrong_codes: "Trop de codes incorrects",
+        codes_locked: "Codes bloqués après trop d’erreurs",
+        codes_unavailable: "Clé de chiffrement du serveur absente ou changée",
         too_many_failures: "Trop de connexions refusées",
         oidc_account_inactive: "Compte désactivé",
         oidc_account_not_provisioned:
@@ -2480,6 +2700,9 @@ export const fr = {
         oidc_token_invalid: "Jeton d’identité invalide",
       },
       fields: {
+        required: "Second facteur obligatoire",
+        left: "Codes de récupération restants",
+        deviceReplaced: "Appareil remplacé",
         sessions: "Sessions fermées",
         browser: "Navigateur",
         method: "Mode de connexion",
@@ -2513,6 +2736,9 @@ export const fr = {
         endSessionUrl: "Adresse de déconnexion",
       },
       values: {
+        off: "Pour personne",
+        admins: "Administrateurs de l’instance",
+        everyone: "Tous les comptes avec mot de passe",
         password: "Mot de passe",
         sso: "SSO",
         oidc: "SSO",
@@ -2580,6 +2806,7 @@ export const fr = {
         access: "Refus",
         instance: "Instance",
         sso: "Authentification unique (SSO)",
+        "view-as": "Voir en tant que",
       },
       actions: {
         catalog: {
@@ -2674,9 +2901,14 @@ export const fr = {
             saved: "Inventaire enregistré",
             deleted: "Inventaire supprimé",
           },
+          relation: {
+            saved: "Relation enregistrée",
+            deleted: "Relation supprimée",
+          },
           object: {
             saved: "Objet d’inventaire enregistré",
             deleted: "Objet d’inventaire supprimé",
+            links: { saved: "Liens d’un objet modifiés" },
           },
           permission: {
             saved: "Partage de l’inventaire accordé",
@@ -2744,6 +2976,9 @@ export const fr = {
           demo: {
             installed: "Données de démonstration installées",
           },
+          "content-languages": {
+            updated: "Langues des contenus modifiées",
+          },
           "modeling-guidance": {
             updated: "Aide à la modélisation modifiée",
           },
@@ -2778,6 +3013,11 @@ export const fr = {
           provisioning: {
             saved: "Rôle des comptes SSO modifié",
           },
+        },
+        "view-as": {
+          started: "Vue en tant que commencée",
+          changed: "Vue en tant que changée",
+          exited: "Vue en tant que quittée",
         },
         access: {
           denied: "Action refusée",
@@ -2814,6 +3054,8 @@ export const fr = {
         empty: "Aucune valeur",
       },
       fields: {
+        reference: "Langue de référence",
+        translations: "Traductions",
         order: "Ordre",
         rank: "Rang",
         highlighted: "À la une",
@@ -2840,6 +3082,9 @@ export const fr = {
         revision: "Révision",
         elementsAdded: "Éléments ajoutés",
         elementsRemoved: "Éléments retirés",
+        relations: "Relations",
+        linksAdded: "Liens ajoutés",
+        linksRemoved: "Liens retirés",
         windowMinutes: "Fenêtre de regroupement (minutes)",
         reason: "Motif",
         element: "Élément du schéma",
@@ -2866,6 +3111,9 @@ export const fr = {
         parent: "Parent",
         category: "Catégorie",
         accessRole: "Rôle d’accès",
+        function: "Fonction",
+        ownAccessRole: "Rôle d’origine gardé",
+        ownFunctions: "Fonctions d’origine gardées",
         functions: "Fonctions",
         functionsAdded: "Fonctions ajoutées",
         functionsRemoved: "Fonctions retirées",
@@ -2876,6 +3124,8 @@ export const fr = {
         attributesRetyped: "Attributs changés de type",
         inventoriesAdded: "Inventaires ajoutés",
         inventoriesRemoved: "Inventaires retirés",
+        browsableInventoriesAdded: "Inventaires ouverts aux membres ajoutés",
+        browsableInventoriesRemoved: "Inventaires ouverts aux membres retirés",
         creation: "Création",
         members: "Membres",
         grants: "Accès accordés",
@@ -2891,6 +3141,7 @@ export const fr = {
         childrenTitle: "Titre des sous-schémas",
         numbering: "Numérotation",
         allInventories: "Tous les inventaires",
+        linksOnly: "Objets liés seulement",
         circuit: "Circuit",
         steps: "Étapes",
         enabled: "Activé",
@@ -3161,6 +3412,14 @@ export const fr = {
       "Cet écran n’a pas pu se charger. Vérifiez la connexion puis réessayez.",
     unavailable: "La plateforme est indisponible. Réessayez.",
     codes: {
+      VIEW_AS_READ_ONLY:
+        "Rien n’est modifié pendant que vous voyez en tant qu’un autre rôle. Quittez la vue pour agir.",
+      VIEW_AS_UNAVAILABLE:
+        "Cette action concerne votre compte ou toute l’installation. Quittez la vue pour l’utiliser.",
+      VIEW_AS_FORBIDDEN:
+        "Seuls les administrateurs de l’organisation peuvent voir en tant qu’un autre rôle.",
+      VIEW_AS_INVALID:
+        "Le rôle ou la fonction choisis n’existent plus. Quittez la vue, puis choisissez-en une autre.",
       PROCESS_PARENT_CYCLE:
         "Un schéma ne peut pas être rangé sous lui-même ni sous l’un de ses sous-schémas.",
       PROCESS_CATEGORY_FOLLOWS_PARENT:
@@ -3179,10 +3438,27 @@ export const fr = {
         "Le référentiel a déjà été personnalisé ou un type porte le même nom. Actualisez pour consulter le métamodèle existant.",
       INVENTORY_SOURCE_LOCKED:
         "Cet inventaire est alimenté par un flux OData : ses attributs et ses éléments se modifient à la source.",
+      INVENTORY_SCOPE_UNAVAILABLE:
+        "Une vue choisie n’existe plus ou n’est plus partagée. Choisissez-en une autre.",
+      LIST_VIEW_IN_USE:
+        "Un catalogue utilise cette vue pour choisir ses objets. Retirez-la d’abord des réglages du catalogue.",
       INVENTORY_VERSION_CONFLICT:
         "Cet objet ou inventaire a changé ailleurs. Votre saisie est conservée ; fermez la fiche et actualisez avant de reprendre.",
       INVENTORY_RELATION_INVALID:
         "Une relation est invalide : vérifiez la cible et le nombre d’objets sélectionnés.",
+      INVENTORY_RELATION_ROUTE:
+        "Les relations se modifient dans l’onglet Relations du métamodèle.",
+      INVENTORY_RELATION_DUPLICATE:
+        "Une relation avec le même texte existe déjà entre ces deux types.",
+      INVENTORY_RELATION_CONFLICT:
+        "Des liens existants ne respectent pas ces règles. Corrigez-les, puis enregistrez de nouveau.",
+      INVENTORY_RELATION_IN_USE:
+        "Des liens utilisent cette relation. Retirez-les avant de la supprimer ou de changer ses types.",
+      INVENTORY_RELATION_FULL:
+        "Un des objets choisis a déjà le seul lien que cette relation permet.",
+      INVENTORY_RELATION_LOOP:
+        "Ce lien formerait une boucle, que cette relation interdit.",
+      INVENTORY_RELATION_REQUIRED: "Cette relation demande au moins un lien.",
       INVENTORY_VALUE_INVALID:
         "Une valeur ne respecte pas le type ou l’obligation de son attribut.",
       INVENTORY_VALUE_CONVERSION:
@@ -3335,7 +3611,28 @@ export const fr = {
         "Vous ne pouvez accorder ou retirer que des droits que vous détenez vous-même.",
       SYSTEM_ROLE_ADMIN_ONLY:
         "Seul un administrateur peut modifier les rôles système.",
+      CONTENT_LANGUAGES_OFF:
+        "La traduction des contenus est désactivée pour cette organisation.",
       CURRENT_SESSION: "Fermez cette session avec la déconnexion.",
+      SECOND_FACTOR_REQUIRED:
+        "Saisissez un code de votre application ou un code de récupération.",
+      SECOND_FACTOR_INVALID:
+        "Code incorrect ou déjà utilisé. Attendez le prochain code et vérifiez l’heure de votre téléphone.",
+      SECOND_FACTOR_LOCKED:
+        "Trop de codes incorrects. Réessayez plus tard, ou utilisez un code de récupération.",
+      SECOND_FACTOR_UNAVAILABLE:
+        "Le serveur n’a pas la clé de chiffrement du second facteur. Prévenez l’opérateur ; un code de récupération fonctionne toujours.",
+      SECOND_FACTOR_EXPIRED:
+        "Ce code QR n’est plus valable. Recommencez l’activation.",
+      SECOND_FACTOR_MANDATORY:
+        "Votre administrateur exige un second facteur : il ne peut pas être désactivé.",
+      SECOND_FACTOR_OWN_FIRST:
+        "Activez d’abord votre propre second facteur dans Mon compte.",
+      SECOND_FACTOR_OFF: "Le second facteur n’est pas activé.",
+      SECOND_FACTOR_NOT_APPLICABLE:
+        "Ce compte se connecte par SSO : son fournisseur gère le second facteur.",
+      SECOND_FACTOR_ENROLMENT_REQUIRED:
+        "Un second facteur est maintenant obligatoire. Rechargez la page pour l’activer.",
       PASSWORD_CHANGE_REQUIRED:
         "Choisissez un nouveau mot de passe avant de continuer.",
       PASSWORD_CONTAINS_EMAIL:

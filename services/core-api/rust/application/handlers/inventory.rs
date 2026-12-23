@@ -1,3 +1,4 @@
+use crate::modules::catalog::public as catalog;
 use crate::modules::documents::public as documents;
 use crate::modules::inventory::public as inventory;
 use crate::{
@@ -53,12 +54,40 @@ pub(super) async fn execute(
         Operation::CheckInventoryConversion => {
             inventory::conversion_check(tx, a, target.id()?, &input("inventorySaveInput")?).await
         }
+        Operation::InventoryRelations => inventory::relations(tx, a).await,
+        Operation::SaveInventoryRelation => {
+            let value = input("inventoryRelationSaveInput")?;
+            inventory::save_relation(tx, a, target.id()?, &value).await
+        }
+        Operation::CheckInventoryRelation => {
+            let value = input("inventoryRelationSaveInput")?;
+            inventory::check_relation(tx, a, target.id()?, &value).await
+        }
+        Operation::DeleteInventoryRelation => {
+            inventory::delete_relation(tx, a, target.id()?, &input("inventoryDeleteInput")?).await
+        }
+        Operation::InventoryTypeRelations => {
+            inventory::object_links(tx, a, target.id()?, None).await
+        }
+        Operation::InventoryObjectLinks => {
+            inventory::object_links(tx, a, target.id()?, Some(target.child()?)).await
+        }
+        Operation::ChangeInventoryObjectLinks => {
+            let value = input("inventoryLinksInput")?;
+            inventory::change_links(tx, a, target.id()?, target.child()?, &value).await
+        }
         Operation::DeleteInventory => {
             inventory::delete_definition(tx, a, target.id()?, &input("inventoryDeleteInput")?).await
         }
         Operation::InventoryAccess => inventory::access(tx, a, target.id()?).await,
         Operation::SaveInventoryAccess => {
-            inventory::save_access(tx, a, target.id()?, &input("inventoryAccessInput")?).await
+            let key = target.id()?;
+            let before = inventory::definition(tx, a, key).await?["linksOnly"] == true;
+            let saved = inventory::save_access(tx, a, key, &input("inventoryAccessInput")?).await?;
+            if !before && saved["linksOnly"] == true {
+                catalog::close_browsing(tx, a, key).await?;
+            }
+            Ok(saved)
         }
         Operation::GrantInventoryPermission => {
             inventory::grant(

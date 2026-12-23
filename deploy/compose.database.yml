@@ -23,6 +23,11 @@ services:
       - ../db/migrations/009-parallel-approval.sql:/docker-entrypoint-initdb.d/009-parallel-approval.sql:ro
       - ../db/migrations/010-function-aliases.sql:/docker-entrypoint-initdb.d/010-function-aliases.sql:ro
       - ../db/migrations/011-external-links.sql:/docker-entrypoint-initdb.d/011-external-links.sql:ro
+      - ../db/migrations/015-inventory-browse-mode.sql:/docker-entrypoint-initdb.d/015-inventory-browse-mode.sql:ro
+      - ../db/migrations/016-catalog-inventory-scopes.sql:/docker-entrypoint-initdb.d/016-catalog-inventory-scopes.sql:ro
+      - ../db/migrations/020-two-way-relations.sql:/docker-entrypoint-initdb.d/020-two-way-relations.sql:ro
+      - ../db/migrations/022-multilingual-content.sql:/docker-entrypoint-initdb.d/022-multilingual-content.sql:ro
+      - ../db/migrations/024-audit-chain.sql:/docker-entrypoint-initdb.d/024-audit-chain.sql:ro
       - ./init-migration-checksums.sql:/docker-entrypoint-initdb.d/999-checksums.sql:ro
     read_only: true
     tmpfs:

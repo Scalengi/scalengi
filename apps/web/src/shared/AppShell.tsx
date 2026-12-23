@@ -7,6 +7,7 @@ import {
   ChevronsUpDown,
   UserRound,
   LogOut,
+  Eye,
 } from "lucide-react";
 import { OrganizationSwitcher } from "./OrganizationSwitcher.js";
 import type { ReactNode } from "react";
@@ -51,6 +52,8 @@ export function AppShell({
   onOrganization,
   onAccount,
   onLogout,
+  onViewAs,
+  viewing,
   api,
   children,
 }: {
@@ -63,6 +66,10 @@ export function AppShell({
   onOrganization: (id: string) => void;
   onAccount: () => void;
   onLogout: () => void;
+  /** Chooses a role or a function to look through; administrators only. */
+  onViewAs?: (() => void) | undefined;
+  /** The strip of the current view, on top of every page. */
+  viewing?: ReactNode;
   /** Client of the open organization, for the notification center. */
   api?: ApiClient | undefined;
   children: ReactNode;
@@ -82,7 +89,8 @@ export function AppShell({
   // administration permission in the open organization.
   const loadIdentityAccess = useCallback(
     (signal: AbortSignal) =>
-      api
+      // No role or function administers the installation: a view does not ask.
+      api && !api.viewing
         ? api.request(
             "/api/auth/administration",
             identityAdministrationSchema,
@@ -208,9 +216,10 @@ export function AppShell({
   }
   return (
     <div
-      className={`workspace-shell${rail ? " sidebar-collapsed" : ""}${hidden ? " sidebar-hidden" : ""}${revealed ? " sidebar-peek" : ""}`}
+      className={`workspace-shell${rail ? " sidebar-collapsed" : ""}${hidden ? " sidebar-hidden" : ""}${revealed ? " sidebar-peek" : ""}${viewing ? " viewing-as" : ""}`}
       data-navigation-mode={mode}
     >
+      {viewing}
       {hidden && (
         <div
           className="sidebar-reveal"
@@ -351,15 +360,18 @@ export function AppShell({
                 <strong>{name}</strong>
                 <small>{workspace.user.email}</small>
               </p>
-              <Button
-                onClick={(e) => {
-                  closeMenu(e);
-                  onAccount();
-                }}
-              >
-                <UserRound />
-                {t("shell.myAccount")}
-              </Button>
+              {/* The account stays the administrator's own: not part of a view. */}
+              {!viewing && (
+                <Button
+                  onClick={(e) => {
+                    closeMenu(e);
+                    onAccount();
+                  }}
+                >
+                  <UserRound />
+                  {t("shell.myAccount")}
+                </Button>
+              )}
               <a href="#settings" onClick={closeMenu}>
                 <Settings />
                 {t("shell.toolSettings")}
@@ -369,6 +381,17 @@ export function AppShell({
                   <ShieldCheck />
                   {t("shell.administration")}
                 </a>
+              )}
+              {onViewAs && (
+                <Button
+                  onClick={(e) => {
+                    closeMenu(e);
+                    onViewAs();
+                  }}
+                >
+                  <Eye />
+                  {t(viewing ? "viewAs.changeView" : "viewAs.menu")}
+                </Button>
               )}
               <hr />
               <Button

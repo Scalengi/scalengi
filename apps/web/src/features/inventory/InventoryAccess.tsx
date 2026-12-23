@@ -14,8 +14,12 @@ import {
 import { useMutation, useResource } from "../../shared/use-resource.js";
 import { useI18n } from "../../shared/i18n/public.js";
 
+/** By access role, only where a diagram links to its objects, or shared with chosen people. */
+const modes = ["open", "links", "restricted"] as const;
+type Mode = (typeof modes)[number];
+
 /**
- * Who sees one inventory. Open to every inventory reader until
+ * Who sees one inventory. Open to every inventory reader, seen only through links, or
  * restricted; then shared with members or functions, read-only or editing.
  */
 export function InventoryAccess({
@@ -37,8 +41,8 @@ export function InventoryAccess({
     [api, path],
   );
   const { state, reload } = useResource(load, true);
-  /** The switch follows the click at once; the server answer then confirms it. */
-  const [asked, setAsked] = useState<boolean | null>(null);
+  /** The choice follows the click at once; the server answer then confirms it. */
+  const [asked, setAsked] = useState<Mode | null>(null);
   const mutation = useMutation(() => {
     setAsked(null);
     reload();
@@ -48,6 +52,12 @@ export function InventoryAccess({
   if (state.status === "error")
     return <ErrorNotice error={state.error} retry={reload} />;
   const data = state.data;
+  const saved: Mode = data.restricted
+    ? "restricted"
+    : data.linksOnly
+      ? "links"
+      : "open";
+  const current = mutation.error != null ? saved : (asked ?? saved);
   const lockout =
     mutation.error instanceof ApiError &&
     mutation.error.code === "INVENTORY_ACCESS_LOCKOUT";
@@ -56,37 +66,40 @@ export function InventoryAccess({
       className="inventory-access"
       aria-label={t("inventory.access.title", { name })}
     >
-      <label className="module-settings-row">
-        <span>
-          <strong>{t("inventory.access.restricted")}</strong>
-          <small>{t("inventory.access.restrictedHint")}</small>
-        </span>
-        <input
-          type="checkbox"
-          role="switch"
-          checked={
-            mutation.error != null
-              ? data.restricted
-              : (asked ?? data.restricted)
-          }
-          disabled={!data.manageable || mutation.busy}
-          onChange={(event) => {
-            const restricted = event.currentTarget.checked;
-            setAsked(restricted);
-            void mutation.run(() =>
-              api.request(`${path}/access`, inventoryAccessSchema, {
-                method: "PUT",
-                body: { restricted },
-              }),
-            );
-          }}
-        />
-      </label>
-      <p className="muted small">
-        {data.restricted
-          ? t("inventory.access.restrictedState")
-          : t("inventory.access.openState")}
-      </p>
+      <fieldset className="level-presets">
+        <legend>{t("inventory.access.mode")}</legend>
+        {modes.map((mode) => (
+          <label key={mode} className="level-preset">
+            <input
+              type="radio"
+              name={`access-${inventoryId}`}
+              checked={current === mode}
+              // Only administrators enter or leave "links only".
+              disabled={
+                !data.manageable ||
+                mutation.busy ||
+                (!data.administrator && (mode === "links" || data.linksOnly))
+              }
+              onChange={() => {
+                setAsked(mode);
+                void mutation.run(() =>
+                  api.request(`${path}/access`, inventoryAccessSchema, {
+                    method: "PUT",
+                    body: {
+                      restricted: mode === "restricted",
+                      linksOnly: mode === "links",
+                    },
+                  }),
+                );
+              }}
+            />
+            <span>
+              <strong>{t(`inventory.access.modes.${mode}`)}</strong>
+              <small>{t(`inventory.access.modes.${mode}Hint`)}</small>
+            </span>
+          </label>
+        ))}
+      </fieldset>
       {lockout ? (
         <p className="error small" role="alert">
           {t("inventory.access.lockout")}

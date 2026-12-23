@@ -152,15 +152,28 @@ pub(crate) async fn link_snapshot(tx: &mut Tx, a: &Actor, process: Uuid) -> Resu
         .await?
     )))
 }
-/// Whether a resolved target fits the inventories of the diagram's catalogue.
-fn in_scope(target: &Value, allowed: Option<&[Uuid]>) -> bool {
-    target["targetType"] != "inventory"
-        || allowed
-            .is_none_or(|list| auth::uuid(&target["inventoryId"]).is_ok_and(|i| list.contains(&i)))
+/// Resolved inventory objects the diagram's catalogue leaves out: another inventory, or an
+/// object its scope does not keep. Nothing without a scope.
+async fn out_of_scope(
+    tx: &mut Tx,
+    a: &Actor,
+    process: Uuid,
+    targets: &HashMap<String, Value>,
+) -> Result<HashSet<Uuid>> {
+    let Some(allowed) = catalog::inventory_scope(tx, a, process).await? else {
+        return Ok(HashSet::new());
+    };
+    let ids = targets
+        .values()
+        .filter(|t| t["targetType"] == "inventory")
+        .map(|t| auth::uuid(&t["targetId"]))
+        .collect::<Result<Vec<_>>>()?;
+    let kept = inventory::in_scope(tx, a, ids.clone(), &allowed).await?;
+    Ok(ids.into_iter().filter(|i| !kept.contains(i)).collect())
 }
 /// Links shown on the diagram `process`, with the count hidden by missing rights. Links
-/// to an inventory its catalogue leaves out are neither shown nor counted: they
-/// stay stored and come back if the catalogue allows that inventory again. Without a
+/// to an object its catalogue leaves out are neither shown nor counted: they
+/// stay stored and come back if the catalogue allows that object again. Without a
 /// diagram (restore checks), every inventory counts.
 pub(crate) async fn visible_links(
     tx: &mut Tx,
@@ -183,16 +196,15 @@ pub(crate) async fn visible_links(
             v["targetId"].as_str()?
         ))
     };
-    let allowed = match process {
-        Some(process) => catalog::inventory_scope(tx, a, process).await?,
-        None => None,
+    let left_out = match process {
+        Some(process) => out_of_scope(tx, a, process, &targets).await?,
+        None => HashSet::new(),
     };
     let all = all
         .into_iter()
         .filter(|v| {
-            key(v)
-                .and_then(|k| targets.get(&k))
-                .is_none_or(|t| in_scope(t, allowed.as_deref()))
+            v["targetType"] != "inventory"
+                || auth::uuid(&v["targetId"]).is_ok_and(|i| !left_out.contains(&i))
         })
         .collect::<Vec<_>>();
     let readable = all
@@ -308,9 +320,8 @@ pub(crate) async fn save_element_links(
     if targets.len() + externals != links.len() {
         return Err(Error::new(403, "LINK_TARGET_UNAVAILABLE"));
     }
-    // Only the inventories of the diagram's catalogue may be linked.
-    let allowed = catalog::inventory_scope(tx, a, process).await?;
-    if targets.values().any(|t| !in_scope(t, allowed.as_deref())) {
+    // Only the objects the diagram's catalogue lets through may be linked.
+    if !out_of_scope(tx, a, process, &targets).await?.is_empty() {
         return Err(Error::new(403, "LINK_TARGET_UNAVAILABLE"));
     }
     // A diagram link may name one element of its readable target.
@@ -348,21 +359,27 @@ pub(crate) async fn save_element_links(
     if count["n"].as_u64().unwrap_or(10000) + links.len() as u64 > 10000 {
         return Err(Error::new(409, "CAPACITY_REACHED"));
     }
-    // Links to inventories the catalogue leaves out are not shown, so they are kept.
+    // Links to objects the catalogue leaves out are not shown, so they are kept.
+    let stored = db::rows(
+        tx,
+        "SELECT target_id AS \"targetId\",target_type AS \"targetType\" \
+         FROM modeling_process_links \
+         WHERE org_id=$1 AND process_id=$2 AND element_id=$3 AND target_type='inventory'",
+        &[id(a.org), id(process), text(element)],
+    )
+    .await?;
+    let stored = inventory::resolve_link_targets(tx, a, object_ids(&stored)).await?;
+    let hidden = out_of_scope(tx, a, process, &stored).await?;
     db::execute(
         tx,
-        "DELETE FROM modeling_process_links l \
-         WHERE l.org_id=$1 AND l.process_id=$2 AND l.element_id=$3 AND NOT ($4::boolean \
-         AND l.target_type='inventory' \
-         AND EXISTS(SELECT 1 FROM inventory_objects o \
-         WHERE o.org_id=l.org_id AND o.id=l.target_object_id \
-         AND NOT o.inventory_id=ANY($5::uuid[])))",
+        "DELETE FROM modeling_process_links \
+         WHERE org_id=$1 AND process_id=$2 AND element_id=$3 \
+         AND NOT (target_type='inventory' AND target_id=ANY($4::uuid[]))",
         &[
             id(a.org),
             id(process),
             text(element),
-            Param::Bool(allowed.is_some()),
-            Param::Ids(allowed.unwrap_or_default()),
+            Param::Ids(hidden.into_iter().collect()),
         ],
     )
     .await?;
@@ -688,13 +705,13 @@ pub(crate) async fn object_occurrences(tx: &mut Tx, a: &Actor, object: Uuid) -> 
             tx,
             concat!(
                 readable_sources!("target_object_id"),
-                "SELECT l.process_id AS \"processId\",p.name AS \"processName\",\
+                "SELECT l.process_id AS \"processId\",scalengi_reader_name(p.org_id,p.id,$3,p.name) AS \"processName\",\
                  p.catalog_id AS \"catalogId\",l.element_id AS \"elementId\",\
                  left(coalesce(nullif(e.label,''),e.semantic_type,e.type),120) \
                  AS \"elementLabel\",e.type AS \"shapeId\"",
                 occurrence_rows!(),
                 " AND l.process_id IN (SELECT process_id FROM readable) \
-                 ORDER BY lower(p.name),p.id,lower(e.label),l.element_id LIMIT 500"
+                 ORDER BY lower(scalengi_translated(p.translations,'name',p.name)),p.id,lower(e.label),l.element_id LIMIT 500"
             ),
             &params,
         )
@@ -729,13 +746,13 @@ pub(crate) async fn link_sources(tx: &mut Tx, a: &Actor, process: Uuid) -> Resul
             tx,
             concat!(
                 readable_sources!("target_process_id"),
-                "SELECT l.process_id AS \"processId\",p.name AS \"processName\",\
+                "SELECT l.process_id AS \"processId\",scalengi_reader_name(p.org_id,p.id,$3,p.name) AS \"processName\",\
                  p.catalog_id AS \"catalogId\",l.element_id AS \"elementId\",\
                  left(coalesce(nullif(e.label,''),e.semantic_type,e.type),120) \
                  AS \"elementLabel\",l.target_element_id AS \"targetElementId\"",
                 source_rows!(),
                 " AND l.process_id IN (SELECT process_id FROM readable) \
-                 ORDER BY lower(p.name),p.id,lower(e.label),l.element_id LIMIT 200"
+                 ORDER BY lower(scalengi_translated(p.translations,'name',p.name)),p.id,lower(e.label),l.element_id LIMIT 200"
             ),
             &params,
         )

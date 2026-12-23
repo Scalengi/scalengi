@@ -1,0 +1,16 @@
+{{- $name := include "scalengi.name" . -}}
+Scalengi {{ .Values.image.tag | default .Chart.AppVersion }} is starting. Wait until it is ready:
+
+  kubectl -n {{ .Release.Namespace }} rollout status deployment/{{ $name }}-core --timeout=5m
+
+Address   {{ include "scalengi.url" . }}
+{{- if .Release.IsInstall }}
+E-mail    {{ .Values.adminEmail }}
+Password  one-time, printed at the first start by:
+
+  kubectl -n {{ .Release.Namespace }} logs deployment/{{ $name }}-identity | grep -A2 "administrator created"
+{{- end }}
+{{- if not .Values.existingSecret }}
+
+Back up the Secret {{ $name }} with the databases: it holds the passwords and the encryption keys.
+{{- end }}

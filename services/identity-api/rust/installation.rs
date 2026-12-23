@@ -168,6 +168,7 @@ mod tests {
             installation_profile: profile,
             installation_profile_explicit: true,
             bootstrap_token: Some(crate::config::TEST_BOOTSTRAP_TOKEN.into()),
+            encryption_key: None,
         }
     }
 

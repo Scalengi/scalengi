@@ -85,25 +85,35 @@ export function parseDelimited(text: string): string[][] {
   return rows;
 }
 
-/** Role of each column, guessed from its header (French, English or Spanish). */
+/** Role of each column, guessed from its header (French, English, Spanish or German). */
 export function guessRoles(header: readonly string[]): ColumnRole[] {
   const roles: ColumnRole[] = [];
   let level = 0;
   for (const raw of header) {
     const name = normalizeName(raw);
-    const numbered = /(?:niveau|level|nivel|^n|^l)\s*(\d)\b/.exec(name);
+    const numbered = /(?:niveau|level|nivel|ebene|stufe|^n|^l)\s*(\d)\b/.exec(
+      name,
+    );
     let role: ColumnRole = "ignore";
     // « Schéma » names a level; only a file column holds a file.
-    if (/fichier|file|archivo|bpmn/.test(name)) role = "file";
-    else if (/description|descripcion|commentaire|detail/.test(name))
+    if (/fichier|file|archivo|datei|bpmn/.test(name)) role = "file";
+    else if (
+      /description|descripcion|beschreibung|kommentar|commentaire|detail/.test(
+        name,
+      )
+    )
       role = "description";
-    else if (/macro|categor|domaine|domain|famille/.test(name))
+    else if (/ma[ck]ro|[ck]ategor|domaine|domain|bereich|famille/.test(name))
       role = "category";
     else if (numbered && Number(numbered[1]) >= 1 && Number(numbered[1]) <= 5)
       role = `level${Number(numbered[1])}` as ColumnRole;
-    else if (/sous|sub|activit|tache|task|etape|step/.test(name))
+    else if (
+      /sous|sub|teilpro|unter(?:pro|diag|schema)|a[ck]tivit|tatigkeit|aufgabe|schritt|tache|task|etape|step/.test(
+        name,
+      )
+    )
       role = `level${Math.min(Math.max(level, 1) + 1, 5)}` as ColumnRole;
-    else if (/process|proceso|processus|schema|diagram/.test(name))
+    else if (/process|proceso|processus|prozess|schema|diagram/.test(name))
       role = `level${Math.min(level + 1, 5)}` as ColumnRole;
     if (levelOf(role)) level = levelOf(role);
     roles.push(role);

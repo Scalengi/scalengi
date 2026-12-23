@@ -34,7 +34,7 @@ pub(crate) async fn enqueue(
 
 /// Delivery belongs to no user: its transaction declares itself to the row policies.
 pub(crate) async fn delivery(pool: &PgPool) -> Result<Tx> {
-    let mut tx = pool.begin().await?;
+    let mut tx: Tx = pool.begin().await?.into();
     db::execute(
         &mut tx,
         "SELECT set_config('app.delivery','extension-events',true)",

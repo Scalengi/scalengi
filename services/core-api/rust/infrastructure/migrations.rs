@@ -20,6 +20,11 @@ const CORE_SOURCES: &[&str] = &[
     include_str!("../../../../db/migrations/009-parallel-approval.sql"),
     include_str!("../../../../db/migrations/010-function-aliases.sql"),
     include_str!("../../../../db/migrations/011-external-links.sql"),
+    include_str!("../../../../db/migrations/015-inventory-browse-mode.sql"),
+    include_str!("../../../../db/migrations/016-catalog-inventory-scopes.sql"),
+    include_str!("../../../../db/migrations/020-two-way-relations.sql"),
+    include_str!("../../../../db/migrations/022-multilingual-content.sql"),
+    include_str!("../../../../db/migrations/024-audit-chain.sql"),
 ];
 
 #[derive(Debug, Deserialize)]
@@ -45,7 +50,13 @@ struct Manifest {
 
 type Outcome<T> = std::result::Result<T, String>;
 
-fn database(_: sqlx_core::error::Error) -> String {
+fn database(error: sqlx_core::error::Error) -> String {
+    // A migration that refuses to go on says why, in a message written in its own file.
+    if let sqlx_core::error::Error::Database(raised) = &error
+        && raised.code().as_deref() == Some("P0001")
+    {
+        return raised.message().to_owned();
+    }
     // Driver messages can carry connection details.
     "Migration database operation failed".to_owned()
 }
@@ -80,6 +91,19 @@ fn checked(entries: Vec<(&Entry, &'static str)>) -> Outcome<Vec<(String, String,
         ));
     }
     Ok(verified)
+}
+
+/// The statements of a Core migration without its own transaction: all the pending ones
+/// share a single one, so a failure leaves the schema the previous version knows.
+fn body(source: &str) -> Outcome<String> {
+    let markers = |marker| source.lines().filter(|line| line.trim() == marker).count();
+    if markers("BEGIN;") != 1 || markers("COMMIT;") != 1 {
+        return Err("A migration opens and commits one transaction".to_owned());
+    }
+    Ok(source
+        .lines()
+        .filter(|line| !["BEGIN;", "COMMIT;"].contains(&line.trim()))
+        .fold(String::new(), |sql, line| sql + line + "\n"))
 }
 
 fn with_receipt(source: &str, receipt: &str) -> Outcome<String> {
@@ -184,35 +208,51 @@ async fn core(connection: &mut PgConnection, manifest: &Manifest, adopt: bool) -
             .await?;
         }
     }
+    let mut steps = Vec::new();
     for (version, digest, source) in &migrations {
         if !applied.contains_key(version) {
-            let receipt = format!(
-                "INSERT INTO schema_migration_checksums(version,sha256) \
-                 VALUES('{version}','{digest}');"
-            );
-            execute(connection, with_receipt(source, &receipt)?).await?;
+            // What a file sets or defers must not reach the next one, as when each
+            // committed on its own: later table changes refuse pending trigger events.
+            steps.push((
+                version,
+                format!(
+                    "{}INSERT INTO schema_migration_checksums(version,sha256) \
+                     VALUES('{version}','{digest}');\n\
+                     SET CONSTRAINTS ALL IMMEDIATE;\n\
+                     RESET client_min_messages;\n\
+                     RESET row_security;",
+                    body(source)?
+                ),
+            ));
         }
     }
-    // Move, once and atomically, the history of migrations now owned by an extension.
+    // Move, once, the history of migrations now owned by an extension.
     for moved in &manifest.moved {
         if applied.contains_key(&moved.version) {
             let (extension, version, digest) = (&moved.extension, &moved.version, &moved.sha256);
-            execute(
-                connection,
+            steps.push((
+                version,
                 format!(
-                    "BEGIN;
-INSERT INTO extension_migrations(extension,version,sha256) \
-                     VALUES('{extension}','{version}',\
-                     '{digest}');
-DELETE FROM schema_migration_checksums \
-                     WHERE version='{version}';
-DELETE FROM schema_migrations \
-                     WHERE version='{version}';
-COMMIT;"
+                    "INSERT INTO extension_migrations(extension,version,sha256) \
+                     VALUES('{extension}','{version}','{digest}');\n\
+                     DELETE FROM schema_migration_checksums WHERE version='{version}';\n\
+                     DELETE FROM schema_migrations WHERE version='{version}';"
                 ),
-            )
-            .await?;
+            ));
         }
+    }
+    if !steps.is_empty() {
+        execute(connection, "BEGIN".to_owned()).await?;
+        for (version, sql) in steps {
+            if let Err(error) = execute(connection, sql).await {
+                execute(connection, "ROLLBACK".to_owned()).await?;
+                return Err(format!(
+                    "Migration {version} stopped: {error}\n\
+                     No migration was applied: the database is as the previous version left it."
+                ));
+            }
+        }
+        execute(connection, "COMMIT".to_owned()).await?;
     }
     execute(
         connection,
@@ -290,16 +330,21 @@ async fn extension(
     Ok((manifest.id, migrations.len()))
 }
 
+/// The operator's connection, shared by the commands an operator runs.
+pub(super) fn operator_url() -> Outcome<String> {
+    match std::env::var("MIGRATION_DATABASE_URL_FILE") {
+        Ok(path) => std::fs::read_to_string(path)
+            .map(|url| url.trim().to_owned())
+            .map_err(|_| "MIGRATION_DATABASE_URL_FILE is not readable".to_owned()),
+        Err(_) => std::env::var("MIGRATION_DATABASE_URL").map_err(|_| {
+            "MIGRATION_DATABASE_URL required; never use the runtime role for DDL".to_owned()
+        }),
+    }
+}
+
 /// Runs under the migrator role named by `MIGRATION_DATABASE_URL`; never the runtime role.
 pub async fn run(extensions: &[Arc<dyn Extension>], arguments: &[String]) -> Outcome<()> {
-    let url = match std::env::var("MIGRATION_DATABASE_URL_FILE") {
-        Ok(path) => std::fs::read_to_string(path)
-            .map_err(|_| "MIGRATION_DATABASE_URL_FILE is not readable")?
-            .trim()
-            .to_owned(),
-        Err(_) => std::env::var("MIGRATION_DATABASE_URL")
-            .map_err(|_| "MIGRATION_DATABASE_URL required; never use the runtime role for DDL")?,
-    };
+    let url = operator_url()?;
     let adopt = arguments.iter().any(|a| a == "--adopt-existing");
     let core_only = arguments.iter().any(|a| a == "--core-only");
     let manifest: Manifest = serde_json::from_str(include_str!("../../../../db/manifest.json"))
@@ -340,7 +385,7 @@ pub async fn run(extensions: &[Arc<dyn Extension>], arguments: &[String]) -> Out
 
 #[cfg(test)]
 mod tests {
-    use super::{CORE_SOURCES, Manifest, checked};
+    use super::{CORE_SOURCES, Manifest, body, checked};
 
     #[test]
     fn embedded_core_migrations_match_their_manifest() -> Result<(), String> {
@@ -354,6 +399,15 @@ mod tests {
                 .zip(CORE_SOURCES.iter().copied())
                 .collect(),
         )?;
+        Ok(())
+    }
+
+    #[test]
+    fn every_core_migration_can_join_the_shared_transaction() -> Result<(), String> {
+        for source in CORE_SOURCES {
+            assert!(!body(source)?.contains("COMMIT;"));
+        }
+        assert!(body("BEGIN;\nSELECT 1;\nCOMMIT;\nBEGIN;\nCOMMIT;").is_err());
         Ok(())
     }
 }

@@ -221,6 +221,10 @@ pub(super) fn record_changes(before: &Value, after: &Value) -> Vec<&'static str>
     RECORD
         .into_iter()
         .filter(|k| before[*k] != after[*k])
+        .chain(
+            (super::reading::translations_of(before) != super::reading::translations_of(after))
+                .then_some("translations"),
+        )
         .collect()
 }
 
@@ -428,5 +432,11 @@ mod tests {
         let after =
             json!({"name":"B","description":"","categoryId":null,"status":"active","ownerId":"y"});
         assert_eq!(record_changes(&before, &after), vec!["name"]);
+        // A copy made before the translations existed has none.
+        let mut translated = before.clone();
+        translated["translations"] = json!({});
+        assert!(record_changes(&before, &translated).is_empty());
+        translated["translations"] = json!({"en":{"name":"B"}});
+        assert_eq!(record_changes(&before, &translated), vec!["translations"]);
     }
 }

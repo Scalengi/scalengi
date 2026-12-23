@@ -3,6 +3,7 @@ import {
   Check,
   ChevronDown,
   DatabaseZap,
+  Link2,
   Lock,
   Plus,
   Settings2,
@@ -25,6 +26,10 @@ import {
 } from "./list-state.js";
 import { ObjectForm } from "./ObjectForm.js";
 
+/** Whether the reader opens the inventory's own list. */
+export const browsable = (d: InventoryDefinition) =>
+  d.linksOnly !== true || d.access === "admin";
+
 /**
  * Inventories page: the open inventory's list, with its object beside it.
  * Route: `#inventory/<id>[/<objectId>][?l=<list state>]`.
@@ -41,7 +46,9 @@ export function Inventory({ api, hash }: { api: ApiClient; hash: string }) {
   const [creating, setCreating] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const [total, setTotal] = useState<number>();
-  const inventories = state.status === "ready" ? state.data.inventories : [];
+  // "Links only": the server answers its list to administrators alone.
+  const inventories =
+    state.status === "ready" ? state.data.inventories.filter(browsable) : [];
   const selected = route.inventoryId
     ? inventories.find((d) => d.id === route.inventoryId)
     : inventories[0];
@@ -86,6 +93,15 @@ export function Inventory({ api, hash }: { api: ApiClient; hash: string }) {
             >
               <Lock size={12} aria-hidden="true" />
               {t("inventory.access.badge")}
+            </span>
+          )}
+          {selected?.linksOnly && (
+            <span
+              className="inventory-restricted"
+              title={t("inventory.access.modes.linksHint")}
+            >
+              <Link2 size={12} aria-hidden="true" />
+              {t("inventory.access.modes.links")}
             </span>
           )}
           {selected?.fed && (

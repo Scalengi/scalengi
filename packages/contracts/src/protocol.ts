@@ -17,6 +17,7 @@ import * as notifications from "./notifications.js";
 import * as audit from "./audit.js";
 import * as securityJournal from "./security-journal.js";
 import * as accountSessions from "./account-sessions.js";
+import * as secondFactor from "./second-factor.js";
 import { z } from "zod";
 import * as authentication from "./authentication.js";
 import {
@@ -37,8 +38,11 @@ import {
   organizationInputSchema,
   modelingGuidanceSchema,
   responsibilityModeSchema,
+  viewAsInputSchema,
+  viewAsSchema,
   organizationBrandingSchema,
   publicBrandingSchema,
+  contentLanguagesSchema,
   languageSettingsSchema,
   organizationModuleInputSchema,
   organizationModulesSchema,
@@ -132,6 +136,11 @@ export function publicJsonSchemas() {
         feedbackCursorInput: feedback.feedbackCursorInputSchema,
         inventoryDefinition: inventory.inventoryDefinitionSchema,
         inventorySaveInput: inventory.inventorySaveInputSchema,
+        inventoryRelations: inventory.inventoryRelationsSchema,
+        inventoryRelationSaveInput: inventory.inventoryRelationSaveInputSchema,
+        inventoryRelationCheck: inventory.inventoryRelationCheckSchema,
+        inventoryLinks: inventory.inventoryLinksSchema,
+        inventoryLinksInput: inventory.inventoryLinksInputSchema,
         inventoryConversionCheck: inventory.inventoryConversionCheckSchema,
         inventoryAccessInput: inventory.inventoryAccessInputSchema,
         inventoryAccess: inventory.inventoryAccessSchema,
@@ -178,6 +187,8 @@ export function publicJsonSchemas() {
         processLinksInput: links.processLinksInputSchema,
         processLinkTargetsInput: links.processLinkTargetsInputSchema,
         processLinkTargets: links.processLinkTargetsSchema,
+        catalogInventoryObjectsInput: links.catalogInventoryObjectsInputSchema,
+        catalogInventoryObjects: links.catalogInventoryObjectsSchema,
         processLinkScopesInput: links.processLinkScopesInputSchema,
         processLinkScopes: links.processLinkScopesSchema,
         inventoryObjectOccurrences: links.inventoryObjectOccurrencesSchema,
@@ -223,6 +234,8 @@ export function publicJsonSchemas() {
         organizationInput: organizationInputSchema,
         modelingGuidance: modelingGuidanceSchema,
         responsibilityMode: responsibilityModeSchema,
+        viewAsInput: viewAsInputSchema,
+        viewAs: viewAsSchema,
         organizationBranding: organizationBrandingSchema,
         publicBranding: publicBrandingSchema,
         brandingImage: z
@@ -239,12 +252,22 @@ export function publicJsonSchemas() {
         accountSessions: accountSessions.accountSessionsSchema,
         sessionsClosed: accountSessions.sessionsClosedSchema,
         closeSessionsInput: accountSessions.closeSessionsInputSchema,
+        secondFactorStatus: secondFactor.secondFactorStatusSchema,
+        secondFactorConfirmationInput:
+          secondFactor.secondFactorConfirmationInputSchema,
+        secondFactorCodeInput: secondFactor.secondFactorCodeInputSchema,
+        secondFactorEnrolment: secondFactor.secondFactorEnrolmentSchema,
+        recoveryCodes: secondFactor.recoveryCodesSchema,
+        secondFactorResetInput: secondFactor.secondFactorResetInputSchema,
+        secondFactorSetting: secondFactor.secondFactorSettingSchema,
+        secondFactorSettingInput: secondFactor.secondFactorSettingInputSchema,
         auditEventList: audit.auditEventListSchema,
         auditEventsQueryInput: audit.auditEventsQueryInputSchema,
         auditRetention: audit.auditRetentionSchema,
         auditExport: audit.auditExportSchema,
         auditExportInput: audit.auditExportInputSchema,
         languageSettings: languageSettingsSchema,
+        contentLanguages: contentLanguagesSchema,
         organizationModuleInput: organizationModuleInputSchema,
         organizationModules: organizationModulesSchema,
         organizationCreateInput: organizationCreateInputSchema,

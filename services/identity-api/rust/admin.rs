@@ -365,6 +365,8 @@ pub async fn update_user(
     if new_password.is_some() {
         event = event.detail("passwordReset", true);
     }
+    // Without a password there is nothing left for a second factor to protect.
+    let sso_only = next_provider == "oidc";
     let updated = crate::postgres::query(
         "UPDATE users \
          SET display_name = $1, role = $2, is_active = $3, password_hash = $4, \
@@ -393,6 +395,9 @@ pub async fn update_user(
             "last_admin",
             "Le dernier administrateur actif doit être conservé.",
         ));
+    }
+    if sso_only {
+        crate::second_factor::remove(&mut tx, &id).await?;
     }
     if !event.is_empty() {
         event.write(&mut tx).await?;

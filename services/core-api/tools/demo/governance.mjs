@@ -1,14 +1,19 @@
 // Access, publication and inventory settings of the Thermalis demo.
 // Rights are given to business functions (organization.mjs), never to people: the demo
-// creates no sign-in account. Texts are [fr, en, es].
+// creates no sign-in account. Texts are [fr, en, es, de].
 
-const T = (fr, en, es) => [fr, en, es];
+const T = (fr, en, es, de) => [fr, en, es, de];
 
 /** Custom access roles, next to the system roles Administrateur, Membre and Lecteur. */
 /** The approval workflow of the reference catalogue: its name and its one step. */
 export const approval = {
-  workflow: T("Revue qualité", "Quality review", "Revisión de calidad"),
-  step: T("Qualité", "Quality", "Calidad"),
+  workflow: T(
+    "Revue qualité",
+    "Quality review",
+    "Revisión de calidad",
+    "Qualitätsprüfung",
+  ),
+  step: T("Qualité", "Quality", "Calidad", "Qualität"),
 };
 export const accessRoles = [
   {
@@ -16,6 +21,7 @@ export const accessRoles = [
       "Contributeur de catégorie",
       "Category contributor",
       "Colaborador de categoría",
+      "Bearbeiter einer Kategorie",
     ),
     permissions: [
       "process.read",
@@ -33,6 +39,7 @@ export const accessRoles = [
       "Lecteur métier – objets liés",
       "Business reader – linked objects",
       "Lector de negocio – objetos vinculados",
+      "Betrachter aus dem Fachbereich – verknüpfte Objekte",
     ),
     // Reads the inventory objects shown in diagrams without browsing the inventories.
     permissions: [
@@ -43,7 +50,7 @@ export const accessRoles = [
     ],
   },
   {
-    name: T("Auditeur", "Auditor", "Auditor"),
+    name: T("Auditeur", "Auditor", "Auditor", "Auditor"),
     permissions: [
       "process.read",
       "process.export",
@@ -57,6 +64,7 @@ export const accessRoles = [
       "Administrateur de l’outil",
       "Tool administrator",
       "Administrador de la herramienta",
+      "Tool-Administrator",
     ),
     permissions: [
       "process.read",
@@ -141,12 +149,12 @@ export const attributeGroups = {
   applications: [
     [
       "identity",
-      T("Identification", "Identification", "Identificación"),
+      T("Identification", "Identification", "Identificación", "Identifikation"),
       ["name", "description", "alias", "tags", "subtype"],
     ],
     [
       "lifecycle",
-      T("Cycle de vie", "Lifecycle", "Ciclo de vida"),
+      T("Cycle de vie", "Lifecycle", "Ciclo de vida", "Lebenszyklus"),
       [
         "lifecycle",
         "planDate",
@@ -158,7 +166,7 @@ export const attributeGroups = {
     ],
     [
       "assessment",
-      T("Évaluation", "Assessment", "Evaluación"),
+      T("Évaluation", "Assessment", "Evaluación", "Bewertung"),
       [
         "businessCriticality",
         "functionalFit",
@@ -169,21 +177,13 @@ export const attributeGroups = {
     ],
     [
       "operations",
-      T("Hébergement et coûts", "Hosting and costs", "Alojamiento y costes"),
+      T(
+        "Hébergement et coûts",
+        "Hosting and costs",
+        "Alojamiento y costes",
+        "Hosting und Kosten",
+      ),
       ["hostingType", "annualCost", "currency"],
-    ],
-    [
-      "relations",
-      T("Relations", "Relations", "Relaciones"),
-      [
-        "capabilities",
-        "organizations",
-        "contexts",
-        "dataObjects",
-        "components",
-        "parent",
-        "requires",
-      ],
     ],
   ],
 };
@@ -206,6 +206,7 @@ export const versions = {
         "De la réception de la commande à l’expédition. Le stock manquant déclenche la fabrication.",
         "From order receipt to shipping. Missing stock triggers manufacturing.",
         "De la recepción del pedido a la expedición. El stock que falta lanza la fabricación.",
+        "Vom Auftragseingang bis zum Versand. Fehlender Bestand löst die Fertigung aus.",
       ),
     ],
     ["publish"],
@@ -219,6 +220,7 @@ export const versions = {
         "De la détection d’un défaut à la clôture de l’action corrective, avec analyse des causes.",
         "From detecting a defect to closing the corrective action, with root cause analysis.",
         "De la detección de un defecto al cierre de la acción correctiva, con análisis de causas.",
+        "Von der Fehlererkennung bis zum Abschluss der Korrekturmaßnahme, mit Ursachenanalyse.",
       ),
     ],
   ],
@@ -232,6 +234,7 @@ export const versions = {
         "De l’alerte de l’opérateur à la remise en service. Une panne de plus de deux heures est signalée au directeur d’usine.",
         "From the operator’s alert to the restart. A breakdown longer than two hours is reported to the plant manager.",
         "De la alerta del operario a la puesta en marcha. Una avería de más de dos horas se comunica al director de planta.",
+        "Von der Meldung des Bedieners bis zum Wiederanlauf. Eine Störung von mehr als zwei Stunden wird der Werksleitung gemeldet.",
       ),
     ],
   ],
@@ -258,12 +261,14 @@ export const feedback = [
       "Le stock affiché dans l’ERP a souvent un jour de retard : on rappelle l’entrepôt avant de confirmer.",
       "The stock shown in the ERP is often a day late: we call the warehouse before confirming.",
       "El stock que muestra el ERP suele llevar un día de retraso: llamamos al almacén antes de confirmar.",
+      "Der im ERP angezeigte Bestand hinkt oft einen Tag hinterher: Wir rufen vor der Bestätigung im Lager an.",
     ),
     replies: [
       T(
         "Piste : afficher dans l’ERP le stock temps réel du WMS. À voir avec la DSI.",
         "Idea: show the WMS real-time stock in the ERP. To discuss with IT.",
         "Idea: mostrar en el ERP el stock en tiempo real del WMS. A ver con Sistemas.",
+        "Idee: den Echtzeitbestand des WMS im ERP anzeigen. Mit der IT zu besprechen.",
       ),
     ],
   },
@@ -274,6 +279,7 @@ export const feedback = [
       "Les réservations transporteur faites le vendredi après 14 h partent le lundi : le délai annoncé au client est faux.",
       "Carrier bookings made on Friday after 2 pm leave on Monday: the lead time given to the customer is wrong.",
       "Las reservas de transporte del viernes después de las 14 h salen el lunes: el plazo anunciado al cliente es erróneo.",
+      "Speditionsbuchungen am Freitag nach 14 Uhr gehen erst am Montag raus: Die dem Kunden genannte Lieferzeit stimmt nicht.",
     ),
     replies: [],
   },
@@ -284,6 +290,7 @@ export const feedback = [
       "Le mode opératoire de changement de série date de 2022 ; la ligne 3 a reçu un nouvel outillage.",
       "The changeover work instruction dates from 2022; line 3 has new tooling.",
       "El modo operatorio de cambio de serie es de 2022; la línea 3 tiene un utillaje nuevo.",
+      "Die Arbeitsanweisung zum Umrüsten stammt von 2022; Linie 3 hat neue Werkzeuge.",
     ),
     replies: [],
   },
@@ -294,12 +301,14 @@ export const feedback = [
       "L’équipe de nuit n’a pas accès à l’historique des pannes dans la GMAO.",
       "The night shift cannot see the breakdown history in the CMMS.",
       "El turno de noche no tiene acceso al historial de averías en el GMAO.",
+      "Die Nachtschicht sieht den Störungsverlauf in der Instandhaltungssoftware nicht.",
     ),
     replies: [
       T(
         "Droits de lecture ajoutés pour le profil technicien, à vérifier cette semaine.",
         "Read access added for the technician profile, to check this week.",
         "Permisos de lectura añadidos al perfil técnico, a comprobar esta semana.",
+        "Lesezugriff für das Technikerprofil ergänzt, diese Woche zu prüfen.",
       ),
     ],
   },
@@ -310,6 +319,7 @@ export const feedback = [
       "Pour les commandes de moins de 500 €, le circuit complet prend trop de temps.",
       "For orders under €500, the full flow takes too long.",
       "Para pedidos de menos de 500 €, el circuito completo tarda demasiado.",
+      "Bei Aufträgen unter 500 € dauert der vollständige Ablauf zu lange.",
     ),
     replies: [],
   },

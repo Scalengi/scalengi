@@ -7,10 +7,48 @@ use sqlx_core::{
     sql_str::{SqlSafeStr, SqlStr},
 };
 pub use sqlx_postgres::PgPool;
-use sqlx_postgres::{PgArguments, PgPoolOptions, Postgres};
+use sqlx_postgres::{PgArguments, PgConnection, PgPoolOptions, Postgres};
 use std::time::Duration;
 use uuid::Uuid;
-pub type Tx = Transaction<'static, Postgres>;
+/// One use case, one transaction. While an administrator views as someone else (ADR 0054),
+/// the transaction holds a temporary member that must never exist: `commit` then rolls back,
+/// so no caller can keep it by mistake.
+pub struct Tx {
+    inner: Transaction<'static, Postgres>,
+    viewing: bool,
+}
+impl Tx {
+    pub async fn commit(self) -> std::result::Result<(), sqlx_core::error::Error> {
+        if self.viewing {
+            self.inner.rollback().await
+        } else {
+            self.inner.commit().await
+        }
+    }
+    /// The answer is a preview for an administrator: read-only, on one snapshot.
+    pub fn viewing(&self) -> bool {
+        self.viewing
+    }
+}
+impl From<Transaction<'static, Postgres>> for Tx {
+    fn from(inner: Transaction<'static, Postgres>) -> Self {
+        Self {
+            inner,
+            viewing: false,
+        }
+    }
+}
+impl std::ops::Deref for Tx {
+    type Target = PgConnection;
+    fn deref(&self) -> &PgConnection {
+        &self.inner
+    }
+}
+impl std::ops::DerefMut for Tx {
+    fn deref_mut(&mut self) -> &mut PgConnection {
+        &mut self.inner
+    }
+}
 
 /// SQL syntax can only contain static fragments and parameter indices.
 /// Request values belong in `Param`, never in this builder.
@@ -139,8 +177,11 @@ pub async fn connect(url: &str) -> Result<PgPool> {
         .idle_timeout(Duration::from_secs(10))
         .after_connect(|c, _| {
             Box::pin(async move {
+                // The row policies make PostgreSQL overestimate short statements and compile
+                // them first, which takes longer than running them: seconds on many links.
                 sqlx_core::query::query(
                     "SELECT set_config('statement_timeout','5s',false),\
+                     set_config('jit','off',false),\
                      set_config('idle_in_transaction_session_timeout','10s',false)",
                 )
                 .execute(c)
@@ -159,6 +200,7 @@ const CORE_TABLES: &[&str] = &[
     "access_roles",
     "access_role_permissions",
     "catalogs",
+    "catalog_inventory_scopes",
     "processes",
     "modeling_documents",
     "modeling_elements",
@@ -195,6 +237,9 @@ const CORE_TABLES: &[&str] = &[
     "feedback_requests",
     "extension_events",
     "odata_feed_tokens",
+    "audit_events",
+    "audit_seals",
+    "audit_chains",
 ];
 pub async fn ready(
     pool: &PgPool,
@@ -267,7 +312,21 @@ tokio::task_local! {
     pub static ORIGIN: Origin;
 }
 pub async fn begin(pool: &PgPool, user: Uuid, org: Option<Uuid>) -> Result<Tx> {
-    let mut tx = pool.begin().await?;
+    scope(pool.begin().await?.into(), user, org).await
+}
+/// A transaction whose `commit` rolls back. One snapshot serves the whole answer, so its
+/// reads agree with each other without the row locks a read-only transaction refuses.
+pub async fn begin_viewing(pool: &PgPool, user: Uuid, org: Uuid) -> Result<Tx> {
+    let inner = pool
+        .begin_with("BEGIN ISOLATION LEVEL REPEATABLE READ")
+        .await?;
+    let tx = Tx {
+        inner,
+        viewing: true,
+    };
+    scope(tx, user, Some(org)).await
+}
+async fn scope(mut tx: Tx, user: Uuid, org: Option<Uuid>) -> Result<Tx> {
     let origin = ORIGIN.try_with(Clone::clone).unwrap_or_default();
     // Transaction-local: a pooled connection never carries them to another request.
     sqlx_core::query::query(

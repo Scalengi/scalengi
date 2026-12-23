@@ -1,0 +1,113 @@
+{{- if .Values.postgresql.enabled }}
+{{- $name := printf "%s-database" (include "scalengi.name" .) }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "scalengi.labels" . | nindent 4 }}
+data:
+  # Same content as deploy/init-databases.sql (checked by tests).
+  000-init.sql: |
+    {{- .Files.Get "files/init-databases.sql" | nindent 4 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "scalengi.labels" . | nindent 4 }}
+spec:
+  clusterIP: None
+  selector:
+    {{- include "scalengi.selector" . | nindent 4 }}
+    app.kubernetes.io/component: database
+  ports:
+    - name: postgresql
+      port: 5432
+---
+# One PostgreSQL server, two databases with their own roles, as in compose.yml.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "scalengi.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  serviceName: {{ $name }}
+  selector:
+    matchLabels:
+      {{- include "scalengi.selector" . | nindent 6 }}
+      app.kubernetes.io/component: database
+  template:
+    metadata:
+      # No version here: a Scalengi upgrade must not restart the database.
+      labels:
+        {{- include "scalengi.selector" . | nindent 8 }}
+        app.kubernetes.io/component: database
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 120
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsUser: {{ .Values.postgresql.runAsUser | int64 }}
+        runAsGroup: {{ .Values.postgresql.runAsUser | int64 }}
+        fsGroup: {{ .Values.postgresql.runAsUser | int64 }}
+        fsGroupChangePolicy: OnRootMismatch
+      containers:
+        - name: database
+          image: {{ .Values.postgresql.image }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- include "scalengi.container" . | nindent 12 }}
+          env:
+            {{- range $variable, $key := dict "POSTGRES_PASSWORD" "postgres-password" "SCALENGI_DB_PASSWORD" "core-migrator-password" "SCALENGI_APP_PASSWORD" "core-password" "SCALENGI_IDENTITY_DB_PASSWORD" "identity-migrator-password" "SCALENGI_IDENTITY_APP_PASSWORD" "identity-password" }}
+            {{- include "scalengi.fromSecret" (dict "root" $ "name" $variable "key" $key) | nindent 12 }}
+            {{- end }}
+          ports:
+            - name: postgresql
+              containerPort: 5432
+          # Over TCP: ready only once the first-start initialization is over.
+          readinessProbe:
+            exec:
+              command: [pg_isready, -q, -h, 127.0.0.1, -U, postgres]
+            periodSeconds: 5
+            timeoutSeconds: 3
+          resources:
+            {{- toYaml .Values.postgresql.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql
+            - name: init
+              mountPath: /docker-entrypoint-initdb.d
+              readOnly: true
+            - name: scratch
+              mountPath: /tmp
+              subPath: tmp
+            - name: scratch
+              mountPath: /var/run/postgresql
+              subPath: run
+      volumes:
+        - name: init
+          configMap:
+            name: {{ $name }}
+        - name: scratch
+          emptyDir:
+            sizeLimit: 64Mi
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- with .Values.postgresql.storageClass }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.postgresql.storage }}
+{{- end }}

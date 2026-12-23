@@ -1,6 +1,7 @@
 //! Access per inventory: open to every `inventory.read` member until restricted,
 //! then shared with members or business roles, read-only or with editing. Row-level
-//! security filters every read; these commands manage the grants.
+//! security filters every read; these commands manage the grants. In "links only" mode the
+//! inventory stays readable where it is linked, and only administrators open its list.
 use super::public::{definition, writable};
 use crate::{
     error::{Error, Result},
@@ -54,6 +55,8 @@ pub(crate) async fn access(tx: &mut Tx, a: &Actor, inventory: Uuid) -> Result<Va
     };
     Ok(json!({
         "restricted": d["restricted"] == true,
+        "linksOnly": d["linksOnly"] == true,
+        "administrator": d["access"] == "admin",
         "manageable": manageable,
         "permissions": permissions,
         "directory": directory,
@@ -71,25 +74,40 @@ pub(crate) async fn save_access(
     a.require("inventory.configure")?;
     let d = writable(tx, a, inventory).await?;
     let restricted = v["restricted"].as_bool().ok_or_else(Error::invalid)?;
+    // Absent, the browse mode stays as it is; a restricted inventory is never "links only".
+    let links_only = v["linksOnly"]
+        .as_bool()
+        .unwrap_or(!restricted && d["linksOnly"] == true);
+    if restricted && links_only {
+        return Err(Error::invalid());
+    }
+    // Entering or leaving "links only" decides who opens the whole list: administrators.
+    if (d["linksOnly"] == true) != links_only && d["access"] != "admin" {
+        return Err(Error::new(403, "ADMIN_ROLE_REQUIRED"));
+    }
     if restricted && !own_edit(tx, a, &d, inventory).await? {
         return Err(Error::new(409, "INVENTORY_ACCESS_LOCKOUT"));
     }
     db::execute(
         tx,
-        "UPDATE inventory_definitions SET restricted=$3 WHERE org_id=$1 AND id=$2",
-        &[id(a.org), id(inventory), Param::Bool(restricted)],
+        "UPDATE inventory_definitions SET restricted=$3,links_only=$4 WHERE org_id=$1 AND id=$2",
+        &[
+            id(a.org),
+            id(inventory),
+            Param::Bool(restricted),
+            Param::Bool(links_only),
+        ],
     )
     .await?;
-    // Restricted or open, and what it was.
-    auth::audit_detail(
-        tx,
-        a,
-        "inventory.access.saved",
-        inventory,
-        None,
-        json!({"before":d["restricted"] == true,"after":restricted}),
-    )
-    .await?;
+    // Restricted or open, and what it was; the "links only" mode when it changed.
+    let mut details = json!({"before":d["restricted"] == true,"after":restricted});
+    auth::audit_field_changes(
+        &mut details,
+        &["linksOnly"],
+        &d,
+        &json!({ "linksOnly": links_only }),
+    );
+    auth::audit_detail(tx, a, "inventory.access.saved", inventory, None, details).await?;
     access(tx, a, inventory).await
 }
 

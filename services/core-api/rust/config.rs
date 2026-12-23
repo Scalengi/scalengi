@@ -37,8 +37,9 @@ pub(crate) struct Config {
     pub default_locale: &'static str,
 }
 
-/// Interface languages the instance may default to: `supportedLocales` in the contracts.
-pub(crate) const LOCALES: [&str; 3] = ["en", "fr", "es"];
+/// Shipped interface languages (`supportedLocales` in the contracts): the instance may default
+/// to any of them, and a new organization offers them all.
+pub(crate) const LOCALES: [&str; 4] = ["fr", "en", "es", "de"];
 /// Language of a fresh installation.
 pub(crate) const DEFAULT_LOCALE: &str = "en";
 

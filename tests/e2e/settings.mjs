@@ -396,7 +396,7 @@ try {
     .first()
     .click({ position: { x: 14, y: 10 } });
   const attrs = settings.getByRole("complementary", {
-    name: "Attributs et relations : Applications",
+    name: "Type : Applications",
     exact: true,
   });
   await expect(attrs).toBeVisible();
@@ -406,7 +406,7 @@ try {
   await expect(attrs).toContainText("Criticité métier");
   await expect(attrs).toContainText("Adéquation fonctionnelle");
   await attrs.getByRole("button", { name: /^Relations/ }).click();
-  await expect(attrs).toContainText("S’appuie sur les composants IT");
+  await expect(attrs).toContainText("Applications utilise Composants IT");
   const metamodelCaptures = resolve("reports/screenshots/settings-3");
   await mkdir(metamodelCaptures, { recursive: true });
   await page.screenshot({
@@ -441,14 +441,12 @@ try {
   );
   await attrs
     .getByRole("button", {
-      name: "Fermer Attributs et relations : Applications",
+      name: "Fermer Type : Applications",
       exact: true,
     })
     .click();
   await expect(attrs).toHaveCount(0);
-  await settings
-    .getByRole("button", { name: "Types et relations", exact: true })
-    .click();
+  await settings.getByRole("button", { name: "Types", exact: true }).click();
   await expect(
     settings.getByRole("grid", { name: "Types du métamodèle", exact: true }),
   ).toBeVisible();

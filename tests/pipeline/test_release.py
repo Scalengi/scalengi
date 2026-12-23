@@ -91,6 +91,8 @@ class Steps(unittest.TestCase):
             if args[:3] == ['docker', 'buildx', 'build']:
                 metadata = Path(args[args.index('--metadata-file') + 1])
                 metadata.write_text(json.dumps({'containerimage.digest': 'sha256:' + metadata.stem[:6]}))
+            if args[:2] == ['helm', 'package']:
+                (self.root / 'reports' / f"scalengi-{args[args.index('--version') + 1]}.tgz").touch()
             if 'inspect' in args:
                 # The digest the build wrote for this image: `<name>-build.json` gives its first six letters.
                 return 'sha256:' + args[4].split('/')[-1].split(':')[0][:6] + '\n'
@@ -118,6 +120,7 @@ class Steps(unittest.TestCase):
         self.assertNotIn('--prerelease', calls[-1])
         pinned = (self.root / 'reports/compose.yml').read_text()
         self.assertIn('${SCALENGI_VERSION:-1.0.1}', pinned)
+        self.assertIn(str(self.root / 'reports/scalengi-chart.tgz'), calls[-1])
 
     def test_the_first_release_has_nothing_to_upgrade_from(self):
         calls = self.release('1.0.0', [], 'stable')

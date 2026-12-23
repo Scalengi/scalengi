@@ -1,0 +1,88 @@
+{{- define "scalengi.controllerService" -}}
+{{ printf "%s-%s" .Release.Namespace (include "scalengi.name" .) | trunc 55 | trimSuffix "-" }}-ingress
+{{- end }}
+{{- define "scalengi.trustedProxies" -}}
+{{- if and .Values.ingress.enabled .Values.ingress.controller.trust -}}
+{{ include "scalengi.controllerService" . }}.{{ .Values.ingress.controller.namespace }}.svc
+{{- else }}{{ .Values.trustedProxies }}{{ end }}
+{{- end }}
+{{- if .Values.ingress.enabled }}
+{{- $name := include "scalengi.name" . }}
+{{- $url := urlParse (include "scalengi.url" .) }}
+{{- $https := eq $url.scheme "https" }}
+{{- $host := regexReplaceAll ":[0-9]+$" $url.host "" }}
+{{- $port := trimPrefix $host $url.host | trimPrefix ":" }}
+{{- /* An Ingress rule takes no IP address: it then answers for every host. */}}
+{{- $named := not (regexMatch "^([0-9.]+|\\[.*\\])$" $host) }}
+{{- $redirect := and $https (.Capabilities.APIVersions.Has "traefik.io/v1alpha1/Middleware") }}
+{{- $annotations := dict }}
+{{- if $redirect }}
+{{- $_ := set $annotations "traefik.ingress.kubernetes.io/router.middlewares" (printf "%s-%s-https@kubernetescrd" .Release.Namespace $name) }}
+{{- end }}
+{{- $annotations = mustMergeOverwrite $annotations (deepCopy .Values.ingress.annotations) }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "scalengi.labels" . | nindent 4 }}
+  {{- with $annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with .Values.ingress.className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  {{- if $https }}
+  tls:
+    - hosts: {{ if $named }}[{{ $host | quote }}]{{ else }}[]{{ end }}
+      {{- with .Values.ingress.tlsSecret }}
+      secretName: {{ . }}
+      {{- end }}
+  {{- end }}
+  rules:
+    - {{ if $named }}host: {{ $host | quote }}
+      {{ end }}http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $name }}-core
+                port:
+                  name: http
+{{- if $redirect }}
+---
+# Plain HTTP requests are sent to the HTTPS address (Traefik only).
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ $name }}-https
+  labels:
+    {{- include "scalengi.labels" . | nindent 4 }}
+spec:
+  redirectScheme:
+    scheme: https
+    permanent: true
+    {{- with $port }}
+    port: {{ . | quote }}
+    {{- end }}
+{{- end }}
+{{- if .Values.ingress.controller.trust }}
+---
+# Follows the addresses of the ingress controller, which change with its pods: the Core
+# believes the X-Forwarded-For of these peers only. It has no address of its own.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "scalengi.controllerService" . }}
+  namespace: {{ .Values.ingress.controller.namespace }}
+  labels:
+    {{- include "scalengi.labels" . | nindent 4 }}
+spec:
+  clusterIP: None
+  selector:
+    {{- toYaml .Values.ingress.controller.selector | nindent 4 }}
+{{- end }}
+{{- end }}

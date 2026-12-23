@@ -90,6 +90,11 @@ impl Hooks for RemoteHooks {
         selection: Option<&'a [String]>,
     ) -> BoxFuture<'a, Result<Option<Overlay>>> {
         Box::pin(async move {
+            // The temporary member of a preview (ADR 0054) exists in this transaction only:
+            // a service could not know it. Stored values are shown.
+            if tx.viewing() {
+                return Ok(None);
+            }
             for target in self.remote.hook_targets("inventoryOverlay") {
                 if target.declared != Some(true) || !Self::active(tx, actor, &target.id).await? {
                     continue;

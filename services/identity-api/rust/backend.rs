@@ -8,6 +8,7 @@ use crate::{
     error::ApiError,
     journal::{Event, refused_sign_in},
     models::{Credentials, UserRecord},
+    second_factor::{self, Check},
     security::{normalize_email, verify_password},
 };
 
@@ -62,13 +63,19 @@ fn refusal(reason: &'static str) -> Event {
 pub struct AuthBackend {
     pool: PgPool,
     dummy_password_hash: Arc<String>,
+    encryption_key: Option<second_factor::Key>,
 }
 
 impl AuthBackend {
-    pub fn new(pool: PgPool, dummy_password_hash: String) -> Self {
+    pub fn new(
+        pool: PgPool,
+        dummy_password_hash: String,
+        encryption_key: Option<second_factor::Key>,
+    ) -> Self {
         Self {
             pool,
             dummy_password_hash: Arc::new(dummy_password_hash),
+            encryption_key,
         }
     }
 }
@@ -189,6 +196,37 @@ impl AuthnBackend for AuthBackend {
             return Ok(None);
         }
 
+        // The password is right: only then does the account say it has a second factor, and
+        // nothing counts as a success before the code is.
+        if second_factor::enabled(&mut tx, &user.id).await? {
+            let Some(code) = credentials.code.filter(|code| !code.trim().is_empty()) else {
+                return Err(ApiError::Client {
+                    status: axum::http::StatusCode::UNAUTHORIZED,
+                    code: "second_factor_required",
+                    message: "Saisissez le code de votre application.".into(),
+                    field: Some("code"),
+                });
+            };
+            let key = self.encryption_key.as_ref();
+            match second_factor::check(&mut tx, key, &user.id, &code, now).await? {
+                Check::Accepted => {}
+                Check::Recovered { left } => {
+                    second_factor::recovery_used(&user, left)
+                        .write(&mut tx)
+                        .await?;
+                }
+                refused => {
+                    tx.commit().await?;
+                    let event = refusal(second_factor::refusal_reason(&refused));
+                    second_factor::record_refusal(&self.pool, event, &user, &refused).await;
+                    return Err(second_factor::refusal_error(
+                        &refused,
+                        axum::http::StatusCode::UNAUTHORIZED,
+                    ));
+                }
+            }
+        }
+
         crate::postgres::query(
             "UPDATE users \
              SET failed_login_attempts = 0, locked_until = NULL, last_login_at = $1, \
@@ -301,7 +339,7 @@ mod tests {
         .await
         .expect("user");
         (
-            AuthBackend::new(pool.clone(), dummy_hash),
+            AuthBackend::new(pool.clone(), dummy_hash, None),
             pool,
             id,
             password,
@@ -312,6 +350,7 @@ mod tests {
         Credentials {
             email: "alice@example.com".into(),
             password: password.into(),
+            code: None,
         }
     }
 
@@ -382,6 +421,7 @@ mod tests {
                 .authenticate(Credentials {
                     email: "missing@example.com".into(),
                     password: password.clone(),
+                    code: None,
                 })
                 .await
                 .expect("unknown authentication")
@@ -420,7 +460,11 @@ mod tests {
     #[ignore = "dedicated PostgreSQL fixture: scripts/test-identity.py"]
     async fn concurrent_failed_logins_accumulate_across_instances() {
         let (first, pool, id, _) = backend_with_local_user().await;
-        let second = AuthBackend::new(pool.clone(), first.dummy_password_hash.as_ref().clone());
+        let second = AuthBackend::new(
+            pool.clone(),
+            first.dummy_password_hash.as_ref().clone(),
+            None,
+        );
         let mut pending = Vec::new();
         for index in 0..MAX_FAILED_LOGINS {
             let backend = if index % 2 == 0 {

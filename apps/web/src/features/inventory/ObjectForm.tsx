@@ -1,16 +1,18 @@
+import {
+  TranslationsSection,
+  Untranslated,
+  filledTranslations,
+  localizedItem,
+  sameTranslations,
+  translatable,
+  useContentLanguages,
+  type Translations,
+} from "../../shared/content-languages.js";
 import { useInventoryObjectContributions } from "../../extensions/public.js";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
-import {
-  inventoriesSchema,
+  inventoryLinksSchema,
   inventoryObjectSchema,
-  inventoryPageSchema,
   type InventoryObject,
   type InventoryDefinition,
 } from "@scalengi/contracts";
@@ -31,11 +33,9 @@ import {
   FieldSection,
   FieldsProvider,
   NumberField,
-  ObjectPickerField,
   SwitchField,
   TextField,
   UrlField,
-  type FieldOption,
 } from "../../shared/fields/public.js";
 import { useMutation } from "../../shared/use-resource.js";
 import { useSavableForm } from "../../shared/unsaved-changes.js";
@@ -43,10 +43,13 @@ import { X } from "lucide-react";
 import { SourceBadge, sourceLocked } from "./ListCells.js";
 import { useI18n } from "../../shared/i18n/public.js";
 import { ObjectOccurrences } from "./ObjectOccurrences.js";
+import { ObjectRelations, useObjectLinks } from "./ObjectRelations.js";
+import { groupKey, linkChanges, type LinkedObject } from "./model/relations.js";
+
+/** As the contract bounds one translated text. */
+const TRANSLATION_LIMIT = 20000;
 
 type Values = Record<string, InventoryValue>;
-/** Relation targets shown per object; more are kept but listed as "selected object". */
-const TITLE_LIMIT = 50;
 
 const ids = (value: InventoryValue | undefined): string[] =>
   Array.isArray(value)
@@ -55,95 +58,15 @@ const ids = (value: InventoryValue | undefined): string[] =>
       ? [value]
       : [];
 
-/**
- * Titles of the relation targets an object holds, read from the existing object route.
- * An unreadable target keeps its id and shows as "selected object".
- */
-function useRelationTitles(
-  api: ApiClient,
-  inventory: InventoryDefinition,
-  values: Values,
-): [Record<string, string>, (options: readonly FieldOption[]) => void] {
-  const [titles, setTitles] = useState<Record<string, string>>({});
-  const wanted = useMemo(
-    () =>
-      inventory.attributes.flatMap((a) =>
-        a.type === "relation" && a.relationInventoryId
-          ? ids(values[a.key]).map((objectId) => ({
-              inventoryId: a.relationInventoryId!,
-              objectId,
-            }))
-          : [],
-      ),
-    [inventory.attributes, values],
-  );
-  useEffect(() => {
-    const missing = wanted
-      .filter((w) => !(w.objectId in titles))
-      .slice(0, TITLE_LIMIT);
-    if (!missing.length) return;
-    const controller = new AbortController();
-    const { signal } = controller;
-    void (async () => {
-      // The target types give each object its title attribute.
-      const definitions = await api
-        .request("/api/v1/inventories", inventoriesSchema, { signal })
-        .then((r) => new Map(r.inventories.map((d) => [d.id, d])))
-        .catch(() => new Map<string, InventoryDefinition>());
-      const results = await Promise.allSettled(
-        missing.map((w) =>
-          api.request(
-            `/api/v1/inventories/${w.inventoryId}/objects/${w.objectId}`,
-            inventoryObjectSchema,
-            { signal },
-          ),
-        ),
-      );
-      if (signal.aborted) return;
-      setTitles((current) => {
-        const next = { ...current };
-        results.forEach((result, index) => {
-          const { objectId, inventoryId } = missing[index]!;
-          const definition = definitions.get(inventoryId);
-          // Unreadable targets never reveal anything: they stay "selected object".
-          next[objectId] =
-            result.status === "fulfilled" && definition
-              ? getItemTitle(result.value, definition)
-              : "";
-        });
-        return next;
-      });
-    })();
-    return () => controller.abort();
-    // Titles of objects already resolved are never fetched again.
-  }, [api, wanted]);
-  const remember = useCallback(
-    (options: readonly FieldOption[]) =>
-      setTitles((current) => {
-        const next = { ...current };
-        for (const option of options) next[option.id] = option.label;
-        return next;
-      }),
-    [],
-  );
-  return [titles, remember];
-}
-
 /** Read-only value of one attribute, typed: dates, links, choices, yes/no. */
 function ValueView({
   attribute,
   value,
-  titles,
 }: {
   attribute: InventoryAttribute;
   value: InventoryValue | undefined;
-  titles: Record<string, string>;
 }) {
   const { t, locale } = useI18n();
-  const titleOf = (id: string) =>
-    id in titles
-      ? titles[id] || t("inventory.selected")
-      : t("inventory.fields.resolving");
   if (isEmptyValue(value))
     return (
       <span className="object-value-empty">{t("inventory.fields.empty")}</span>
@@ -169,14 +92,10 @@ function ValueView({
       ) : (
         <>{String(value)}</>
       );
-    case "choice":
-    case "relation": {
-      const labels =
-        attribute.type === "choice"
-          ? (attribute.options ?? [])
-              .filter((o) => ids(value).includes(o.id))
-              .map((o) => o.label)
-          : ids(value).map((id) => titleOf(id));
+    case "choice": {
+      const labels = (attribute.options ?? [])
+        .filter((o) => ids(value).includes(o.id))
+        .map((o) => o.label);
       return (
         <span className="object-value-chips">
           {labels.map((label, index) => (
@@ -220,6 +139,17 @@ export function ObjectForm({
 }) {
   const [initial] = useState<Values>(() => structuredClone(item?.values ?? {}));
   const [values, setValues] = useState<Values>(() => structuredClone(initial));
+  const content = useContentLanguages();
+  const [translations, setTranslations] = useState<Translations | undefined>(
+    item?.translations,
+  );
+  const translated = inventory.attributes.filter(translatable).map((a) => ({
+    key: a.key,
+    label: a.label,
+    multiline: a.type === "long_text",
+    maxLength: TRANSLATION_LIMIT,
+    source: typeof values[a.key] === "string" ? String(values[a.key]) : "",
+  }));
   const [key] = useState(() => item?.id ?? crypto.randomUUID());
   const { t } = useI18n();
   const contributions = useInventoryObjectContributions({
@@ -232,53 +162,38 @@ export function ObjectForm({
     onChanged: () => onIndicatorsChanged?.(),
   });
   const mutation = useMutation(onSaved);
-  const dirty = !sameValues(values, initial);
+  // Links are chosen per relation and direction, then saved with the attributes.
+  const links = useObjectLinks(api, inventory.id, item?.id ?? null);
+  const [linked, setLinked] = useState<Record<string, LinkedObject[]>>({});
+  const changes = linkChanges(
+    links.state.status === "ready" ? links.state.data : [],
+    linked,
+  );
+  const linksChanged = changes.add.length + changes.remove.length > 0;
+  const dirty =
+    !sameValues(values, initial) ||
+    linksChanged ||
+    !sameTranslations(translations, item?.translations);
   useEffect(() => {
     onDirtyChange?.(dirty);
   }, [dirty, onDirtyChange]);
+  const discard = () => {
+    setValues(structuredClone(initial));
+    setLinked({});
+    setTranslations(item?.translations);
+  };
   // Leaving with changes asks « Voulez-vous enregistrer… ? ».
   const formRef = useRef<HTMLFormElement>(null);
   useSavableForm({
     form: formRef,
     busy: mutation.busy,
     error: mutation.error,
-    dirty: canEdit && dirty,
-    discard: () => setValues(structuredClone(initial)),
+    dirty,
+    discard,
   });
   // Leaving the form never leaves a stale "unsaved" state behind.
   useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
-  const [titles, rememberTitles] = useRelationTitles(api, inventory, values);
-  // Not yet read: a neutral placeholder; unreadable: "selected object", never an id.
-  const titleOf = (id: string) =>
-    id in titles
-      ? titles[id] || t("inventory.selected")
-      : t("inventory.fields.resolving");
-  const searchers = useMemo(() => {
-    const map = new Map<
-      string,
-      (text: string, signal: AbortSignal) => Promise<FieldOption[]>
-    >();
-    for (const a of inventory.attributes) {
-      if (a.type !== "relation" || !a.relationInventoryId) continue;
-      const target = a.relationInventoryId;
-      map.set(a.key, async (text, signal) => {
-        const page = await api.request(
-          `/api/v1/inventories/${target}/objects?${new URLSearchParams({
-            search: text,
-            page: "1",
-            limit: "20",
-          }).toString()}`,
-          inventoryPageSchema,
-          { signal },
-        );
-        return page.items
-          .filter((o) => o.id !== key)
-          .map((o) => ({ id: o.id, label: getItemTitle(o, page.inventory) }));
-      });
-    }
-    return map;
-  }, [api, inventory.attributes, key]);
-  const showBar = canEdit && (dirty || !item);
+  const showBar = dirty || (canEdit && !item);
   const field = (a: InventoryAttribute): ReactNode => {
     const value = values[a.key];
     const change = (v: InventoryValue) =>
@@ -301,7 +216,20 @@ export function ObjectForm({
           <span className="object-value-label">
             {a.label + (fromSource ? ` · ${t("inventory.source.badge")}` : "")}
           </span>
-          <ValueView attribute={a} value={value} titles={titles} />
+          <div>
+            {" "}
+            <ValueView
+              attribute={a}
+              value={
+                item && translatable(a)
+                  ? localizedItem(item, content.locale).values[a.key]
+                  : value
+              }
+            />
+            {item && translatable(a) && (
+              <Untranslated of={item} field={a.key} text={value} />
+            )}
+          </div>
         </div>
       );
     const common = {
@@ -377,33 +305,6 @@ export function ObjectForm({
           />
         );
       }
-      case "relation": {
-        const multiple = a.relationCardinality === "multiple";
-        const search = searchers.get(a.key);
-        return (
-          <ObjectPickerField
-            key={a.id}
-            {...common}
-            multiple={multiple}
-            value={ids(value).map((id) => ({
-              id,
-              label: titleOf(id),
-            }))}
-            onChange={(next) => {
-              rememberTitles(next);
-              const picked = next.map((o) => o.id);
-              change(multiple ? picked : (picked[0] ?? null));
-            }}
-            search={search ?? (() => Promise.resolve([]))}
-            texts={{
-              search: t("inventory.fields.searchObjects"),
-              noMatch: t("inventory.fields.noMatch"),
-              remove: (name) => t("inventory.fields.remove", { name }),
-              failed: t("inventory.fields.searchFailed"),
-            }}
-          />
-        );
-      }
       default:
         return (
           <TextField
@@ -416,7 +317,10 @@ export function ObjectForm({
         );
     }
   };
-  const sections = groupAttributes(inventory);
+  const sections = groupAttributes(
+    inventory,
+    inventory.attributes.filter((a) => a.type !== "relation"),
+  );
   const grouped = sections.some((s) => s.id !== null);
   return (
     <section
@@ -425,7 +329,9 @@ export function ObjectForm({
     >
       <header className="object-form-heading">
         <h2>
-          {item ? getItemTitle(item, inventory) : t("inventory.create")}
+          {item
+            ? getItemTitle(localizedItem(item, content.locale), inventory)
+            : t("inventory.create")}
           {item && <SourceBadge item={item} />}
         </h2>
         <Button
@@ -450,17 +356,28 @@ export function ObjectForm({
           noValidate={false}
           onSubmit={(e) => {
             e.preventDefault();
-            if (!canEdit) return;
-            void mutation.run(() =>
-              api.request(
-                `/api/v1/inventories/${inventory.id}/objects/${key}`,
-                inventoryObjectSchema,
-                {
+            const path = `/api/v1/inventories/${inventory.id}/objects/${key}`;
+            void mutation.run(async () => {
+              // The object may be read-only while its links are not: another inventory
+              // holds them, or a feed brings the object.
+              if (canEdit)
+                await api.request(path, inventoryObjectSchema, {
                   method: "PUT",
-                  body: { values, expectedVersion: item?.version ?? null },
-                },
-              ),
-            );
+                  body: {
+                    values,
+                    ...(content.enabled
+                      ? { translations: filledTranslations(translations) }
+                      : {}),
+                    ...(linksChanged ? { links: changes } : {}),
+                    expectedVersion: item?.version ?? null,
+                  },
+                });
+              else if (linksChanged)
+                await api.request(`${path}/links`, inventoryLinksSchema, {
+                  method: "POST",
+                  body: changes,
+                });
+            });
           }}
         >
           <fieldset disabled={mutation.busy}>
@@ -476,7 +393,26 @@ export function ObjectForm({
                     {section.attributes.map(field)}
                   </FieldSection>
                 ))
-              : inventory.attributes.map(field)}
+              : sections.flatMap((s) => s.attributes).map(field)}
+            {canEdit && (
+              <TranslationsSection
+                fields={translated}
+                value={translations}
+                onChange={setTranslations}
+              />
+            )}
+            <ObjectRelations
+              api={api}
+              objectId={key}
+              resource={links}
+              draft={linked}
+              onChange={(group, next) =>
+                setLinked((current) => ({
+                  ...current,
+                  [groupKey(group)]: next,
+                }))
+              }
+            />
             {mutation.error != null && <ErrorNotice error={mutation.error} />}
             {showBar && (
               <div
@@ -489,9 +425,7 @@ export function ObjectForm({
                 </span>
                 <Button
                   disabled={mutation.busy}
-                  onClick={() =>
-                    item ? setValues(structuredClone(initial)) : onCancel()
-                  }
+                  onClick={() => (item ? discard() : onCancel())}
                 >
                   {t("inventory.fields.discard")}
                 </Button>

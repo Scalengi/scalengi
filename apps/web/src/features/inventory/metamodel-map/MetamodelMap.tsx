@@ -61,7 +61,10 @@ export type ObjectType = {
 };
 export type RelationType = {
   id: string;
+  /** Read in the direction of the arrow. */
   label: string;
+  /** Read against it; null while it is not written. */
+  reverseLabel: string | null;
   sourceTypeId: string;
   targetTypeId: string;
   sourceCardinality: string;
@@ -601,6 +604,15 @@ function MetamodelCanvas({
           const sourceObject = objectById.get(relation.sourceTypeId);
           const targetObject = objectById.get(relation.targetTypeId);
           const points = routes.get(relation.id);
+          // Both sentences on hover and for screen readers: never the arrow alone.
+          const sentences = [
+            `${sourceObject?.label} ${relation.label} ${targetObject?.label}`,
+            ...(relation.reverseLabel
+              ? [
+                  `${targetObject?.label} ${relation.reverseLabel} ${sourceObject?.label}`,
+                ]
+              : []),
+          ].join("\n");
           return {
             id: relation.id,
             source: relation.sourceTypeId,
@@ -613,7 +625,13 @@ function MetamodelCanvas({
             ...(points
               ? { type: "routed", data: { points } }
               : { type: "smoothstep" }),
-            label: relation.label,
+            label: (
+              <>
+                <title>{sentences}</title>
+                {relation.label}
+              </>
+            ),
+            ariaLabel: sentences,
             markerEnd: {
               type: MarkerType.ArrowClosed,
               width: 16,
@@ -716,6 +734,8 @@ export function MetamodelMap({
   relationTypes: allRelations,
   onOpenItem,
   selectedItemId,
+  onOpenRelation,
+  selectedRelationId,
 }: {
   title: string;
   layers: readonly Layer[];
@@ -725,6 +745,9 @@ export function MetamodelMap({
   onOpenItem?: ((id: string) => void) | undefined;
   /** Type shown in the page's detail panel; the map highlights it. */
   selectedItemId?: string | undefined;
+  /** The same for a relation, opened by a click on its line. */
+  onOpenRelation?: ((id: string) => void) | undefined;
+  selectedRelationId?: string | undefined;
 }) {
   // Hosted: the page shows the type in its own panel; the canvas only selects.
   const hosted = Boolean(onOpenItem);
@@ -740,12 +763,17 @@ export function MetamodelMap({
   useEffect(() => {
     if (hosted)
       setSelection(
-        selectedItemId ? { kind: "object", id: selectedItemId } : null,
+        selectedRelationId
+          ? { kind: "relation", id: selectedRelationId }
+          : selectedItemId
+            ? { kind: "object", id: selectedItemId }
+            : null,
       );
-  }, [hosted, selectedItemId]);
+  }, [hosted, selectedItemId, selectedRelationId]);
   const select = (next: Selection) => {
     setSelection(next);
     if (next.kind === "object") onOpenItem?.(next.id);
+    else onOpenRelation?.(next.id);
   };
   // The relations stay hidden until asked for: the layers read first.
   const [relationMode, setRelationMode] = useState<RelationMode>("hidden");
@@ -1031,7 +1059,9 @@ export function MetamodelMap({
                         }
                       >
                         <span>
-                          {outgoing ? "→" : "←"} {relation.label}
+                          {outgoing
+                            ? relation.label
+                            : (relation.reverseLabel ?? `← ${relation.label}`)}
                         </span>
                         <strong>
                           {other?.label ??
@@ -1053,6 +1083,9 @@ export function MetamodelMap({
                 {t("inventory.metamodel.map.allowedRelation")}
               </p>
               <h2>{selectedRelation.label}</h2>
+              {selectedRelation.reverseLabel && (
+                <p>{selectedRelation.reverseLabel}</p>
+              )}
               <p>
                 {selectedRelation.description ||
                   t("inventory.metamodel.map.noRule")}

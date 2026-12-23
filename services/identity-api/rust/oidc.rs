@@ -853,6 +853,7 @@ async fn callback_inner(
             .map_err(session_error)?;
     }
     auth_session.login(&user).await.map_err(auth_error)?;
+    crate::second_factor::signed_in_with(&auth_session, "sso").await?;
     auth_session
         .session
         .insert(

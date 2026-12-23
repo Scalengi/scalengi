@@ -73,6 +73,7 @@ pub(super) fn network(path: &str, method: &str) -> Budget {
     let read = matches!(method, "GET" | "HEAD")
         || (method == "POST"
             && (matches!(path, "/api/v1/feedback-reports/preview")
+                || (path.starts_with("/api/v1/inventory/relations/") && path.ends_with("/check"))
                 || (path.starts_with("/api/v1/inventories/")
                     && (path.ends_with("/objects/query")
                         || path.ends_with("/source/discover")

@@ -63,9 +63,12 @@ function useDocumentBranding(name: string, icon: string) {
 /** Branding of the current organization, for its members. */
 export function OrganizationBrandingProvider({
   api,
+  viewing,
   children,
 }: {
   api: ApiClient;
+  /** Whose eyes the application is seen through: first in the tab title. */
+  viewing?: string | undefined;
   children: ReactNode;
 }) {
   const load = useCallback(
@@ -82,7 +85,10 @@ export function OrganizationBrandingProvider({
     () => ({ ...resolveBranding(saved), refresh: reload }),
     [saved, reload],
   );
-  useDocumentBranding(value.name, value.icon);
+  useDocumentBranding(
+    viewing ? `${viewing} - ${value.name}` : value.name,
+    value.icon,
+  );
   return <BrandingContext value={value}>{children}</BrandingContext>;
 }
 /** Branding of the instance, for pages shown before sign-in and public links. */

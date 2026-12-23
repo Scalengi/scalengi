@@ -73,18 +73,16 @@ try:
     # Shared inventory and report intent must survive a logical restore with their identities.
     inventory_id, object_id, target_object_id, attribute_id, relation_attribute_id, recipe_id = [str(uuid.uuid4()) for _ in range(6)]
     numeric_attribute_id=str(uuid.uuid4())
-    inventory_attributes=[dict(id=numeric_attribute_id,key='score',label='Score',type='number',required=False),dict(id=attribute_id,key='title',label='Titre',type='text',required=True),dict(id=relation_attribute_id,key='support',label='Support',type='relation',required=False,relationInventoryId=inventory_id,relationCardinality='single')]
+    inventory_attributes=[dict(id=numeric_attribute_id,key='score',label='Score',type='number',required=False),dict(id=attribute_id,key='title',label='Titre',type='text',required=True)]
     recipe=dict(schemaVersion=1,name='Rapport restauré',viewType='collaborator-journey',display=dict(preset='automatic',bindings={},scoreMax=5),query=dict(inventoryId=inventory_id,selection=dict(kind='selected',objectIds=[object_id],includeDescendants=False),search='',match='all',conditions=[]))
     sql('scalengi', f"INSERT INTO inventory_definitions(org_id,id,name,description,icon,color,attributes,version) VALUES('{org}','{inventory_id}','Applications','','boxes','#2563eb',{quote(encode(inventory_attributes))},3); INSERT INTO inventory_objects(org_id,inventory_id,id,values,version) VALUES('{org}','{inventory_id}','{object_id}','{{\"title\":\"ERP restauré\"}}',5); INSERT INTO saved_reports(org_id,id,owner_id,inventory_id,recipe,visibility,version) VALUES('{org}','{recipe_id}','{uid}','{inventory_id}',{quote(encode(recipe))},'private',2);")
-    sql('scalengi', f"INSERT INTO inventory_objects(org_id,inventory_id,id,values) VALUES('{org}','{inventory_id}','{target_object_id}','{{\"title\":\"Support restauré\"}}'); UPDATE inventory_objects SET values=values||jsonb_build_object('support','{target_object_id}') WHERE org_id='{org}' AND id='{object_id}'; INSERT INTO inventory_relation_types VALUES('{org}','{inventory_id}','{relation_attribute_id}','{inventory_id}'); INSERT INTO inventory_relations VALUES('{org}','{inventory_id}','{object_id}','{relation_attribute_id}','{inventory_id}','{target_object_id}');")
+    sql('scalengi', f"INSERT INTO inventory_objects(org_id,inventory_id,id,values) VALUES('{org}','{inventory_id}','{target_object_id}','{{\"title\":\"Support restauré\"}}'); INSERT INTO inventory_relation_types(org_id,inventory_id,attribute_id,target_inventory_id,key,forward_label,reverse_label,targets_per_source) VALUES('{org}','{inventory_id}','{relation_attribute_id}','{inventory_id}','support','est maintenue par','maintient','single'); INSERT INTO inventory_relations VALUES('{org}','{inventory_id}','{object_id}','{relation_attribute_id}','{inventory_id}','{target_object_id}');")
     # Preserve the complete initial schema alongside an administrator's custom inventory.
     preset=json.loads(Path('config/metamodels/enterprise-v4.json').read_text())
     for definition in preset['definitions']:
         sql('scalengi',f"INSERT INTO inventory_definitions(org_id,id,name,description,icon,color,attributes) VALUES('{org}','{definition['id']}',{quote(definition['name']+' · modèle initial')},{quote(definition['description'])},{quote(definition['icon'])},{quote(definition['color'])},{quote(encode(definition['attributes']))});")
-    for definition in preset['definitions']:
-        for attribute in definition['attributes']:
-            if attribute['type']=='relation':
-                sql('scalengi',f"INSERT INTO inventory_relation_types VALUES('{org}','{definition['id']}','{attribute['id']}','{attribute['relationInventoryId']}');")
+    for relation in preset['relations']:
+        sql('scalengi',f"INSERT INTO inventory_relation_types(org_id,inventory_id,attribute_id,target_inventory_id,key,forward_label,reverse_label,targets_per_source,acyclic) VALUES('{org}','{relation['sourceTypeId']}','{relation['id']}','{relation['targetTypeId']}',{quote(relation['key'])},{quote(relation['forwardLabel'])},{quote(relation['reverseLabel'])},'{relation['targetsPerSource']}',{str(relation['acyclic']).lower()});")
     inventory_tables=['inventory_definitions','inventory_objects','inventory_relation_types','inventory_relations','saved_reports','inventory_list_views']
     inventory_original={table:sql('scalengi',f"SELECT jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text) FROM {table} t WHERE org_id='{org}';") for table in inventory_tables}
     if with_telemetry:

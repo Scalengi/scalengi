@@ -1,10 +1,9 @@
 #!/bin/sh
 # First start of compose.yml: generates the database passwords, connection URLs and the
 # connector key once, in the `secrets` volume, each file readable only by the service
-# that uses it. Later starts keep them.
+# that uses it. Later starts keep them, and add a secret that a new release needs.
 set -eu
 root=/run/scalengi
-[ -f "$root/.generated" ] && exit 0
 random() { od -An -tx1 -N"$1" /dev/urandom | tr -d ' \n'; }
 write() { # path owner content
   mkdir -p "$(dirname "$root/$1")"
@@ -13,6 +12,9 @@ write() { # path owner content
   chown "$2" "$root/$1"
   chmod 0400 "$root/$1"
 }
+# Encrypts the second factors of the accounts. Never replaced: they could not be read.
+[ -s "$root/identity/encryption-key" ] || write identity/encryption-key 10002:10002 "$(random 32)"
+[ -f "$root/.generated" ] && exit 0
 admin=$(random 24); migrator=$(random 24); app=$(random 24)
 identity_migrator=$(random 24); identity_app=$(random 24)
 # One user per reader: PostgreSQL runs as 70, the Core as 10001, the identity service

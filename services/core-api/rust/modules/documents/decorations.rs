@@ -1,7 +1,7 @@
 //! One authorized batch, separate from native geometry and transaction receipts.
 use crate::{
     error::Result,
-    infrastructure::database::{self as db, Tx, id},
+    infrastructure::database::Tx,
     modules::{authorization::public::Actor, catalog::public as catalog},
 };
 use serde_json::{Value, json};
@@ -19,12 +19,7 @@ pub(crate) async fn canvas_projection(tx: &mut Tx, actor: &Actor, process: Uuid)
         );
     }
     // Keep the native head coherent with the assignments/links for the whole batch.
-    db::rows(
-        tx,
-        "SELECT revision FROM modeling_documents WHERE org_id=$1 AND id=$2 FOR SHARE",
-        &[id(actor.org), id(process)],
-    )
-    .await?;
+    super::public::head_revision(tx, actor, process).await?;
     let matrix = super::responsibilities::responsibility_matrix(tx, actor, process).await?;
     let all = super::links::link_snapshot(tx, actor, process).await?;
     let (links, _) = super::links::visible_links(tx, actor, &all, Some(process)).await?;

@@ -345,10 +345,17 @@ try {
   await page.goto(`${origin}/#inventory/${apps}`);
   const grid = page.locator(".data-grid");
   await expect(grid.getByText("CRM", { exact: true })).toBeVisible();
-  // Default columns: the first attributes; the link opens, the relation shows its title.
+  // Default columns: the first attributes, where the link opens. Relations follow the
+  // attributes; the chosen column shows the title of the linked object.
   await expect(
     grid.getByRole("link", { name: "https://crm.example.com" }),
   ).toBeVisible();
+  await page.getByRole("button", { name: "Colonnes", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "Colonnes" })
+    .getByRole("checkbox", { name: /^Responsable/ })
+    .click();
+  await page.keyboard.press("Escape");
   await expect(grid.getByText("Alice Martin", { exact: true })).toBeVisible();
   await page.screenshot({
     path: resolve(captures, "liste.png"),
@@ -383,7 +390,7 @@ try {
   await form.getByRole("button", { name: "Ajouter un groupe" }).click();
   await form.getByRole("textbox", { name: "Nom du groupe 3" }).fill("Coûts");
   await form
-    .getByRole("combobox", { name: "Groupe de l’attribut 9" })
+    .getByRole("combobox", { name: "Groupe de l’attribut 8" })
     .selectOption({ label: "Coûts" });
   await page.screenshot({
     path: resolve(captures, "metamodele-formulaire.png"),

@@ -111,6 +111,8 @@ def main():
 
     report = ROOT / 'reports'
     report.mkdir(exist_ok=True)
+    # Before any image is built: a chart that does not package stops the release early.
+    chart = package_chart(report, tags[0])
     manifest = []
     for component in json.loads((ROOT / 'config/components.json').read_text())['components']:
         if not component.get('publish', True):
@@ -168,7 +170,15 @@ def main():
     title = f'Scalengi {version}' if channel == 'stable' else f'Scalengi {version} release candidate {candidate}'
     run(['gh', 'release', 'create', release, '--repo', repo, '--target', commit, '--title', title,
          '--notes-file', str(notes), *(['--prerelease'] if channel == 'candidate' else []),
-         str(compose), str(report / 'release-images.json'), *map(str, report.glob('*-sbom.spdx.json'))])
+         str(compose), str(chart), str(report / 'release-images.json'), *map(str, report.glob('*-sbom.spdx.json'))])
+
+
+def package_chart(report, tag):
+    """The Helm chart as a release asset: its version and its images are this release's tag."""
+    run(['helm', 'package', 'deploy/helm/scalengi', '--version', tag, '--app-version', tag,
+         '--destination', str(report)])
+    # A constant name, so that releases/latest/download always finds it, like compose.yml.
+    return (report / f'scalengi-{tag}.tgz').rename(report / 'scalengi-chart.tgz')
 
 
 def pinned_compose(text, tag):

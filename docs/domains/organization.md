@@ -36,6 +36,10 @@ A single Settings entry: General, Catalogs, Metamodel, Users, Access roles and f
 
 `GET /workspace` exposes for each organization `languages: {available, default}` (shipped languages: `fr`, `en`, `es`). `PUT /organization/languages` takes the same closed contract, reserved to administrators, under the exclusive lock; audit `organization.languages.updated`. Rust checks uniqueness and that the default is among the available languages; SQL constraints enforce it too. Default: all shipped languages. No text is translated on the server: error codes stay stable. [ADR 0033](../adr/0033-multilingual-interface.md).
 
+## Content languages
+
+`contentLanguages: {enabled, reference, languages}` in `GET /workspace`; `PUT /organization/content-languages` takes the same closed contract with `org.settings`; audit `organization.content-languages.updated`. Off by default. `reference` is the language of the texts already entered and never one of `languages`. Turning the option off or removing a language keeps the stored translations. [ADR 0057](../adr/0057-multilingual-content.md).
+
 ## Branding
 
 `PUT /organization/branding` sets the instance name, icon and logo shown in the interface and on the public page.

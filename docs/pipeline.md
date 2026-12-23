@@ -25,6 +25,10 @@ Merging requires a pull request, an up-to-date branch and `gate`.
 - `candidate`: image tag `<VERSION>-rc.<n>` and prerelease `v<VERSION>-rc.<n>`, n counting that version's candidates from 1;
 - `stable`: image tags `<VERSION>`, `<MAJOR>.<MINOR>` and `<MAJOR>` (the moving tags never go back to an older release) and release `v<VERSION>`, whose notes are the version's section of `CHANGELOG.md`. A version already released is refused.
 
+The release also attaches `compose.yml` and the Helm chart, `scalengi-chart.tgz`, both pinned to its images.
+
+`python3 scripts/test-helm.py` installs the chart on a throwaway k3s cluster in Docker and checks the installation, HTTPS, the upgrade and an external database. It is run by hand for now; `make check` renders the chart.
+
 An interrupted run leaves untagged digests only, which nothing installs. The release with `release-images.json` identifies a validated set. No `latest` tag and no automatic deployment.
 
 ## Monitoring

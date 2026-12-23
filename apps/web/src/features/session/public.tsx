@@ -5,10 +5,24 @@ import {
   identitySessionSchema,
   idResponseSchema,
 } from "@scalengi/contracts";
-import type { ApiClient } from "../../shared/api.js";
+import { ApiError, type ApiClient } from "../../shared/api.js";
 import { useMutation, useResource } from "../../shared/use-resource.js";
-import { ErrorNotice, Form, Field, Loading, Panel } from "../../shared/ui.js";
+import {
+  Button,
+  ErrorNotice,
+  Form,
+  Field,
+  Loading,
+  Panel,
+} from "../../shared/ui.js";
 import { useI18n } from "../../shared/i18n/public.js";
+import { SecondFactorCodeField, SecondFactorSetup } from "./SecondFactor.js";
+export {
+  ConfirmationFields,
+  confirmationOf,
+  RecoveryCodes,
+  SecondFactorSetup,
+} from "./SecondFactor.js";
 /**
  * Sign-in is refused at any address but the configured one. Say so before the
  * person types a password, with both addresses.
@@ -42,6 +56,8 @@ export function Login({
   const mutation = useMutation(onSuccess);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  /** The password is right and the account has a second factor: only the code is left. */
+  const [askCode, setAskCode] = useState(false);
   const load = useCallback(
     (signal: AbortSignal) =>
       api.request("/api/auth/oidc/config", authenticationConfigSchema, {
@@ -50,6 +66,27 @@ export function Login({
     [api],
   );
   const { state, reload } = useResource(load);
+  // Being asked for the code is a step, not an error.
+  const codeAsked =
+    mutation.error instanceof ApiError &&
+    mutation.error.code === "SECOND_FACTOR_REQUIRED";
+  const signIn = (code: string) =>
+    void mutation.run(async () => {
+      try {
+        await api.request("/api/auth/login", identitySessionSchema, {
+          method: "POST",
+          body: { email, password, ...(code ? { code } : {}) },
+        });
+      } catch (error) {
+        if (
+          error instanceof ApiError &&
+          error.code === "SECOND_FACTOR_REQUIRED"
+        )
+          setAskCode(true);
+        throw error;
+      }
+      setPassword("");
+    });
   if (state.status === "loading") return <Loading />;
   if (state.status === "error")
     return <ErrorNotice error={state.error} retry={reload} />;
@@ -69,42 +106,63 @@ export function Login({
         )}
         {state.data.localLoginEnabled && (
           <Form
+            key={askCode ? "code" : "password"}
             busy={mutation.busy}
-            error={mutation.error}
+            error={codeAsked ? null : mutation.error}
             label={t("session.submit")}
             onSubmit={(e) => {
               e.preventDefault();
-              void mutation.run(async () => {
-                await api.request("/api/auth/login", identitySessionSchema, {
-                  method: "POST",
-                  body: { email, password },
-                });
-                setPassword("");
-              });
+              const code = askCode
+                ? String(new FormData(e.currentTarget).get("code") ?? "")
+                : "";
+              signIn(code);
             }}
           >
-            <Field label={t("session.email")}>
-              <input
-                autoComplete="username"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-              />
-            </Field>
-            <Field label={t("session.password")}>
-              <input
-                autoComplete="current-password"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-              />
-            </Field>
+            {askCode ? (
+              <>
+                <p>{t("secondFactor.signIn", { email })}</p>
+                <SecondFactorCodeField autoFocus />
+              </>
+            ) : (
+              <>
+                <Field label={t("session.email")}>
+                  <input
+                    autoComplete="username"
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    required
+                  />
+                </Field>
+                <Field label={t("session.password")}>
+                  <input
+                    autoComplete="current-password"
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                  />
+                </Field>
+              </>
+            )}
           </Form>
         )}
       </Panel>
-      <p className="muted small">{t("session.operatorAccounts")}</p>
+      {askCode ? (
+        <div className="login-signout">
+          <Button
+            className="ghost"
+            onClick={() => {
+              setAskCode(false);
+              setPassword("");
+            }}
+          >
+            {t("secondFactor.otherAccount")}
+          </Button>
+        </div>
+      ) : (
+        <p className="muted small">{t("session.operatorAccounts")}</p>
+      )}
     </div>
   );
 }
@@ -285,23 +343,59 @@ export function ForcedPasswordChange({
           {mismatch && <p role="alert">{t("session.forcedMismatch")}</p>}
         </Form>
       </Panel>
-      <form
-        className="login-signout"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void api
-            .request(
-              "/api/auth/logout",
-              { parse: () => null },
-              { method: "POST", body: {} },
-            )
-            .finally(onSuccess);
-        }}
-      >
-        <button type="submit" className="ghost">
-          {t("session.forcedSignOut")}
-        </button>
-      </form>
+      <SignOut api={api} onSuccess={onSuccess} />
+    </div>
+  );
+}
+
+/** The way out of a screen that must be finished before anything else. */
+function SignOut({
+  api,
+  onSuccess,
+}: {
+  api: ApiClient;
+  onSuccess: () => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <form
+      className="login-signout"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void api
+          .request(
+            "/api/auth/logout",
+            { parse: () => null },
+            { method: "POST", body: {} },
+          )
+          .finally(onSuccess);
+      }}
+    >
+      <button type="submit" className="ghost">
+        {t("session.forcedSignOut")}
+      </button>
+    </form>
+  );
+}
+/**
+ * The instance requires a second factor this account does not have: it is set up before
+ * anything else, and the core API refuses every other request until then.
+ */
+export function ForcedSecondFactor({
+  api,
+  onSuccess,
+}: {
+  api: ApiClient;
+  onSuccess: () => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <div className="login">
+      <Panel title={t("secondFactor.forcedTitle")}>
+        <p>{t("secondFactor.forcedIntro")}</p>
+        <SecondFactorSetup api={api} onDone={onSuccess} />
+      </Panel>
+      <SignOut api={api} onSuccess={onSuccess} />
     </div>
   );
 }

@@ -1,6 +1,15 @@
 // Record of a catalogue entry, shown in place of the list. An entry may have
 // no diagram yet (a level that only groups its children); its diagram is created here,
 // blank or from a file, by people who may edit it. It keeps its place and children.
+import {
+  TranslationsSection,
+  Untranslated,
+  enteredTexts,
+  filledTranslations,
+  useContentLanguages,
+  useProcessTranslations,
+  type Translations,
+} from "../../shared/content-languages.js";
 import { lazy, Suspense, useCallback, useId, useMemo, useState } from "react";
 import { ArrowRight, ChevronLeft, PenLine, Trash2, Upload } from "lucide-react";
 import {
@@ -106,6 +115,13 @@ export function EntryRecord({
   const removal = useMutation(() => {
     location.hash = returnTo;
   });
+  // The form edits the texts as entered, whatever the language of the page.
+  const entered = enteredTexts(process);
+  const content = useContentLanguages();
+  const [translations, setTranslations] = useState<Translations | undefined>(
+    process.translations,
+  );
+  const translated = useProcessTranslations(entered);
   const back = () => {
     location.hash = returnTo;
   };
@@ -126,6 +142,7 @@ export function EntryRecord({
         </small>
         <h2 id={titleId}>
           <NumberedName number={number}>{process.name}</NumberedName>
+          <Untranslated of={process} field="name" text={process.name} />
         </h2>
       </header>
       {/* A diagram's record is a summary; only a Classement entry is edited here. */}
@@ -148,6 +165,9 @@ export function EntryRecord({
                     version: process.version,
                     name: text(form, "name"),
                     description: text(form, "description"),
+                    ...(content.enabled
+                      ? { translations: filledTranslations(translations) }
+                      : {}),
                     status: process.status,
                     categoryId: process.parentId
                       ? process.categoryId
@@ -163,14 +183,14 @@ export function EntryRecord({
               name="name"
               required
               maxLength={120}
-              defaultValue={process.name}
+              defaultValue={entered.name}
             />
           </Field>
           <Field label={t("catalog.form.descriptionLabel")}>
             <textarea
               name="description"
               maxLength={4000}
-              defaultValue={process.description}
+              defaultValue={entered.description}
             />
           </Field>
           {!process.parentId && detail.categories.length > 0 && (
@@ -190,6 +210,11 @@ export function EntryRecord({
               </select>
             </Field>
           )}
+          <TranslationsSection
+            fields={translated}
+            value={translations}
+            onChange={setTranslations}
+          />
         </Form>
       ) : (
         process.description && <p className="muted">{process.description}</p>

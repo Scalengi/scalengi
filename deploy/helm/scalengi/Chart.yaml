@@ -1,0 +1,12 @@
+apiVersion: v2
+name: scalengi
+description: Scalengi, a collaborative platform to model how an organization works
+type: application
+# Both follow the VERSION file (checked by scripts/check-version.py); a release packages
+# the chart with its own version and image tag.
+version: 1.4.0
+appVersion: 1.4.0
+kubeVersion: '>=1.29.0-0'
+home: https://scalengi.com
+sources:
+  - https://github.com/Scalengi/scalengi

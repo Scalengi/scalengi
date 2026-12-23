@@ -4,6 +4,7 @@ use super::inputs::{
 };
 use crate::protocol::string;
 use crate::{
+    config::LOCALES,
     context::Session,
     error::{Error, Result},
     infrastructure::database::{self as db, Param, Tx, id, json, optional_id, text},
@@ -45,30 +46,7 @@ pub(crate) async fn workspace(
         )
         .await?;
     }
-    let mut orgs = db::rows(
-        tx,
-        "SELECT o.id,o.name,m.role,o.modules,\
-         jsonb_build_object('available',to_jsonb(o.available_locales),'default',\
-         o.default_locale) AS languages,x.access_role_id AS \"accessRoleId\",\
-         CASE WHEN x.access_role_id IS NULL THEN NULL ELSE jsonb_build_object('name',\
-         x.access_role_name,'systemKey',x.access_role_system_key,'renamed',\
-         x.access_role_renamed) END AS \"accessRole\",x.permissions \
-         FROM organizations o \
-         JOIN memberships m ON m.org_id=o.id AND m.deactivated_at IS NULL \
-         LEFT JOIN scalengi_account_access() x ON x.org_id=o.id \
-         WHERE m.user_id=$1 \
-         ORDER BY o.name \
-         LIMIT 100",
-        &[id(s.user.id)],
-    )
-    .await?;
-    for org in &mut orgs {
-        org["modules"] = crate::editions::effective(&org["modules"]);
-        // Display only: the administrator holds every permission this installation knows.
-        if org["role"] != "member" {
-            org["permissions"] = json!(known);
-        }
-    }
+    let orgs = organizations(tx, s.user.id, known).await?;
     let prefs = db::one(
         tx,
         "SELECT preferences FROM accounts WHERE id=$1",
@@ -78,6 +56,37 @@ pub(crate) async fn workspace(
     Ok(
         json!({"user":s.user,"csrfToken":s.csrf_token,"organizations":orgs,"preferences":prefs["preferences"]}),
     )
+}
+/// The organizations of the transaction's own account, with what its access role allows.
+pub(crate) async fn organizations(tx: &mut Tx, user: Uuid, known: &[String]) -> Result<Vec<Value>> {
+    let mut orgs = db::rows(
+        tx,
+        "SELECT o.id,o.name,m.role,o.modules,\
+         jsonb_build_object('available',to_jsonb(o.available_locales),'default',\
+         o.default_locale) AS languages,\
+         jsonb_build_object('enabled',o.content_translations_enabled,'reference',\
+         o.content_reference_locale,'languages',to_jsonb(o.content_locales)) \
+         AS \"contentLanguages\",x.access_role_id AS \"accessRoleId\",\
+         CASE WHEN x.access_role_id IS NULL THEN NULL ELSE jsonb_build_object('name',\
+         x.access_role_name,'systemKey',x.access_role_system_key,'renamed',\
+         x.access_role_renamed) END AS \"accessRole\",x.permissions \
+         FROM organizations o \
+         JOIN memberships m ON m.org_id=o.id AND m.deactivated_at IS NULL \
+         LEFT JOIN scalengi_account_access() x ON x.org_id=o.id \
+         WHERE m.user_id=$1 \
+         ORDER BY o.name \
+         LIMIT 100",
+        &[id(user)],
+    )
+    .await?;
+    for org in &mut orgs {
+        org["modules"] = crate::editions::effective(&org["modules"]);
+        // Display only: the administrator holds every permission this installation knows.
+        if org["role"] != "member" {
+            org["permissions"] = json!(known);
+        }
+    }
+    Ok(orgs)
 }
 pub(crate) async fn create(
     tx: &mut Tx,
@@ -111,10 +120,20 @@ pub(crate) async fn create(
     if count["count"].as_i64().unwrap_or(100) >= 100 {
         return Err(Error::new(409, "ORGANIZATION_LIMIT"));
     }
+    // Every shipped language, not the column default: that one is frozen with its migration.
+    let available = LOCALES.iter().map(|&locale| locale.to_owned()).collect();
     db::execute(
         tx,
-        "INSERT INTO organizations(id,name,creator_id,default_locale) VALUES($1,$2,$3,$4)",
-        &[id(target), text(name), id(s.user.id), text(locale)],
+        "INSERT INTO organizations(id,name,creator_id,available_locales,default_locale,\
+         content_reference_locale) \
+         VALUES($1,$2,$3,$4,$5,$5)",
+        &[
+            id(target),
+            text(name),
+            id(s.user.id),
+            Param::Texts(available),
+            text(locale),
+        ],
     )
     .await?;
     db::execute(
@@ -130,6 +149,7 @@ pub(crate) async fn create(
             org: target,
             role: auth::Role::Owner,
             permissions: auth::Permissions::default(),
+            content: None,
         },
         "organization.created",
         target,
@@ -185,6 +205,7 @@ pub(crate) async fn members(tx: &mut Tx, a: &Actor) -> Result<Value> {
                                       FROM memberships m \
                                       JOIN accounts a ON a.id=m.user_id \
                                       WHERE m.org_id=$1 \
+                                      AND m.user_id IS DISTINCT FROM nullif(current_setting('app.view_as',true),'')::uuid \
                                       ORDER BY a.name \
                                       LIMIT 1000",&[id(a.org)]).await?}),
     )
@@ -218,8 +239,9 @@ pub(crate) async fn roles(tx: &mut Tx, a: &Actor) -> Result<Value> {
 pub(crate) async fn member_page(tx: &mut Tx, a: &Actor, q: &Value) -> Result<Value> {
     a.require("members.manage")?;
     let mut params = vec![id(a.org), text(string(q, "search")?)];
-    let condition =
-        "m.org_id=$1 AND ($2::text='' OR strpos(lower(a.name||' '||a.email),lower($2))>0)";
+    let condition = "m.org_id=$1 \
+         AND m.user_id IS DISTINCT FROM nullif(current_setting('app.view_as',true),'')::uuid \
+         AND ($2::text='' OR strpos(lower(a.name||' '||a.email),lower($2))>0)";
     let count = db::one(
         tx,
         crate::infrastructure::database::Statement::new("")
@@ -1132,6 +1154,7 @@ pub(crate) async fn directory(tx: &mut Tx, a: &Actor) -> Result<Value> {
     Ok(json!({"members":db::rows(tx,"SELECT a.id,a.name \
                                      FROM accounts a \
                                      JOIN memberships m ON m.user_id=a.id AND m.org_id=$1 \
+                                     WHERE m.user_id IS DISTINCT FROM nullif(current_setting('app.view_as',true),'')::uuid \
                                      ORDER BY a.name \
                                      LIMIT 1000",&[id(a.org)]).await?,"roles":db::rows(tx,"SELECT id,name FROM business_roles WHERE org_id=$1 ORDER BY name LIMIT 500",&[id(a.org)]).await?}))
 }
@@ -1149,7 +1172,8 @@ pub(crate) async fn member_ceilings(tx: &mut Tx, a: &Actor) -> Result<Value> {
          AND p.permission IN ('process.read','process.edit','catalog.create_process',\
          'catalog.configure')),'[]'::jsonb) END),'{}'::jsonb) AS ceilings \
          FROM memberships m \
-         WHERE m.org_id=$1",
+         WHERE m.org_id=$1 \
+         AND m.user_id IS DISTINCT FROM nullif(current_setting('app.view_as',true),'')::uuid",
         &[id(a.org)],
     )
     .await
@@ -1344,6 +1368,59 @@ pub(crate) async fn save_responsibility_mode(
     .await?;
     responsibility_mode(tx, a).await
 }
+/// Texts in several languages (ADR 0057): on or off, the language of the texts already
+/// stored, and those people translate into. Turning it off or leaving a language out keeps
+/// the translations; they show again when it comes back.
+pub(crate) async fn save_content_languages(tx: &mut Tx, a: &Actor, input: &Value) -> Result<Value> {
+    a.require("org.settings")?;
+    let enabled = input["enabled"].as_bool().ok_or_else(Error::invalid)?;
+    let reference = string(input, "reference")?;
+    let asked: Vec<&str> = input["languages"]
+        .as_array()
+        .ok_or_else(Error::invalid)?
+        .iter()
+        .map(|locale| locale.as_str().ok_or_else(Error::invalid))
+        .collect::<Result<_>>()?;
+    // In the shipped order, each once.
+    let languages: Vec<String> = LOCALES
+        .iter()
+        .filter(|locale| asked.contains(*locale))
+        .map(|&locale| locale.to_owned())
+        .collect();
+    if languages.len() != asked.len()
+        || asked.contains(&reference)
+        || !LOCALES.contains(&reference)
+        || (enabled && languages.is_empty())
+    {
+        return Err(Error::invalid());
+    }
+    let listed = languages.join(", ");
+    let saved = db::one(
+        tx,
+        "UPDATE organizations \
+         SET content_translations_enabled=$2,content_reference_locale=$3,content_locales=$4 \
+         WHERE id=$1 \
+         RETURNING content_translations_enabled AS enabled,\
+         content_reference_locale AS reference,to_jsonb(content_locales) AS languages",
+        &[
+            id(a.org),
+            Param::Bool(enabled),
+            text(reference),
+            Param::Texts(languages),
+        ],
+    )
+    .await?;
+    auth::audit_detail(
+        tx,
+        a,
+        "organization.content-languages.updated",
+        a.org,
+        None,
+        json!({"enabled":enabled,"reference":reference,"languages":listed}),
+    )
+    .await?;
+    Ok(saved)
+}
 /// Languages offered to the organization's members (ADR 0033). The contract already restricts
 /// values to shipped locales; uniqueness and default membership are re-checked here because the
 /// JSON Schema used at runtime cannot express them, and again by SQL constraints.
@@ -1411,7 +1488,8 @@ pub(crate) async fn access_roles(tx: &mut Tx, a: &Actor, known: &[String]) -> Re
          FROM access_role_permissions p \
          WHERE p.org_id=r.org_id AND p.role_id=r.id),'{}'::text[]) AS permissions,\
          (SELECT count(*)::int FROM memberships m \
-         WHERE m.org_id=r.org_id AND m.access_role_id=r.id) AS \"memberCount\" \
+         WHERE m.org_id=r.org_id AND m.access_role_id=r.id \
+         AND m.user_id IS DISTINCT FROM nullif(current_setting('app.view_as',true),'')::uuid) AS \"memberCount\" \
          FROM access_roles r \
          WHERE r.org_id=$1 \
          ORDER BY r.system_key IS NULL,\

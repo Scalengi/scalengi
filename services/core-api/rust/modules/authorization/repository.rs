@@ -1,4 +1,5 @@
 use crate::context::Session;
+use crate::domain::translations::Content;
 use crate::{
     error::{Error, Result},
     infrastructure::database::{self, Param, Tx, id, text},
@@ -53,6 +54,8 @@ pub struct Actor {
     /// Governance level: owner and admin hold the system administrator role.
     pub role: Role,
     pub permissions: Permissions,
+    /// Texts in several languages, when the organization turned them on (ADR 0057).
+    pub content: Option<Content>,
 }
 impl Actor {
     /// The system administrator may do everything; any other role only what it grants.
@@ -86,6 +89,12 @@ pub(crate) async fn scoped(
     org: Uuid,
     write: bool,
 ) -> Result<(Tx, Actor)> {
+    if let Some(choice) = crate::context::viewing_as() {
+        if write {
+            return Err(Error::new(403, "VIEW_AS_READ_ONLY"));
+        }
+        return super::view_as::scoped(pool, session.user.id, org, choice).await;
+    }
     scoped_user(pool, session.user.id, org, write).await
 }
 /// Same scope and membership check for a caller identified by a verified user id.
@@ -122,12 +131,15 @@ pub(crate) async fn nested_user(
 pub(crate) async fn current_actor(tx: &mut Tx, session: &Session, org: Uuid) -> Result<Actor> {
     member(tx, session.user.id, org).await
 }
-async fn member(tx: &mut Tx, user: Uuid, org: Uuid) -> Result<Actor> {
+pub(crate) async fn member(tx: &mut Tx, user: Uuid, org: Uuid) -> Result<Actor> {
     // The function only answers for the transaction's own account and organization.
     let row = database::rows(
         tx,
-        "SELECT governance,permissions \
-         FROM scalengi_actor_access() \
+        "SELECT x.governance,x.permissions,\
+         CASE WHEN o.content_translations_enabled THEN to_jsonb(o.content_locales) END \
+         AS languages \
+         FROM scalengi_actor_access() x \
+         LEFT JOIN organizations o ON o.id=$2 \
          WHERE nullif(current_setting('app.user_id',true),'')::uuid=$1 \
          AND nullif(current_setting('app.org_id',true),'')::uuid=$2",
         &[id(user), id(org)],
@@ -149,12 +161,40 @@ async fn member(tx: &mut Tx, user: Uuid, org: Uuid) -> Result<Actor> {
             .iter()
             .filter_map(|key| key.as_str().map(str::to_owned)),
     );
+    let content = content(tx, &row["languages"]).await?;
     Ok(Actor {
         user,
         org,
         role,
         permissions,
+        content,
     })
+}
+/// What the option of the organization and the request say about languages. The SQL
+/// functions of migration 022 read the same answer from the transaction.
+async fn content(tx: &mut Tx, languages: &Value) -> Result<Option<Content>> {
+    let Some(languages) = languages.as_array() else {
+        return Ok(None);
+    };
+    let languages: Vec<String> = languages
+        .iter()
+        .filter_map(|locale| locale.as_str().map(str::to_owned))
+        .collect();
+    let locale = database::ORIGIN
+        .try_with(|origin| origin.content_locale.clone())
+        .unwrap_or_default()
+        .filter(|locale| languages.contains(locale));
+    database::execute(
+        tx,
+        "SELECT set_config('app.content_locales',$1,true),\
+         set_config('app.content_locale',$2,true)",
+        &[
+            text(languages.join(",")),
+            text(locale.clone().unwrap_or_default()),
+        ],
+    )
+    .await?;
+    Ok(Some(Content { languages, locale }))
 }
 /// One event of the audit trail, written in the transaction of the change it describes.
 /// Actor and resource are named as they are now; the origin of the request comes from the

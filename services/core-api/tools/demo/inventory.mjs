@@ -1,48 +1,68 @@
 // Demo inventory of Thermalis Industries, a fictitious industrial group.
-// Every text is [fr, en, es]; relation values name other objects by key.
+// Every text is [fr, en, es, de]; relation values name other objects by key.
 // The group is invented; its applications, components and vendors are real market products.
 
 const life = {
-  active: ["Actif", "Active", "Activo"],
-  plan: ["Planifié", "Planned", "Planificado"],
-  phaseIn: ["En déploiement", "Phase in", "En despliegue"],
-  phaseOut: ["En retrait", "Phase out", "En retirada"],
-  end: ["Fin de vie", "End of life", "Fin de vida"],
+  active: ["Actif", "Active", "Activo", "Aktiv"],
+  plan: ["Planifié", "Planned", "Planificado", "Geplant"],
+  phaseIn: ["En déploiement", "Phase in", "En despliegue", "In Einführung"],
+  phaseOut: ["En retrait", "Phase out", "En retirada", "In Ablösung"],
+  end: ["Fin de vie", "End of life", "Fin de vida", "Lebensende"],
 };
 const level = {
-  critical: ["Critique", "Critical", "Crítica"],
-  high: ["Élevée", "High", "Alta"],
-  medium: ["Moyenne", "Medium", "Media"],
-  low: ["Faible", "Low", "Baja"],
+  critical: ["Critique", "Critical", "Crítica", "Kritisch"],
+  high: ["Élevée", "High", "Alta", "Hoch"],
+  medium: ["Moyenne", "Medium", "Media", "Mittel"],
+  low: ["Faible", "Low", "Baja", "Niedrig"],
 };
 const fit = {
-  excellent: ["Excellente", "Excellent", "Excelente"],
-  adequate: ["Adéquate", "Adequate", "Adecuada"],
-  poor: ["Insuffisante", "Insufficient", "Insuficiente"],
-  unfit: ["Inappropriée", "Unreasonable", "Inapropiada"],
+  excellent: ["Excellente", "Excellent", "Excelente", "Ausgezeichnet"],
+  adequate: ["Adéquate", "Adequate", "Adecuada", "Angemessen"],
+  poor: ["Insuffisante", "Insufficient", "Insuficiente", "Unzureichend"],
+  unfit: ["Inappropriée", "Unreasonable", "Inapropiada", "Ungeeignet"],
 };
 const hosting = {
-  onPrem: ["Sur site", "On premises", "En las instalaciones"],
-  privateCloud: ["Cloud privé", "Private cloud", "Nube privada"],
-  saas: ["SaaS", "SaaS", "SaaS"],
-  edge: ["En atelier (edge)", "Shop floor (edge)", "En planta (edge)"],
+  onPrem: ["Sur site", "On premises", "En las instalaciones", "On-Premises"],
+  privateCloud: [
+    "Cloud privé",
+    "Private cloud",
+    "Nube privada",
+    "Private cloud",
+  ],
+  saas: ["SaaS", "SaaS", "SaaS", "SaaS"],
+  edge: [
+    "En atelier (edge)",
+    "Shop floor (edge)",
+    "En planta (edge)",
+    "In der Fertigung (Edge)",
+  ],
 };
 const importance = {
-  differentiating: ["Différenciante", "Differentiating", "Diferenciadora"],
-  core: ["Essentielle", "Core", "Esencial"],
-  support: ["Support", "Supporting", "Soporte"],
+  differentiating: [
+    "Différenciante",
+    "Differentiating",
+    "Diferenciadora",
+    "Differenzierend",
+  ],
+  core: ["Essentielle", "Core", "Esencial", "Wesentlich"],
+  support: ["Support", "Supporting", "Soporte", "Unterstützend"],
 };
 const maturity = {
-  1: ["1 – Initiale", "1 – Initial", "1 – Inicial"],
-  2: ["2 – Reproductible", "2 – Repeatable", "2 – Repetible"],
-  3: ["3 – Définie", "3 – Defined", "3 – Definida"],
-  4: ["4 – Maîtrisée", "4 – Managed", "4 – Gestionada"],
-  5: ["5 – Optimisée", "5 – Optimized", "5 – Optimizada"],
+  1: ["1 – Initiale", "1 – Initial", "1 – Inicial", "1 – Initial"],
+  2: [
+    "2 – Reproductible",
+    "2 – Repeatable",
+    "2 – Repetible",
+    "2 – Wiederholbar",
+  ],
+  3: ["3 – Définie", "3 – Defined", "3 – Definida", "3 – Definiert"],
+  4: ["4 – Maîtrisée", "4 – Managed", "4 – Gestionada", "4 – Gesteuert"],
+  5: ["5 – Optimisée", "5 – Optimized", "5 – Optimizada", "5 – Optimiert"],
 };
 const standard = {
-  standard: ["Standard", "Standard", "Estándar"],
-  tolerated: ["Toléré", "Tolerated", "Tolerado"],
-  banned: ["À proscrire", "Phase out", "A eliminar"],
+  standard: ["Standard", "Standard", "Estándar", "Standard"],
+  tolerated: ["Toléré", "Tolerated", "Tolerado", "Toleriert"],
+  banned: ["À proscrire", "Phase out", "A eliminar", "Nicht zulässig"],
 };
 
 const o = (inventory, key, values) => ({ inventory, key, values });
@@ -50,30 +70,46 @@ const o = (inventory, key, values) => ({ inventory, key, values });
 const organizations = [
   [
     "group",
-    ["Thermalis Industries", "Thermalis Industries", "Thermalis Industries"],
+    [
+      "Thermalis Industries",
+      "Thermalis Industries",
+      "Thermalis Industries",
+      "Thermalis Industries",
+    ],
     null,
-    ["Groupe", "Group", "Grupo"],
+    ["Groupe", "Group", "Grupo", "Gruppe"],
     "Lyon",
     "CC-000",
     [
       "Fabricant d’échangeurs thermiques et de pompes à chaleur industrielles, 1 450 salariés.",
       "Manufacturer of heat exchangers and industrial heat pumps, 1,450 employees.",
       "Fabricante de intercambiadores térmicos y bombas de calor industriales, 1 450 empleados.",
+      "Hersteller von Wärmetauschern und industriellen Wärmepumpen, 1.450 Beschäftigte.",
     ],
   ],
   [
     "dg",
-    ["Direction générale", "Executive management", "Dirección general"],
+    [
+      "Direction générale",
+      "Executive management",
+      "Dirección general",
+      "Geschäftsführung",
+    ],
     "group",
-    ["Direction", "Division", "Dirección"],
+    ["Direction", "Division", "Dirección", "Bereich"],
     "Lyon",
     "CC-010",
   ],
   [
     "industrial",
-    ["Direction industrielle", "Operations division", "Dirección industrial"],
+    [
+      "Direction industrielle",
+      "Operations division",
+      "Dirección industrial",
+      "Bereich Operations",
+    ],
     "dg",
-    ["Direction", "Division", "Dirección"],
+    ["Direction", "Division", "Dirección", "Bereich"],
     "Lyon",
     "CC-100",
   ],
@@ -83,41 +119,65 @@ const organizations = [
       "Usine de Lyon-Vénissieux",
       "Lyon-Vénissieux plant",
       "Planta de Lyon-Vénissieux",
+      "Werk Lyon-Vénissieux",
     ],
     "industrial",
-    ["Site de production", "Production site", "Centro de producción"],
+    [
+      "Site de production",
+      "Production site",
+      "Centro de producción",
+      "Produktionsstandort",
+    ],
     "Vénissieux",
     "CC-110",
     [
       "Échangeurs à plaques, 3 lignes, 420 salariés.",
       "Plate heat exchangers, 3 lines, 420 employees.",
       "Intercambiadores de placas, 3 líneas, 420 empleados.",
+      "Plattenwärmetauscher, 3 Linien, 420 Beschäftigte.",
     ],
   ],
   [
     "valenciennes",
-    ["Usine de Valenciennes", "Valenciennes plant", "Planta de Valenciennes"],
+    [
+      "Usine de Valenciennes",
+      "Valenciennes plant",
+      "Planta de Valenciennes",
+      "Werk Valenciennes",
+    ],
     "industrial",
-    ["Site de production", "Production site", "Centro de producción"],
+    [
+      "Site de production",
+      "Production site",
+      "Centro de producción",
+      "Produktionsstandort",
+    ],
     "Valenciennes",
     "CC-120",
     [
       "Pompes à chaleur industrielles et chaudronnerie, 380 salariés.",
       "Industrial heat pumps and boilermaking, 380 employees.",
       "Bombas de calor industriales y calderería, 380 empleados.",
+      "Industrielle Wärmepumpen und Kesselbau, 380 Beschäftigte.",
     ],
   ],
   [
     "porto",
-    ["Usine de Porto", "Porto plant", "Planta de Oporto"],
+    ["Usine de Porto", "Porto plant", "Planta de Oporto", "Werk Porto"],
     "industrial",
-    ["Site de production", "Production site", "Centro de producción"],
+    [
+      "Site de production",
+      "Production site",
+      "Centro de producción",
+      "Produktionsstandort",
+    ],
     "Porto (Portugal)",
     "CC-130",
     [
       "Sous-ensembles et tubes ailetés, 260 salariés.",
       "Sub-assemblies and finned tubes, 260 employees.",
       "Subconjuntos y tubos aleteados, 260 empleados.",
+      "Baugruppen und Rippenrohre, 260 Beschäftigte.",
     ],
   ],
   [
@@ -126,9 +186,10 @@ const organizations = [
       "Qualité, sécurité, environnement",
       "Quality, health, safety and environment",
       "Calidad, seguridad y medio ambiente",
+      "Qualität, Arbeitssicherheit und Umwelt",
     ],
     "industrial",
-    ["Fonction", "Function", "Función"],
+    ["Fonction", "Function", "Función", "Funktion"],
     "Lyon",
     "CC-140",
   ],
@@ -138,9 +199,10 @@ const organizations = [
       "Maintenance et travaux neufs",
       "Maintenance and engineering works",
       "Mantenimiento y obras nuevas",
+      "Instandhaltung und Neuanlagen",
     ],
     "industrial",
-    ["Fonction", "Function", "Función"],
+    ["Fonction", "Function", "Función", "Funktion"],
     "Lyon",
     "CC-150",
   ],
@@ -150,25 +212,26 @@ const organizations = [
       "Méthodes et industrialisation",
       "Manufacturing engineering",
       "Métodos e industrialización",
+      "Fertigungstechnik",
     ],
     "industrial",
-    ["Fonction", "Function", "Función"],
+    ["Fonction", "Function", "Función", "Funktion"],
     "Lyon",
     "CC-160",
   ],
   [
     "supply",
-    ["Supply chain", "Supply chain", "Cadena de suministro"],
+    ["Supply chain", "Supply chain", "Cadena de suministro", "Supply Chain"],
     "dg",
-    ["Direction", "Division", "Dirección"],
+    ["Direction", "Division", "Dirección", "Bereich"],
     "Lyon",
     "CC-200",
   ],
   [
     "purchasing",
-    ["Achats", "Purchasing", "Compras"],
+    ["Achats", "Purchasing", "Compras", "Einkauf"],
     "supply",
-    ["Fonction", "Function", "Función"],
+    ["Fonction", "Function", "Función", "Funktion"],
     "Lyon",
     "CC-210",
   ],
@@ -178,17 +241,28 @@ const organizations = [
       "Plateforme logistique de Mâcon",
       "Mâcon distribution centre",
       "Plataforma logística de Mâcon",
+      "Distributionszentrum Mâcon",
     ],
     "supply",
-    ["Site logistique", "Logistics site", "Centro logístico"],
+    [
+      "Site logistique",
+      "Logistics site",
+      "Centro logístico",
+      "Logistikstandort",
+    ],
     "Mâcon",
     "CC-220",
   ],
   [
     "engineering",
-    ["Bureau d’études", "Design office", "Oficina técnica"],
+    [
+      "Bureau d’études",
+      "Design office",
+      "Oficina técnica",
+      "Konstruktionsbüro",
+    ],
     "dg",
-    ["Direction", "Division", "Dirección"],
+    ["Direction", "Division", "Dirección", "Bereich"],
     "Lyon",
     "CC-300",
   ],
@@ -198,17 +272,23 @@ const organizations = [
       "Ventes et service client",
       "Sales and customer service",
       "Ventas y atención al cliente",
+      "Vertrieb und Kundenservice",
     ],
     "dg",
-    ["Direction", "Division", "Dirección"],
+    ["Direction", "Division", "Dirección", "Bereich"],
     "Lyon",
     "CC-400",
   ],
   [
     "service",
-    ["Service après-vente", "After-sales service", "Servicio posventa"],
+    [
+      "Service après-vente",
+      "After-sales service",
+      "Servicio posventa",
+      "Kundendienst",
+    ],
     "sales",
-    ["Fonction", "Function", "Función"],
+    ["Fonction", "Function", "Función", "Funktion"],
     "Lyon",
     "CC-410",
   ],
@@ -218,17 +298,23 @@ const organizations = [
       "Finance et contrôle de gestion",
       "Finance and controlling",
       "Finanzas y control de gestión",
+      "Finanzen und Controlling",
     ],
     "dg",
-    ["Direction", "Division", "Dirección"],
+    ["Direction", "Division", "Dirección", "Bereich"],
     "Lyon",
     "CC-500",
   ],
   [
     "hr",
-    ["Ressources humaines", "Human resources", "Recursos humanos"],
+    [
+      "Ressources humaines",
+      "Human resources",
+      "Recursos humanos",
+      "Personalwesen",
+    ],
     "dg",
-    ["Direction", "Division", "Dirección"],
+    ["Direction", "Division", "Dirección", "Bereich"],
     "Lyon",
     "CC-600",
   ],
@@ -238,9 +324,10 @@ const organizations = [
       "Direction des systèmes d’information",
       "IT department",
       "Dirección de sistemas de información",
+      "IT-Abteilung",
     ],
     "dg",
-    ["Direction", "Division", "Dirección"],
+    ["Direction", "Division", "Dirección", "Bereich"],
     "Lyon",
     "CC-700",
   ],
@@ -250,36 +337,49 @@ const organizations = [
       "Équipe OT et automatismes",
       "OT and automation team",
       "Equipo OT y automatización",
+      "Team OT und Automatisierung",
     ],
     "it",
-    ["Équipe", "Team", "Equipo"],
+    ["Équipe", "Team", "Equipo", "Team"],
     "Lyon",
     "CC-710",
   ],
   [
     "agronord",
-    ["Coopérative AgroNord", "AgroNord cooperative", "Cooperativa AgroNord"],
+    [
+      "Coopérative AgroNord",
+      "AgroNord cooperative",
+      "Cooperativa AgroNord",
+      "Genossenschaft AgroNord",
+    ],
     null,
-    ["Client", "Customer", "Cliente"],
+    ["Client", "Customer", "Cliente", "Kunde"],
     "Arras",
     null,
     [
       "Client grand compte : agroalimentaire, 40 % du chiffre d’affaires pompes à chaleur.",
       "Key account in food processing, 40% of heat pump revenue.",
       "Cliente clave del sector agroalimentario, 40 % de la facturación de bombas de calor.",
+      "Großkunde der Lebensmittelindustrie, 40 % des Umsatzes mit Wärmepumpen.",
     ],
   ],
   [
     "rhodanienne",
-    ["Chimie Rhodanienne", "Chimie Rhodanienne", "Chimie Rhodanienne"],
+    [
+      "Chimie Rhodanienne",
+      "Chimie Rhodanienne",
+      "Chimie Rhodanienne",
+      "Chimie Rhodanienne",
+    ],
     null,
-    ["Client", "Customer", "Cliente"],
+    ["Client", "Customer", "Cliente", "Kunde"],
     "Roussillon",
     null,
     [
       "Client grand compte : chimie, contrats de maintenance pluriannuels.",
       "Key account in chemicals, multi-year maintenance contracts.",
       "Cliente clave del sector químico, contratos de mantenimiento plurianuales.",
+      "Großkunde der Chemieindustrie, mehrjährige Wartungsverträge.",
     ],
   ],
 ].map(([key, name, parent, subtype, location, costCenter, description]) =>
@@ -315,14 +415,24 @@ const capability = (
 const capabilities = [
   capability(
     "steer",
-    ["Piloter l’entreprise", "Steer the company", "Dirigir la empresa"],
+    [
+      "Piloter l’entreprise",
+      "Steer the company",
+      "Dirigir la empresa",
+      "Unternehmen steuern",
+    ],
     null,
     3,
     "core",
   ),
   capability(
     "design",
-    ["Concevoir les produits", "Design products", "Diseñar los productos"],
+    [
+      "Concevoir les produits",
+      "Design products",
+      "Diseñar los productos",
+      "Produkte entwickeln",
+    ],
     null,
     3,
     "differentiating",
@@ -335,6 +445,7 @@ const capabilities = [
       "Vendre et gérer les clients",
       "Sell and manage customers",
       "Vender y gestionar los clientes",
+      "Verkaufen und Kunden betreuen",
     ],
     null,
     3,
@@ -344,7 +455,7 @@ const capabilities = [
   ),
   capability(
     "source",
-    ["Approvisionner", "Source", "Abastecer"],
+    ["Approvisionner", "Source", "Abastecer", "Beschaffen"],
     null,
     3,
     "core",
@@ -353,7 +464,7 @@ const capabilities = [
   ),
   capability(
     "make",
-    ["Produire", "Manufacture", "Producir"],
+    ["Produire", "Manufacture", "Producir", "Fertigen"],
     null,
     2,
     "differentiating",
@@ -362,7 +473,12 @@ const capabilities = [
   ),
   capability(
     "quality",
-    ["Maîtriser la qualité", "Manage quality", "Gestionar la calidad"],
+    [
+      "Maîtriser la qualité",
+      "Manage quality",
+      "Gestionar la calidad",
+      "Qualität sichern",
+    ],
     null,
     3,
     "core",
@@ -370,7 +486,12 @@ const capabilities = [
   ),
   capability(
     "maintain",
-    ["Maintenir les équipements", "Maintain equipment", "Mantener los equipos"],
+    [
+      "Maintenir les équipements",
+      "Maintain equipment",
+      "Mantener los equipos",
+      "Anlagen instand halten",
+    ],
     null,
     2,
     "core",
@@ -379,7 +500,7 @@ const capabilities = [
   ),
   capability(
     "deliver",
-    ["Livrer", "Deliver", "Entregar"],
+    ["Livrer", "Deliver", "Entregar", "Liefern"],
     null,
     3,
     "core",
@@ -392,6 +513,7 @@ const capabilities = [
       "Assurer le service après-vente",
       "Provide after-sales service",
       "Prestar el servicio posventa",
+      "Kundendienst leisten",
     ],
     null,
     2,
@@ -401,21 +523,36 @@ const capabilities = [
   ),
   capability(
     "support",
-    ["Gérer les ressources", "Manage resources", "Gestionar los recursos"],
+    [
+      "Gérer les ressources",
+      "Manage resources",
+      "Gestionar los recursos",
+      "Ressourcen verwalten",
+    ],
     null,
     3,
     "support",
   ),
   capability(
     "strategy",
-    ["Définir la stratégie", "Define strategy", "Definir la estrategia"],
+    [
+      "Définir la stratégie",
+      "Define strategy",
+      "Definir la estrategia",
+      "Strategie festlegen",
+    ],
     "steer",
     3,
     "core",
   ),
   capability(
     "performance",
-    ["Mesurer la performance", "Measure performance", "Medir el rendimiento"],
+    [
+      "Mesurer la performance",
+      "Measure performance",
+      "Medir el rendimiento",
+      "Leistung messen",
+    ],
     "steer",
     2,
     "core",
@@ -428,6 +565,7 @@ const capabilities = [
       "Gérer les données produit",
       "Manage product data",
       "Gestionar los datos de producto",
+      "Produktdaten verwalten",
     ],
     "design",
     3,
@@ -437,7 +575,12 @@ const capabilities = [
   ),
   capability(
     "simulation",
-    ["Simuler et dimensionner", "Simulate and size", "Simular y dimensionar"],
+    [
+      "Simuler et dimensionner",
+      "Simulate and size",
+      "Simular y dimensionar",
+      "Simulieren und auslegen",
+    ],
     "design",
     4,
     "differentiating",
@@ -446,7 +589,12 @@ const capabilities = [
   ),
   capability(
     "quote",
-    ["Établir les offres", "Prepare quotations", "Elaborar las ofertas"],
+    [
+      "Établir les offres",
+      "Prepare quotations",
+      "Elaborar las ofertas",
+      "Angebote erstellen",
+    ],
     "sell",
     2,
     "differentiating",
@@ -459,6 +607,7 @@ const capabilities = [
       "Gérer les commandes clients",
       "Manage customer orders",
       "Gestionar los pedidos de clientes",
+      "Kundenaufträge verwalten",
     ],
     "sell",
     3,
@@ -468,7 +617,12 @@ const capabilities = [
   ),
   capability(
     "suppliers",
-    ["Gérer les fournisseurs", "Manage suppliers", "Gestionar los proveedores"],
+    [
+      "Gérer les fournisseurs",
+      "Manage suppliers",
+      "Gestionar los proveedores",
+      "Lieferanten steuern",
+    ],
     "source",
     2,
     "core",
@@ -477,7 +631,7 @@ const capabilities = [
   ),
   capability(
     "buy",
-    ["Acheter", "Purchase", "Comprar"],
+    ["Acheter", "Purchase", "Comprar", "Einkaufen"],
     "source",
     3,
     "core",
@@ -486,7 +640,12 @@ const capabilities = [
   ),
   capability(
     "planning",
-    ["Planifier la production", "Plan production", "Planificar la producción"],
+    [
+      "Planifier la production",
+      "Plan production",
+      "Planificar la producción",
+      "Produktion planen",
+    ],
     "make",
     2,
     "differentiating",
@@ -499,6 +658,7 @@ const capabilities = [
       "Exécuter les ordres de fabrication",
       "Execute work orders",
       "Ejecutar las órdenes de fabricación",
+      "Fertigungsaufträge ausführen",
     ],
     "make",
     2,
@@ -512,6 +672,7 @@ const capabilities = [
       "Tracer les lots et numéros de série",
       "Trace batches and serial numbers",
       "Trazar lotes y números de serie",
+      "Chargen und Seriennummern rückverfolgen",
     ],
     "make",
     2,
@@ -525,6 +686,7 @@ const capabilities = [
       "Superviser les lignes",
       "Supervise production lines",
       "Supervisar las líneas",
+      "Produktionslinien überwachen",
     ],
     "make",
     3,
@@ -538,6 +700,7 @@ const capabilities = [
       "Suivre l’énergie et le carbone",
       "Monitor energy and carbon",
       "Seguir la energía y el carbono",
+      "Energie und CO₂ überwachen",
     ],
     "make",
     1,
@@ -546,7 +709,12 @@ const capabilities = [
   ),
   capability(
     "control",
-    ["Contrôler la qualité", "Inspect quality", "Controlar la calidad"],
+    [
+      "Contrôler la qualité",
+      "Inspect quality",
+      "Controlar la calidad",
+      "Qualität prüfen",
+    ],
     "quality",
     3,
     "core",
@@ -558,6 +726,7 @@ const capabilities = [
       "Traiter les non-conformités",
       "Handle non-conformities",
       "Tratar las no conformidades",
+      "Abweichungen bearbeiten",
     ],
     "quality",
     2,
@@ -571,6 +740,7 @@ const capabilities = [
       "Maintenance préventive",
       "Preventive maintenance",
       "Mantenimiento preventivo",
+      "Vorbeugende Instandhaltung",
     ],
     "maintain",
     3,
@@ -584,6 +754,7 @@ const capabilities = [
       "Maintenance prédictive",
       "Predictive maintenance",
       "Mantenimiento predictivo",
+      "Vorausschauende Instandhaltung",
     ],
     "maintain",
     1,
@@ -593,7 +764,12 @@ const capabilities = [
   ),
   capability(
     "warehouse",
-    ["Gérer les entrepôts", "Manage warehouses", "Gestionar los almacenes"],
+    [
+      "Gérer les entrepôts",
+      "Manage warehouses",
+      "Gestionar los almacenes",
+      "Lager verwalten",
+    ],
     "deliver",
     3,
     "core",
@@ -602,7 +778,12 @@ const capabilities = [
   ),
   capability(
     "transport",
-    ["Organiser le transport", "Organize transport", "Organizar el transporte"],
+    [
+      "Organiser le transport",
+      "Organize transport",
+      "Organizar el transporte",
+      "Transporte organisieren",
+    ],
     "deliver",
     2,
     "support",
@@ -615,6 +796,7 @@ const capabilities = [
       "Intervenir chez les clients",
       "Field service",
       "Intervenir en casa del cliente",
+      "Einsätze beim Kunden durchführen",
     ],
     "aftersales",
     2,
@@ -624,7 +806,12 @@ const capabilities = [
   ),
   capability(
     "financeCap",
-    ["Gérer la finance", "Manage finance", "Gestionar las finanzas"],
+    [
+      "Gérer la finance",
+      "Manage finance",
+      "Gestionar las finanzas",
+      "Finanzen verwalten",
+    ],
     "support",
     4,
     "support",
@@ -633,7 +820,12 @@ const capabilities = [
   ),
   capability(
     "talent",
-    ["Gérer les talents", "Manage talent", "Gestionar el talento"],
+    [
+      "Gérer les talents",
+      "Manage talent",
+      "Gestionar el talento",
+      "Personal entwickeln",
+    ],
     "support",
     3,
     "support",
@@ -644,6 +836,7 @@ const capabilities = [
       "Gérer la santé, la sécurité et l’environnement",
       "Manage health, safety and environment",
       "Gestionar la salud, la seguridad y el medio ambiente",
+      "Arbeitssicherheit und Umwelt steuern",
     ],
     "support",
     3,
@@ -655,20 +848,50 @@ const capabilities = [
 const contexts = [
   [
     "o2c",
-    ["De la commande à l’encaissement", "Order to cash", "Del pedido al cobro"],
-    ["Chaîne de valeur", "Value stream", "Cadena de valor"],
+    [
+      "De la commande à l’encaissement",
+      "Order to cash",
+      "Del pedido al cobro",
+      "Vom Auftrag bis zum Zahlungseingang",
+    ],
+    [
+      "Chaîne de valeur",
+      "Value stream",
+      "Cadena de valor",
+      "Wertschöpfungskette",
+    ],
     "critical",
   ],
   [
     "p2p",
-    ["De l’achat au paiement", "Procure to pay", "De la compra al pago"],
-    ["Chaîne de valeur", "Value stream", "Cadena de valor"],
+    [
+      "De l’achat au paiement",
+      "Procure to pay",
+      "De la compra al pago",
+      "Von der Beschaffung bis zur Zahlung",
+    ],
+    [
+      "Chaîne de valeur",
+      "Value stream",
+      "Cadena de valor",
+      "Wertschöpfungskette",
+    ],
     "high",
   ],
   [
     "plan",
-    ["Du plan à la production", "Plan to produce", "Del plan a la producción"],
-    ["Chaîne de valeur", "Value stream", "Cadena de valor"],
+    [
+      "Du plan à la production",
+      "Plan to produce",
+      "Del plan a la producción",
+      "Vom Plan bis zur Produktion",
+    ],
+    [
+      "Chaîne de valeur",
+      "Value stream",
+      "Cadena de valor",
+      "Wertschöpfungskette",
+    ],
     "critical",
   ],
   [
@@ -677,8 +900,14 @@ const contexts = [
       "De l’idée à l’industrialisation",
       "Idea to industrialization",
       "De la idea a la industrialización",
+      "Von der Idee bis zur Serienreife",
     ],
-    ["Chaîne de valeur", "Value stream", "Cadena de valor"],
+    [
+      "Chaîne de valeur",
+      "Value stream",
+      "Cadena de valor",
+      "Wertschöpfungskette",
+    ],
     "high",
   ],
   [
@@ -687,14 +916,25 @@ const contexts = [
       "De la panne à la remise en service",
       "Breakdown to restart",
       "De la avería a la puesta en marcha",
+      "Von der Störung bis zum Wiederanlauf",
     ],
-    ["Processus", "Process", "Proceso"],
+    ["Processus", "Process", "Proceso", "Prozess"],
     "critical",
   ],
   [
     "claim",
-    ["Réclamation client", "Customer claim", "Reclamación de cliente"],
-    ["Parcours client", "Customer journey", "Recorrido del cliente"],
+    [
+      "Réclamation client",
+      "Customer claim",
+      "Reclamación de cliente",
+      "Kundenreklamation",
+    ],
+    [
+      "Parcours client",
+      "Customer journey",
+      "Recorrido del cliente",
+      "Customer Journey",
+    ],
     "high",
   ],
   [
@@ -703,15 +943,21 @@ const contexts = [
       "Lancement d’un nouveau produit",
       "New product introduction",
       "Lanzamiento de un nuevo producto",
+      "Einführung neuer Produkte",
     ],
-    ["Processus", "Process", "Proceso"],
+    ["Processus", "Process", "Proceso", "Prozess"],
     "medium",
     "design",
   ],
   [
     "close",
-    ["Clôture mensuelle", "Month-end close", "Cierre mensual"],
-    ["Processus", "Process", "Proceso"],
+    [
+      "Clôture mensuelle",
+      "Month-end close",
+      "Cierre mensual",
+      "Monatsabschluss",
+    ],
+    ["Processus", "Process", "Proceso", "Prozess"],
     "medium",
   ],
 ].map(([key, name, subtype, criticality, parent]) =>
@@ -731,6 +977,7 @@ const objectives = [
       "Atteindre un TRS de 85 % sur les lignes critiques",
       "Reach 85% OEE on critical lines",
       "Alcanzar un OEE del 85 % en las líneas críticas",
+      "85 % OEE auf kritischen Linien erreichen",
     ],
     "2027-12-31",
     level.high,
@@ -738,6 +985,7 @@ const objectives = [
       "TRS mesuré automatiquement par le MES sur les 9 lignes.",
       "OEE measured automatically by the MES on all 9 lines.",
       "OEE medido automáticamente por el MES en las 9 líneas.",
+      "OEE auf allen 9 Linien automatisch durch das MES gemessen.",
     ],
     ["lyon", "valenciennes", "porto"],
     ["factory"],
@@ -748,6 +996,7 @@ const objectives = [
       "Livrer 95 % des commandes à l’heure",
       "Deliver 95% of orders on time",
       "Entregar el 95 % de los pedidos a tiempo",
+      "95 % der Aufträge pünktlich liefern",
     ],
     "2027-06-30",
     level.high,
@@ -755,6 +1004,7 @@ const objectives = [
       "Taux de service mesuré à la date confirmée.",
       "Service level measured against the confirmed date.",
       "Nivel de servicio medido en la fecha confirmada.",
+      "Liefertreue, gemessen am bestätigten Termin.",
     ],
     ["supply", "logistics"],
     ["erp"],
@@ -765,6 +1015,7 @@ const objectives = [
       "Réduire de 30 % l’empreinte carbone des sites",
       "Cut site carbon footprint by 30%",
       "Reducir un 30 % la huella de carbono de los centros",
+      "CO₂-Bilanz der Standorte um 30 % senken",
     ],
     "2030-12-31",
     level.medium,
@@ -772,6 +1023,7 @@ const objectives = [
       "Scopes 1 et 2, base 2024.",
       "Scopes 1 and 2, 2024 baseline.",
       "Alcances 1 y 2, base 2024.",
+      "Scope 1 und 2, Basisjahr 2024.",
     ],
     ["industrial", "quality"],
     ["data"],
@@ -782,6 +1034,7 @@ const objectives = [
       "Diviser par deux le coût de non-qualité",
       "Halve the cost of poor quality",
       "Reducir a la mitad el coste de la no calidad",
+      "Fehlerkosten halbieren",
     ],
     "2027-12-31",
     level.high,
@@ -789,6 +1042,7 @@ const objectives = [
       "Rebuts, retouches et garanties rapportés au chiffre d’affaires.",
       "Scrap, rework and warranty as a share of revenue.",
       "Rechazos, retoques y garantías respecto a la facturación.",
+      "Ausschuss, Nacharbeit und Garantie im Verhältnis zum Umsatz.",
     ],
     ["quality"],
     ["factory"],
@@ -799,6 +1053,7 @@ const objectives = [
       "Dématérialiser 100 % des dossiers de fabrication",
       "Go paperless on all manufacturing records",
       "Digitalizar el 100 % de los expedientes de fabricación",
+      "Alle Fertigungsunterlagen papierlos führen",
     ],
     "2026-12-31",
     level.medium,
@@ -806,6 +1061,7 @@ const objectives = [
       "Aucun dossier papier en atelier.",
       "No paper record on the shop floor.",
       "Ningún expediente en papel en planta.",
+      "Keine Papierunterlagen in der Fertigung.",
     ],
     ["methods"],
     ["factory", "engineering"],
@@ -817,6 +1073,7 @@ const objectives = [
       "Sécuriser les systèmes industriels",
       "Secure industrial systems",
       "Proteger los sistemas industriales",
+      "Industrielle Systeme absichern",
     ],
     "2027-03-31",
     level.critical,
@@ -824,6 +1081,7 @@ const objectives = [
       "Segmentation réseau et accès distants maîtrisés sur les trois usines.",
       "Network segmentation and controlled remote access in all three plants.",
       "Segmentación de red y accesos remotos controlados en las tres plantas.",
+      "Netzwerksegmentierung und kontrollierter Fernzugriff in allen drei Werken.",
     ],
     ["it", "ot"],
     ["factory"],
@@ -834,6 +1092,7 @@ const objectives = [
       "Doubler le chiffre d’affaires des services",
       "Double service revenue",
       "Duplicar la facturación de servicios",
+      "Serviceumsatz verdoppeln",
     ],
     "2028-12-31",
     level.medium,
@@ -841,6 +1100,7 @@ const objectives = [
       "Contrats de maintenance et pièces détachées.",
       "Maintenance contracts and spare parts.",
       "Contratos de mantenimiento y repuestos.",
+      "Wartungsverträge und Ersatzteile.",
     ],
     ["sales", "service"],
     ["erp"],
@@ -875,8 +1135,14 @@ const platforms = [
       "Socle de gestion (ERP)",
       "Business backbone (ERP)",
       "Núcleo de gestión (ERP)",
+      "Zentrales Geschäftssystem (ERP)",
     ],
-    ["Plateforme métier", "Business platform", "Plataforma de negocio"],
+    [
+      "Plateforme métier",
+      "Business platform",
+      "Plataforma de negocio",
+      "Geschäftsplattform",
+    ],
     "core",
     ["orders", "buy", "financeCap", "planning"],
     ["erp", "edi", "esb"],
@@ -885,8 +1151,18 @@ const platforms = [
   ],
   [
     "factory",
-    ["Usine connectée", "Connected factory", "Fábrica conectada"],
-    ["Plateforme industrielle", "Industrial platform", "Plataforma industrial"],
+    [
+      "Usine connectée",
+      "Connected factory",
+      "Fábrica conectada",
+      "Vernetzte Fabrik",
+    ],
+    [
+      "Plateforme industrielle",
+      "Industrial platform",
+      "Plataforma industrial",
+      "Industrieplattform",
+    ],
     "differentiating",
     ["execution", "supervision", "traceability", "preventive"],
     ["mes", "scada", "historian", "gmao"],
@@ -899,8 +1175,14 @@ const platforms = [
       "Plateforme data et analytique",
       "Data and analytics platform",
       "Plataforma de datos y analítica",
+      "Daten- und Analyseplattform",
     ],
-    ["Plateforme data", "Data platform", "Plataforma de datos"],
+    [
+      "Plateforme data",
+      "Data platform",
+      "Plataforma de datos",
+      "Datenplattform",
+    ],
     "differentiating",
     ["performance", "predictive", "energy"],
     ["datalake", "bi", "pdm"],
@@ -909,8 +1191,18 @@ const platforms = [
   ],
   [
     "engineering",
-    ["Ingénierie numérique", "Digital engineering", "Ingeniería digital"],
-    ["Plateforme métier", "Business platform", "Plataforma de negocio"],
+    [
+      "Ingénierie numérique",
+      "Digital engineering",
+      "Ingeniería digital",
+      "Digitales Engineering",
+    ],
+    [
+      "Plateforme métier",
+      "Business platform",
+      "Plataforma de negocio",
+      "Geschäftsplattform",
+    ],
     "differentiating",
     ["plm", "simulation"],
     ["plm", "cad"],
@@ -923,8 +1215,14 @@ const platforms = [
       "Environnement de travail numérique",
       "Digital workplace",
       "Entorno de trabajo digital",
+      "Digitaler Arbeitsplatz",
     ],
-    ["Plateforme transverse", "Shared platform", "Plataforma transversal"],
+    [
+      "Plateforme transverse",
+      "Shared platform",
+      "Plataforma transversal",
+      "Übergreifende Plattform",
+    ],
     "support",
     ["talent"],
     ["intranet", "hris"],
@@ -952,6 +1250,7 @@ const app = (key, name, description, v) =>
       "Application métier",
       "Business application",
       "Aplicación de negocio",
+      "Geschäftsanwendung",
     ],
     lifecycle: life.active,
     currency: "EUR",
@@ -960,11 +1259,12 @@ const app = (key, name, description, v) =>
 const applications = [
   app(
     "erp",
-    ["SAP S/4HANA", "SAP S/4HANA", "SAP S/4HANA"],
+    ["SAP S/4HANA", "SAP S/4HANA", "SAP S/4HANA", "SAP S/4HANA"],
     [
       "Finance, achats, ventes et planification des besoins sur Lyon et Porto.",
       "Finance, purchasing, sales and MRP for Lyon and Porto.",
       "Finanzas, compras, ventas y MRP para Lyon y Oporto.",
+      "Finanzen, Einkauf, Vertrieb und Materialbedarfsplanung für Lyon und Porto.",
     ],
     {
       alias: "S4",
@@ -995,11 +1295,13 @@ const applications = [
       "Sage X3 (Valenciennes)",
       "Sage X3 (Valenciennes)",
       "Sage X3 (Valenciennes)",
+      "Sage X3 (Valenciennes)",
     ],
     [
       "Ancien ERP de l’usine rachetée en 2016, à migrer vers SAP S/4HANA.",
       "Former ERP of the plant acquired in 2016, to be migrated to SAP S/4HANA.",
       "Antiguo ERP de la planta adquirida en 2016, a migrar a SAP S/4HANA.",
+      "Früheres ERP des 2016 übernommenen Werks, Migration nach SAP S/4HANA vorgesehen.",
     ],
     {
       lifecycle: life.phaseOut,
@@ -1010,6 +1312,7 @@ const applications = [
         "Base de données hors support, compétences rares.",
         "Unsupported database, scarce skills.",
         "Base de datos sin soporte, competencias escasas.",
+        "Datenbank ohne Support, kaum noch Fachkenntnisse.",
       ],
       hostingType: hosting.onPrem,
       annualCost: 140000,
@@ -1029,11 +1332,13 @@ const applications = [
       "Siemens Opcenter Execution",
       "Siemens Opcenter Execution",
       "Siemens Opcenter Execution",
+      "Siemens Opcenter Execution",
     ],
     [
       "Lancement et suivi des ordres de fabrication, dossiers de lot électroniques.",
       "Work order dispatch and tracking, electronic batch records.",
       "Lanzamiento y seguimiento de órdenes de fabricación, expedientes de lote electrónicos.",
+      "Einsteuerung und Verfolgung der Fertigungsaufträge, elektronische Chargenprotokolle.",
     ],
     {
       businessCriticality: level.critical,
@@ -1054,11 +1359,17 @@ const applications = [
   ),
   app(
     "scada",
-    ["FactoryTalk View SE", "FactoryTalk View SE", "FactoryTalk View SE"],
+    [
+      "FactoryTalk View SE",
+      "FactoryTalk View SE",
+      "FactoryTalk View SE",
+      "FactoryTalk View SE",
+    ],
     [
       "Pilotage temps réel des fours de brasage et des bancs d’essai.",
       "Real-time control of brazing furnaces and test benches.",
       "Control en tiempo real de los hornos de soldadura y los bancos de pruebas.",
+      "Echtzeitsteuerung der Lötöfen und Prüfstände.",
     ],
     {
       businessCriticality: level.critical,
@@ -1068,6 +1379,7 @@ const applications = [
         "Postes opérateurs sous système d’exploitation obsolète à Valenciennes.",
         "Operator stations on an obsolete operating system in Valenciennes.",
         "Puestos de operador con sistema operativo obsoleto en Valenciennes.",
+        "Bedienstationen in Valenciennes mit veraltetem Betriebssystem.",
       ],
       hostingType: hosting.edge,
       annualCost: 95000,
@@ -1084,11 +1396,13 @@ const applications = [
       "FactoryTalk Historian SE",
       "FactoryTalk Historian SE",
       "FactoryTalk Historian SE",
+      "FactoryTalk Historian SE",
     ],
     [
       "Archive des mesures capteurs à la seconde, 5 ans d’historique.",
       "Archive of sensor measurements per second, 5 years of history.",
       "Archivo de mediciones de sensores por segundo, 5 años de historial.",
+      "Archiv der sekündlichen Sensormesswerte, 5 Jahre Historie.",
     ],
     {
       businessCriticality: level.high,
@@ -1105,11 +1419,12 @@ const applications = [
   ),
   app(
     "gmao",
-    ["IBM Maximo", "IBM Maximo", "IBM Maximo"],
+    ["IBM Maximo", "IBM Maximo", "IBM Maximo", "IBM Maximo"],
     [
       "Plans de maintenance, ordres de travail et stock de pièces détachées.",
       "Maintenance plans, work orders and spare parts stock.",
       "Planes de mantenimiento, órdenes de trabajo y stock de repuestos.",
+      "Wartungspläne, Instandhaltungsaufträge und Ersatzteilbestand.",
     ],
     {
       alias: "Maximo",
@@ -1131,14 +1446,16 @@ const applications = [
       "Maintenance prédictive (Azure ML)",
       "Predictive maintenance (Azure ML)",
       "Mantenimiento predictivo (Azure ML)",
+      "Vorausschauende Instandhaltung (Azure ML)",
     ],
     [
       "Modèles de détection d’anomalies vibratoires sur les compresseurs.",
       "Vibration anomaly detection models for compressors.",
       "Modelos de detección de anomalías vibratorias en los compresores.",
+      "Modelle zur Erkennung von Schwingungsanomalien an Kompressoren.",
     ],
     {
-      subtype: ["Agent IA", "AI agent", "Agente IA"],
+      subtype: ["Agent IA", "AI agent", "Agente IA", "KI-Agent"],
       lifecycle: life.phaseIn,
       businessCriticality: level.medium,
       functionalFit: fit.adequate,
@@ -1156,11 +1473,17 @@ const applications = [
   ),
   app(
     "plm",
-    ["3DEXPERIENCE ENOVIA", "3DEXPERIENCE ENOVIA", "3DEXPERIENCE ENOVIA"],
+    [
+      "3DEXPERIENCE ENOVIA",
+      "3DEXPERIENCE ENOVIA",
+      "3DEXPERIENCE ENOVIA",
+      "3DEXPERIENCE ENOVIA",
+    ],
     [
       "Articles, nomenclatures d’étude, modifications et documents techniques.",
       "Items, engineering BOMs, changes and technical documents.",
       "Artículos, listas de materiales de diseño, cambios y documentos técnicos.",
+      "Artikel, Konstruktionsstücklisten, Änderungen und technische Dokumente.",
     ],
     {
       businessCriticality: level.high,
@@ -1177,11 +1500,12 @@ const applications = [
   ),
   app(
     "cad",
-    ["SOLIDWORKS", "SOLIDWORKS", "SOLIDWORKS"],
+    ["SOLIDWORKS", "SOLIDWORKS", "SOLIDWORKS", "SOLIDWORKS"],
     [
       "Conception mécanique des échangeurs et des skids.",
       "Mechanical design of exchangers and skids.",
       "Diseño mecánico de intercambiadores y skids.",
+      "Mechanische Konstruktion von Wärmetauschern und Skids.",
     ],
     {
       businessCriticality: level.high,
@@ -1203,17 +1527,20 @@ const applications = [
       "HX-Sizer (développement interne)",
       "HX-Sizer (in-house)",
       "HX-Sizer (desarrollo interno)",
+      "HX-Sizer (Eigenentwicklung)",
     ],
     [
       "Outil maison de calcul des surfaces d’échange, développé en 2012.",
       "In-house heat transfer surface calculator, built in 2012.",
       "Herramienta propia de cálculo de superficies de intercambio, desarrollada en 2012.",
+      "Eigene Berechnung der Wärmeübertragungsflächen, 2012 entwickelt.",
     ],
     {
       subtype: [
         "Développement spécifique",
         "Custom application",
         "Desarrollo a medida",
+        "Individualentwicklung",
       ],
       businessCriticality: level.high,
       functionalFit: fit.excellent,
@@ -1222,6 +1549,7 @@ const applications = [
         "Une seule personne maîtrise le code.",
         "Only one person knows the code.",
         "Solo una persona domina el código.",
+        "Nur eine Person kennt den Code.",
       ],
       hostingType: hosting.onPrem,
       annualCost: 25000,
@@ -1233,11 +1561,17 @@ const applications = [
   ),
   app(
     "qms",
-    ["QMS sur SharePoint", "QMS on SharePoint", "QMS en SharePoint"],
+    [
+      "QMS sur SharePoint",
+      "QMS on SharePoint",
+      "QMS en SharePoint",
+      "QMS auf SharePoint",
+    ],
     [
       "Non-conformités, actions correctives, audits et documentation qualité.",
       "Non-conformities, corrective actions, audits and quality documents.",
       "No conformidades, acciones correctivas, auditorías y documentación de calidad.",
+      "Abweichungen, Korrekturmaßnahmen, Audits und Qualitätsdokumente.",
     ],
     {
       businessCriticality: level.high,
@@ -1254,11 +1588,12 @@ const applications = [
   ),
   app(
     "lims",
-    ["LabWare LIMS", "LabWare LIMS", "LabWare LIMS"],
+    ["LabWare LIMS", "LabWare LIMS", "LabWare LIMS", "LabWare LIMS"],
     [
       "Résultats des essais d’étanchéité et de performance thermique.",
       "Leak and thermal performance test results.",
       "Resultados de los ensayos de estanqueidad y rendimiento térmico.",
+      "Ergebnisse der Dichtheits- und Wärmeleistungsprüfungen.",
     ],
     {
       businessCriticality: level.medium,
@@ -1274,11 +1609,12 @@ const applications = [
   ),
   app(
     "aps",
-    ["DELMIA Quintiq", "DELMIA Quintiq", "DELMIA Quintiq"],
+    ["DELMIA Quintiq", "DELMIA Quintiq", "DELMIA Quintiq", "DELMIA Quintiq"],
     [
       "Ordonnancement à capacité finie des trois usines.",
       "Finite-capacity scheduling for the three plants.",
       "Programación a capacidad finita de las tres plantas.",
+      "Planung mit begrenzten Kapazitäten für die drei Werke.",
     ],
     {
       businessCriticality: level.high,
@@ -1299,14 +1635,21 @@ const applications = [
       "Planning Excel de Porto",
       "Porto Excel schedule",
       "Planificación Excel de Oporto",
+      "Excel-Planung Porto",
     ],
     [
       "Classeur partagé utilisé faute d’accès à l’APS.",
       "Shared workbook used for lack of APS access.",
       "Libro compartido utilizado por falta de acceso al APS.",
+      "Gemeinsame Arbeitsmappe, da kein Zugang zum APS besteht.",
     ],
     {
-      subtype: ["Outil bureautique", "End-user tool", "Herramienta ofimática"],
+      subtype: [
+        "Outil bureautique",
+        "End-user tool",
+        "Herramienta ofimática",
+        "Bürotool",
+      ],
       businessCriticality: level.medium,
       functionalFit: fit.poor,
       technicalFit: fit.unfit,
@@ -1324,11 +1667,17 @@ const applications = [
   ),
   app(
     "wms",
-    ["Manhattan Active WM", "Manhattan Active WM", "Manhattan Active WM"],
+    [
+      "Manhattan Active WM",
+      "Manhattan Active WM",
+      "Manhattan Active WM",
+      "Manhattan Active WM",
+    ],
     [
       "Réception, stockage, préparation et expédition à Mâcon.",
       "Receiving, storage, picking and shipping in Mâcon.",
       "Recepción, almacenamiento, preparación y expedición en Mâcon.",
+      "Wareneingang, Lagerung, Kommissionierung und Versand in Mâcon.",
     ],
     {
       businessCriticality: level.high,
@@ -1346,11 +1695,17 @@ const applications = [
   ),
   app(
     "tms",
-    ["Manhattan Active TM", "Manhattan Active TM", "Manhattan Active TM"],
+    [
+      "Manhattan Active TM",
+      "Manhattan Active TM",
+      "Manhattan Active TM",
+      "Manhattan Active TM",
+    ],
     [
       "Affrètement, suivi des livraisons et calcul des émissions de transport.",
       "Freight booking, delivery tracking and transport emissions.",
       "Fletamento, seguimiento de entregas y emisiones del transporte.",
+      "Frachtbuchung, Sendungsverfolgung und Transportemissionen.",
     ],
     {
       businessCriticality: level.medium,
@@ -1372,11 +1727,13 @@ const applications = [
       "Salesforce Sales Cloud",
       "Salesforce Sales Cloud",
       "Salesforce Sales Cloud",
+      "Salesforce Sales Cloud",
     ],
     [
       "Comptes, opportunités et prévisions de ventes.",
       "Accounts, opportunities and sales forecasts.",
       "Cuentas, oportunidades y previsiones de ventas.",
+      "Kunden, Verkaufschancen und Absatzprognosen.",
     ],
     {
       businessCriticality: level.high,
@@ -1393,11 +1750,12 @@ const applications = [
   ),
   app(
     "cpq",
-    ["Salesforce CPQ", "Salesforce CPQ", "Salesforce CPQ"],
+    ["Salesforce CPQ", "Salesforce CPQ", "Salesforce CPQ", "Salesforce CPQ"],
     [
       "Configuration des échangeurs sur mesure et chiffrage des offres.",
       "Configuration of custom exchangers and quotation pricing.",
       "Configuración de intercambiadores a medida y valoración de ofertas.",
+      "Konfiguration kundenspezifischer Wärmetauscher und Preisfindung für Angebote.",
     ],
     {
       businessCriticality: level.medium,
@@ -1419,11 +1777,13 @@ const applications = [
       "Salesforce Field Service",
       "Salesforce Field Service",
       "Salesforce Field Service",
+      "Salesforce Field Service",
     ],
     [
       "Planification et rapports d’intervention des techniciens SAV.",
       "Scheduling and reports of after-sales technicians.",
       "Planificación e informes de intervención de los técnicos posventa.",
+      "Einsatzplanung und Berichte der Kundendiensttechniker.",
     ],
     {
       businessCriticality: level.medium,
@@ -1445,11 +1805,13 @@ const applications = [
       "Portail client MyThermalis",
       "MyThermalis customer portal",
       "Portal de clientes MyThermalis",
+      "Kundenportal MyThermalis",
     ],
     [
       "Suivi des commandes, documentation et demandes SAV en ligne.",
       "Order tracking, documentation and online service requests.",
       "Seguimiento de pedidos, documentación y solicitudes posventa en línea.",
+      "Auftragsverfolgung, Dokumentation und Serviceanfragen online.",
     ],
     {
       lifecycle: life.plan,
@@ -1467,14 +1829,15 @@ const applications = [
   ),
   app(
     "edi",
-    ["Boomi B2B/EDI", "Boomi B2B/EDI", "Boomi B2B/EDI"],
+    ["Boomi B2B/EDI", "Boomi B2B/EDI", "Boomi B2B/EDI", "Boomi B2B/EDI"],
     [
       "Échanges de commandes et factures avec les grands comptes et fournisseurs.",
       "Order and invoice exchange with key accounts and suppliers.",
       "Intercambio de pedidos y facturas con grandes cuentas y proveedores.",
+      "Austausch von Aufträgen und Rechnungen mit Großkunden und Lieferanten.",
     ],
     {
-      subtype: ["Middleware", "Middleware", "Middleware"],
+      subtype: ["Middleware", "Middleware", "Middleware", "Middleware"],
       businessCriticality: level.high,
       functionalFit: fit.adequate,
       technicalFit: fit.adequate,
@@ -1489,11 +1852,12 @@ const applications = [
   ),
   app(
     "srm",
-    ["SAP Ariba", "SAP Ariba", "SAP Ariba"],
+    ["SAP Ariba", "SAP Ariba", "SAP Ariba", "SAP Ariba"],
     [
       "Appels d’offres, évaluations et certificats fournisseurs.",
       "Tenders, evaluations and supplier certificates.",
       "Licitaciones, evaluaciones y certificados de proveedores.",
+      "Ausschreibungen, Bewertungen und Lieferantenzertifikate.",
     ],
     {
       businessCriticality: level.medium,
@@ -1511,14 +1875,20 @@ const applications = [
   ),
   app(
     "esb",
-    ["Boomi Integration", "Boomi Integration", "Boomi Integration"],
+    [
+      "Boomi Integration",
+      "Boomi Integration",
+      "Boomi Integration",
+      "Boomi Integration",
+    ],
     [
       "Orchestration des flux entre ERP, MES, WMS et applications SaaS.",
       "Orchestrates flows between ERP, MES, WMS and SaaS applications.",
       "Orquestación de flujos entre ERP, MES, WMS y aplicaciones SaaS.",
+      "Steuert die Datenflüsse zwischen ERP, MES, WMS und SaaS-Anwendungen.",
     ],
     {
-      subtype: ["Middleware", "Middleware", "Middleware"],
+      subtype: ["Middleware", "Middleware", "Middleware", "Middleware"],
       businessCriticality: level.critical,
       functionalFit: fit.adequate,
       technicalFit: fit.excellent,
@@ -1530,17 +1900,24 @@ const applications = [
   ),
   app(
     "datalake",
-    ["Azure Databricks", "Azure Databricks", "Azure Databricks"],
+    [
+      "Azure Databricks",
+      "Azure Databricks",
+      "Azure Databricks",
+      "Azure Databricks",
+    ],
     [
       "Données process, qualité et maintenance historisées pour l’analyse.",
       "Historized process, quality and maintenance data for analytics.",
       "Datos de proceso, calidad y mantenimiento historizados para el análisis.",
+      "Historisierte Prozess-, Qualitäts- und Instandhaltungsdaten für Analysen.",
     ],
     {
       subtype: [
         "Plateforme de données",
         "Data platform",
         "Plataforma de datos",
+        "Datenplattform",
       ],
       lifecycle: life.phaseIn,
       phaseInDate: "2025-10-01",
@@ -1563,11 +1940,17 @@ const applications = [
   ),
   app(
     "bi",
-    ["Microsoft Power BI", "Microsoft Power BI", "Microsoft Power BI"],
+    [
+      "Microsoft Power BI",
+      "Microsoft Power BI",
+      "Microsoft Power BI",
+      "Microsoft Power BI",
+    ],
     [
       "Tableaux de bord TRS, taux de service, coûts et carbone.",
       "OEE, service level, cost and carbon dashboards.",
       "Cuadros de mando de OEE, nivel de servicio, costes y carbono.",
+      "Dashboards zu OEE, Liefertreue, Kosten und CO₂.",
     ],
     {
       businessCriticality: level.medium,
@@ -1585,11 +1968,12 @@ const applications = [
   ),
   app(
     "hris",
-    ["Workday HCM", "Workday HCM", "Workday HCM"],
+    ["Workday HCM", "Workday HCM", "Workday HCM", "Workday HCM"],
     [
       "Dossiers salariés, entretiens, formations et habilitations.",
       "Employee records, reviews, training and certifications.",
       "Expedientes de empleados, entrevistas, formación y habilitaciones.",
+      "Personalakten, Beurteilungen, Schulungen und Befähigungen.",
     ],
     {
       businessCriticality: level.medium,
@@ -1605,11 +1989,12 @@ const applications = [
   ),
   app(
     "payroll",
-    ["ADP GlobalView", "ADP GlobalView", "ADP GlobalView"],
+    ["ADP GlobalView", "ADP GlobalView", "ADP GlobalView", "ADP GlobalView"],
     [
       "Paie France et Portugal, externalisée.",
       "Outsourced payroll for France and Portugal.",
       "Nómina de Francia y Portugal, externalizada.",
+      "Ausgelagerte Gehaltsabrechnung für Frankreich und Portugal.",
     ],
     {
       businessCriticality: level.high,
@@ -1630,11 +2015,13 @@ const applications = [
       "Registre HSE (SharePoint)",
       "HSE register (SharePoint)",
       "Registro HSE (SharePoint)",
+      "HSE-Register (SharePoint)",
     ],
     [
       "Accidents, presqu’accidents, permis de travail et consignations.",
       "Accidents, near misses, work permits and lockouts.",
       "Accidentes, cuasi accidentes, permisos de trabajo y consignaciones.",
+      "Unfälle, Beinaheunfälle, Arbeitserlaubnisse und Sicherungen gegen Wiedereinschalten.",
     ],
     {
       businessCriticality: level.high,
@@ -1654,11 +2041,13 @@ const applications = [
       "EcoStruxure Power Monitoring Expert",
       "EcoStruxure Power Monitoring Expert",
       "EcoStruxure Power Monitoring Expert",
+      "EcoStruxure Power Monitoring Expert",
     ],
     [
       "Compteurs électricité et gaz par atelier, bilan carbone mensuel.",
       "Electricity and gas meters per workshop, monthly carbon report.",
       "Contadores de electricidad y gas por taller, balance de carbono mensual.",
+      "Strom- und Gaszähler je Werkstatt, monatlicher CO₂-Bericht.",
     ],
     {
       lifecycle: life.plan,
@@ -1678,17 +2067,20 @@ const applications = [
       "Microsoft 365 (SharePoint et Teams)",
       "Microsoft 365 (SharePoint and Teams)",
       "Microsoft 365 (SharePoint y Teams)",
+      "Microsoft 365 (SharePoint und Teams)",
     ],
     [
       "Messagerie, documents partagés et actualités du groupe.",
       "Email, shared documents and group news.",
       "Correo, documentos compartidos y noticias del grupo.",
+      "E-Mail, gemeinsame Dokumente und Neuigkeiten der Gruppe.",
     ],
     {
       subtype: [
         "Outil collaboratif",
         "Collaboration tool",
         "Herramienta colaborativa",
+        "Tool für die Zusammenarbeit",
       ],
       businessCriticality: level.medium,
       functionalFit: fit.excellent,
@@ -1705,7 +2097,7 @@ const applications = [
 const data = [
   [
     "article",
-    ["Article", "Item", "Artículo"],
+    ["Article", "Item", "Artículo", "Artikel"],
     "internal",
     "low",
     false,
@@ -1713,7 +2105,7 @@ const data = [
   ],
   [
     "bom",
-    ["Nomenclature", "Bill of materials", "Lista de materiales"],
+    ["Nomenclature", "Bill of materials", "Lista de materiales", "Stückliste"],
     "confidential",
     "medium",
     false,
@@ -1723,7 +2115,7 @@ const data = [
   ],
   [
     "routing",
-    ["Gamme de fabrication", "Routing", "Ruta de fabricación"],
+    ["Gamme de fabrication", "Routing", "Ruta de fabricación", "Arbeitsplan"],
     "confidential",
     "medium",
     false,
@@ -1733,7 +2125,12 @@ const data = [
   ],
   [
     "workOrder",
-    ["Ordre de fabrication", "Work order", "Orden de fabricación"],
+    [
+      "Ordre de fabrication",
+      "Work order",
+      "Orden de fabricación",
+      "Fertigungsauftrag",
+    ],
     "internal",
     "low",
     false,
@@ -1747,6 +2144,7 @@ const data = [
       "Lot et numéro de série",
       "Batch and serial number",
       "Lote y número de serie",
+      "Charge und Seriennummer",
     ],
     "internal",
     "medium",
@@ -1757,7 +2155,12 @@ const data = [
   ],
   [
     "measure",
-    ["Mesure process", "Process measurement", "Medición de proceso"],
+    [
+      "Mesure process",
+      "Process measurement",
+      "Medición de proceso",
+      "Prozessmesswert",
+    ],
     "internal",
     "low",
     false,
@@ -1765,7 +2168,7 @@ const data = [
   ],
   [
     "equipment",
-    ["Équipement", "Equipment", "Equipo"],
+    ["Équipement", "Equipment", "Equipo", "Anlage"],
     "internal",
     "low",
     false,
@@ -1777,6 +2180,7 @@ const data = [
       "Ordre de travail de maintenance",
       "Maintenance work order",
       "Orden de trabajo de mantenimiento",
+      "Instandhaltungsauftrag",
     ],
     "internal",
     "low",
@@ -1787,7 +2191,7 @@ const data = [
   ],
   [
     "salesOrder",
-    ["Commande client", "Sales order", "Pedido de cliente"],
+    ["Commande client", "Sales order", "Pedido de cliente", "Kundenauftrag"],
     "confidential",
     "medium",
     false,
@@ -1797,7 +2201,7 @@ const data = [
   ],
   [
     "customer",
-    ["Client", "Customer", "Cliente"],
+    ["Client", "Customer", "Cliente", "Kunde"],
     "confidential",
     "high",
     true,
@@ -1805,7 +2209,7 @@ const data = [
   ],
   [
     "supplier",
-    ["Fournisseur", "Supplier", "Proveedor"],
+    ["Fournisseur", "Supplier", "Proveedor", "Lieferant"],
     "confidential",
     "medium",
     true,
@@ -1813,7 +2217,7 @@ const data = [
   ],
   [
     "purchaseOrder",
-    ["Commande d’achat", "Purchase order", "Pedido de compra"],
+    ["Commande d’achat", "Purchase order", "Pedido de compra", "Bestellung"],
     "confidential",
     "medium",
     false,
@@ -1823,7 +2227,12 @@ const data = [
   ],
   [
     "certificate",
-    ["Certificat matière", "Material certificate", "Certificado de material"],
+    [
+      "Certificat matière",
+      "Material certificate",
+      "Certificado de material",
+      "Werkstoffzeugnis",
+    ],
     "internal",
     "medium",
     false,
@@ -1833,7 +2242,7 @@ const data = [
   ],
   [
     "nonConformity",
-    ["Non-conformité", "Non-conformity", "No conformidad"],
+    ["Non-conformité", "Non-conformity", "No conformidad", "Abweichung"],
     "confidential",
     "medium",
     false,
@@ -1843,7 +2252,7 @@ const data = [
   ],
   [
     "employee",
-    ["Salarié", "Employee", "Empleado"],
+    ["Salarié", "Employee", "Empleado", "Beschäftigte"],
     "restricted",
     "high",
     true,
@@ -1851,7 +2260,7 @@ const data = [
   ],
   [
     "invoice",
-    ["Facture", "Invoice", "Factura"],
+    ["Facture", "Invoice", "Factura", "Rechnung"],
     "confidential",
     "high",
     false,
@@ -1873,21 +2282,36 @@ const data = [
     o("data", key, {
       name,
       classification: {
-        internal: ["Interne", "Internal", "Interno"],
-        confidential: ["Confidentiel", "Confidential", "Confidencial"],
-        restricted: ["Restreint", "Restricted", "Restringido"],
+        internal: ["Interne", "Internal", "Interno", "Intern"],
+        confidential: [
+          "Confidentiel",
+          "Confidential",
+          "Confidencial",
+          "Vertraulich",
+        ],
+        restricted: ["Restreint", "Restricted", "Restringido", "Eingeschränkt"],
       }[classification],
       sensitivity: level[sensitivity],
       personalData,
       dataDomain: {
-        product: ["Produit", "Product", "Producto"],
-        production: ["Production", "Production", "Producción"],
-        maintenance: ["Maintenance", "Maintenance", "Mantenimiento"],
-        customer: ["Client", "Customer", "Cliente"],
-        purchasing: ["Achats", "Purchasing", "Compras"],
-        quality: ["Qualité", "Quality", "Calidad"],
-        hr: ["Ressources humaines", "Human resources", "Recursos humanos"],
-        finance: ["Finance", "Finance", "Finanzas"],
+        product: ["Produit", "Product", "Producto", "Produkt"],
+        production: ["Production", "Production", "Producción", "Produktion"],
+        maintenance: [
+          "Maintenance",
+          "Maintenance",
+          "Mantenimiento",
+          "Instandhaltung",
+        ],
+        customer: ["Client", "Customer", "Cliente", "Kunde"],
+        purchasing: ["Achats", "Purchasing", "Compras", "Einkauf"],
+        quality: ["Qualité", "Quality", "Calidad", "Qualität"],
+        hr: [
+          "Ressources humaines",
+          "Human resources",
+          "Recursos humanos",
+          "Personalwesen",
+        ],
+        finance: ["Finance", "Finance", "Finanzas", "Finanzen"],
       }[domain],
       parent,
       requires,
@@ -1895,19 +2319,30 @@ const data = [
     }),
 );
 
-const rt = ["Temps réel", "Real time", "Tiempo real"];
-const hourly = ["Toutes les heures", "Hourly", "Cada hora"];
-const daily = ["Quotidienne", "Daily", "Diaria"];
-const event = ["Sur événement", "On event", "Por evento"];
-const oneWay = ["Unidirectionnel", "One way", "Unidireccional"];
-const twoWay = ["Bidirectionnel", "Two way", "Bidireccional"];
-const api = ["API", "API", "API"];
+const rt = ["Temps réel", "Real time", "Tiempo real", "Echtzeit"];
+const hourly = ["Toutes les heures", "Hourly", "Cada hora", "Stündlich"];
+const daily = ["Quotidienne", "Daily", "Diaria", "Täglich"];
+const event = ["Sur événement", "On event", "Por evento", "Ereignisgesteuert"];
+const oneWay = [
+  "Unidirectionnel",
+  "One way",
+  "Unidireccional",
+  "Unidirektional",
+];
+const twoWay = ["Bidirectionnel", "Two way", "Bidireccional", "Bidirektional"];
+const api = ["API", "API", "API", "API"];
 const file = [
   "Échange de fichiers",
   "File transfer",
   "Intercambio de ficheros",
+  "Dateiaustausch",
 ];
-const industrial = ["Flux industriel", "Industrial flow", "Flujo industrial"];
+const industrial = [
+  "Flux industriel",
+  "Industrial flow",
+  "Flujo industrial",
+  "Industrieller Datenfluss",
+];
 const interfaces = [
   [
     "erpMes",
@@ -1915,6 +2350,7 @@ const interfaces = [
       "S/4HANA → Opcenter : ordres de fabrication",
       "S/4HANA → Opcenter: work orders",
       "S/4HANA → Opcenter: órdenes de fabricación",
+      "S/4HANA → Opcenter: Fertigungsaufträge",
     ],
     api,
     "REST",
@@ -1931,6 +2367,7 @@ const interfaces = [
       "Opcenter → S/4HANA : déclarations de production",
       "Opcenter → S/4HANA: production confirmations",
       "Opcenter → S/4HANA: declaraciones de producción",
+      "Opcenter → S/4HANA: Rückmeldungen der Fertigung",
     ],
     api,
     "REST",
@@ -1947,6 +2384,7 @@ const interfaces = [
       "FactoryTalk View → FactoryTalk Historian : mesures",
       "FactoryTalk View → FactoryTalk Historian: measurements",
       "FactoryTalk View → FactoryTalk Historian: mediciones",
+      "FactoryTalk View → FactoryTalk Historian: Messwerte",
     ],
     industrial,
     "OPC UA",
@@ -1963,6 +2401,7 @@ const interfaces = [
       "FactoryTalk Historian → Databricks",
       "FactoryTalk Historian → Databricks",
       "FactoryTalk Historian → Databricks",
+      "FactoryTalk Historian → Databricks",
     ],
     industrial,
     "MQTT",
@@ -1975,7 +2414,12 @@ const interfaces = [
   ],
   [
     "lakePdm",
-    ["Databricks → Azure ML", "Databricks → Azure ML", "Databricks → Azure ML"],
+    [
+      "Databricks → Azure ML",
+      "Databricks → Azure ML",
+      "Databricks → Azure ML",
+      "Databricks → Azure ML",
+    ],
     api,
     "REST",
     hourly,
@@ -1991,6 +2435,7 @@ const interfaces = [
       "Azure ML → Maximo : alertes",
       "Azure ML → Maximo: alerts",
       "Azure ML → Maximo: alertas",
+      "Azure ML → Maximo: Warnmeldungen",
     ],
     api,
     "REST",
@@ -2007,6 +2452,7 @@ const interfaces = [
       "Maximo ↔ S/4HANA : pièces et coûts",
       "Maximo ↔ S/4HANA: parts and costs",
       "Maximo ↔ S/4HANA: repuestos y costes",
+      "Maximo ↔ S/4HANA: Teile und Kosten",
     ],
     api,
     "REST",
@@ -2023,6 +2469,7 @@ const interfaces = [
       "3DEXPERIENCE → S/4HANA : articles et nomenclatures",
       "3DEXPERIENCE → S/4HANA: items and BOMs",
       "3DEXPERIENCE → S/4HANA: artículos y listas de materiales",
+      "3DEXPERIENCE → S/4HANA: Artikel und Stücklisten",
     ],
     api,
     "REST",
@@ -2039,6 +2486,7 @@ const interfaces = [
       "Salesforce → S/4HANA : commandes signées",
       "Salesforce → S/4HANA: signed orders",
       "Salesforce → S/4HANA: pedidos firmados",
+      "Salesforce → S/4HANA: unterzeichnete Aufträge",
     ],
     api,
     "REST",
@@ -2055,6 +2503,7 @@ const interfaces = [
       "S/4HANA → Manhattan WM : ordres de préparation",
       "S/4HANA → Manhattan WM: picking orders",
       "S/4HANA → Manhattan WM: órdenes de preparación",
+      "S/4HANA → Manhattan WM: Kommissionieraufträge",
     ],
     api,
     "REST",
@@ -2071,6 +2520,7 @@ const interfaces = [
       "Manhattan WM → Manhattan TM : expéditions",
       "Manhattan WM → Manhattan TM: shipments",
       "Manhattan WM → Manhattan TM: expediciones",
+      "Manhattan WM → Manhattan TM: Sendungen",
     ],
     api,
     "REST",
@@ -2087,6 +2537,7 @@ const interfaces = [
       "Boomi EDI → S/4HANA : commandes grands comptes",
       "Boomi EDI → S/4HANA: key account orders",
       "Boomi EDI → S/4HANA: pedidos de grandes cuentas",
+      "Boomi EDI → S/4HANA: Aufträge der Großkunden",
     ],
     file,
     "EDIFACT",
@@ -2103,6 +2554,7 @@ const interfaces = [
       "Opcenter → QMS SharePoint : défauts détectés",
       "Opcenter → SharePoint QMS: detected defects",
       "Opcenter → QMS SharePoint: defectos detectados",
+      "Opcenter → QMS auf SharePoint: erkannte Fehler",
     ],
     api,
     "REST",
@@ -2119,6 +2571,7 @@ const interfaces = [
       "LabWare → QMS SharePoint : résultats d’essais",
       "LabWare → SharePoint QMS: test results",
       "LabWare → QMS SharePoint: resultados de ensayos",
+      "LabWare → QMS auf SharePoint: Prüfergebnisse",
     ],
     file,
     "SFTP",
@@ -2135,6 +2588,7 @@ const interfaces = [
       "S/4HANA → Power BI : ventes et coûts",
       "S/4HANA → Power BI: sales and costs",
       "S/4HANA → Power BI: ventas y costes",
+      "S/4HANA → Power BI: Umsatz und Kosten",
     ],
     file,
     "SFTP",
@@ -2151,10 +2605,11 @@ const interfaces = [
       "Workday → ADP : variables mensuelles",
       "Workday → ADP: monthly variables",
       "Workday → ADP: variables mensuales",
+      "Workday → ADP: monatliche variable Bezüge",
     ],
     file,
     "SFTP",
-    ["Mensuelle", "Monthly", "Mensual"],
+    ["Mensuelle", "Monthly", "Mensual", "Monatlich"],
     oneWay,
     "hris",
     ["payroll"],
@@ -2167,6 +2622,7 @@ const interfaces = [
       "Sage X3 → Opcenter : fichiers OF",
       "Sage X3 → Opcenter: work order files",
       "Sage X3 → Opcenter: ficheros de OF",
+      "Sage X3 → Opcenter: Dateien der Fertigungsaufträge",
     ],
     file,
     "CSV",
@@ -2204,6 +2660,7 @@ const interfaces = [
             "Transfert planifié",
             "Scheduled transfer",
             "Transferencia programada",
+            "Geplante Übertragung",
           ],
       providerApplication: provider,
       consumerApplications: consumers,
@@ -2219,9 +2676,19 @@ const interfaces = [
     }),
 );
 
-const good = ["Satisfaisante", "Satisfactory", "Satisfactoria"];
-const watch = ["À surveiller", "Under watch", "En observación"];
-const great = ["Excellente", "Excellent", "Excelente"];
+const good = [
+  "Satisfaisante",
+  "Satisfactory",
+  "Satisfactoria",
+  "Zufriedenstellend",
+];
+const watch = [
+  "À surveiller",
+  "Under watch",
+  "En observación",
+  "Zu beobachten",
+];
+const great = ["Excellente", "Excellent", "Excelente", "Ausgezeichnet"];
 const providers = [
   [
     "sap",
@@ -2233,6 +2700,7 @@ const providers = [
       "Éditeur de l’ERP et du portail fournisseurs.",
       "ERP and supplier portal vendor.",
       "Editor del ERP y del portal de proveedores.",
+      "Hersteller des ERP und des Lieferantenportals.",
     ],
   ],
   [
@@ -2245,6 +2713,7 @@ const providers = [
       "Automates, supervision et support atelier.",
       "PLCs, supervision and shop-floor support.",
       "Autómatas, supervisión y soporte de planta.",
+      "Steuerungen, Prozessleittechnik und Support in der Fertigung.",
     ],
   ],
   [
@@ -2257,6 +2726,7 @@ const providers = [
       "Éditeur du MES, intégrateur du déploiement.",
       "MES vendor and rollout integrator.",
       "Editor del MES e integrador del despliegue.",
+      "Hersteller des MES und Integrator der Einführung.",
     ],
   ],
   [
@@ -2269,6 +2739,7 @@ const providers = [
       "Cloud Azure, Microsoft 365 et Power BI.",
       "Azure cloud, Microsoft 365 and Power BI.",
       "Nube Azure, Microsoft 365 y Power BI.",
+      "Azure-Cloud, Microsoft 365 und Power BI.",
     ],
   ],
   [
@@ -2281,6 +2752,7 @@ const providers = [
       "Plateforme d’intégration et EDI ; renouvellement en négociation.",
       "Integration and EDI platform; renewal under negotiation.",
       "Plataforma de integración y EDI; renovación en negociación.",
+      "Integrations- und EDI-Plattform; Verlängerung in Verhandlung.",
     ],
   ],
   [
@@ -2289,7 +2761,7 @@ const providers = [
     "https://www.3ds.com",
     "2027-09-30",
     good,
-    ["CAO et PLM.", "CAD and PLM.", "CAD y PLM."],
+    ["CAO et PLM.", "CAD and PLM.", "CAD y PLM.", "CAD und PLM."],
   ],
   [
     "ibm",
@@ -2297,7 +2769,12 @@ const providers = [
     "https://www.ibm.com",
     "2028-06-30",
     great,
-    ["GMAO en SaaS.", "SaaS CMMS.", "GMAO en SaaS."],
+    [
+      "GMAO en SaaS.",
+      "SaaS CMMS.",
+      "GMAO en SaaS.",
+      "Instandhaltungssoftware als SaaS.",
+    ],
   ],
   [
     "manhattan",
@@ -2305,7 +2782,7 @@ const providers = [
     "https://www.manh.com",
     "2027-03-31",
     good,
-    ["WMS et TMS.", "WMS and TMS.", "WMS y TMS."],
+    ["WMS et TMS.", "WMS and TMS.", "WMS y TMS.", "WMS und TMS."],
   ],
   [
     "salesforce",
@@ -2317,6 +2794,7 @@ const providers = [
       "CRM, CPQ et service terrain.",
       "CRM, CPQ and field service.",
       "CRM, CPQ y servicio de campo.",
+      "CRM, CPQ und Außendienst.",
     ],
   ],
   [
@@ -2329,6 +2807,7 @@ const providers = [
       "Opérateur du réseau inter-sites et du Wi-Fi ; incidents répétés à Porto.",
       "Inter-site network and Wi-Fi operator; repeated incidents in Porto.",
       "Operador de la red entre centros y del Wi-Fi; incidentes repetidos en Oporto.",
+      "Betreiber des Standortnetzes und des WLANs; wiederholte Störungen in Porto.",
     ],
   ],
   [
@@ -2341,11 +2820,12 @@ const providers = [
       "Pare-feux industriels et supervision de sécurité OT.",
       "Industrial firewalls and OT security monitoring.",
       "Cortafuegos industriales y supervisión de seguridad OT.",
+      "Industrielle Firewalls und Sicherheitsüberwachung der OT.",
     ],
   ],
 ].map(([key, name, website, contractExpiry, quality, description]) =>
   o("providers", key, {
-    name: [name, name, name],
+    name: name,
     description,
     website,
     contractExpiry,
@@ -2355,13 +2835,18 @@ const providers = [
 );
 
 const categories = [
-  ["infra", ["Infrastructure", "Infrastructure", "Infraestructura"], null],
+  [
+    "infra",
+    ["Infrastructure", "Infrastructure", "Infraestructura", "Infrastruktur"],
+    null,
+  ],
   [
     "compute",
     [
       "Serveurs et virtualisation",
       "Servers and virtualization",
       "Servidores y virtualización",
+      "Server und Virtualisierung",
     ],
     "infra",
   ],
@@ -2371,6 +2856,7 @@ const categories = [
       "Stockage et sauvegarde",
       "Storage and backup",
       "Almacenamiento y copia de seguridad",
+      "Speicher und Datensicherung",
     ],
     "infra",
   ],
@@ -2380,18 +2866,33 @@ const categories = [
       "Réseaux et télécoms",
       "Networks and telecoms",
       "Redes y telecomunicaciones",
+      "Netzwerke und Telekommunikation",
     ],
     "infra",
   ],
   [
     "software",
-    ["Logiciels de base", "System software", "Software de base"],
+    [
+      "Logiciels de base",
+      "System software",
+      "Software de base",
+      "Systemsoftware",
+    ],
     null,
   ],
-  ["database", ["Bases de données", "Databases", "Bases de datos"], "software"],
+  [
+    "database",
+    ["Bases de données", "Databases", "Bases de datos", "Datenbanken"],
+    "software",
+  ],
   [
     "os",
-    ["Systèmes d’exploitation", "Operating systems", "Sistemas operativos"],
+    [
+      "Systèmes d’exploitation",
+      "Operating systems",
+      "Sistemas operativos",
+      "Betriebssysteme",
+    ],
     "software",
   ],
   [
@@ -2400,12 +2901,18 @@ const categories = [
       "Intégration et middleware",
       "Integration and middleware",
       "Integración y middleware",
+      "Integration und Middleware",
     ],
     "software",
   ],
   [
     "applicationSoftware",
-    ["Progiciels", "Packaged software", "Paquetes de software"],
+    [
+      "Progiciels",
+      "Packaged software",
+      "Paquetes de software",
+      "Standardsoftware",
+    ],
     "software",
   ],
   [
@@ -2414,6 +2921,7 @@ const categories = [
       "Technologies industrielles",
       "Operational technology",
       "Tecnologías industriales",
+      "Betriebstechnik (OT)",
     ],
     null,
   ],
@@ -2423,6 +2931,7 @@ const categories = [
       "Automates et supervision",
       "Controllers and supervision",
       "Autómatas y supervisión",
+      "Steuerungen und Prozessleittechnik",
     ],
     "ot",
   ],
@@ -2432,10 +2941,15 @@ const categories = [
       "Internet industriel des objets",
       "Industrial IoT",
       "Internet industrial de las cosas",
+      "Industrielles IoT",
     ],
     "ot",
   ],
-  ["security", ["Cybersécurité", "Cybersecurity", "Ciberseguridad"], null],
+  [
+    "security",
+    ["Cybersécurité", "Cybersecurity", "Ciberseguridad", "Cybersicherheit"],
+    null,
+  ],
 ].map(([key, name, parent]) =>
   o("categories", key, {
     name,
@@ -2473,14 +2987,19 @@ const comp = (
     lifecycle: std === "banned" ? life.phaseOut : life.active,
     ...extra,
   });
-const saas = ["SaaS", "SaaS", "SaaS"];
-const software = ["Logiciel", "Software", "Software"];
-const hardware = ["Matériel", "Hardware", "Hardware"];
-const service = ["Service géré", "Managed service", "Servicio gestionado"];
+const saas = ["SaaS", "SaaS", "SaaS", "SaaS"];
+const software = ["Logiciel", "Software", "Software", "Software"];
+const hardware = ["Matériel", "Hardware", "Hardware", "Hardware"];
+const service = [
+  "Service géré",
+  "Managed service",
+  "Servicio gestionado",
+  "Managed Service",
+];
 const components = [
   comp(
     "s4hana",
-    ["SAP S/4HANA", "SAP S/4HANA", "SAP S/4HANA"],
+    ["SAP S/4HANA", "SAP S/4HANA", "SAP S/4HANA", "SAP S/4HANA"],
     software,
     "2023 FPS02",
     "standard",
@@ -2494,6 +3013,7 @@ const components = [
       "Siemens Opcenter Execution Discrete",
       "Siemens Opcenter Execution Discrete",
       "Siemens Opcenter Execution Discrete",
+      "Siemens Opcenter Execution Discrete",
     ],
     software,
     "2404",
@@ -2504,7 +3024,12 @@ const components = [
   ),
   comp(
     "factoryTalkView",
-    ["FactoryTalk View SE", "FactoryTalk View SE", "FactoryTalk View SE"],
+    [
+      "FactoryTalk View SE",
+      "FactoryTalk View SE",
+      "FactoryTalk View SE",
+      "FactoryTalk View SE",
+    ],
     software,
     "14.0",
     "standard",
@@ -2518,6 +3043,7 @@ const components = [
       "Automates Allen-Bradley ControlLogix",
       "Allen-Bradley ControlLogix PLCs",
       "Autómatas Allen-Bradley ControlLogix",
+      "Allen-Bradley ControlLogix-Steuerungen",
     ],
     hardware,
     "5580",
@@ -2532,6 +3058,7 @@ const components = [
       "Serveurs OPC UA FactoryTalk Linx",
       "FactoryTalk Linx OPC UA servers",
       "Servidores OPC UA FactoryTalk Linx",
+      "FactoryTalk Linx OPC-UA-Server",
     ],
     software,
     "6.40",
@@ -2542,7 +3069,12 @@ const components = [
   ),
   comp(
     "mqtt",
-    ["Broker MQTT HiveMQ", "HiveMQ MQTT broker", "Broker MQTT HiveMQ"],
+    [
+      "Broker MQTT HiveMQ",
+      "HiveMQ MQTT broker",
+      "Broker MQTT HiveMQ",
+      "HiveMQ MQTT-Broker",
+    ],
     software,
     "4.40",
     "standard",
@@ -2556,6 +3088,7 @@ const components = [
       "Passerelles FactoryTalk Edge Gateway",
       "FactoryTalk Edge Gateway",
       "Pasarelas FactoryTalk Edge Gateway",
+      "FactoryTalk Edge Gateway",
     ],
     hardware,
     "1.7",
@@ -2570,6 +3103,7 @@ const components = [
       "Boomi Enterprise Platform (iPaaS)",
       "Boomi Enterprise Platform (iPaaS)",
       "Boomi Enterprise Platform (iPaaS)",
+      "Boomi Enterprise Platform (iPaaS)",
     ],
     saas,
     "2026.11",
@@ -2580,7 +3114,12 @@ const components = [
   ),
   comp(
     "powerBi",
-    ["Microsoft Power BI", "Microsoft Power BI", "Microsoft Power BI"],
+    [
+      "Microsoft Power BI",
+      "Microsoft Power BI",
+      "Microsoft Power BI",
+      "Microsoft Power BI",
+    ],
     saas,
     "2026.11",
     "standard",
@@ -2594,6 +3133,7 @@ const components = [
       "Plateforme 3DEXPERIENCE",
       "3DEXPERIENCE platform",
       "Plataforma 3DEXPERIENCE",
+      "3DEXPERIENCE-Plattform",
     ],
     software,
     "2025x",
@@ -2605,6 +3145,7 @@ const components = [
   comp(
     "maximo",
     [
+      "IBM Maximo Application Suite",
       "IBM Maximo Application Suite",
       "IBM Maximo Application Suite",
       "IBM Maximo Application Suite",
@@ -2622,6 +3163,7 @@ const components = [
       "Manhattan Active Supply Chain",
       "Manhattan Active Supply Chain",
       "Manhattan Active Supply Chain",
+      "Manhattan Active Supply Chain",
     ],
     saas,
     "2026.1",
@@ -2632,7 +3174,12 @@ const components = [
   ),
   comp(
     "salesforcePlatform",
-    ["Salesforce Platform", "Salesforce Platform", "Salesforce Platform"],
+    [
+      "Salesforce Platform",
+      "Salesforce Platform",
+      "Salesforce Platform",
+      "Salesforce Platform",
+    ],
     saas,
     "Summer '26",
     "standard",
@@ -2642,7 +3189,7 @@ const components = [
   ),
   comp(
     "suite",
-    ["Microsoft 365", "Microsoft 365", "Microsoft 365"],
+    ["Microsoft 365", "Microsoft 365", "Microsoft 365", "Microsoft 365"],
     saas,
     "E3",
     "standard",
@@ -2656,6 +3203,7 @@ const components = [
       "Azure, région France Centre",
       "Azure, France Central region",
       "Azure, región Francia Central",
+      "Azure, Region France Central",
     ],
     service,
     "—",
@@ -2670,6 +3218,7 @@ const components = [
       "Azure Kubernetes Service (AKS)",
       "Azure Kubernetes Service (AKS)",
       "Azure Kubernetes Service (AKS)",
+      "Azure Kubernetes Service (AKS)",
     ],
     service,
     "1.33",
@@ -2680,7 +3229,12 @@ const components = [
   ),
   comp(
     "objectStore",
-    ["Azure Blob Storage", "Azure Blob Storage", "Azure Blob Storage"],
+    [
+      "Azure Blob Storage",
+      "Azure Blob Storage",
+      "Azure Blob Storage",
+      "Azure Blob Storage",
+    ],
     service,
     "—",
     "standard",
@@ -2694,6 +3248,7 @@ const components = [
       "Cluster VMware vSphere (Lyon)",
       "VMware vSphere cluster (Lyon)",
       "Clúster VMware vSphere (Lyon)",
+      "VMware vSphere-Cluster (Lyon)",
     ],
     hardware,
     "8.0",
@@ -2708,6 +3263,7 @@ const components = [
       "Azure Backup (coffres immuables)",
       "Azure Backup (immutable vaults)",
       "Azure Backup (almacenes inmutables)",
+      "Azure Backup (unveränderliche Tresore)",
     ],
     service,
     "—",
@@ -2718,7 +3274,7 @@ const components = [
   ),
   comp(
     "pg",
-    ["PostgreSQL", "PostgreSQL", "PostgreSQL"],
+    ["PostgreSQL", "PostgreSQL", "PostgreSQL", "PostgreSQL"],
     software,
     "16",
     "standard",
@@ -2728,7 +3284,12 @@ const components = [
   ),
   comp(
     "sqlserver",
-    ["Microsoft SQL Server", "Microsoft SQL Server", "Microsoft SQL Server"],
+    [
+      "Microsoft SQL Server",
+      "Microsoft SQL Server",
+      "Microsoft SQL Server",
+      "Microsoft SQL Server",
+    ],
     software,
     "2019",
     "tolerated",
@@ -2739,6 +3300,7 @@ const components = [
   comp(
     "oracle",
     [
+      "Oracle Database 11g (Valenciennes)",
       "Oracle Database 11g (Valenciennes)",
       "Oracle Database 11g (Valenciennes)",
       "Oracle Database 11g (Valenciennes)",
@@ -2757,6 +3319,7 @@ const components = [
       "Red Hat Enterprise Linux",
       "Red Hat Enterprise Linux",
       "Red Hat Enterprise Linux",
+      "Red Hat Enterprise Linux",
     ],
     software,
     "9",
@@ -2767,7 +3330,12 @@ const components = [
   ),
   comp(
     "win",
-    ["Windows Server 2022", "Windows Server 2022", "Windows Server 2022"],
+    [
+      "Windows Server 2022",
+      "Windows Server 2022",
+      "Windows Server 2022",
+      "Windows Server 2022",
+    ],
     software,
     "2022",
     "standard",
@@ -2778,6 +3346,7 @@ const components = [
   comp(
     "win2012",
     [
+      "Windows Server 2012 R2",
       "Windows Server 2012 R2",
       "Windows Server 2012 R2",
       "Windows Server 2012 R2",
@@ -2793,12 +3362,14 @@ const components = [
         "Hors support depuis 2023 ; isolé derrière les pare-feux OT.",
         "Out of support since 2023; isolated behind OT firewalls.",
         "Sin soporte desde 2023; aislado tras los cortafuegos OT.",
+        "Seit 2023 ohne Support; hinter OT-Firewalls isoliert.",
       ],
     },
   ),
   comp(
     "firewall",
     [
+      "Fortinet FortiGate Rugged",
       "Fortinet FortiGate Rugged",
       "Fortinet FortiGate Rugged",
       "Fortinet FortiGate Rugged",
@@ -2816,6 +3387,7 @@ const components = [
       "SD-WAN inter-sites Orange Business",
       "Orange Business inter-site SD-WAN",
       "SD-WAN entre centros Orange Business",
+      "Orange Business SD-WAN zwischen den Standorten",
     ],
     service,
     "—",
@@ -2830,6 +3402,7 @@ const components = [
       "Wi-Fi industriel Cisco Catalyst IW",
       "Cisco Catalyst IW industrial Wi-Fi",
       "Wi-Fi industrial Cisco Catalyst IW",
+      "Cisco Catalyst IW Industrie-WLAN",
     ],
     hardware,
     "Wi-Fi 6",
@@ -2871,15 +3444,15 @@ const initiative = (
   o("initiatives", key, {
     name,
     subtype: {
-      program: ["Programme", "Program", "Programa"],
-      project: ["Projet", "Project", "Proyecto"],
-      idea: ["Idée", "Idea", "Idea"],
+      program: ["Programme", "Program", "Programa", "Programm"],
+      project: ["Projet", "Project", "Proyecto", "Projekt"],
+      idea: ["Idée", "Idea", "Idea", "Idee"],
     }[subtype],
     status: {
-      running: ["En cours", "In progress", "En curso"],
-      planned: ["Planifiée", "Planned", "Planificada"],
-      done: ["Terminée", "Completed", "Terminada"],
-      idea: ["À l’étude", "Under study", "En estudio"],
+      running: ["En cours", "In progress", "En curso", "In Arbeit"],
+      planned: ["Planifiée", "Planned", "Planificada", "Geplant"],
+      done: ["Terminée", "Completed", "Terminada", "Abgeschlossen"],
+      idea: ["À l’étude", "Under study", "En estudio", "In Prüfung"],
     }[status],
     startDate,
     endDate,
@@ -2900,6 +3473,7 @@ const initiatives = [
       "Programme MES trois usines",
       "Three-plant MES program",
       "Programa MES en tres plantas",
+      "MES-Programm der drei Werke",
     ],
     "program",
     "running",
@@ -2911,6 +3485,7 @@ const initiatives = [
         "Dossier de lot électronique et TRS automatique sur toutes les lignes.",
         "Electronic batch records and automatic OEE on every line.",
         "Expediente de lote electrónico y OEE automático en todas las líneas.",
+        "Elektronische Chargenprotokolle und automatische OEE auf jeder Linie.",
       ],
       objectives: ["oee", "digital", "quality"],
       capabilities: ["execution", "traceability"],
@@ -2921,7 +3496,12 @@ const initiatives = [
   ),
   initiative(
     "mesLyon",
-    ["Déploiement MES Lyon", "MES rollout in Lyon", "Despliegue MES en Lyon"],
+    [
+      "Déploiement MES Lyon",
+      "MES rollout in Lyon",
+      "Despliegue MES en Lyon",
+      "MES-Einführung in Lyon",
+    ],
     "project",
     "done",
     "2025-01-06",
@@ -2935,6 +3515,7 @@ const initiatives = [
       "Déploiement MES Valenciennes",
       "MES rollout in Valenciennes",
       "Despliegue MES en Valenciennes",
+      "MES-Einführung in Valenciennes",
     ],
     "project",
     "running",
@@ -2954,6 +3535,7 @@ const initiatives = [
       "Déploiement MES Porto",
       "MES rollout in Porto",
       "Despliegue MES en Oporto",
+      "MES-Einführung in Porto",
     ],
     "project",
     "planned",
@@ -2973,6 +3555,7 @@ const initiatives = [
       "Migration de l’ERP de Valenciennes",
       "Valenciennes ERP migration",
       "Migración del ERP de Valenciennes",
+      "ERP-Migration Valenciennes",
     ],
     "project",
     "running",
@@ -2993,6 +3576,7 @@ const initiatives = [
       "Pilote de maintenance prédictive",
       "Predictive maintenance pilot",
       "Piloto de mantenimiento predictivo",
+      "Pilot vorausschauende Instandhaltung",
     ],
     "project",
     "running",
@@ -3014,6 +3598,7 @@ const initiatives = [
       "Plateforme data industrielle",
       "Industrial data platform",
       "Plataforma de datos industrial",
+      "Industrielle Datenplattform",
     ],
     "project",
     "running",
@@ -3035,6 +3620,7 @@ const initiatives = [
       "Programme cybersécurité OT",
       "OT cybersecurity program",
       "Programa de ciberseguridad OT",
+      "Programm OT-Cybersicherheit",
     ],
     "program",
     "running",
@@ -3056,6 +3642,7 @@ const initiatives = [
       "Renouvellement du réseau inter-sites",
       "Inter-site network renewal",
       "Renovación de la red entre centros",
+      "Erneuerung des Standortnetzes",
     ],
     "project",
     "planned",
@@ -3074,6 +3661,7 @@ const initiatives = [
       "Suivi énergétique et carbone",
       "Energy and carbon tracking",
       "Seguimiento energético y de carbono",
+      "Energie- und CO₂-Monitoring",
     ],
     "project",
     "planned",
@@ -3094,6 +3682,7 @@ const initiatives = [
       "Continuité numérique PLM–ERP–MES",
       "PLM–ERP–MES digital thread",
       "Continuidad digital PLM–ERP–MES",
+      "Digitaler Faden PLM–ERP–MES",
     ],
     "project",
     "planned",
@@ -3114,6 +3703,7 @@ const initiatives = [
       "Portail clients et SAV",
       "Customer and service portal",
       "Portal de clientes y posventa",
+      "Kunden- und Serviceportal",
     ],
     "project",
     "planned",
@@ -3133,6 +3723,7 @@ const initiatives = [
       "Refonte du logiciel de dimensionnement",
       "Sizing software rewrite",
       "Rediseño del software de dimensionamiento",
+      "Neuentwicklung der Auslegungssoftware",
     ],
     "idea",
     "idea",
@@ -3144,6 +3735,7 @@ const initiatives = [
         "Réduire la dépendance à une seule personne et l’intégrer au CPQ.",
         "Remove the single-person dependency and integrate it with the CPQ.",
         "Reducir la dependencia de una sola persona e integrarlo con el CPQ.",
+        "Abhängigkeit von einer einzigen Person beseitigen und in das CPQ integrieren.",
       ],
       applications: ["sizing", "cpq"],
       organizations: ["engineering", "it"],

@@ -4,7 +4,11 @@ import {
 } from "./process-links.js";
 import { z } from "zod";
 import { responsibilitySnapshotSchema } from "./responsibilities.js";
-import { idSchema, processInputSchema } from "./workspace.js";
+import {
+  idSchema,
+  processInputSchema,
+  processReferenceSchema,
+} from "./workspace.js";
 import { modelingSnapshotSchema } from "./modeling.js";
 import { reviewProgressSchema } from "./process-paths.js";
 
@@ -126,7 +130,9 @@ export const processChangesSchema = z.strictObject({
     .strictObject({ id: idSchema, number: z.number().int().min(1) })
     .nullable(),
   /** Record fields that differ from the version in force. */
-  record: z.array(z.enum(["name", "description", "categoryId"])).max(3),
+  record: z
+    .array(z.enum(["name", "description", "categoryId", "translations"]))
+    .max(4),
   summary: z.strictObject({
     added: z.number().int().min(0),
     removed: z.number().int().min(0),
@@ -158,6 +164,7 @@ export const processVersionMetadataSchema = processInputSchema.extend({
   version: z.number().int().positive(),
   catalogId: idSchema,
   ownerId: idSchema,
+  reference: processReferenceSchema.optional(),
 });
 export const processVersionSchema = z.strictObject({
   version: processVersionSummarySchema,
@@ -222,8 +229,10 @@ export const processVersionRestorePreviewSchema = z.strictObject({
     responsibilities: z.number().int().min(0),
     links: z.number().int().min(0),
     metadata: z
-      .array(z.enum(["name", "description", "status", "categoryId"]))
-      .max(4),
+      .array(
+        z.enum(["name", "description", "status", "categoryId", "translations"]),
+      )
+      .max(5),
   }),
   issues: z
     .array(

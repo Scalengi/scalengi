@@ -409,6 +409,7 @@ async fn oidc_real_callback_creates_distinct_accounts_and_rejects_replay() {
             installation_profile: crate::config::InstallationProfile::Standard,
             installation_profile_explicit: false,
             bootstrap_token: Some(crate::config::TEST_BOOTSTRAP_TOKEN.into()),
+            encryption_key: None,
         }),
     };
     let router = crate::app(state).await.unwrap();

@@ -345,6 +345,47 @@ impl Identity {
             .await
     }
 
+    /// The second factor of the caller's account, of another account for an administrator,
+    /// and who must have one. The identity service checks the session, the security token,
+    /// the password, the code and the administrator role.
+    pub async fn second_factor(
+        &self,
+        path: &str,
+        method: &str,
+        raw_cookie: &str,
+        csrf: &str,
+        origin: &str,
+        body: Option<&Value>,
+    ) -> Result<Relay> {
+        let segments: Vec<&str> = path.split('/').collect();
+        let allowed = match (method, segments.as_slice()) {
+            ("GET", ["", "api", "auth", "second-factor"]) => true,
+            ("POST", ["", "api", "auth", "second-factor", step]) => {
+                matches!(*step, "start" | "confirm" | "recovery-codes" | "disable")
+            }
+            ("GET", ["", "api", "admin", "users", account, "second-factor"])
+            | (
+                "POST",
+                [
+                    "",
+                    "api",
+                    "admin",
+                    "users",
+                    account,
+                    "second-factor",
+                    "reset",
+                ],
+            ) => uuid::Uuid::parse_str(account).is_ok(),
+            ("GET" | "PATCH", ["", "api", "admin", "settings", "second-factor"]) => true,
+            _ => false,
+        };
+        if !allowed {
+            return Err(Error::new(404, "NOT_FOUND"));
+        }
+        self.send(path, method, raw_cookie, csrf, origin, body, 65536)
+            .await
+    }
+
     #[allow(clippy::too_many_arguments)]
     async fn send(
         &self,

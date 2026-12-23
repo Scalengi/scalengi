@@ -7,28 +7,6 @@ use crate::{
 };
 use serde_json::{Value, json};
 use std::collections::HashMap;
-use uuid::Uuid;
-/// Inventories the diagram's catalogue lets its links use and show; `None`
-/// keeps every inventory. The caller has already checked access to the diagram.
-pub(crate) async fn inventory_scope(
-    tx: &mut Tx,
-    a: &Actor,
-    process: Uuid,
-) -> Result<Option<Vec<Uuid>>> {
-    let row = db::one(
-        tx,
-        "SELECT c.inventory_ids AS ids \
-         FROM processes p \
-         JOIN catalogs c ON c.org_id=p.org_id AND c.id=p.catalog_id \
-         WHERE p.org_id=$1 AND p.id=$2",
-        &[id(a.org), id(process)],
-    )
-    .await?;
-    row["ids"]
-        .as_array()
-        .map(|ids| ids.iter().map(uuid).collect::<Result<Vec<_>>>())
-        .transpose()
-}
 pub(crate) async fn resolve_link_targets(
     tx: &mut Tx,
     a: &Actor,
@@ -52,7 +30,7 @@ pub(crate) async fn resolve_link_targets(
     for row in db::rows(
         tx,
         "SELECT id AS \"targetId\",'process'::text AS \"targetType\",\
-         scalengi_reader_text(org_id,id,$3,'name',name) AS label,\
+         scalengi_reader_name(org_id,id,$3,name) AS label,\
          catalog_id AS \"catalogId\" \
          FROM processes \
          WHERE org_id=$1 AND id=ANY($2::uuid[]) \
@@ -85,11 +63,14 @@ pub(crate) async fn search_link_targets(tx: &mut Tx, a: &Actor, q: &Value) -> Re
         Param::Int((page - 1) * limit),
     ];
     // $4: an empty list means every catalog; otherwise the one chosen catalog.
-    // The name searched and listed is the one the caller reads.
+    // The name listed is the one the caller reads; it is found in any language offered.
     const CONDITION: &str = " \
                              FROM processes \
                              WHERE org_id=$1 AND scalengi_can_read_process(org_id,id,$2) \
-                             AND strpos(lower(scalengi_reader_text(org_id,id,$2,'name',name)),lower($3))>0 \
+                             AND (strpos(lower(scalengi_reader_text(org_id,id,$2,'name',name)),lower($3))>0 \
+                             OR strpos(lower(scalengi_translations_text(\
+                             scalengi_reader_translations(org_id,id,$2,translations),\
+                             ARRAY['name'])),lower($3))>0) \
                              AND (cardinality($4::uuid[])=0 OR catalog_id=ANY($4::uuid[]))";
     let count = db::one(
         tx,
@@ -101,7 +82,7 @@ pub(crate) async fn search_link_targets(tx: &mut Tx, a: &Actor, q: &Value) -> Re
         tx,
         db::Statement::new(
             "SELECT id AS \"targetId\",'process'::text AS \"targetType\",\
-             scalengi_reader_text(org_id,id,$2,'name',name) AS label,\
+             scalengi_reader_name(org_id,id,$2,name) AS label,\
              catalog_id AS \"catalogId\"",
         )
         .push(CONDITION)

@@ -962,6 +962,72 @@ it("keeps the objects and their links when the feed shrinks, until somebody conf
   ]);
 }, 60000);
 
+it("keeps the relations people add to a fed inventory across runs", async () => {
+  // The feed owns the attributes and the objects; relations and links stay people's.
+  // The rows already fed stay: losing them all would be refused as a truncated answer.
+  const usual = fake.rows;
+  const rows = [
+    { Code: "A1", Label: "CRM", Cost: 1, Active: true, Since: null },
+    { Code: "A3", Label: "Wiki", Cost: 2, Active: true, Since: null },
+    ...usual,
+  ];
+  fake.rows = rows;
+  expect(await sync()).toMatchObject({ status: "succeeded" });
+  const relation = {
+    id: randomUUID(),
+    key: "projects",
+    sourceTypeId: inventory,
+    targetTypeId: projects,
+    forwardLabel: "est visée par",
+    reverseLabel: "vise",
+    description: "",
+    targetsPerSource: "multiple",
+    sourcesPerTarget: "multiple",
+    targetRequired: false,
+    sourceRequired: false,
+    symmetric: false,
+    acyclic: false,
+  };
+  const saved = await request(
+    owner,
+    `/inventory/relations/${relation.id}`,
+    "PUT",
+    { relation, expectedVersion: null },
+  );
+  expect(saved.statusCode, saved.body).toBe(200);
+  const target = byTitle(await objects(), "CRM")!;
+  const linked = await request(
+    owner,
+    `/inventories/${inventory}/objects/${target.id}/links`,
+    "POST",
+    {
+      add: [
+        {
+          relationId: relation.id,
+          direction: "forward",
+          objectId: manual["project"],
+        },
+      ],
+      remove: [],
+    },
+  );
+  expect(linked.statusCode, linked.body).toBe(200);
+  fake.rows = [{ ...rows[0]!, Cost: 301 }, ...rows.slice(1)];
+  expect(await sync()).toMatchObject({ status: "succeeded", updated: 1 });
+  expect(byTitle(await objects(), "CRM")!.values).toMatchObject({
+    Cost: 301,
+    projects: [manual["project"]],
+  });
+  // A row that leaves the feed takes its links with it.
+  fake.rows = rows.slice(1);
+  expect(await sync()).toMatchObject({ status: "succeeded", missing: 1 });
+  fake.rows = rows;
+  expect(await sync()).toMatchObject({ status: "succeeded", created: 1 });
+  expect(byTitle(await objects(), "CRM")!.values["projects"]).toBeUndefined();
+  fake.rows = usual;
+  expect(await sync()).toMatchObject({ status: "succeeded", missing: 2 });
+});
+
 it("refuses private, loopback-only-in-tests and metadata addresses", async () => {
   for (const address of [
     "http://10.0.0.1/svc/",

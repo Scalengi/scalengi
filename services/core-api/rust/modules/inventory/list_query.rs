@@ -3,19 +3,23 @@
 //! Field keys and values are always bound parameters: only static SQL fragments are
 //! concatenated. Each field is checked against the inventory definition and each
 //! operator against the field type, so an unknown field or a mismatched operator is
-//! a 400, never a silently empty list. The source rows are aliased `o`.
+//! a 400, never a silently empty list. The source rows are aliased `o`, with their
+//! `org_id`: a relation is filtered on its links, the other fields on the values.
 use crate::{
     error::{Error, Result},
-    infrastructure::database::{Param, Statement, text},
+    infrastructure::database::{Param, Statement, id, text},
 };
 use serde_json::Value;
+use uuid::Uuid;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Kind {
     Text,
     Number,
     Boolean,
-    Relation,
+    Choice,
+    /// The links of a relation, by its identifier.
+    Relation(Uuid),
     Date,
 }
 
@@ -33,11 +37,15 @@ fn kind(definition: &Value, field: &str) -> Result<Kind> {
     Ok(match attribute["type"].as_str() {
         // A date attribute stores `YYYY-MM-DD`, which sorts and compares as text.
         Some("text" | "long_text" | "url" | "date") => Kind::Text,
-        // A choice stores option ids like a relation stores object ids.
-        Some("choice") => Kind::Relation,
+        Some("choice") => Kind::Choice,
         Some("number") => Kind::Number,
         Some("boolean") => Kind::Boolean,
-        Some("relation") => Kind::Relation,
+        Some("relation") => Kind::Relation(
+            attribute["id"]
+                .as_str()
+                .and_then(|id| Uuid::parse_str(id).ok())
+                .ok_or_else(Error::internal)?,
+        ),
         _ => return Err(Error::invalid()),
     })
 }
@@ -85,6 +93,35 @@ fn numeric(sql: Statement, k: usize, operator: &'static str, v: usize) -> Statem
         .push("::numeric)")
 }
 
+/// Links the object `o` holds: from it, or on either side when the relation reads the same
+/// both ways. `$v` keeps only those to the given objects.
+fn linked(sql: Statement, relation: usize, v: Option<usize>) -> Statement {
+    let among = |sql: Statement, column: &'static str| match v {
+        Some(v) => sql
+            .push(" AND ")
+            .push(column)
+            .push("=ANY($")
+            .number(v)
+            .push("::uuid[])"),
+        None => sql,
+    };
+    let sql = sql
+        .push(
+            "(EXISTS(SELECT 1 FROM inventory_relations r WHERE r.org_id=o.org_id \
+             AND r.source_id=o.id AND r.attribute_id=$",
+        )
+        .number(relation);
+    let sql = among(sql, "r.target_id")
+        .push(
+            ") OR EXISTS(SELECT 1 FROM inventory_relations r \
+             JOIN inventory_relation_types t ON t.org_id=r.org_id \
+             AND t.attribute_id=r.attribute_id AND t.is_symmetric \
+             WHERE r.org_id=o.org_id AND r.target_id=o.id AND r.attribute_id=$",
+        )
+        .number(relation);
+    among(sql, "r.source_id").push("))")
+}
+
 fn condition(definition: &Value, filter: &Value, params: &mut Vec<Param>) -> Result<Statement> {
     let field = filter["field"].as_str().ok_or_else(Error::invalid)?;
     let op = filter["op"].as_str().ok_or_else(Error::invalid)?;
@@ -105,6 +142,26 @@ fn condition(definition: &Value, filter: &Value, params: &mut Vec<Param>) -> Res
             .push(comparison)
             .number(v)
             .push("::timestamptz)"));
+    }
+    if let Kind::Relation(relation) = kind {
+        let k = bind(params, id(relation));
+        return Ok(match op {
+            "empty" => linked(sql.push("NOT "), k, None),
+            "not_empty" => linked(sql, k, None),
+            "includes_any" => {
+                let ids = value
+                    .as_array()
+                    .filter(|ids| !ids.is_empty())
+                    .ok_or_else(Error::invalid)?
+                    .iter()
+                    .map(|id| id.as_str().and_then(|id| Uuid::parse_str(id).ok()))
+                    .collect::<Option<Vec<_>>>()
+                    .ok_or_else(Error::invalid)?;
+                let v = bind(params, Param::Ids(ids));
+                linked(sql, k, Some(v))
+            }
+            _ => return Err(Error::invalid()),
+        });
     }
     let k = bind(params, text(field));
     Ok(match (kind, op) {
@@ -162,7 +219,7 @@ fn condition(definition: &Value, filter: &Value, params: &mut Vec<Param>) -> Res
                 .number(v)
                 .push("::boolean))")
         }
-        (Kind::Relation, "includes_any") => {
+        (Kind::Choice, "includes_any") => {
             let ids = value
                 .as_array()
                 .ok_or_else(Error::invalid)?
@@ -173,7 +230,7 @@ fn condition(definition: &Value, filter: &Value, params: &mut Vec<Param>) -> Res
                 return Err(Error::invalid());
             }
             let v = bind(params, Param::Texts(ids));
-            // A single relation is a JSON string, a multiple one a list: `?|` matches both.
+            // A single choice is a JSON string, a multiple one a list: `?|` matches both.
             sql.push("(o.values->$")
                 .number(k)
                 .push(" ?| $")
@@ -258,8 +315,8 @@ pub(super) fn order(
                     .number(k)
                     .push(")::numeric END")
             }
-            // Relation targets are sorted by nothing meaningful without their titles.
-            Kind::Relation => return Err(Error::invalid()),
+            // Option and object identifiers sort by nothing meaningful without their names.
+            Kind::Choice | Kind::Relation(_) => return Err(Error::invalid()),
         }
         .push(direction);
     }
@@ -276,7 +333,7 @@ mod tests {
             {"key":"title","type":"text"},
             {"key":"cost","type":"number"},
             {"key":"active","type":"boolean"},
-            {"key":"owner","type":"relation"}
+            {"id":"00000000-0000-4000-8000-000000000001","key":"owner","type":"relation"}
         ]})
     }
 
@@ -287,7 +344,7 @@ mod tests {
             {"field":"title","op":"contains","value":"x'); DROP TABLE t; --"},
             {"field":"cost","op":"between","value":[1,2]},
             {"field":"active","op":"is","value":true},
-            {"field":"owner","op":"includes_any","value":["a"]},
+            {"field":"owner","op":"includes_any","value":["00000000-0000-4000-8000-000000000002"]},
             {"field":"updatedAt","op":"after","value":"2026-01-01T00:00:00Z"}
         ]});
         assert!(filters(&definition(), &query, &mut params).is_ok());

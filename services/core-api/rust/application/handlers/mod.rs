@@ -9,7 +9,9 @@ use crate::{
     context::Session,
     error::{Error, Result},
     infrastructure::{collaboration::Temporary, database as db},
-    modules::{authorization::public as auth, odata::public as odata},
+    modules::{
+        authorization::public as auth, inventory::public as records, odata::public as odata,
+    },
     protocol::Protocol,
 };
 use serde_json::Value;
@@ -45,6 +47,7 @@ pub(super) fn ceiling(operation: &Operation) -> Option<&'static str> {
         // The organization settings refuse before reading the body.
         Operation::SaveBranding
         | Operation::SaveLanguageSettings
+        | Operation::SaveContentLanguages
         | Operation::SaveModelingGuidance
         | Operation::SaveResponsibilityMode
         | Operation::RenameOrganization => "org.settings",
@@ -61,7 +64,12 @@ pub(super) fn ceiling(operation: &Operation) -> Option<&'static str> {
         Operation::Inventories
         | Operation::InventoryLayers
         | Operation::InventoryObject
-        | Operation::InventoryObjectOccurrences => "inventory.read",
+        | Operation::InventoryObjectOccurrences
+        | Operation::InventoryRelations
+        | Operation::InventoryTypeRelations
+        | Operation::InventoryObjectLinks
+        | Operation::CatalogInventoryScopes
+        | Operation::CatalogInventoryObjects => "inventory.read",
         Operation::InventoryAccess
         | Operation::InventoryObjects
         | Operation::QueryInventoryObjects
@@ -71,9 +79,11 @@ pub(super) fn ceiling(operation: &Operation) -> Option<&'static str> {
         | Operation::DeleteInventoryListView
         | Operation::ExportInventory => "inventory.browse",
         // Writing objects follows the inventory (inventory.edit when
-        // open, its editing grant when restricted), checked in the module.
+        // open, its editing grant when restricted), checked in the module. A link follows
+        // the source inventory of its relation, from either side.
         Operation::SaveInventoryObject
         | Operation::DeleteInventoryObject
+        | Operation::ChangeInventoryObjectLinks
         | Operation::BulkInventoryObjects => "inventory.read",
         // The metamodel (types, relations, layers, initial model, repository
         // import) has its own permission; inventory.configure keeps access and shared views.
@@ -85,6 +95,9 @@ pub(super) fn ceiling(operation: &Operation) -> Option<&'static str> {
         | Operation::AssignInventoryLayer
         | Operation::SaveInventory
         | Operation::CheckInventoryConversion
+        | Operation::SaveInventoryRelation
+        | Operation::CheckInventoryRelation
+        | Operation::DeleteInventoryRelation
         | Operation::DeleteInventory
         | Operation::ImportInventory => "metamodel.manage",
         Operation::SaveInventoryAccess
@@ -146,6 +159,7 @@ pub(super) fn sensitive_refusal(operation: &Operation, error: &Error) -> bool {
             | Operation::DeleteRole
             | Operation::SaveBranding
             | Operation::SaveLanguageSettings
+            | Operation::SaveContentLanguages
             | Operation::SetOrganizationModule
             | Operation::SaveModelingGuidance
             | Operation::SaveResponsibilityMode
@@ -162,6 +176,9 @@ fn targets_inventory(operation: &Operation) -> bool {
         operation,
         Operation::InventoryObject
             | Operation::InventoryObjectOccurrences
+            | Operation::InventoryTypeRelations
+            | Operation::InventoryObjectLinks
+            | Operation::ChangeInventoryObjectLinks
             | Operation::InventoryAccess
             | Operation::InventoryObjects
             | Operation::QueryInventoryObjects
@@ -184,6 +201,23 @@ fn targets_inventory(operation: &Operation) -> bool {
             | Operation::DeleteInventory
     )
 }
+/// Operations that open an existing inventory itself, as opposed to one object reached
+/// from a link. Those who configure inventories or feeds keep reaching their settings.
+fn opens_inventory(operation: &Operation, a: &auth::Actor) -> bool {
+    match operation {
+        Operation::InventoryObjects
+        | Operation::QueryInventoryObjects
+        | Operation::InventoryListViews
+        | Operation::SaveInventoryListView
+        | Operation::DeleteInventoryListView
+        | Operation::BulkInventoryObjects
+        | Operation::SaveInventoryObject
+        | Operation::DeleteInventoryObject => true,
+        Operation::InventoryAccess => !a.can("inventory.configure"),
+        Operation::InventorySource => !a.can("inventory.configure") && !a.can("odata.manage"),
+        _ => false,
+    }
+}
 /// The role ceiling of an operation, checked before any domain rule. An inventory the
 /// actor cannot see answers 404 whatever their role, as when they could.
 pub(super) async fn admit(
@@ -205,13 +239,18 @@ pub(super) async fn admit(
         if a.can("inventory.read")
             && targets_inventory(operation)
             && let Some(key) = target
-            && crate::modules::inventory::public::definition(tx, a, key)
-                .await
-                .is_err()
+            && records::definition(tx, a, key).await.is_err()
         {
             return Err(Error::new(404, "NOT_FOUND"));
         }
         return Err(error);
+    }
+    // "Links only": the list and what goes with it answer as if they did not exist.
+    if opens_inventory(operation, a)
+        && let Some(key) = target
+        && !records::browsable(&records::definition(tx, a, key).await?)
+    {
+        return Err(Error::new(404, "NOT_FOUND"));
     }
     Ok(())
 }
@@ -269,6 +308,13 @@ pub(super) async fn dispatch(
         | Operation::Inventories
         | Operation::SaveInventory
         | Operation::CheckInventoryConversion
+        | Operation::InventoryRelations
+        | Operation::SaveInventoryRelation
+        | Operation::CheckInventoryRelation
+        | Operation::DeleteInventoryRelation
+        | Operation::InventoryTypeRelations
+        | Operation::InventoryObjectLinks
+        | Operation::ChangeInventoryObjectLinks
         | Operation::DeleteInventory
         | Operation::InventoryObjects
         | Operation::InventoryObject
@@ -297,6 +343,7 @@ pub(super) async fn dispatch(
         | Operation::Branding
         | Operation::SaveBranding
         | Operation::SaveLanguageSettings
+        | Operation::SaveContentLanguages
         | Operation::AccessRoles
         | Operation::CreateAccessRole
         | Operation::UpdateAccessRole
@@ -326,6 +373,8 @@ pub(super) async fn dispatch(
         | Operation::Catalogs
         | Operation::CreateCatalog
         | Operation::CatalogDetail
+        | Operation::CatalogInventoryScopes
+        | Operation::CatalogInventoryObjects
         | Operation::UpdateCatalog
         | Operation::DeleteCatalog
         | Operation::CatalogSubjects
@@ -389,6 +438,11 @@ pub(super) async fn dispatch(
         | Operation::Join
         | Operation::UpdatePresence
         | Operation::Leave => documents::execute(p, tx, a, command, temporary, session).await,
+        // System administrators only, checked in the module.
+        Operation::RecordViewAs => {
+            let input = p.input("viewAsInput", command.input)?;
+            auth::record_view_as(tx, a, &input).await
+        }
         // audit.read; changing the retention stays with system administrators.
         Operation::AuditEvents => auth::audit_page(tx, a, &command.query).await,
         Operation::ExportAuditEvents => {
@@ -431,6 +485,9 @@ mod tests {
             Operation::DeleteInventoryLayer,
             Operation::AssignInventoryLayer,
             Operation::SaveInventory,
+            Operation::SaveInventoryRelation,
+            Operation::CheckInventoryRelation,
+            Operation::DeleteInventoryRelation,
             Operation::DeleteInventory,
             Operation::ImportInventory,
         ] {
@@ -477,6 +534,10 @@ mod tests {
             Operation::InventoryLayers,
             Operation::InventoryObject,
             Operation::InventoryObjectOccurrences,
+            Operation::InventoryRelations,
+            Operation::InventoryTypeRelations,
+            Operation::InventoryObjectLinks,
+            Operation::ChangeInventoryObjectLinks,
         ] {
             assert_eq!(ceiling(&operation), Some("inventory.read"));
         }

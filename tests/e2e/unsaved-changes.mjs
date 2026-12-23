@@ -160,7 +160,7 @@ try {
     .click();
   await expect(changes).toHaveCount(0);
   await expect.poll(orgName).toBe("Thermalis Industries");
-  assert.deepEqual((await current()).languages.available, ["fr", "en"]);
+  assert.deepEqual((await current()).languages.available, ["fr", "en", "de"]);
 
   // Leaving with a change asks; Escape (or « Annuler ») stays with the change kept.
   await name.fill("Thermalis SA");

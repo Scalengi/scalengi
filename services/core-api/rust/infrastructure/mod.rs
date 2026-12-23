@@ -3,6 +3,7 @@ pub mod database;
 pub(crate) mod digest;
 pub(crate) mod extensions;
 pub mod identity;
+pub(crate) mod integrity;
 pub(crate) mod migrations;
 pub(crate) mod odata;
 pub mod proxies;

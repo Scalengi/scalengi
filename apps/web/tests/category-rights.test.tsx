@@ -43,6 +43,7 @@ const detail = (
       childrenTitle: null,
       showNumbering: false,
       inventoryIds: null,
+      inventoryScopes: null,
       ownerId: id(99),
       permission,
       processCount: 0,

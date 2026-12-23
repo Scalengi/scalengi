@@ -12,9 +12,12 @@ use crate::{
 use serde_json::{Value, json};
 use std::collections::HashMap;
 const TARGET: &str = "SELECT o.id AS \"targetId\",'inventory'::text AS \"targetType\",\
-                      left(coalesce(nullif(o.values->>coalesce((SELECT attr->>'key' \
+                      left(coalesce(nullif(scalengi_translated(o.translations,coalesce((SELECT attr->>'key' \
                       FROM jsonb_array_elements(d.attributes) attr WHERE attr->>'key'='title' \
-                      LIMIT 1),d.attributes->0->>'key'),''),o.id::text),120) AS label,\
+                      LIMIT 1),d.attributes->0->>'key'),\
+                      o.values->>coalesce((SELECT attr->>'key' \
+                      FROM jsonb_array_elements(d.attributes) attr WHERE attr->>'key'='title' \
+                      LIMIT 1),d.attributes->0->>'key')),''),o.id::text),120) AS label,\
                       d.id AS \"inventoryId\",left(d.name,120) AS \"inventoryName\" \
                       FROM inventory_objects o \
                       JOIN inventory_definitions d ON d.org_id=o.org_id AND d.id=o.inventory_id \
@@ -41,57 +44,60 @@ pub(crate) async fn resolve_link_targets(
     Ok(result)
 }
 /// Objects whose title or inventory name contains the search, by inventory then title.
-/// `allowed` holds the inventories of the diagram's catalogue, `None` for all.
+/// `allowed` holds the inventories a catalogue lets through, `None` for all.
 pub(crate) async fn search_link_targets(
     tx: &mut Tx,
     a: &Actor,
     q: &Value,
-    allowed: Option<&[uuid::Uuid]>,
+    allowed: Option<&[(uuid::Uuid, Option<uuid::Uuid>)]>,
 ) -> Result<Value> {
     if !readable(tx, a).await? {
         return Err(Error::new(403, "FORBIDDEN"));
     }
     let page = q["page"].as_i64().ok_or_else(Error::invalid)?;
     let limit = q["limit"].as_i64().ok_or_else(Error::invalid)?;
-    let search = string(q, "search")?;
+    // $3: an empty list means every inventory; otherwise the one chosen inventory.
     let chosen = match q["scopeId"].as_str() {
         Some(_) => vec![uuid(&q["scopeId"])?],
-        None => allowed.map(<[_]>::to_vec).unwrap_or_default(),
+        None => Vec::new(),
     };
-    let outside = match allowed {
-        Some(list) => chosen.is_empty() || chosen.iter().any(|i| !list.contains(i)),
-        None => false,
-    };
-    if outside {
-        return Ok(json!({"targets":[],"total":0,"page":page,"limit":limit}));
-    }
-    let scope = Param::Ids(chosen);
-    // $3: an empty list means every inventory; otherwise the one chosen inventory.
-    let filtered = db::Statement::new("SELECT * FROM (").push(TARGET).push(
-        ") t WHERE (strpos(lower(t.label),lower($2))>0 \
-         OR strpos(lower(t.\"inventoryName\"),lower($2))>0) \
-         AND (cardinality($3::uuid[])=0 OR t.\"inventoryId\"=ANY($3::uuid[]))",
-    );
+    let mut params = vec![id(a.org), text(string(q, "search")?), Param::Ids(chosen)];
+    let scope = super::scopes::condition(tx, a, allowed, &mut params).await?;
+    // Found by its name in any language offered, listed under the one the caller reads.
+    let filtered = db::Statement::new("SELECT t.* FROM (")
+        .push(TARGET)
+        .append(&scope)
+        .push(
+            ") t JOIN inventory_objects n ON n.org_id=$1 AND n.id=t.\"targetId\" \
+             JOIN inventory_definitions d ON d.org_id=n.org_id AND d.id=n.inventory_id \
+             WHERE (strpos(lower(t.label),lower($2))>0 \
+             OR EXISTS(SELECT 1 FROM (SELECT coalesce((SELECT attr->>'key' \
+             FROM jsonb_array_elements(d.attributes) attr WHERE attr->>'key'='title' \
+             LIMIT 1),d.attributes->0->>'key') AS key) k \
+             WHERE n.translations<>'{}'::jsonb \
+             AND strpos(lower(coalesce(n.values->>k.key,'')||E'\\n'\
+             ||scalengi_translations_text(n.translations,ARRAY[k.key])),lower($2))>0) \
+             OR strpos(lower(t.\"inventoryName\"),lower($2))>0) \
+             AND (cardinality($3::uuid[])=0 OR t.\"inventoryId\"=ANY($3::uuid[]))",
+        );
     let count = db::one(
         tx,
         db::Statement::new("SELECT count(*)::int AS total FROM (")
             .append(&filtered)
             .push(") f"),
-        &[id(a.org), text(search), scope.clone()],
+        &params,
     )
     .await?;
+    params.push(Param::Int(limit));
+    params.push(Param::Int((page - 1) * limit));
     let targets = db::rows(
         tx,
-        filtered.push(
-            " ORDER BY lower(t.\"inventoryName\"),lower(t.label),t.\"targetId\" LIMIT $4 OFFSET $5",
-        ),
-        &[
-            id(a.org),
-            text(search),
-            scope,
-            Param::Int(limit),
-            Param::Int((page - 1) * limit),
-        ],
+        filtered
+            .push(" ORDER BY lower(t.\"inventoryName\"),lower(t.label),t.\"targetId\" LIMIT $")
+            .number(params.len() - 1)
+            .push(" OFFSET $")
+            .number(params.len()),
+        &params,
     )
     .await?;
     Ok(json!({"targets":targets,"total":count["total"],"page":page,"limit":limit}))
@@ -117,29 +123,29 @@ pub(crate) async fn existing_objects(
 }
 /// Inventories holding at least one object, with that count; none without `inventory.read`
 /// or when the inventory module is disabled.
-/// `allowed` keeps only the inventories of the diagram's catalogue.
+/// `allowed` keeps only the objects a catalogue lets through.
 pub(crate) async fn link_scopes(
     tx: &mut Tx,
     a: &Actor,
-    allowed: Option<&[uuid::Uuid]>,
+    allowed: Option<&[(uuid::Uuid, Option<uuid::Uuid>)]>,
 ) -> Result<Value> {
     if !readable(tx, a).await? {
         return Err(Error::new(403, "FORBIDDEN"));
     }
-    let mut scopes = db::rows(
+    let mut params = vec![id(a.org)];
+    let scope = super::scopes::condition(tx, a, allowed, &mut params).await?;
+    let scopes = db::rows(
         tx,
-        "SELECT d.id,left(d.name,200) AS name,count(*)::int AS count \
-         FROM inventory_definitions d \
-         JOIN inventory_objects o ON o.org_id=d.org_id AND o.inventory_id=d.id \
-         WHERE d.org_id=$1 \
-         GROUP BY d.id,d.name \
-         ORDER BY lower(d.name),d.id \
-         LIMIT 500",
-        &[id(a.org)],
+        db::Statement::new(
+            "SELECT d.id,left(d.name,200) AS name,count(*)::int AS count \
+             FROM inventory_definitions d \
+             JOIN inventory_objects o ON o.org_id=d.org_id AND o.inventory_id=d.id \
+             WHERE d.org_id=$1",
+        )
+        .append(&scope)
+        .push(" GROUP BY d.id,d.name ORDER BY lower(d.name),d.id LIMIT 500"),
+        &params,
     )
     .await?;
-    if let Some(list) = allowed {
-        scopes.retain(|row| uuid(&row["id"]).is_ok_and(|i| list.contains(&i)));
-    }
     Ok(json!({ "scopes": scopes }))
 }

@@ -87,6 +87,8 @@ export const auditFamilies = [
   "instance",
   "sso",
   "access",
+  // An administrator viewing as a role or a function (ADR 0054).
+  "view-as",
 ] as const;
 export type AuditFamily = (typeof auditFamilies)[number];
 /**

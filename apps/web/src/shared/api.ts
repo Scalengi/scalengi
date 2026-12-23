@@ -37,6 +37,11 @@ export function errorMessage(error: unknown) {
       ? localize(extensionMessages[error.code]!, activeCatalog().locale)
       : errors.generic;
 }
+/** A view as a role or a function, and what to do once the server refuses it. */
+export type Viewing = {
+  readonly header: string;
+  readonly onLost: (error: ApiError) => void;
+};
 export class ApiClient {
   constructor(
     public readonly csrf = "",
@@ -45,6 +50,10 @@ export class ApiClient {
     private readonly onUnauthorized?: () => void,
     /** The page shows the published version: writers read it too (ADR 0043). */
     public readonly publishedReading = false,
+    /** An administrator looks as a role or a function: every request says so (ADR 0054). */
+    public readonly viewing?: Viewing,
+    /** The translated language names and texts are read in (ADR 0057); none for the reference. */
+    public readonly contentLanguage: string | null = null,
   ) {}
   /** The same client for a page that shows the published version. */
   readingPublished() {
@@ -54,6 +63,8 @@ export class ApiClient {
       this.userId,
       this.onUnauthorized,
       true,
+      this.viewing,
+      this.contentLanguage,
     );
   }
   /** The same client reading the draft (writers only; the server checks). */
@@ -64,11 +75,20 @@ export class ApiClient {
           this.organizationId,
           this.userId,
           this.onUnauthorized,
+          false,
+          this.viewing,
+          this.contentLanguage,
         )
       : this;
   }
   private get readingHeader(): Record<string, string> {
-    return this.publishedReading ? { "x-scalengi-reading": "published" } : {};
+    return {
+      ...(this.publishedReading ? { "x-scalengi-reading": "published" } : {}),
+      ...(this.viewing ? { "x-scalengi-view-as": this.viewing.header } : {}),
+      ...(this.contentLanguage
+        ? { "x-scalengi-content-language": this.contentLanguage }
+        : {}),
+    };
   }
   async stream(path: string, signal: AbortSignal) {
     const response = await fetch(path, {
@@ -149,6 +169,8 @@ export class ApiClient {
           ? value.error
           : "REQUEST_FAILED";
       if (code === "MODULE_DISABLED") this.onUnauthorized?.();
+      if (code === "VIEW_AS_INVALID" || code === "VIEW_AS_FORBIDDEN")
+        this.viewing?.onLost(new ApiError(code, response.status));
       throw new ApiError(code, response.status);
     }
     return schema.parse(value);

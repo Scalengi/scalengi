@@ -18,7 +18,7 @@ use crate::{
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-const SUMMARY: &str = "id,number,status,state_version AS \"stateVersion\",document_revision AS \"documentRevision\",process_version AS \"processVersion\",responsibility_revision AS \"responsibilityRevision\",link_revision AS \"linkRevision\",metadata->>'name' AS name,created_by AS \"createdBy\",created_at AS \"createdAt\",updated_at AS \"updatedAt\",published_at AS \"publishedAt\",superseded_at AS \"supersededAt\"";
+const SUMMARY: &str = "id,number,status,state_version AS \"stateVersion\",document_revision AS \"documentRevision\",process_version AS \"processVersion\",responsibility_revision AS \"responsibilityRevision\",link_revision AS \"linkRevision\",scalengi_translated(metadata->'translations','name',metadata->>'name') AS name,created_by AS \"createdBy\",created_at AS \"createdAt\",updated_at AS \"updatedAt\",published_at AS \"publishedAt\",superseded_at AS \"supersededAt\"";
 
 pub(super) async fn heads(tx: &mut Tx, a: &Actor, process: Uuid) -> Result<(Value, Value, Value)> {
     let metadata = catalog::process_record(tx, a, process).await?;
@@ -115,7 +115,7 @@ pub(crate) async fn version(
         return Err(Error::new(404, "NOT_FOUND"));
     }
     let (metadata_version, revision, responsibilities_revision) = heads(tx, a, process).await?;
-    let row = db::one(
+    let mut row = db::one(
         tx,
         "SELECT snapshot,metadata,responsibilities,links \
          FROM process_versions \
@@ -160,6 +160,7 @@ pub(crate) async fn version(
         summary["outdated"] = json!(true);
     }
     let (links, unavailable) = visible_links(tx, a, &row["links"], Some(process)).await?;
+    crate::domain::translations::present(a.content.as_ref(), &mut row["metadata"]);
     Ok(
         json!({"version":summary,"snapshot":row["snapshot"],"metadata":row["metadata"],"responsibilities":row["responsibilities"],"links":links,"unavailableLinks":unavailable,"events":events}),
     )
@@ -311,7 +312,7 @@ async fn capture(
         }
     }
     // Personal favorites and activity timestamps are deliberately excluded from shared copies.
-    let metadata = json!({"name":record["name"],"description":record["description"],"status":record["status"],"categoryId":record["categoryId"],"catalogId":record["catalogId"],"ownerId":record["ownerId"],"version":record["version"]});
+    let metadata = json!({"name":record["name"],"description":record["description"],"status":record["status"],"categoryId":record["categoryId"],"catalogId":record["catalogId"],"ownerId":record["ownerId"],"version":record["version"],"translations":record["translations"]});
     captured["editable"] = json!(false);
     let version = Uuid::new_v4();
     let captured_responsibilities = responsibility_snapshot(tx, a, process).await?;

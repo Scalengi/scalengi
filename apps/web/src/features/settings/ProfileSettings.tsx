@@ -8,6 +8,7 @@ import { Panel, Form, Field, Button, Modal } from "../../shared/ui.js";
 import { localeNames, useI18n } from "../../shared/i18n/public.js";
 import { SsoAccountLink } from "./SsoAccountLink.js";
 import { AccountSessions } from "./AccountSessions.js";
+import { AccountSecondFactor } from "./SecondFactorSettings.js";
 const colors = [
   "zinc",
   "red",
@@ -195,6 +196,7 @@ export function ProfileSettings({
         </Form>
       </Panel>
       <SsoAccountLink api={api} />
+      <AccountSecondFactor api={api} />
       <AccountSessions api={api} />
       {passwordOpen && (
         <PasswordSettings

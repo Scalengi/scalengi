@@ -2,7 +2,7 @@ use crate::error::ApiError;
 use crate::postgres::{PgPool, PgPoolOptions, Postgres, Transaction};
 
 /// Latest identity schema; scripts/migrate-identity.py applies every file up to it.
-pub const SCHEMA_VERSION: i64 = 4;
+pub const SCHEMA_VERSION: i64 = 6;
 
 pub async fn connect(url: &str) -> Result<PgPool, ApiError> {
     let pool = PgPoolOptions::new()
@@ -99,6 +99,12 @@ pub async fn test_connect(url: &str) -> Result<PgPool, ApiError> {
         .execute(&pool)
         .await?;
     crate::postgres::raw_sql(include_str!("../migrations/004-session-devices.sql"))
+        .execute(&pool)
+        .await?;
+    crate::postgres::raw_sql(include_str!("../migrations/005-security-chain.sql"))
+        .execute(&pool)
+        .await?;
+    crate::postgres::raw_sql(include_str!("../migrations/006-second-factor.sql"))
         .execute(&pool)
         .await?;
     Ok(pool)

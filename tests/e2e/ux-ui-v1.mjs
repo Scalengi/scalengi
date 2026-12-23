@@ -154,6 +154,19 @@ try {
   const page = await context.newPage(),
     errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  // The fixture identity has no second factor service: an account of a single sign-on.
+  await page.route("**/api/auth/second-factor", (route) =>
+    route.fulfill({
+      json: {
+        available: false,
+        applicable: false,
+        enabled: false,
+        enabledAt: null,
+        recoveryCodesLeft: 0,
+        required: false,
+      },
+    }),
+  );
   await mkdir(captures, { recursive: true });
   const sidebar = page.locator("#scalengi-navigation");
   const width = () =>

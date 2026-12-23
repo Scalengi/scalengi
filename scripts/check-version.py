@@ -13,4 +13,7 @@ for p in root.glob('services/*/Cargo.toml'):
     assert re.search(r'^version = "'+re.escape(version)+'"$',package,re.M),f'Version drift: {p}'
     lock=(root/'Cargo.lock').read_text()
     assert re.search(r'\[\[package\]\]\nname = "'+re.escape(name)+r'"\nversion = "'+re.escape(version)+'"',lock),f'Lock version drift: {p}'
+chart=(root/'deploy/helm/scalengi/Chart.yaml').read_text()
+for key in ['version','appVersion']:
+    assert re.search(rf'^{key}: '+re.escape(version)+'$',chart,re.M),f'Version drift: deploy/helm/scalengi/Chart.yaml ({key})'
 print('Platform release version verified: '+version)

@@ -77,15 +77,15 @@ async fn admit(
     if headers.contains_key(header::AUTHORIZATION) {
         return Err(Error::new(401, "UNAUTHORIZED"));
     }
+    // The service has its own transactions: it cannot see a preview's temporary member.
+    super::view_as::outside(&headers)?;
     let method = request.method().as_str().to_owned();
     let path = request.uri().path().to_owned();
     let query = workspace::query(request.uri())?;
     let identity = state.identity.as_ref().ok_or_else(Error::internal)?;
     let session = identity.session(workspace::raw_cookie(&headers)).await?;
-    // Nothing but the password change before it is done.
-    if session.user.must_change_password {
-        return Err(Error::new(403, "PASSWORD_CHANGE_REQUIRED"));
-    }
+    // Nothing but the password change, then the required second factor.
+    session.ready()?;
     if method != "GET" {
         super::csrf::mutation(
             &session,

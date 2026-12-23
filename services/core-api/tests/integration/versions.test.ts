@@ -3054,6 +3054,24 @@ it("linked objects without the Inventories area, and inventories chosen per cata
   expect(
     (await request(owner, `/access-roles/${business}`, "DELETE")).statusCode,
   ).toBe(200);
+  // The same for one inventory: "links only" keeps the name on the element and closes the
+  // list, even to someone who browses inventories.
+  const linksOnly = (value: boolean) =>
+    request(owner, `/inventories/${apps}/access`, "PUT", {
+      restricted: false,
+      linksOnly: value,
+    });
+  const objectList = () => request(reader, `/inventories/${apps}/objects`);
+  expect((await objectList()).statusCode).toBe(200);
+  expect((await linksOnly(true)).statusCode).toBe(200);
+  expect((await objectList()).statusCode).toBe(404);
+  expect(
+    (await request(reader, linkPath))
+      .json()
+      .links.map((l: { label: string }) => l.label)
+      .sort(),
+  ).toEqual(["CRM 123", "Usine 123"]);
+  expect((await linksOnly(false)).statusCode).toBe(200);
 
   // 2. The catalogue keeps only the Applications inventory.
   const setScope = async (inventoryIds: string[] | null) => {
@@ -3160,4 +3178,235 @@ it("linked objects without the Inventories area, and inventories chosen per cata
   expect(after.links.map((l: { label: string }) => l.label)).toEqual([
     "CRM 123",
   ]);
+});
+
+it("a catalogue narrows an inventory to a shared list view, and opens it to its members", async () => {
+  const { id, elementId } = await populated();
+  const apps = randomUUID(),
+    business = randomUUID(),
+    technical = randomUUID(),
+    view = randomUUID();
+  const attributes = [
+    { key: "title", label: "Titre", type: "text", required: true },
+    { key: "business", label: "Métier", type: "boolean", required: false },
+  ].map((attribute) => ({ id: randomUUID(), ...attribute }));
+  const definition = {
+    id: apps,
+    name: "Applications 77",
+    description: "",
+    icon: "boxes",
+    color: "#2563eb",
+    attributes,
+  };
+  const put = async (path: string, body: unknown, user = owner) =>
+    request(user, path, "PUT", body);
+  const ok = async (path: string, body: unknown) => {
+    const saved = await put(path, body);
+    expect(saved.statusCode, saved.body).toBe(200);
+    return saved.json();
+  };
+  const type = await ok(`/inventories/${apps}`, {
+    definition,
+    expectedVersion: null,
+  });
+  for (const [object, title, isBusiness] of [
+    [business, "CRM 77", true],
+    [technical, "Antivirus 77", false],
+  ] as const)
+    await ok(`/inventories/${apps}/objects/${object}`, {
+      values: { title, business: isBusiness },
+      expectedVersion: null,
+    });
+  const settings = {
+    filters: [{ field: "business", op: "is", value: true }],
+    match: "all",
+    sort: [],
+    columns: [],
+  };
+  const saveView = (visibility: string, expectedVersion: number | null) =>
+    put(`/inventories/${apps}/list-views/${view}`, {
+      name: "Applications métier",
+      visibility,
+      settings,
+      expectedVersion,
+    });
+  expect((await saveView("private", null)).statusCode).toBe(200);
+  const linkPath = `/processes/${id}/document/elements/${elementId}/links`;
+  const links = async (user = owner) => (await request(user, linkPath)).json();
+  const link = async (targets: string[]) =>
+    put(linkPath, {
+      revision: (await links()).revision,
+      links: targets.map((targetId) => ({ targetType: "inventory", targetId })),
+    });
+  expect((await link([business, technical])).statusCode).toBe(200);
+
+  const read = async () =>
+    (await request(owner, `/catalogs/${catalog}`)).json().catalog;
+  const save = async (change: object, user = owner) => {
+    const current = await read();
+    return put(
+      `/catalogs/${catalog}`,
+      {
+        name: current.name,
+        description: current.description,
+        icon: current.icon,
+        libraryKeys: current.libraryKeys,
+        levelLabels: current.levelLabels,
+        childrenTitle: current.childrenTitle,
+        showNumbering: current.showNumbering,
+        version: current.version,
+        ...change,
+      },
+      user,
+    );
+  };
+  const scope = { inventoryId: apps, listViewId: view, browsable: false };
+  // Only a view shared with the organization makes a scope, once per inventory.
+  expect((await save({ inventoryScopes: [scope] })).json().error).toBe(
+    "INVENTORY_SCOPE_UNAVAILABLE",
+  );
+  expect((await saveView("organization", 1)).statusCode).toBe(200);
+  expect(
+    (await save({ inventoryScopes: [scope, { inventoryId: apps }] }))
+      .statusCode,
+  ).toBe(400);
+  const scoped = await save({ inventoryScopes: [scope] });
+  expect(scoped.statusCode, scoped.body).toBe(200);
+  expect(await read()).toMatchObject({
+    inventoryIds: [apps],
+    inventoryScopes: [scope],
+  });
+  // An API client that only knows inventoryIds keeps the scope of what stays.
+  expect((await save({ inventoryIds: [apps] })).statusCode).toBe(200);
+  expect((await save({})).statusCode).toBe(200);
+  expect((await read()).inventoryScopes).toEqual([scope]);
+
+  // The picker offers the business applications only, and the server refuses the others.
+  const picker = (user = owner) =>
+    request(user, `/processes/${id}/link-targets?targetType=inventory`);
+  const names = (response: { json(): { targets: { label: string }[] } }) =>
+    response.json().targets.map((t) => t.label);
+  const offered = await picker();
+  expect(names(offered)).toEqual(["CRM 77"]);
+  expect(offered.json().total).toBe(1);
+  expect(
+    (
+      await request(owner, `/processes/${id}/link-scopes?targetType=inventory`)
+    ).json().scopes,
+  ).toEqual([{ id: apps, name: "Applications 77", count: 1 }]);
+  const refused = await link([business, technical]);
+  expect(refused.statusCode).toBe(403);
+  expect(refused.json().error).toBe("LINK_TARGET_UNAVAILABLE");
+  // The link already there is hidden, not counted, and survives a save.
+  const shown = await links();
+  expect(shown.links.map((l: { label: string }) => l.label)).toEqual([
+    "CRM 77",
+  ]);
+  expect(shown.unavailable).toBe(0);
+  expect((await link([])).statusCode).toBe(200);
+  expect((await links()).links).toEqual([]);
+  expect((await link([business])).statusCode).toBe(200);
+  expect((await save({ inventoryIds: null })).statusCode).toBe(200);
+  expect((await read()).inventoryScopes).toBeNull();
+  expect(
+    (await links()).links.map((l: { label: string }) => l.label).sort(),
+  ).toEqual(["Antivirus 77", "CRM 77"]);
+
+  // A view a catalogue relies on is neither deleted nor made private.
+  expect((await save({ inventoryScopes: [scope] })).statusCode).toBe(200);
+  expect(
+    (
+      await request(
+        owner,
+        `/inventories/${apps}/list-views/${view}`,
+        "DELETE",
+        { expectedVersion: 2 },
+      )
+    ).json().error,
+  ).toBe("LIST_VIEW_IN_USE");
+  expect((await saveView("private", 2)).json().error).toBe("LIST_VIEW_IN_USE");
+
+  // A reader without the Inventories area lists the scope from the catalogue, once open.
+  const role = (
+    await request(owner, "/access-roles", "POST", {
+      name: "Lecteur de catalogue 77",
+      permissions: ["process.read", "inventory.read", "catalog.configure"],
+    })
+  ).json().id as string;
+  const assign = (accessRoleId: string | null) =>
+    put(`/members/${reader.user.id}`, {
+      role: "member",
+      accessRoleId,
+      roleIds: [],
+    });
+  expect((await assign(role)).statusCode).toBe(200);
+  const listed = () =>
+    request(reader, `/catalogs/${catalog}/inventory-objects`);
+  const opened = async () =>
+    (await request(reader, `/catalogs/${catalog}/inventory-scopes`)).json()
+      .scopes;
+  expect(names(await listed())).toEqual([]);
+  expect(await opened()).toEqual([]);
+  // Searching objects to link is for the people who edit the diagram.
+  expect((await picker(reader)).statusCode).toBe(403);
+  const browsable = { ...scope, browsable: true };
+  expect((await save({ inventoryScopes: [browsable] })).statusCode).toBe(200);
+  expect(names(await listed())).toEqual(["CRM 77"]);
+  expect(await opened()).toEqual([
+    { id: apps, name: "Applications 77", count: 1 },
+  ]);
+  expect(
+    names(
+      await request(
+        reader,
+        `/catalogs/${catalog}/inventory-objects?search=antivirus`,
+      ),
+    ),
+  ).toEqual([]);
+  expect(
+    (await request(reader, `/inventories/${apps}/objects`)).statusCode,
+  ).toBe(403);
+
+  // "Links only" closes the catalogue's list too; only an administrator opens it again.
+  await ok(`/inventories/${apps}/access`, {
+    restricted: false,
+    linksOnly: true,
+  });
+  expect((await read()).inventoryScopes).toEqual([scope]);
+  expect(names(await listed())).toEqual([]);
+  const grant = await request(
+    owner,
+    `/catalogs/${catalog}/permissions`,
+    "POST",
+    { userId: reader.user.id, roleId: null, permission: "manage" },
+  );
+  expect(grant.statusCode, grant.body).toBeLessThan(300);
+  expect(
+    (await save({ inventoryScopes: [browsable] }, reader)).json().error,
+  ).toBe("ADMIN_ROLE_REQUIRED");
+  expect((await save({ inventoryScopes: [browsable] })).statusCode).toBe(200);
+  expect(names(await listed())).toEqual(["CRM 77"]);
+  // Widening what is listed is the same decision.
+  expect(
+    (
+      await save(
+        { inventoryScopes: [{ ...browsable, listViewId: null }] },
+        reader,
+      )
+    ).json().error,
+  ).toBe("ADMIN_ROLE_REQUIRED");
+
+  // A filter that no longer fits the type of its attribute lets nothing through.
+  await ok(`/inventories/${apps}`, {
+    definition: {
+      ...definition,
+      attributes: [attributes[0], { ...attributes[1], type: "text" }],
+    },
+    expectedVersion: type.version,
+  });
+  expect(names(await picker())).toEqual([]);
+  expect((await links()).links).toEqual([]);
+  expect((await save({ inventoryScopes: null })).statusCode).toBe(200);
+  expect((await links()).links).toHaveLength(2);
+  expect((await assign(null)).statusCode).toBe(200);
 });

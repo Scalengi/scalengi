@@ -68,7 +68,7 @@ import { useMetadataDraft } from "./use-metadata-draft.js";
 import { ReadingToolbar } from "./ReadingToolbar.js";
 
 import "@scalengi/modeling/style.css";
-import type { ApiClient } from "../../shared/api.js";
+import { ApiError, type ApiClient } from "../../shared/api.js";
 import { HostSlot, PackageMount } from "../../shared/package-ui.js";
 import { TooltipButton } from "../../shared/TooltipButton.js";
 import { useAdministrator, useCan } from "../../shared/access.js";
@@ -1134,7 +1134,12 @@ export function Editor({
               : !live.connected
                 ? t("modeling.editor.issue.connecting")
                 : error
-                  ? t("modeling.editor.issue.save")
+                  ? t(
+                      error instanceof ApiError &&
+                        error.code === "VIEW_AS_READ_ONLY"
+                        ? "modeling.editor.issue.viewAs"
+                        : "modeling.editor.issue.save",
+                    )
                   : storageFailed
                     ? t("modeling.editor.issue.storage")
                     : decorations.error
@@ -1584,6 +1589,7 @@ export function Editor({
                 diagram={{
                   name: context.process.name,
                   description: context.process.description,
+                  translations: context.process.translations,
                 }}
                 parents={parentsFor(focused)}
                 onGoUp={goUp}

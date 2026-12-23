@@ -15,7 +15,7 @@ Scalengi is a collaborative platform to model how an organization works and keep
 - **Open data.** A read-only OData feed for Power BI or Excel with per-member tokens, and a REST API described in OpenAPI.
 - **Audit and single sign-on.** An audit log for administrators, and sign-in with Microsoft Entra ID or any OpenID Connect provider.
 - **Presentation mode.** Walk through a process and dive into linked diagrams.
-- **Organizations, roles and languages.** Several organizations per installation, access roles with levels, and an interface in English, French and Spanish.
+- **Organizations, roles and languages.** Several organizations per installation, access roles with levels, and an interface in English, French, Spanish and German.
 
 ![Inventory list with its detail panel](docs/screenshots/public/inventory.png)
 
@@ -70,7 +70,7 @@ Then create an organization, and pick **With demo data** to explore a fictitious
 
 To use another e-mail or port, set `SCALENGI_ADMIN_EMAIL` or `SCALENGI_PORT` in the environment, or in a `.env` file next to `compose.yml`, before the first start.
 
-Scalengi follows the browser's language when it is English, French or Spanish, and English otherwise. A new organization starts in the language of the person who creates it. Set `SCALENGI_DEFAULT_LANGUAGE=fr` (or `es`) to fall back to another language; each organization then picks its languages in its settings, and each person their own. An upgrade never changes the language of existing organizations.
+Scalengi follows the browser's language when it is English, French, Spanish or German, and English otherwise. A new organization starts in the language of the person who creates it. Set `SCALENGI_DEFAULT_LANGUAGE=fr` (or `es`, `de`) to fall back to another language; each organization then picks its languages in its settings, and each person their own. An upgrade never changes the languages of existing organizations: an administrator adds a new one, such as German, in **Tool settings → General**.
 
 ```bash
 docker compose stop        # stop, keep the data
@@ -113,14 +113,26 @@ docker compose up -d
 
 The certificate is then signed by the proxy itself, and browsers warn until you [trust its authority](docs/operations/production.md#https-included-in-composeyml). If you already run a reverse proxy, follow [Production](docs/operations/production.md) instead. To go back to plain HTTP, remove these lines from `.env` and run `docker compose up -d` again.
 
+### Kubernetes
+
+On a cluster, k3s for example, install the Helm chart of the release instead:
+
+```bash
+helm install scalengi https://github.com/Scalengi/scalengi/releases/latest/download/scalengi-chart.tgz \
+  --namespace scalengi --create-namespace --set url=https://scalengi.example.org
+```
+
+PostgreSQL is included, and HTTPS goes through the ingress controller of the cluster. See [Kubernetes](docs/operations/kubernetes.md).
+
 ### Back up and upgrade
 
-Back up both databases and the connector key, from the folder of `compose.yml`:
+Back up both databases and the two encryption keys, from the folder of `compose.yml`:
 
 ```bash
 docker compose exec -T database pg_dump -U postgres -d scalengi --format=custom > scalengi.dump
 docker compose exec -T database pg_dump -U postgres -d scalengi_identity --format=custom > scalengi-identity.dump
 docker compose run --rm --no-deps -T --entrypoint cat secrets /run/scalengi/core/connector-key > connector-key
+docker compose run --rm --no-deps -T --entrypoint cat secrets /run/scalengi/identity/encryption-key > encryption-key
 ```
 
 Administrators see a notification when a new release is out. To upgrade, back up, read the release notes, then download the new `compose.yml` over the old one and start again:
@@ -130,7 +142,7 @@ curl -fsSLO https://github.com/Scalengi/scalengi/releases/latest/download/compos
 docker compose pull && docker compose up -d
 ```
 
-The migrations run before the services restart, and you can skip versions. Restoring a backup and rolling back are described in [Upgrade](docs/operations/upgrade.md) and [Back up and restore](docs/operations/production.md#back-up-and-restore).
+Scalengi copies its databases before the migrations run ([details](docs/operations/upgrade.md#the-backup-before-each-upgrade)); this copy stays on the same machine, so keep your own elsewhere. You can skip versions. Restoring a backup and rolling back are described in [Upgrade](docs/operations/upgrade.md) and [Back up and restore](docs/operations/production.md#back-up-and-restore).
 
 From a clone of this repository, `docker compose up -d --build` builds the images from these sources instead of pulling them.
 

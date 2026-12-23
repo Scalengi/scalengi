@@ -154,6 +154,7 @@ async fn existing_local_account_requires_explicit_sso_authorization() {
             installation_profile: crate::config::InstallationProfile::Standard,
             installation_profile_explicit: false,
             bootstrap_token: Some(crate::config::TEST_BOOTSTRAP_TOKEN.into()),
+            encryption_key: None,
         }),
         oidc: Arc::new(tokio::sync::RwLock::new(Some(Arc::new(
             OidcService::for_test(oidc_config),
@@ -250,6 +251,7 @@ async fn sso_bootstrap_is_exact_and_jit_users_never_become_admins() {
             installation_profile: crate::config::InstallationProfile::Standard,
             installation_profile_explicit: false,
             bootstrap_token: Some(crate::config::TEST_BOOTSTRAP_TOKEN.into()),
+            encryption_key: None,
         }),
         oidc: Arc::new(tokio::sync::RwLock::new(Some(Arc::new(
             OidcService::for_test(oidc_config),

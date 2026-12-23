@@ -1,6 +1,6 @@
 {
   "name": "@scalengi/web",
-  "version": "1.3.1",
+  "version": "1.4.0",
   "private": true,
   "type": "module",
   "imports": {
@@ -27,7 +27,7 @@
     "@ag-grid-community/locale": "37.0.0",
     "@internationalized/date": "3.12.4",
     "@scalengi/contracts": "workspace:*",
-    "@scalengi/modeling": "file:../../vendor/scalengi-modeling-1.2.0.tgz",
+    "@scalengi/modeling": "file:../../vendor/scalengi-modeling-1.3.0.tgz",
     "@xyflow/react": "13.1.0",
     "ag-grid-community": "37.0.0",
     "ag-grid-react": "37.0.0",

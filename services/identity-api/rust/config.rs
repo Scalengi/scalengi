@@ -64,6 +64,8 @@ pub struct Config {
     pub installation_profile_explicit: bool,
     /// Operator secret that alone can claim the first administrator account.
     pub bootstrap_token: Option<String>,
+    /// Encrypts the second factor secrets. Without it nobody can set one up.
+    pub encryption_key: Option<crate::second_factor::Key>,
 }
 
 #[cfg(test)]
@@ -171,6 +173,13 @@ impl Config {
                 "SCALENGI_AUTH_BOOTSTRAP_TOKEN doit contenir au moins 32 caractères".into(),
             );
         }
+        let encryption_key = secret_from_env("SCALENGI_AUTH_ENCRYPTION_KEY")?
+            .map(|value| {
+                crate::second_factor::Key::parse(&value).ok_or(
+                    "SCALENGI_AUTH_ENCRYPTION_KEY must be 64 hexadecimal characters (openssl rand -hex 32)",
+                )
+            })
+            .transpose()?;
 
         Ok(Self {
             bind,
@@ -183,6 +192,7 @@ impl Config {
             installation_profile,
             installation_profile_explicit,
             bootstrap_token,
+            encryption_key,
         })
     }
 }

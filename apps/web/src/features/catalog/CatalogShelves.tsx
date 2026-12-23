@@ -6,6 +6,7 @@
 // "Open down to" a level, in both views, remembered on this device.
 // The level choice sits on the catalog title line; a catalog without
 // categories shows its cards wrapped, without a "No category" row.
+import { Untranslated } from "../../shared/content-languages.js";
 import {
   useCallback,
   useEffect,
@@ -463,9 +464,11 @@ function DiagramCard({
         )}
         <h3 id={`process-card-${p.id}`}>
           <NumberedName number={number}>{p.name}</NumberedName>
+          <Untranslated of={p} field="name" text={p.name} />
         </h3>
         <p className="muted">
           {p.description || t("catalog.list.noDescription")}
+          <Untranslated of={p} field="description" text={p.description} />
         </p>
       </div>
       <div className="process-card-actions">
@@ -788,7 +791,7 @@ function TreeTable({
 
 type FlatDiagram = Pick<
   Diagram,
-  "id" | "name" | "status" | "updatedAt" | "hasDiagram"
+  "id" | "name" | "status" | "updatedAt" | "hasDiagram" | "translations"
 > & {
   parentName: string | null;
   categoryName: string | null;
@@ -838,6 +841,7 @@ export function DiagramFlatList({
                 <NumberedName number={numberOf?.(p.id)}>{p.name}</NumberedName>
               </span>
             )}
+            <Untranslated of={p} field="name" text={p.name} />
             {p.parentName && (
               <small className="muted">
                 {t("catalog.rows.inParent", { name: p.parentName })}

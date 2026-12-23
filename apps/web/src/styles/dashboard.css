@@ -337,6 +337,12 @@
     font-size: 12px;
     overflow-wrap: anywhere;
   }
+  /* German compounds are longer than a narrow card: cut them at a syllable. */
+  .dashboard-process strong:lang(de),
+  .process-card-body h3:lang(de) {
+    hyphens: auto;
+    hyphenate-limit-chars: 12 4 4;
+  }
   .dashboard-process small {
     display: flex;
     gap: 4px;
@@ -809,6 +815,23 @@
     border-radius: 10px;
     background: var(--surface);
     cursor: pointer;
+  }
+  .inventory-scope {
+    display: grid;
+    align-content: start;
+    gap: 8px;
+    min-width: 0;
+  }
+  .inventory-scope-options {
+    display: grid;
+    gap: 8px;
+    padding: 0 12px 8px;
+  }
+  .catalog-contents {
+    margin-bottom: 12px;
+  }
+  .catalog-object-panel .inventory-object-properties {
+    padding: 12px 16px 16px;
   }
   .level-preset:has(input:checked) {
     border-color: var(--accent);

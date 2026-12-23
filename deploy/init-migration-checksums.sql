@@ -13,4 +13,9 @@ INSERT INTO schema_migration_checksums VALUES ('008', 'a5036f099ce97c37a4591a5f2
 INSERT INTO schema_migration_checksums VALUES ('009', 'adfc38bbaeddeadfed890eaafea2a862a47ad8c00f2896f07372d122b164923e');
 INSERT INTO schema_migration_checksums VALUES ('010', '86df4607305404e24aea6af3803ff7488e9023a1907d1a9134dc2992c6047d30');
 INSERT INTO schema_migration_checksums VALUES ('011', '65edff96b00f988610f3bba130500c9b5c01f7b709d34c3ae6222bec1b048f97');
+INSERT INTO schema_migration_checksums VALUES ('015', '92d3a7d76532f421d86e1e0a9c8d0374e8363f46b6661b302f2a0c81e8fb0b77');
+INSERT INTO schema_migration_checksums VALUES ('016', 'f34ec699654e51e7dd8a5bedba991a98a8c12b7e2dbffb7ff16f8f65e31c3b41');
+INSERT INTO schema_migration_checksums VALUES ('020', '352393994078a347eaaf3eabf8f20c124a8fa52d72ba0a9c83b296a0c5cfd9bb');
+INSERT INTO schema_migration_checksums VALUES ('022', '13535f724506318af451e0e93c9127e09ca9e95ea3a149c2ef6fbd63e06dc409');
+INSERT INTO schema_migration_checksums VALUES ('024', 'a962847277948263f3cdca2387d6157eac7ce454da5147b54a6963fa6ea4ced2');
 COMMIT;

@@ -13,7 +13,7 @@ The audit log of an organization (ADR 0039) is written by each use case in the t
 - **What changed.** An update names the fields whose value changed, before and after, and nothing else. The order of categories and the rank of a diagram are recorded the same way.
 - **Data that leaves the instance.** An export built by the server writes an event with its format and size: the audit log export and the export of the inventories.
 - **Filters.** The list and its export take the same filters, combined: text, family, member, and a period (first instant included, last excluded). The export trace names the filters used.
-- **Words.** A unit test of the web application reads the codes written by the Rust sources and checks that each has a label in French, English and Spanish.
+- **Words.** A unit test of the web application reads the codes written by the Rust sources and checks that each has a label in every interface language.
 
 ## Consequences
 

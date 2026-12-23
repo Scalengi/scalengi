@@ -22,10 +22,12 @@ import { useMutation } from "../../shared/use-resource.js";
 import { useI18n } from "../../shared/i18n/public.js";
 import { ArrowUp, Plus, Trash2, X } from "lucide-react";
 
+const attributeTypes = inventoryAttributeTypes.filter((v) => v !== "relation");
+
 export function DefinitionForm({
   api,
   definition,
-  definitions,
+  relationKeys = [],
   onSaved,
   onCancel,
   metamodel = false,
@@ -36,13 +38,21 @@ export function DefinitionForm({
   /** The organization's layers, to choose the type's own. */
   layers?: InventoryLayers | undefined;
   definition?: InventoryDefinition | undefined;
-  definitions: InventoryDefinition[];
+  /** Keys of the relations that start from the type: an attribute cannot take them. */
+  relationKeys?: readonly string[];
   onSaved: (id: string) => void;
   onCancel: () => void;
 }) {
   const [draft, setDraft] = useState<
     ReturnType<typeof inventoryDefinitionInputSchema.parse>
-  >(() => structuredClone(definition ?? createInventory()));
+  >(() => {
+    const type = structuredClone(definition ?? createInventory());
+    // Relations are edited on their own page tab; the type form only holds attributes.
+    return {
+      ...type,
+      attributes: type.attributes.filter((a) => a.type !== "relation"),
+    };
+  });
   const initialLayer =
     layers?.layers.find((l) => definition && l.typeIds.includes(definition.id))
       ?.id ?? "";
@@ -297,12 +307,6 @@ export function DefinitionForm({
                   const type = e.target.value as typeof a.type;
                   setAttribute(i, {
                     type,
-                    relationInventoryId:
-                      type === "relation"
-                        ? (definitions[0]?.id ?? draft.id)
-                        : undefined,
-                    relationCardinality:
-                      type === "relation" ? "single" : undefined,
                     options:
                       type === "choice"
                         ? (a.options ?? [
@@ -319,7 +323,7 @@ export function DefinitionForm({
                   });
                 }}
               >
-                {inventoryAttributeTypes.map((v) => (
+                {attributeTypes.map((v) => (
                   <option key={v} value={v}>
                     {t(`inventory.definition.types.${v}`)}
                   </option>
@@ -370,47 +374,6 @@ export function DefinitionForm({
                   <Trash2 size={14} />
                 </Button>
               </span>
-              {a.type === "relation" && (
-                <div className="attribute-relation">
-                  <select
-                    aria-label={t("inventory.definition.target", {
-                      number: i + 1,
-                    })}
-                    value={a.relationInventoryId ?? ""}
-                    onChange={(e) =>
-                      setAttribute(i, { relationInventoryId: e.target.value })
-                    }
-                  >
-                    {[
-                      ...definitions.filter((d) => d.id !== draft.id),
-                      draft,
-                    ].map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.name}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    aria-label={t("inventory.definition.cardinality", {
-                      number: i + 1,
-                    })}
-                    value={a.relationCardinality ?? "single"}
-                    onChange={(e) =>
-                      setAttribute(i, {
-                        relationCardinality: e.target.value as
-                          "single" | "multiple",
-                      })
-                    }
-                  >
-                    <option value="single">
-                      {t("inventory.definition.single")}
-                    </option>
-                    <option value="multiple">
-                      {t("inventory.definition.multiple")}
-                    </option>
-                  </select>
-                </div>
-              )}
               {a.type === "choice" && (
                 <div className="attribute-relation attribute-choice">
                   <select
@@ -527,7 +490,7 @@ export function DefinitionForm({
           ))}
         </div>
         <Button
-          disabled={draft.attributes.length >= 100}
+          disabled={draft.attributes.length + relationKeys.length >= 100}
           onClick={() =>
             setDraft((d) => {
               const attr = createAttribute(
@@ -541,7 +504,12 @@ export function DefinitionForm({
                   ...d.attributes,
                   {
                     ...attr,
-                    key: uniqueAttributeKey(attr.label, d.attributes),
+                    key: uniqueAttributeKey(
+                      attr.label,
+                      d.attributes,
+                      undefined,
+                      relationKeys,
+                    ),
                   },
                 ],
               };

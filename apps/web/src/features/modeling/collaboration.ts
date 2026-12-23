@@ -139,7 +139,8 @@ export class ModelingConnection {
         if (!retained.has(key)) this.fences.delete(key);
       void this.pump();
     });
-    void this.connect();
+    if (this.api.viewing) void this.follow();
+    else void this.connect();
     return this.stop;
   };
   stop = () => {
@@ -220,6 +221,44 @@ export class ModelingConnection {
       resume.resolutions,
     );
     this.publish({ editable: resume.snapshot.editable });
+  }
+  /**
+   * Viewing as a role or a function (ADR 0054): no session, no lock, nobody sees this
+   * reader. The diagram follows the journal, and an edit is taken back with the reason.
+   */
+  private async follow() {
+    const generation = this.generation;
+    const inactive = () => this.stopped || this.generation !== generation;
+    try {
+      if (!this.state.connected) {
+        const snapshot = await this.api.request(this.path, snapshotParser, {
+          signal: this.controller.signal,
+        });
+        if (inactive()) return;
+        this.session.synchronize(snapshot, []);
+        this.publish({ editable: snapshot.editable, connected: true });
+      } else await this.collect();
+      if (inactive()) return;
+    } catch (error) {
+      if (inactive()) return;
+      this.publish({ connected: false });
+      if (this.fatal(error)) return;
+    }
+    this.retry = setTimeout(() => void this.follow(), 5000);
+  }
+  /** Takes back the edits of a view, which saves nothing. */
+  private refuse() {
+    const pending = this.session.getSnapshot().pending;
+    if (this.pumping || !pending.length) return;
+    this.pumping = true;
+    const error = new ApiError("VIEW_AS_READ_ONLY", 403);
+    for (const tx of pending) this.session.reject(tx.id, errorMessage(error));
+    this.pumping = false;
+    this.onError(error);
+    clearTimeout(this.pumpRetry);
+    this.pumpRetry = setTimeout(() => {
+      if (!this.stopped) this.onError(null);
+    }, 6000);
   }
   private async connect() {
     if (this.stopped) return;
@@ -440,6 +479,7 @@ export class ModelingConnection {
     return this.session.getSnapshot().revision === journal.revision;
   }
   private async pump() {
+    if (this.api.viewing) return this.refuse();
     if (
       this.stopped ||
       this.pumping ||

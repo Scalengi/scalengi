@@ -122,6 +122,7 @@ const allowed = [
   "Français",
   "English",
   "Español",
+  "Deutsch",
   "BPMN",
 ];
 const intl =
@@ -494,10 +495,13 @@ try {
       expectedVersion: version,
     });
     await page.goto(`${origin}/#settings/metamodel`);
-    await page
-      .locator(".metamodel-settings .admin-bar .tabs button")
-      .nth(2)
-      .click();
+    const tabs = page.locator(".metamodel-settings .admin-bar .tabs button");
+    // A new relation, with both texts and the links allowed.
+    await tabs.nth(2).click();
+    await page.locator(".metamodel-settings .primary").first().click();
+    await page.locator(".relation-form").waitFor();
+    await check(page, "parametres-metamodele-relation");
+    await tabs.nth(3).click();
     await page.locator(".metamodel-settings .ag-row").first().waitFor();
     await check(page, "parametres-metamodele-couches", { capture: true });
   }

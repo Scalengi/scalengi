@@ -2,6 +2,12 @@ import { useCallback } from "react";
 import type { ProcessContext } from "@scalengi/contracts";
 import { catalogDetailSchema, idResponseSchema } from "@scalengi/contracts";
 import type { ApiClient } from "../../shared/api.js";
+import {
+  TranslationsSection,
+  filledTranslations,
+  useContentLanguages,
+  useProcessTranslations,
+} from "../../shared/content-languages.js";
 import { statusLabels } from "../../shared/labels.js";
 import { Field, Form, text } from "../../shared/ui.js";
 import { useMutation, useResource } from "../../shared/use-resource.js";
@@ -30,6 +36,8 @@ export function ProcessMetadata({
 }) {
   const process = context.process;
   const { t } = useI18n();
+  const content = useContentLanguages();
+  const translated = useProcessTranslations(values);
   // The category moved here from the catalog card's detail dialog.
   const loadCategories = useCallback(
     (signal: AbortSignal) =>
@@ -81,6 +89,9 @@ export function ProcessMetadata({
                 description: text(form, "description"),
                 status: text(form, "status"),
                 categoryId: values.categoryId,
+                ...(content.enabled
+                  ? { translations: filledTranslations(values.translations) }
+                  : {}),
               },
             },
           ),
@@ -146,6 +157,16 @@ export function ProcessMetadata({
           maxLength={4000}
         />
       </Field>
+      <TranslationsSection
+        fields={translated}
+        value={values.translations}
+        onChange={(translations) =>
+          onChange({
+            ...values,
+            translations: filledTranslations(translations),
+          })
+        }
+      />
       {categories.status === "ready" && (
         <Field label={t("catalog.process.category")}>
           <select

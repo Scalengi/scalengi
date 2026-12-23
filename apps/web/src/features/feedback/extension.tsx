@@ -24,6 +24,7 @@ export const feedbackExtension: WebExtension = {
         fr: "Remontées terrain",
         en: "Field feedback",
         es: "Comentarios de campo",
+        de: "Rückmeldungen",
       },
       icon: MessageCircle,
       order: 40,

@@ -482,12 +482,22 @@ try {
   await page.goto(`${origin}/#settings/metamodel?typeId=${apps}`);
   const panel = page.locator(".metamodel-panel");
   await panel.getByRole("button", { name: /^Accès/ }).click();
-  const restrictedSwitch = panel.getByRole("switch", {
-    name: /Réservé à certaines personnes/,
+  // "Links only" closes the list to the viewer, and says so to the owner.
+  const access = (name) => panel.getByRole("radio", { name });
+  await expect(access(/Selon le rôle d’accès/)).toBeChecked();
+  await access(/Objets liés seulement/).check();
+  await expect(access(/Objets liés seulement/)).toBeEnabled();
+  await page.screenshot({
+    path: resolve("reports/screenshots", "inventaire-objets-lies.png"),
+    animations: "disabled",
   });
-  await expect(restrictedSwitch).not.toBeChecked();
-  await restrictedSwitch.check();
-  await expect(panel.getByText(/^Réservé : visible seulement/)).toBeVisible();
+  await reader.goto(`${origin}/#inventory/${apps}`);
+  await reader.reload();
+  await expect(
+    reader.getByText("Inventaire indisponible", { exact: true }),
+  ).toBeVisible();
+  await access(/Réservé à certaines personnes/).check();
+  await expect(access(/Réservé à certaines personnes/)).toBeEnabled();
   await mkdir(resolve("reports/screenshots/inventory-list-2"), {
     recursive: true,
   });

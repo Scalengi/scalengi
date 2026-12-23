@@ -69,7 +69,7 @@ async function create(
   name: string,
   metamodel?: "empty" | "enterprise",
   user = users[0]!,
-  locale?: "fr" | "en" | "es",
+  locale?: "fr" | "en" | "es" | "de",
 ) {
   const response = await request(
     "/organizations",
@@ -178,6 +178,7 @@ it("creates the organization and its initial model in the creator's language", a
   for (const [locale, objectives, name, preset] of [
     ["en", "Objectives", "Name", "Enterprise architecture"],
     ["es", "Objetivos", "Nombre", "Arquitectura empresarial"],
+    ["de", "Ziele", "Name", "Unternehmensarchitektur"],
   ] as const) {
     const created = await create(
       `Langue ${locale}`,
@@ -265,6 +266,7 @@ it("serializes concurrent installation and retries without overwriting later adm
     updatedAt: _updated,
     // Who may see the inventory is not part of its definition.
     restricted: _restricted,
+    linksOnly: _linksOnly,
     access: _access,
     // Whether an OData feed drives it is read-only too.
     fed: _fed,
@@ -275,6 +277,7 @@ it("serializes concurrent installation and retries without overwriting later adm
   void _created;
   void _updated;
   void _restricted;
+  void _linksOnly;
   void _access;
   void _fed;
   void _editable;

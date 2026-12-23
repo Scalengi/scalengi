@@ -1,8 +1,10 @@
+import { localizedItem } from "../../shared/content-languages.js";
 import { useRef, useState } from "react";
 import { Download, PencilLine, Trash2, X } from "lucide-react";
 import {
   inventoryBulkResultSchema,
   type InventoryObject,
+  type Locale,
 } from "@scalengi/contracts";
 import { AnchoredPopover } from "../../shared/AnchoredPopover.js";
 import type { ApiClient } from "../../shared/api.js";
@@ -212,6 +214,8 @@ export function downloadCsv(
   fields: ListField[],
   rows: InventoryObject[],
   titles: Record<string, string>,
+  /** The translated language of the page (ADR 0057): the file says what the list shows. */
+  language: Locale | null,
 ) {
   const cell = (field: ListField, item: InventoryObject) => {
     if (field.kind === "date")
@@ -229,9 +233,11 @@ export function downloadCsv(
   };
   const lines = [
     fields.map((f) => spreadsheetCell(f.label)).join(";"),
-    ...rows.map((item) =>
-      fields.map((f) => spreadsheetCell(cell(f, item))).join(";"),
-    ),
+    ...rows
+      .map((row) => localizedItem(row, language))
+      .map((item) =>
+        fields.map((f) => spreadsheetCell(cell(f, item))).join(";"),
+      ),
   ];
   const url = URL.createObjectURL(
     new Blob(["﻿" + lines.join("\n")], { type: "text/csv;charset=utf-8" }),

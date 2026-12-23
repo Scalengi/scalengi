@@ -105,7 +105,7 @@ pub(crate) async fn source(
         &[id(a.org), id(inventory)],
     )
     .await?;
-    let attributes = d["attributes"].as_array().map_or(0, Vec::len);
+    let attributes = super::relations::fields(&d)?.len();
     let external = !source.is_empty();
     Ok(json!({
         "source": source.into_iter().next(),
@@ -548,7 +548,8 @@ const TITLE_NAMES: [&str; 8] = [
 
 /// Attributes of the inventory derived from the entity set: the title first, then the
 /// key, then the other properties in their declared order, 100 at most. Attribute ids
-/// are kept by key so saved lists and columns survive a refresh.
+/// are kept by key so saved lists and columns survive a refresh. The relations people
+/// added to the inventory stay: the feed takes neither their keys nor their room.
 pub(crate) fn derive(
     set: &EntitySet,
     key_property: &str,
@@ -562,7 +563,12 @@ pub(crate) fn derive(
     if attribute_type(&key.kind).is_none() {
         return Err(Failure::with("ODATA_KEY_UNSUPPORTED", key.name.clone()));
     }
-    let mut taken = HashSet::new();
+    let mut taken: HashSet<String> = previous
+        .iter()
+        .filter(|a| a["type"] == "relation")
+        .filter_map(|a| a["key"].as_str().map(str::to_owned))
+        .collect();
+    let room = super::relations::FIELD_LIMIT.saturating_sub(taken.len());
     let mut fields: Vec<(&Property, String, &'static str)> = Vec::new();
     for property in &set.properties {
         let Some(kind) = attribute_type(&property.kind) else {
@@ -598,13 +604,13 @@ pub(crate) fn derive(
         ordered.push(fields.remove(index));
     }
     ordered.extend(fields);
-    ordered.truncate(100);
+    ordered.truncate(room.max(1));
     let mut attributes = Vec::new();
     let mut mapping = Vec::new();
     for (property, key, kind) in ordered {
         let id = previous
             .iter()
-            .find(|a| a["key"] == key.as_str())
+            .find(|a| a["type"] != "relation" && a["key"] == key.as_str())
             .and_then(|a| a["id"].as_str())
             .and_then(|id| Uuid::parse_str(id).ok())
             .unwrap_or_else(Uuid::new_v4);
@@ -735,7 +741,16 @@ pub(crate) async fn sync_plan(
 ) -> Result<Feed> {
     // Synchronizing is configuring the source.
     a.require("odata.manage")?;
-    let d = writable(tx, a, inventory).await?;
+    let mut d = writable(tx, a, inventory).await?;
+    // Relations out of the actor's reach still keep their key.
+    let hidden = super::relations::reserved_keys(tx, inventory).await?;
+    if let Some(attributes) = d["attributes"].as_array_mut() {
+        for key in hidden {
+            if !attributes.iter().any(|known| known["key"] == key.as_str()) {
+                attributes.push(json!({"key":key,"type":"relation"}));
+            }
+        }
+    }
     let stored = db::one(tx, SOURCE, &[id(a.org), id(inventory)]).await?;
     let service = client
         .service(string(&stored, "serviceUrl")?)
@@ -766,69 +781,21 @@ fn title_of(values: &Value, key: Option<&str>) -> Option<String> {
     }
 }
 
-/// Removes the references other inventories hold to objects about to be deleted, as
-/// deleting an object by hand would leave them dangling.
-async fn detach_references(
-    tx: &mut Tx,
-    a: &Actor,
-    inventory: Uuid,
-    removed: &[Uuid],
-) -> Result<()> {
-    let references = db::rows(
-        tx,
-        "SELECT r.source_id AS source,r.attribute_id AS attribute,r.target_id AS target,\
-         o.values,d.attributes \
-         FROM inventory_relations r \
-         JOIN inventory_objects o ON o.org_id=r.org_id AND o.id=r.source_id \
-         JOIN inventory_definitions d ON d.org_id=r.org_id AND d.id=r.inventory_id \
-         WHERE r.org_id=$1 AND r.target_id=ANY($2) AND r.inventory_id<>$3",
-        &[id(a.org), Param::Ids(removed.to_vec()), id(inventory)],
-    )
-    .await?;
-    let mut changed: HashMap<Uuid, Value> = HashMap::new();
-    for row in references {
-        let source = auth::uuid(&row["source"])?;
-        let target = string(&row, "target")?.to_owned();
-        let Some(key) = row["attributes"].as_array().and_then(|attrs| {
-            attrs
-                .iter()
-                .find(|attr| attr["id"] == row["attribute"])
-                .and_then(|attr| attr["key"].as_str())
-        }) else {
-            continue;
-        };
-        let values = changed
-            .entry(source)
-            .or_insert_with(|| row["values"].clone());
-        let Some(map) = values.as_object_mut() else {
-            continue;
-        };
-        let keep = match map.get_mut(key) {
-            Some(Value::String(s)) => *s != target,
-            Some(Value::Array(items)) => {
-                items.retain(|item| item.as_str() != Some(target.as_str()));
-                !items.is_empty()
-            }
-            _ => true,
-        };
-        if !keep {
-            map.remove(key);
-        }
-    }
-    for (source, values) in changed {
-        db::execute(
-            tx,
-            "UPDATE inventory_objects \
-             SET values=$3,version=version+1,updated_at=clock_timestamp() \
-             WHERE org_id=$1 AND id=$2",
-            &[id(a.org), id(source), json(&values)],
-        )
-        .await?;
-    }
+/// Removes the links other objects hold to objects about to be deleted. The links these
+/// hold themselves go with them (cascade).
+async fn detach_references(tx: &mut Tx, a: &Actor, removed: &[Uuid]) -> Result<()> {
     db::execute(
         tx,
-        "DELETE FROM inventory_relations \
-         WHERE org_id=$1 AND (target_id=ANY($2) OR source_id=ANY($2))",
+        "UPDATE inventory_objects o \
+         SET version=version+1,updated_at=clock_timestamp() \
+         WHERE o.org_id=$1 AND o.id<>ALL($2) AND EXISTS(SELECT 1 FROM inventory_relations r \
+         WHERE r.org_id=$1 AND r.source_id=o.id AND r.target_id=ANY($2))",
+        &[id(a.org), Param::Ids(removed.to_vec())],
+    )
+    .await?;
+    db::execute(
+        tx,
+        "DELETE FROM inventory_relations WHERE org_id=$1 AND target_id=ANY($2)",
         &[id(a.org), Param::Ids(removed.to_vec())],
     )
     .await?;
@@ -849,7 +816,8 @@ pub(crate) async fn sync_apply(
 ) -> Result<std::result::Result<Counts, Failure>> {
     // Synchronizing is configuring the source.
     a.require("odata.manage")?;
-    let d = writable(tx, a, inventory).await?;
+    let mut d = writable(tx, a, inventory).await?;
+    d["attributes"] = Value::Array(super::relations::fields(&d)?);
     let current = db::one(
         tx,
         "SELECT version,mapping='[]'::jsonb AS fresh \
@@ -922,7 +890,7 @@ pub(crate) async fn sync_apply(
                 .map(|object| (object, None)),
         };
         let object = matched.map_or_else(Uuid::new_v4, |(object, _)| object);
-        if let Err(error) = validate_values(tx, a, &fed, object, &values, &json!({})).await {
+        if let Err(error) = validate_values(&fed, &values) {
             return Ok(Err(Failure::with("ODATA_VALUE_INVALID", error.code)));
         }
         match matched {
@@ -968,19 +936,7 @@ pub(crate) async fn sync_apply(
     }
     let reshaped = d["attributes"] != structure;
     if reshaped {
-        // The feed brings no relation: the inventory's own relations go with its old attributes.
-        db::execute(
-            tx,
-            "DELETE FROM inventory_relations WHERE org_id=$1 AND inventory_id=$2",
-            &[id(a.org), id(inventory)],
-        )
-        .await?;
-        db::execute(
-            tx,
-            "DELETE FROM inventory_relation_types WHERE org_id=$1 AND inventory_id=$2",
-            &[id(a.org), id(inventory)],
-        )
-        .await?;
+        // The relations of the inventory are apart from its attributes: they stay.
         db::execute(
             tx,
             "UPDATE inventory_definitions \
@@ -991,7 +947,7 @@ pub(crate) async fn sync_apply(
         .await?;
     }
     if !removed.is_empty() {
-        detach_references(tx, a, inventory, &removed).await?;
+        detach_references(tx, a, &removed).await?;
         // Diagram links and source keys of these objects go with them (cascade).
         db::execute(
             tx,
@@ -1086,7 +1042,7 @@ pub(crate) struct Claimed {
 }
 
 async fn scheduler(pool: &sqlx_postgres::PgPool) -> Result<Tx> {
-    let mut tx = pool.begin().await?;
+    let mut tx: Tx = pool.begin().await?.into();
     db::execute(
         &mut tx,
         "SELECT set_config('app.delivery',$1,true)",

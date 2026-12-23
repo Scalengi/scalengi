@@ -61,6 +61,8 @@ impl From<sqlx_core::error::Error> for Error {
     fn from(e: sqlx_core::error::Error) -> Self {
         if let sqlx_core::error::Error::Database(ref d) = e {
             match d.code().as_deref() {
+                // The transaction of a preview is read-only (ADR 0054), whatever the operation.
+                Some("25006") => return Self::new(403, "VIEW_AS_READ_ONLY"),
                 Some("23505") => return Self::new(409, "ALREADY_EXISTS"),
                 Some("23503") => return Self::new(409, "RESOURCE_IN_USE"),
                 // A value the schema let through and the database refuses

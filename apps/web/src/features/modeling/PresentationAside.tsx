@@ -1,3 +1,7 @@
+import {
+  Untranslated,
+  type Translations,
+} from "../../shared/content-languages.js";
 import type { DiagramDocument, ShapeRegistry } from "@scalengi/modeling/core";
 import type { CanvasProjection } from "@scalengi/contracts";
 import {
@@ -97,7 +101,11 @@ export function PresentationAside({
   document: DiagramDocument;
   registry: ShapeRegistry;
   projection: CanvasProjection | null;
-  diagram: { name: string; description: string };
+  diagram: {
+    name: string;
+    description: string;
+    translations?: Translations | undefined;
+  };
   /** Parents of the focused object, or of the whole diagram in the overview. */
   parents: readonly ParentLink[];
   focused: string | null;
@@ -363,10 +371,18 @@ export function PresentationAside({
         <p className="presentation-aside-kind">
           {t("modeling.presentation.diagramKind")}
         </p>
-        <h2>{diagram.name}</h2>
+        <h2>
+          {diagram.name}
+          <Untranslated of={diagram} field="name" text={diagram.name} />
+        </h2>
         {diagram.description.trim() ? (
           <p className="presentation-aside-description">
             {diagram.description.trim()}
+            <Untranslated
+              of={diagram}
+              field="description"
+              text={diagram.description}
+            />
           </p>
         ) : (
           <p className="muted small">

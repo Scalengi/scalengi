@@ -236,7 +236,11 @@ export function AccessRolesSettings({
       .map(({ family, level }) =>
         t("settings.accessRoles.summary", {
           family: family.label,
-          level: levelLabel(level).toLowerCase(),
+          // German nouns keep their capital.
+          level:
+            locale === "de"
+              ? levelLabel(level)
+              : levelLabel(level).toLowerCase(),
         }),
       );
     return parts.length

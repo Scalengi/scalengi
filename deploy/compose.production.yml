@@ -47,6 +47,36 @@ services:
       timeout: 3s
       retries: 30
     restart: unless-stopped
+  # One-shot, before the migrations: copies both databases when the version or the schema
+  # changes, five copies kept in the `backups` volume. It fails, and the upgrade stops
+  # there, when the copy fails. Also `docker compose run --rm backup list`, `now` and
+  # `restore <name>`: see docs/operations/upgrade.md.
+  backup:
+    image: postgres:18.6-alpine@sha256:77f585114c32fbca283dc835b0596f4e52b51b4c6662d7810b2f4084f60a1873
+    entrypoint: [sh, /scalengi/backup.sh]
+    command: [auto]
+    user: "0:0"
+    environment:
+      # The last migrations of this version, Core and identity (checked by tests).
+      SCALENGI_SCHEMA: "024/6"
+      SCALENGI_VERSION: ${SCALENGI_VERSION:?Set the Scalengi version, e.g. 1.0.0}
+      SCALENGI_BACKUP: ${SCALENGI_BACKUP:-on}
+      SCALENGI_NEW_DATABASE: ${SCALENGI_NEW_DATABASE:-}
+      PGPASSWORD: ${SCALENGI_POSTGRES_PASSWORD:?}
+    volumes:
+      - ./local/backup.sh:/scalengi/backup.sh:ro
+      - ${SCALENGI_BACKUP_DIR:-backups}:/backups
+    tmpfs:
+      - /tmp:size=8m,mode=1777
+    depends_on:
+      database:
+        condition: service_healthy
+    read_only: true
+    cap_drop: [ALL]
+    # Reads the keys, each owned by its service, and writes to a folder of any owner.
+    cap_add: [DAC_OVERRIDE]
+    security_opt: [no-new-privileges:true]
+    restart: "no"
   # One-shot: creates or upgrades the Core schema with the migrator role, then exits.
   # The Core starts after it.
   core-migrate:
@@ -56,21 +86,22 @@ services:
       MIGRATION_DATABASE_URL: postgresql://scalengi_migrator:${SCALENGI_DB_PASSWORD:?}@database:5432/scalengi
       RUST_LOG: info
     depends_on:
-      database:
-        condition: service_healthy
+      backup:
+        condition: service_completed_successfully
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     restart: on-failure:10
-  # One-shot: applies the identity schema with the migrator role, then exits.
+  # One-shot: applies the identity schema with the migrator role, then exits. After the
+  # Core: when a Core migration refuses to go on, the previous version can start again.
   identity-migrate:
     image: ${SCALENGI_IMAGE_REPOSITORY:-ghcr.io/scalengi/scalengi}/identity-api:${SCALENGI_VERSION:?}
     command: [scalengi-identity-api, migrate]
     environment:
       SCALENGI_IDENTITY_MIGRATION_DATABASE_URL: postgresql://identity_migrator:${SCALENGI_IDENTITY_DB_PASSWORD:?}@database:5432/scalengi_identity
     depends_on:
-      database:
-        condition: service_healthy
+      core-migrate:
+        condition: service_completed_successfully
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
@@ -98,7 +129,7 @@ services:
       SCALENGI_UPDATE_CHECK: ${SCALENGI_UPDATE_CHECK:-true}
       # Storage ceiling per organization in MB; empty = 5120, 0 = unlimited.
       SCALENGI_STORAGE_QUOTA_MB: ${SCALENGI_STORAGE_QUOTA_MB:-}
-      # Language of the sign-in screens and of new organizations: en, fr or es.
+      # Language of the sign-in screens and of new organizations: en, fr, es or de.
       SCALENGI_DEFAULT_LANGUAGE: ${SCALENGI_DEFAULT_LANGUAGE:-en}
       # Encrypts the OData connector secrets stored in the database (32 bytes, hex or base64).
       SCALENGI_CONNECTOR_KEY: ${SCALENGI_CONNECTOR_KEY:?Set SCALENGI_CONNECTOR_KEY, e.g. openssl rand -hex 32}
@@ -116,6 +147,8 @@ services:
       SCALENGI_AUTH_BIND: 0.0.0.0:8788
       SCALENGI_AUTH_ALLOWED_ORIGINS: ${SCALENGI_PUBLIC_ORIGIN:?}
       SCALENGI_AUTH_COOKIE_SECURE: "true"
+      # Encrypts the second factors of the accounts; empty = no second factor.
+      SCALENGI_AUTH_ENCRYPTION_KEY: ${SCALENGI_AUTH_ENCRYPTION_KEY:-}
       SCALENGI_INSTALLATION_PROFILE: standard
       SCALENGI_AUTH_SESSION_HOURS: ${SCALENGI_AUTH_SESSION_HOURS:-8}
       SCALENGI_AUTH_SESSION_MAX_DAYS: ${SCALENGI_AUTH_SESSION_MAX_DAYS:-7}
@@ -136,3 +169,4 @@ services:
     restart: unless-stopped
 volumes:
   database-data:
+  backups:

@@ -16,5 +16,6 @@ Essential scenarios: cross-tenant access by a known ID, reader role, privilege e
 - Category rights ([ADR 0041](../adr/0041-category-rights.md)) add to catalog rights on one category.
 - Delegation without escalation: with `roles.manage` or `members.manage`, a non-administrator adds or assigns no more than they hold; they can keep or remove the rights already on a role.
 - API: `GET|POST /access-roles`, `PUT|DELETE /access-roles/{id}`; `accessRoleId` on members and `accessRoleId`/`permissions` per organization in `GET /workspace`.
+- View as ([ADR 0054](../adr/0054-view-as.md)): an administrator reads the organization as an access role and/or a function, through a temporary member in a read-only transaction that always rolls back. A new operation is refused in a view until `Operation::writes` declares it a read; a new read that locks a row must not lock when `tx.viewing()`; a new list of people must leave the temporary member out.
 - Recipes: `services/core-api/tests/integration/access-roles.test.ts` (defaults, exposure, isolation, Viewer ceiling, custom roles, delegation), Rust tests `access_role_caps_resource_grants` and `core_permissions_match_the_public_contract`.
 - Limit: exports are produced in the browser from readable data; `process.export` is enforced by the interface.

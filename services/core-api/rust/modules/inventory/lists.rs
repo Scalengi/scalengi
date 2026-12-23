@@ -1,6 +1,7 @@
 //! Saved list views and bulk changes of an inventory (ADR 0034).
 use super::list_query;
 use super::public::{definition, delete_object, object, save_object};
+use super::scopes;
 use crate::{
     error::{Error, Result},
     infrastructure::database::{self as db, Tx, id, json, text},
@@ -101,6 +102,9 @@ pub(crate) async fn save_view(
     match current(tx, a, inventory, key).await? {
         Some(view) => {
             owned_version(&view, &v["expectedVersion"])?;
+            if visibility != "organization" && scopes::used(tx, a, key).await? {
+                return Err(Error::new(409, "LIST_VIEW_IN_USE"));
+            }
             db::execute(
                 tx,
                 "UPDATE inventory_list_views \
@@ -150,6 +154,9 @@ pub(crate) async fn delete_view(
         .await?
         .ok_or_else(|| Error::new(404, "NOT_FOUND"))?;
     owned_version(&view, &v["expectedVersion"])?;
+    if scopes::used(tx, a, key).await? {
+        return Err(Error::new(409, "LIST_VIEW_IN_USE"));
+    }
     db::execute(
         tx,
         "DELETE FROM inventory_list_views \

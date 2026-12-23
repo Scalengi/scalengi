@@ -41,6 +41,14 @@ pub(crate) async fn published(tx: &mut Tx, a: &Actor, process: Uuid) -> Result<O
     .into_iter()
     .next())
 }
+/// The translations frozen with a copy; one made before they existed has none.
+pub(super) fn translations_of(metadata: &Value) -> &Value {
+    static NONE: std::sync::LazyLock<Value> = std::sync::LazyLock::new(|| json!({}));
+    metadata
+        .get("translations")
+        .filter(|texts| texts.is_object())
+        .unwrap_or(&NONE)
+}
 /// Whether this request comes from a page that shows the published version.
 fn published_reading() -> bool {
     db::ORIGIN
@@ -136,6 +144,7 @@ pub(crate) async fn describe(
                     context["process"][key] = value.clone();
                 }
             }
+            context["process"]["translations"] = translations_of(&copy["metadata"]).clone();
         }
         Reading::Current => {
             context["reading"] = json!("current");
@@ -255,8 +264,13 @@ pub(crate) async fn shown(tx: &mut Tx, a: &Actor, process: Uuid) -> Result<Shown
             labels.insert(key.to_owned(), label);
         }
     }
+    let mut record = json!({
+        "name": copy["metadata"]["name"],
+        "translations": translations_of(&copy["metadata"]),
+    });
+    crate::domain::translations::present(a.content.as_ref(), &mut record);
     Ok(Shown::Copy {
-        name: copy["metadata"]["name"].clone(),
+        name: record["name"].take(),
         labels,
         links: copy["links"].as_array().cloned().unwrap_or_default(),
     })

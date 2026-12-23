@@ -7,7 +7,7 @@
 use crate::postgres::{PgPoolOptions, query, query_scalar, raw_sql};
 use sha2::{Digest, Sha256};
 
-const MIGRATIONS: [(i64, &str); 4] = [
+const MIGRATIONS: [(i64, &str); 6] = [
     (1, include_str!("../migrations/001-identity.sql")),
     (
         2,
@@ -15,9 +15,11 @@ const MIGRATIONS: [(i64, &str); 4] = [
     ),
     (3, include_str!("../migrations/003-security-events.sql")),
     (4, include_str!("../migrations/004-session-devices.sql")),
+    (5, include_str!("../migrations/005-security-chain.sql")),
+    (6, include_str!("../migrations/006-second-factor.sql")),
 ];
 
-fn url() -> Result<String, String> {
+pub(crate) fn url() -> Result<String, String> {
     const NAME: &str = "SCALENGI_IDENTITY_MIGRATION_DATABASE_URL";
     if let Ok(path) = std::env::var(format!("{NAME}_FILE")) {
         return std::fs::read_to_string(path)
@@ -80,10 +82,11 @@ pub async fn run() -> Result<i64, String> {
     raw_sql(
         "GRANT \
          SELECT, INSERT, UPDATE, DELETE ON users, oidc_identities, settings, \
-         tower_sessions TO identity_app; GRANT \
+         tower_sessions, second_factors, recovery_codes TO identity_app; GRANT \
          SELECT ON identity_schema_versions TO identity_app; GRANT \
          SELECT, INSERT ON security_events TO identity_app; GRANT \
-         EXECUTE ON FUNCTION purge_security_events() TO identity_app;",
+         SELECT ON security_chain TO identity_app; GRANT \
+         EXECUTE ON FUNCTION purge_security_events(), seal_security_events() TO identity_app;",
     )
     .execute(&mut *tx)
     .await

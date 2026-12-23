@@ -78,11 +78,12 @@ describe("locale resolution", () => {
     ).toBe("es");
   });
   it("uses the first shipped browser language before any organization", () => {
-    expect(browserLocale(["de-DE", "es-MX", "en"])).toBe("es");
+    expect(browserLocale(["it-IT", "es-MX", "en"])).toBe("es");
+    expect(browserLocale(["de-AT", "en"])).toBe("de");
     // Otherwise the instance language: English on a fresh installation.
-    expect(browserLocale(["de-DE"])).toBe("en");
+    expect(browserLocale(["it-IT"])).toBe("en");
     expect(browserLocale([])).toBe("en");
-    expect(browserLocale(["de-DE"], "fr")).toBe("fr");
+    expect(browserLocale(["it-IT"], "fr")).toBe("fr");
   });
 });
 

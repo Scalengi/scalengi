@@ -9,6 +9,7 @@ import "./style.css";
 import { loadProcess, takePrefetchedProcess } from "./load-process.js";
 import { sceneTransition, useScenePhase } from "./transition.js";
 import { entryHref } from "../catalog/public.js";
+export { InventoryObjectStack } from "./InventoryObjectProperties.js";
 const LazyImportProcess = lazy(() =>
   import("./ImportProcess.js").then((module) => ({
     default: module.ImportProcess,

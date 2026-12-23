@@ -10,6 +10,7 @@ mod db;
 mod devices;
 mod error;
 mod installation;
+mod integrity;
 mod journal;
 mod journal_api;
 mod migrate;
@@ -19,6 +20,7 @@ mod oidc;
 mod oidc_refresh;
 mod oidc_transport;
 mod postgres;
+mod second_factor;
 mod security;
 mod session;
 mod session_age;
@@ -77,11 +79,24 @@ async fn main() {
         }
         return;
     }
+    if std::env::args().nth(1).as_deref() == Some("verify-journal") {
+        let arguments: Vec<String> = std::env::args().skip(2).collect();
+        match integrity::run(&arguments).await {
+            Ok(summary) => println!("{summary}"),
+            Err(message) => {
+                eprintln!("{message}");
+                std::process::exit(1);
+            }
+        }
+        return;
+    }
     tracing_subscriber::fmt()
         .json()
         .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| "scalengi_identity_api=info".into()),
+            tracing_subscriber::EnvFilter::try_new(observability::log_filter(
+                &std::env::var("RUST_LOG").unwrap_or_default(),
+            ))
+            .unwrap_or_else(|_| observability::log_filter("").into()),
         )
         .init();
     let mut config =
@@ -147,6 +162,9 @@ async fn main() {
         oidc: Arc::new(RwLock::new(oidc)),
         registration: Default::default(),
     };
+    second_factor::check_key(&state)
+        .await
+        .unwrap_or_else(|_| panic!("identity settings unavailable"));
     let pool = state.pool.clone();
     let app = app(state)
         .await
@@ -183,6 +201,7 @@ async fn app(state: AppState) -> Result<Router, String> {
         .map_err(|_| "identity schema unavailable")?;
     let store = PostgresStore::new(state.pool.clone()).with_schema_name(schema)?;
     tokio::spawn(journal::watch_retention(state.pool.clone()));
+    tokio::spawn(journal::watch_chain(state.pool.clone()));
     tokio::spawn(
         store
             .clone()
@@ -205,7 +224,11 @@ async fn app(state: AppState) -> Result<Router, String> {
     let dummy_password_hash = security::hash_password(security::random_token())
         .await
         .map_err(|error| format!("dummy password hash: {error}"))?;
-    let backend = AuthBackend::new(state.pool.clone(), dummy_password_hash);
+    let backend = AuthBackend::new(
+        state.pool.clone(),
+        dummy_password_hash,
+        state.config.encryption_key.clone(),
+    );
     let auth_layer = AuthManagerLayerBuilder::new(backend, session_layer).build();
     let revision = crate::postgres::query_scalar::<_, String>(
         "SELECT value FROM settings WHERE key = 'oidc_configuration'",
@@ -229,6 +252,11 @@ async fn app(state: AppState) -> Result<Router, String> {
         .route("/api/auth/sessions", get(devices::list))
         .route("/api/auth/sessions/close-others", post(devices::close_others))
         .route("/api/auth/sessions/{handle}", delete(devices::close))
+        .route("/api/auth/second-factor", get(second_factor::status))
+        .route("/api/auth/second-factor/start", post(second_factor::start))
+        .route("/api/auth/second-factor/confirm", post(second_factor::confirm))
+        .route("/api/auth/second-factor/recovery-codes", post(second_factor::renew))
+        .route("/api/auth/second-factor/disable", post(second_factor::disable))
         .route("/api/auth/oidc/config", get(oidc::configuration))
         .route("/api/auth/oidc/start", get(oidc::start))
         .route("/api/auth/oidc/link", post(oidc::link_account))
@@ -236,6 +264,9 @@ async fn app(state: AppState) -> Result<Router, String> {
         .route("/api/admin/users", get(admin::list_users).post(admin::create_user))
         .route("/api/admin/users/{id}", patch(admin::update_user).delete(admin::delete_user))
         .route("/api/admin/users/{id}/sessions/close", post(devices::close_account))
+        .route("/api/admin/users/{id}/second-factor", get(second_factor::account_status))
+        .route("/api/admin/users/{id}/second-factor/reset", post(second_factor::reset))
+        .route("/api/admin/settings/second-factor", get(second_factor::setting).patch(second_factor::save_setting))
         .route("/api/admin/security-events", get(journal_api::list))
         .route("/api/admin/security-events/export", post(journal_api::export))
         .route("/api/admin/settings/security-retention", get(journal_api::retention).patch(journal_api::save_retention))

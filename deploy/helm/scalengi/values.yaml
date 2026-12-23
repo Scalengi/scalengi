@@ -1,0 +1,85 @@
+# Scalengi on Kubernetes. Only `url` is required:
+#
+#   helm install scalengi <chart> --namespace scalengi --create-namespace \
+#     --set url=https://scalengi.example.org
+#
+# Guide: docs/operations/kubernetes.md
+
+# Exact address people open: scheme and host (and port, if any), no path, no trailing slash.
+# Sign-in works only there. With https://, Scalengi runs in production mode with Secure cookies.
+url: ""
+
+# First start only: creates this administrator and prints a one-time password in the logs of
+# the identity service.
+adminEmail: admin@scalengi.localhost
+
+# Language of the sign-in screens and of new organizations: en, fr, es or de.
+defaultLanguage: en
+# false for a cluster without internet access (no release check).
+updateCheck: true
+# Storage ceiling per organization in MB (empty = 5120, 0 = unlimited).
+storageQuotaMb: ""
+
+# Name of a Secret you manage, in the same namespace. Empty: the chart generates one at the
+# first install and keeps it on upgrades. Required with GitOps tools that render the chart
+# outside the cluster, and with an external database. Its keys: docs/operations/kubernetes.md
+existingSecret: ""
+
+ingress:
+  enabled: true
+  # Empty: the default class of the cluster (Traefik on k3s).
+  className: ""
+  annotations: {}
+  # Secret of type kubernetes.io/tls. Empty: the default certificate of the controller.
+  tlsSecret: ""
+  # The pods of the ingress controller, the only peers whose X-Forwarded-For is believed.
+  # The defaults are those of k3s. The chart creates a headless Service in that namespace to
+  # follow their addresses.
+  controller:
+    trust: true
+    namespace: kube-system
+    selector:
+      app.kubernetes.io/name: traefik
+
+# Proxies to trust instead, when you set ingress.controller.trust to false: addresses or
+# host names, separated by commas.
+trustedProxies: ""
+
+postgresql:
+  # false: use an external PostgreSQL server, with the connection URLs in existingSecret.
+  enabled: true
+  # The Debian image: its postgres user is 999.
+  image: postgres:18.6-trixie@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42
+  storage: 10Gi
+  # Empty: the default storage class of the cluster.
+  storageClass: ""
+  # User and group that own the data: those of the image.
+  runAsUser: 999
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 768Mi }
+
+image:
+  # Holds core-api and identity-api.
+  repository: ghcr.io/scalengi/scalengi
+  # Empty: the release this chart comes from.
+  tag: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# Scalengi runs as one Core process (ADR 0042): there is no replica count.
+core:
+  # Further environment variables, as a map.
+  env: {}
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits: { memory: 512Mi }
+identity:
+  env: {}
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { memory: 256Mi }
+
+# Only the Core reaches the identity service, and only Scalengi reaches its database.
+networkPolicy:
+  enabled: true

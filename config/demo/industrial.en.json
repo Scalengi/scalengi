@@ -121,19 +121,6 @@
       "annualCost",
       "currency"
      ]
-    },
-    {
-     "id": "b7e66485-f4fb-5980-b681-b0756a357a23",
-     "label": "Relations",
-     "keys": [
-      "capabilities",
-      "organizations",
-      "contexts",
-      "dataObjects",
-      "components",
-      "parent",
-      "requires"
-     ]
     }
    ]
   }

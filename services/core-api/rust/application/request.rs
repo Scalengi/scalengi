@@ -5,6 +5,7 @@ use uuid::Uuid;
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq, Hash)]
 pub(crate) enum Operation {
     Workspace,
+    RecordViewAs,
     AuthenticationConfig,
     IdentityAdministration,
     OidcSettings,
@@ -20,6 +21,15 @@ pub(crate) enum Operation {
     CloseOtherSessions,
     CloseAccountSession,
     CloseMemberSessions,
+    AccountSecondFactor,
+    StartSecondFactor,
+    ConfirmSecondFactor,
+    RenewRecoveryCodes,
+    DisableSecondFactor,
+    MemberSecondFactor,
+    ResetSecondFactor,
+    SecondFactorSetting,
+    SaveSecondFactorSetting,
     CreateOrganization,
     Preferences,
     RenameOrganization,
@@ -41,6 +51,7 @@ pub(crate) enum Operation {
     SaveAuditRetention,
     ExportAuditEvents,
     SaveLanguageSettings,
+    SaveContentLanguages,
     AccessRoles,
     CreateAccessRole,
     UpdateAccessRole,
@@ -69,6 +80,8 @@ pub(crate) enum Operation {
     Catalogs,
     CreateCatalog,
     CatalogDetail,
+    CatalogInventoryScopes,
+    CatalogInventoryObjects,
     UpdateCatalog,
     DeleteCatalog,
     CatalogSubjects,
@@ -168,6 +181,13 @@ pub(crate) enum Operation {
     SaveInventory,
     /// The objects a type change could not convert, before saving.
     CheckInventoryConversion,
+    InventoryRelations,
+    SaveInventoryRelation,
+    CheckInventoryRelation,
+    DeleteInventoryRelation,
+    InventoryTypeRelations,
+    InventoryObjectLinks,
+    ChangeInventoryObjectLinks,
     DeleteInventory,
     InventoryAccess,
     SaveInventoryAccess,
@@ -230,6 +250,13 @@ impl Operation {
             | Self::Inventories
             | Self::SaveInventory
             | Self::CheckInventoryConversion
+            | Self::InventoryRelations
+            | Self::SaveInventoryRelation
+            | Self::CheckInventoryRelation
+            | Self::DeleteInventoryRelation
+            | Self::InventoryTypeRelations
+            | Self::InventoryObjectLinks
+            | Self::ChangeInventoryObjectLinks
             | Self::DeleteInventory
             | Self::InventoryAccess
             | Self::SaveInventoryAccess
@@ -278,6 +305,7 @@ impl Operation {
             && !matches!(
                 self,
                 Self::CreateFeedback
+                    | Self::RecordViewAs
                     | Self::ReplyFeedback
                     | Self::VoteFeedback
                     | Self::TreatFeedback
@@ -315,6 +343,31 @@ impl Operation {
                 | Self::MarkNotificationsRead
         )
     }
+    /// Reads that leave the transaction of the request: a live stream follows a real
+    /// session, an OData preview calls an outside service, and the others answer for the
+    /// whole installation, which no access role or function opens.
+    fn outside_view(self) -> bool {
+        matches!(
+            self,
+            Self::LiveFrame
+                | Self::DiscoverInventorySource
+                | Self::PreviewInventorySource
+                | Self::InstanceAdmins
+                | Self::SsoProvisioning
+        )
+    }
+    /// Whether the operation answers while an administrator views as someone else
+    /// (ADR 0054). Every write is refused, so a new operation is refused until it is
+    /// declared a read; the read-only transaction refuses the write of one that lies.
+    pub fn admit_viewing(self) -> Result<()> {
+        if self.writes() {
+            return Err(Error::new(403, "VIEW_AS_READ_ONLY"));
+        }
+        if self.outside_view() {
+            return Err(Error::new(403, "VIEW_AS_UNAVAILABLE"));
+        }
+        Ok(())
+    }
     pub fn writes(self) -> bool {
         if let Self::Extension(route) = self {
             return route.writes;
@@ -329,6 +382,9 @@ impl Operation {
                 | Self::ExportSecurityEvents
                 | Self::SecurityRetention
                 | Self::AccountSessions
+                | Self::AccountSecondFactor
+                | Self::MemberSecondFactor
+                | Self::SecondFactorSetting
                 | Self::OidcStart
                 | Self::OidcCallback
                 | Self::ModelingGuidance
@@ -354,6 +410,8 @@ impl Operation {
                 | Self::SearchRoles
                 | Self::Catalogs
                 | Self::CatalogDetail
+                | Self::CatalogInventoryScopes
+                | Self::CatalogInventoryObjects
                 | Self::CatalogSubjects
                 | Self::Responsibilities
                 | Self::ResponsibilityMatrix
@@ -395,6 +453,10 @@ impl Operation {
                 | Self::InventoryLayers
                 | Self::Inventories
                 | Self::CheckInventoryConversion
+                | Self::InventoryRelations
+                | Self::CheckInventoryRelation
+                | Self::InventoryTypeRelations
+                | Self::InventoryObjectLinks
                 | Self::InventoryObjects
                 | Self::InventoryObject
                 | Self::InventoryObjectOccurrences

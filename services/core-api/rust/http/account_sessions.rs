@@ -27,7 +27,7 @@ pub(super) fn handles(operation: Operation) -> bool {
 }
 
 /// The path segment after `prefix`, as a UUID: what the browser sent is never relayed as is.
-fn id_after(path: &str, prefix: &str) -> Result<Uuid> {
+pub(super) fn id_after(path: &str, prefix: &str) -> Result<Uuid> {
     path.strip_prefix(prefix)
         .and_then(|rest| rest.split('/').next())
         .and_then(|id| Uuid::parse_str(id).ok())
@@ -46,9 +46,7 @@ pub(super) async fn handle(
     }
     let raw_cookie = super::workspace::raw_cookie(request.headers()).to_owned();
     let session = identity.session(&raw_cookie).await?;
-    if session.user.must_change_password {
-        return Err(Error::new(403, "PASSWORD_CHANGE_REQUIRED"));
-    }
+    session.ready()?;
     let request_path = request.uri().path().to_owned();
     let (method, path, input) = match operation {
         Operation::AccountSessions => ("GET", "/api/auth/sessions".to_owned(), None),

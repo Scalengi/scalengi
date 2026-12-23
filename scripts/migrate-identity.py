@@ -13,6 +13,8 @@ MIGRATIONS = [
     (2, 'services/identity-api/migrations/002-forced-password-change.sql'),
     (3, 'services/identity-api/migrations/003-security-events.sql'),
     (4, 'services/identity-api/migrations/004-session-devices.sql'),
+    (5, 'services/identity-api/migrations/005-security-chain.sql'),
+    (6, 'services/identity-api/migrations/006-second-factor.sql'),
 ]
 sql = """BEGIN;
 SELECT pg_advisory_xact_lock(1935897190);
@@ -25,6 +27,6 @@ for version, path in MIGRATIONS:
     sql += "\\if :applied\n"
     sql += f"DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM identity_schema_versions WHERE version={version} AND sha256='{digest}') THEN RAISE EXCEPTION 'Identity migration checksum mismatch'; END IF; END $$;\n"
     sql += "\\else\n" + source + f"\nINSERT INTO identity_schema_versions(version,sha256) VALUES({version},'{digest}');\n\\endif\n"
-sql += "GRANT SELECT, INSERT, UPDATE, DELETE ON users, oidc_identities, settings, tower_sessions TO identity_app;\nGRANT SELECT ON identity_schema_versions TO identity_app;\nGRANT SELECT, INSERT ON security_events TO identity_app;\nGRANT EXECUTE ON FUNCTION purge_security_events() TO identity_app;\nCOMMIT;\n"
+sql += "GRANT SELECT, INSERT, UPDATE, DELETE ON users, oidc_identities, settings, tower_sessions, second_factors, recovery_codes TO identity_app;\nGRANT SELECT ON identity_schema_versions TO identity_app;\nGRANT SELECT, INSERT ON security_events TO identity_app;\nGRANT SELECT ON security_chain TO identity_app;\nGRANT EXECUTE ON FUNCTION purge_security_events(), seal_security_events() TO identity_app;\nCOMMIT;\n"
 subprocess.run(['docker','exec','-i',container,'psql','-X','-v','ON_ERROR_STOP=1','-U','identity_migrator','-d',database], input=sql, text=True, check=True, stdout=subprocess.DEVNULL)
 print(f'Identity schema version {MIGRATIONS[-1][0]} applied/verified with operator role')
