@@ -10,6 +10,8 @@ All notable changes to Scalengi are recorded here. Versions follow [Semantic Ver
 
 ### Fixed
 
+- The tools of the diagram editor (library, properties, menus) follow the language of the interface. They stayed in French in an English or Spanish interface.
+- **Tool settings → Modules** names the inventories module in French and Spanish. It stayed in English.
 - The message that refuses a diagram placed too deep now gives the real limit, five levels.
 - The editor takes its phone layout, without the minimap, even when the window shrinks while the diagram is loading.
 - Import and live editing messages that stayed in French now follow the language of the interface.

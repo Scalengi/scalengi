@@ -1,6 +1,8 @@
 import type { DiagramEditorProps } from "@scalengi/modeling/react";
 import { DiagramEditor } from "@scalengi/modeling/react";
 import type { ReactNode } from "react";
+import { useI18n } from "../../shared/i18n/public.js";
+import { modelingLocale } from "./modeling-locale.js";
 import { PackageMount } from "../../shared/package-ui.js";
 import { registry } from "./registry.js";
 /** The same published renderer supplies navigation and geometry; the host only supplies business details. */
@@ -28,11 +30,13 @@ export function ReadOnlyDiagram({
   | "decorations"
   | "minimap"
 > & { inspector?: ReactNode; toolbar?: ReactNode }) {
+  const { locale } = useI18n();
   return (
     <div className="modeling-viewer">
       <div className="modeling-viewer-canvas">
         <PackageMount>
           <DiagramEditor
+            locale={modelingLocale(locale)}
             document={document}
             {...(decorations ? { decorations } : {})}
             {...(viewportRequest ? { viewportRequest } : {})}

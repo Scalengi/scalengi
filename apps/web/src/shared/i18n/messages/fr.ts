@@ -2941,7 +2941,7 @@ export const fr = {
       modelingAlwaysOn: "Modeling est toujours actif.",
       enabled: "Activé",
       disabled: "Désactivé",
-      inventory: "Inventory",
+      inventory: "Inventaires",
       inventoryDescription: "Inventaires, objets partagés et métamodèle.",
       feedback: "Feedbacks",
       feedbackDescription:

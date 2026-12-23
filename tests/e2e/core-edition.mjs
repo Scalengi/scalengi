@@ -160,7 +160,7 @@ try {
     exact: true,
   });
   await expect(
-    modules.getByRole("switch", { name: "Inventory", exact: true }),
+    modules.getByRole("switch", { name: "Inventaires", exact: true }),
   ).toBeChecked();
   await expect(
     modules.getByRole("switch", { name: "Rapports (Views)", exact: true }),
@@ -172,9 +172,11 @@ try {
     path: resolve(captures, "core-modules.png"),
     animations: "disabled",
   });
-  await modules.getByRole("switch", { name: "Inventory", exact: true }).click();
+  await modules
+    .getByRole("switch", { name: "Inventaires", exact: true })
+    .click();
   await expect(
-    modules.getByRole("switch", { name: "Inventory", exact: true }),
+    modules.getByRole("switch", { name: "Inventaires", exact: true }),
   ).not.toBeChecked();
   await saveModules();
   await expect(
@@ -185,9 +187,11 @@ try {
     page.getByRole("heading", { name: "Module désactivé" }),
   ).toBeVisible();
   await page.goto(origin + "/#settings/modules");
-  await modules.getByRole("switch", { name: "Inventory", exact: true }).click();
+  await modules
+    .getByRole("switch", { name: "Inventaires", exact: true })
+    .click();
   await expect(
-    modules.getByRole("switch", { name: "Inventory", exact: true }),
+    modules.getByRole("switch", { name: "Inventaires", exact: true }),
   ).toBeChecked();
   await saveModules();
   await expect(

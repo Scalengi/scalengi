@@ -310,6 +310,11 @@ try {
     window.__languageProbe = true;
     document.querySelector(".sd-workbench").dataset.languageProbe = "kept";
   });
+  // The package's own tools follow too, not only the host's buttons around them.
+  assert.equal(
+    await owner.page.locator(".sd-workbench").getAttribute("lang"),
+    "en",
+  );
   const revision = (await request(`/processes/${process}/document`)).revision;
   const canvasSidebar = owner.page.locator("#scalengi-navigation");
   await canvasSidebar
@@ -332,6 +337,10 @@ try {
     .getByRole("button", { name: "Save", exact: true })
     .click();
   await expect.poll(() => lang(owner.page)).toBe("fr");
+  await expect(owner.page.locator(".sd-workbench")).toHaveAttribute(
+    "lang",
+    "fr",
+  );
   await expect(
     owner.page
       .getByRole("toolbar", { name: "Actions du schéma", exact: true })

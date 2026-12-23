@@ -2935,7 +2935,7 @@ export const es: Messages = {
       modelingAlwaysOn: "Modeling siempre está activo.",
       enabled: "Activado",
       disabled: "Desactivado",
-      inventory: "Inventory",
+      inventory: "Inventarios",
       inventoryDescription: "Inventarios, objetos compartidos y metamodelo.",
       feedback: "Feedbacks",
       feedbackDescription:
