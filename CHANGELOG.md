@@ -10,6 +10,8 @@ All notable changes to Scalengi are recorded here. Versions follow [Semantic Ver
 
 ### Fixed
 
+- **A truncated OData answer no longer removes objects.** A synchronization that would delete many objects at once (three or more, and over a fifth of the inventory) now stops and keeps the inventory with its diagram links, which did not come back with the next complete answer. The connection screen shows the refusal, and lets you confirm a real removal.
+- Deleting inventory objects now says that their links with diagram elements are deleted too.
 - The message that refuses a diagram placed too deep now gives the real limit, five levels.
 - The editor takes its phone layout, without the minimap, even when the window shrinks while the diagram is loading.
 - Import and live editing messages that stayed in French now follow the language of the interface.

@@ -134,7 +134,21 @@ function SourceForm({
     setReplacing(false);
     onChanged();
   });
-  const syncing = useMutation(onChanged);
+  const [accepting, setAccepting] = useState(false);
+  const syncing = useMutation(() => {
+    setAccepting(false);
+    onChanged();
+  });
+  // The last run refused to remove many objects: only a person can confirm it.
+  const refused =
+    data.runs[0]?.error === "ODATA_FEED_SHRUNK" ? data.runs[0] : null;
+  const synchronize = (body: { acceptRun?: string }) =>
+    void syncing.run(() =>
+      api.request(`${path}/sync`, inventorySourceSchema, {
+        method: "POST",
+        body,
+      }),
+    );
   const removal = useMutation(() => {
     setRemoving(false);
     onChanged();
@@ -402,20 +416,18 @@ function SourceForm({
         <div className="inventory-source-actions">
           <Button
             disabled={!data.canSync || stored.pending || syncing.busy}
-            onClick={() =>
-              void syncing.run(() =>
-                api.request(`${path}/sync`, inventorySourceSchema, {
-                  method: "POST",
-                  body: {},
-                }),
-              )
-            }
+            onClick={() => synchronize({})}
           >
             <RefreshCw size={14} />{" "}
             {stored.pending
               ? t("inventory.source.pending")
               : t("inventory.source.syncNow")}
           </Button>
+          {refused && data.canSync && !stored.pending && (
+            <Button className="ghost" onClick={() => setAccepting(true)}>
+              {t("inventory.source.shrinkAccept")}
+            </Button>
+          )}
           {editable && (
             <Button className="ghost" onClick={() => setRemoving(true)}>
               <Trash2 size={14} /> {t("inventory.source.remove")}
@@ -454,6 +466,34 @@ function SourceForm({
               {saving.busy
                 ? t("common.saving")
                 : t("inventory.source.replaceConfirm")}
+            </Button>
+          </div>
+        </Modal>
+      )}
+      {accepting && refused && (
+        <Modal
+          title={t("inventory.source.shrinkTitle")}
+          onClose={() => setAccepting(false)}
+        >
+          <p>
+            {t("inventory.source.shrinkFeed", {
+              detail: refused.errorDetail ?? "",
+            })}
+          </p>
+          <p>
+            <strong>{t("inventory.source.shrinkLinks")}</strong>
+          </p>
+          {failure(syncing.error)}
+          <div className="form-actions">
+            <Button disabled={syncing.busy} onClick={() => setAccepting(false)}>
+              {t("common.cancel")}
+            </Button>
+            <Button
+              className="danger"
+              disabled={syncing.busy}
+              onClick={() => synchronize({ acceptRun: refused.id })}
+            >
+              {t("inventory.source.shrinkConfirm")}
             </Button>
           </div>
         </Modal>

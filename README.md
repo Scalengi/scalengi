@@ -75,7 +75,7 @@ Scalengi follows the browser's language when it is English, French or Spanish, a
 ```bash
 docker compose stop        # stop, keep the data
 docker compose up -d       # start again, or apply a change
-docker compose down -v     # delete the containers, data and secrets
+docker compose down -v     # DELETE every diagram, account and secret, for good
 ```
 
 If you lose access, create another administrator; it prints its own one-time password:

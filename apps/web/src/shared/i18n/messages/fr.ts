@@ -1540,7 +1540,7 @@ export const fr = {
       bulkLimit: "100 objets au plus par action.",
       bulkDeleteTitle: "Supprimer {count} objets",
       bulkDeleteDescription:
-        "Si un objet est utilisé par une relation, aucun objet n’est supprimé.",
+        "Si un objet est utilisé par une relation, aucun objet n’est supprimé. Les liens entre ces objets et les éléments des schémas sont supprimés aussi, sans retour possible.",
       noMatch: "Aucun objet ne correspond à la recherche ou aux filtres.",
       editHint: "Double-cliquer pour modifier",
       cellConflict:
@@ -1679,6 +1679,13 @@ export const fr = {
       previewTitle: "Aperçu des 20 premières lignes",
       previewEmpty: "Aucune ligne.",
       save: "Enregistrer",
+      shrinkAccept: "Accepter ces suppressions…",
+      shrinkTitle: "Supprimer les objets absents du flux ?",
+      shrinkFeed:
+        "Le flux ne contient plus {detail} des objets de l’inventaire. Si la source était en maintenance ou n’a répondu qu’en partie, annulez et relancez la synchronisation plus tard.",
+      shrinkLinks:
+        "Si vous confirmez, ces objets et leurs liens avec les schémas sont supprimés. Les liens ne reviennent pas, même si les objets réapparaissent dans le flux.",
+      shrinkConfirm: "Supprimer et synchroniser",
       syncNow: "Synchroniser maintenant",
       pending: "Synchronisation en cours…",
       remove: "Supprimer la source",
@@ -1718,6 +1725,9 @@ export const fr = {
         ODATA_PAGE_TOO_LARGE: "Une page dépasse 5 Mo.",
         ODATA_PAGE_LIMIT: "Plus de 1 000 pages : synchronisation arrêtée.",
         ODATA_ROW_LIMIT: "Plus de 10 000 lignes : synchronisation arrêtée.",
+        ODATA_FEED_SHRUNK:
+          "Le flux ne contient plus {detail} des objets : rien n’a été supprimé, l’inventaire et les liens des schémas sont conservés.",
+        ODATA_FEED_SHRINK_ACCEPTED: "Suppression confirmée ({detail} objets).",
         ODATA_FEED_EMPTY:
           "Le service n’a renvoyé aucune ligne : l’inventaire est conservé tel quel.",
         ODATA_INVALID_RESPONSE:
@@ -2691,6 +2701,9 @@ export const fr = {
             saved: "Source OData enregistrée",
             deleted: "Source OData supprimée",
             synced: "Source OData synchronisée",
+            removal: {
+              accepted: "Suppression des objets absents du flux confirmée",
+            },
             sync: {
               requested: "Synchronisation OData demandée",
               failed: "Synchronisation OData en échec",
