@@ -2,6 +2,26 @@
 
 All notable changes to Scalengi are recorded here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.3.1 — 2026-12-24
+
+### Changed
+
+- **One word per notion.** A glossary (`docs/foundations/glossary.md`) sets the terms of the interface in French, English and Spanish, and the texts follow it. In English, the approval screens now say _approver_, _workflow_ and _approve_ everywhere, people who read what is published are _viewers_, and the A of RACI is _Accountable_. In Spanish, a diagram is always _diagrama_ and an OData feed _flujo_.
+
+### Fixed
+
+- The tools of the diagram editor (library, properties, menus) follow the language of the interface. They stayed in French in an English or Spanish interface.
+- **Tool settings → Modules** names the inventories module in French and Spanish. It stayed in English.
+- **A truncated OData answer no longer removes objects.** A synchronization that would delete many objects at once (three or more, and over a fifth of the inventory) now stops and keeps the inventory with its diagram links, which did not come back with the next complete answer. The connection screen shows the refusal, and lets you confirm a real removal.
+- Deleting inventory objects now says that their links with diagram elements are deleted too.
+- The message that refuses a diagram placed too deep now gives the real limit, five levels.
+- The editor takes its phone layout, without the minimap, even when the window shrinks while the diagram is loading.
+- Import and live editing messages that stayed in French now follow the language of the interface.
+
+### Upgrade
+
+- No migration: the usual upgrade is enough, and signed-in people stay signed in.
+
 ## 1.3.0 — 2026-12-21
 
 ### Added

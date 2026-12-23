@@ -67,6 +67,7 @@ export const fr = {
       "La connexion SSO a été refusée ou a expiré. Réessayez ou contactez votre administrateur.",
   },
   common: {
+    quoted: "« {text} »",
     save: "Enregistrer",
     saving: "Enregistrement…",
     cancel: "Annuler",
@@ -267,7 +268,7 @@ export const fr = {
     },
     toolbar: {
       drawing: "Dessin",
-      fit: "Ajuster le diagramme",
+      fit: "Ajuster le schéma",
       library: "Bibliothèque",
       consultation: "Consultation du processus",
       editorTools: "Outils de l’éditeur",
@@ -852,7 +853,7 @@ export const fr = {
       inherited: "{name} (hérité)",
       list: "{kind} : {items}",
       executor: "Responsable",
-      supervisor: "Accountable",
+      supervisor: "Approbateur",
       improver: "Consulté",
       viewer: "Informé",
       process: "Sous-processus",
@@ -906,6 +907,8 @@ export const fr = {
       collaboration: "Collaboration",
     },
     sync: {
+      lockExpired:
+        "Le verrou a expiré. Réappliquez la modification après vérification.",
       saving: "Enregistrement…",
       denied: "Accès retiré",
       reconnecting: "Reconnexion…",
@@ -1427,7 +1430,7 @@ export const fr = {
       zoomOut: "Zoom arrière",
       fitView: "Ajuster à la vue",
       interactive: "Verrouiller l’interactivité",
-      minimap: "Mini-carte",
+      minimap: "Minicarte",
       handle: "Poignée",
     },
   },
@@ -1537,7 +1540,7 @@ export const fr = {
       bulkLimit: "100 objets au plus par action.",
       bulkDeleteTitle: "Supprimer {count} objets",
       bulkDeleteDescription:
-        "Si un objet est utilisé par une relation, aucun objet n’est supprimé.",
+        "Si un objet est utilisé par une relation, aucun objet n’est supprimé. Les liens entre ces objets et les éléments des schémas sont supprimés aussi, sans retour possible.",
       noMatch: "Aucun objet ne correspond à la recherche ou aux filtres.",
       editHint: "Double-cliquer pour modifier",
       cellConflict:
@@ -1639,7 +1642,7 @@ export const fr = {
       replaceDescription:
         "Les {attributes} attributs et les {objects} éléments actuels de l’inventaire seront remplacés par ceux du flux. Les valeurs saisies à la main seront perdues.",
       replaceLinks:
-        "{linked} éléments sont liés à des éléments de diagramme : ces liens sont conservés pour les éléments retrouvés dans le flux (même clé ou même titre) et supprimés pour les autres.",
+        "{linked} éléments sont liés à des éléments de schéma : ces liens sont conservés pour les éléments retrouvés dans le flux (même clé ou même titre) et supprimés pour les autres.",
       replaceReadOnly:
         "Tant que le flux est connecté, les attributs et les éléments sont en lecture seule ; chaque synchronisation remet l’inventaire en accord avec le flux.",
       replaceConfirm: "Remplacer et connecter",
@@ -1676,6 +1679,13 @@ export const fr = {
       previewTitle: "Aperçu des 20 premières lignes",
       previewEmpty: "Aucune ligne.",
       save: "Enregistrer",
+      shrinkAccept: "Accepter ces suppressions…",
+      shrinkTitle: "Supprimer les objets absents du flux ?",
+      shrinkFeed:
+        "Le flux ne contient plus {detail} des objets de l’inventaire. Si la source était en maintenance ou n’a répondu qu’en partie, annulez et relancez la synchronisation plus tard.",
+      shrinkLinks:
+        "Si vous confirmez, ces objets et leurs liens avec les schémas sont supprimés. Les liens ne reviennent pas, même si les objets réapparaissent dans le flux.",
+      shrinkConfirm: "Supprimer et synchroniser",
       syncNow: "Synchroniser maintenant",
       pending: "Synchronisation en cours…",
       remove: "Supprimer la source",
@@ -1715,6 +1725,9 @@ export const fr = {
         ODATA_PAGE_TOO_LARGE: "Une page dépasse 5 Mo.",
         ODATA_PAGE_LIMIT: "Plus de 1 000 pages : synchronisation arrêtée.",
         ODATA_ROW_LIMIT: "Plus de 10 000 lignes : synchronisation arrêtée.",
+        ODATA_FEED_SHRUNK:
+          "Le flux ne contient plus {detail} des objets : rien n’a été supprimé, l’inventaire et les liens des schémas sont conservés.",
+        ODATA_FEED_SHRINK_ACCEPTED: "Suppression confirmée ({detail} objets).",
         ODATA_FEED_EMPTY:
           "Le service n’a renvoyé aucune ligne : l’inventaire est conservé tel quel.",
         ODATA_INVALID_RESPONSE:
@@ -2688,6 +2701,9 @@ export const fr = {
             saved: "Source OData enregistrée",
             deleted: "Source OData supprimée",
             synced: "Source OData synchronisée",
+            removal: {
+              accepted: "Suppression des objets absents du flux confirmée",
+            },
             sync: {
               requested: "Synchronisation OData demandée",
               failed: "Synchronisation OData en échec",
@@ -2729,7 +2745,7 @@ export const fr = {
             installed: "Données de démonstration installées",
           },
           "modeling-guidance": {
-            updated: "Guidage de modélisation modifié",
+            updated: "Aide à la modélisation modifiée",
           },
           "responsibility-mode": {
             updated: "Mode de responsabilité modifié",
@@ -2840,10 +2856,10 @@ export const fr = {
         default: "Langue par défaut",
         module: "Module",
         visibility: "Visibilité",
-        bpmn: "Guidage BPMN",
-        archimate: "Guidage ArchiMate",
-        grafcet: "Guidage GRAFCET",
-        uml: "Guidage UML",
+        bpmn: "Aide à la modélisation BPMN",
+        archimate: "Aide à la modélisation ArchiMate",
+        grafcet: "Aide à la modélisation GRAFCET",
+        uml: "Aide à la modélisation UML",
         description: "Description",
         icon: "Icône",
         color: "Couleur",
@@ -2938,7 +2954,7 @@ export const fr = {
       modelingAlwaysOn: "Modeling est toujours actif.",
       enabled: "Activé",
       disabled: "Désactivé",
-      inventory: "Inventory",
+      inventory: "Inventaires",
       inventoryDescription: "Inventaires, objets partagés et métamodèle.",
       feedback: "Feedbacks",
       feedbackDescription:
@@ -2971,7 +2987,7 @@ export const fr = {
       toggle: "{family} : afficher ou masquer les droits",
       notHeld: "Vous ne pouvez accorder que les droits que vous détenez.",
       readOnly:
-        "Vous consultez les rôles. Les modifier demande le droit « Gérer les rôles ».",
+        "Vous consultez les rôles. Les modifier demande le droit « Gérer les rôles d’accès ».",
       discard: "Annuler les modifications",
       save: "Enregistrer les droits",
       saved: "Droits enregistrés.",
@@ -3150,7 +3166,7 @@ export const fr = {
       PROCESS_CATEGORY_FOLLOWS_PARENT:
         "Une sous-entrée suit la catégorie de son parent. Changez la catégorie du parent.",
       PROCESS_PARENT_TOO_DEEP:
-        "Cette place dépasserait quatre niveaux. Choisissez un parent plus haut.",
+        "Cette place dépasserait cinq niveaux. Choisissez un parent plus haut.",
       FEEDBACK_SCOPE_TOO_LARGE:
         "Ce périmètre dépasse 500 commentaires ou 1 Mo de texte. Ajoutez des filtres pour analyser un corpus complet.",
       FEEDBACK_VERSION_CONFLICT:
@@ -3189,11 +3205,11 @@ export const fr = {
       VALIDATOR_UNAVAILABLE:
         "Une personne ou fonction du circuit n’est plus disponible.",
       REVIEW_CONTRIBUTOR_CANNOT_VALIDATE:
-        "Vous avez modifié le sens de cette proposition : un autre validateur ou le suppléant décide de cette étape.",
+        "Vous avez modifié le sens de cette proposition : un autre valideur ou le suppléant décide de cette étape.",
       REVIEW_AUTHOR_CANNOT_VALIDATE:
-        "Vous avez soumis cette proposition : un autre validateur décide de cette étape.",
+        "Vous avez soumis cette proposition : un autre valideur décide de cette étape.",
       REVIEW_VALIDATOR_REQUIRED:
-        "Seul un validateur de l’étape actuelle peut décider.",
+        "Seul un valideur de l’étape actuelle peut décider.",
       PUBLISHED_VERSION_REQUIRED:
         "Publiez une version avant de créer un lien public.",
       RESPONSIBILITY_CONFLICT:

@@ -502,7 +502,10 @@ export const inventorySourceSchema = z.strictObject({
    */
   external: z.boolean(),
 });
-export const inventorySourceSyncInputSchema = z.strictObject({});
+export const inventorySourceSyncInputSchema = z.strictObject({
+  /** The refused run (`ODATA_FEED_SHRUNK`) whose removals the person confirms. */
+  acceptRun: idSchema.optional(),
+});
 export type InventorySource = z.infer<typeof inventorySourceSchema>;
 export type InventorySourceDiscovery = z.infer<
   typeof inventorySourceDiscoverySchema

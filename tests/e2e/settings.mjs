@@ -231,7 +231,7 @@ try {
       name: "Modeling permanent",
     })
   ).id;
-  const moduleNames = ["Inventory", "Feedbacks"];
+  const moduleNames = ["Inventaires", "Feedbacks"];
   for (const name of moduleNames) {
     await modules.getByRole("switch", { name, exact: true }).click();
     await expect(

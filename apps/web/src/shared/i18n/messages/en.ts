@@ -64,6 +64,7 @@ export const en: Messages = {
       "SSO sign-in was refused or expired. Try again or contact your administrator.",
   },
   common: {
+    quoted: "“{text}”",
     save: "Save",
     saving: "Saving…",
     cancel: "Cancel",
@@ -219,12 +220,12 @@ export const en: Messages = {
     markAllRead: "Mark all as read",
     unread: "Unread",
     review: {
-      requestedTitle: "Version {number} of “{name}” to validate",
+      requestedTitle: "Version {number} of “{name}” to approve",
       requestedBody: "{actor} awaits your decision for step {stage} “{step}”.",
       rejectedTitle: "Version {number} of “{name}” sent back",
       rejectedBody: "{actor} sent it back to draft: {reason}",
       publishedTitle: "Version {number} of “{name}” published",
-      publishedBody: "Readers now see this version.",
+      publishedBody: "Viewers now see this version.",
       open: "Open the diagram",
     },
     release: {
@@ -322,7 +323,7 @@ export const en: Messages = {
       none: "No responsibility assigned.",
       roles: {
         executor: "Responsible",
-        supervisor: "Approver",
+        supervisor: "Accountable",
         improver: "Consulted",
         viewer: "Informed",
       },
@@ -663,9 +664,9 @@ export const en: Messages = {
       actionsOf: "Actions for version {number}",
       restoreTitle: "Restore version {number}",
       blocked:
-        "Step “{step}” has no active validator ({who}): the catalogue manager must fix the circuit before anything can be submitted.",
+        "Step “{step}” has no active approver ({who}): the catalog manager must fix the workflow before anything can be submitted.",
       blockedUnknown:
-        "A step of the circuit has no active validator: the catalogue manager must fix the circuit before anything can be submitted.",
+        "A step of the workflow has no active approver: the catalog manager must fix the workflow before anything can be submitted.",
       count: {
         zero: "No version",
         one: "{count} version",
@@ -674,7 +675,7 @@ export const en: Messages = {
       waitPending:
         "Wait until your changes are saved before submitting or publishing.",
       empty:
-        "This diagram has never been published. Readers do not see it yet.",
+        "This diagram has never been published. Viewers do not see it yet.",
       number: "Version {number}",
       open: "Open version {number}",
       pages: "Version pages",
@@ -687,7 +688,7 @@ export const en: Messages = {
       reason: "Reason for sending back",
       actions: {
         submit: "Submit for approval",
-        approve: "Validate the version",
+        approve: "Approve the version",
         reject: "Send back",
         publish: "Publish",
         approveStep: "Approve step “{step}”",
@@ -769,7 +770,7 @@ export const en: Messages = {
         REVIEW_CONTRIBUTOR_CANNOT_VALIDATE:
           "You changed this version during its approval: the workflow asks for someone else to approve it.",
         REVIEW_STAGE_ALREADY_DECIDED:
-          "You already approved a step of this version: the workflow asks for someone else for the next one. To allow it, tick “One person may approve several steps” in the catalogue settings.",
+          "You already approved a step of this version: the workflow asks for someone else for the next one. To allow it, tick “One person may approve several steps” in the catalog settings.",
       },
     },
     chain: {
@@ -835,7 +836,7 @@ export const en: Messages = {
       supervisor: "Accountable",
       improver: "Consulted",
       viewer: "Informed",
-      process: "Subprocesses",
+      process: "Sub-processes",
       inventory: "Inventory objects",
       external: "External links",
     },
@@ -849,7 +850,7 @@ export const en: Messages = {
       raci: "RACI table",
       label: "Process editor",
       subprocessWait:
-        "Wait for the save to finish before opening a subprocess.",
+        "Wait for the save to finish before opening a sub-process.",
       storageDetail: "Local recovery is unavailable. Keep this tab open.",
       issue: {
         denied: "Diagram access removed",
@@ -884,6 +885,7 @@ export const en: Messages = {
       collaboration: "Collaboration",
     },
     sync: {
+      lockExpired: "The lock expired. Check the change, then apply it again.",
       saving: "Saving…",
       denied: "Access removed",
       reconnecting: "Reconnecting…",
@@ -1091,7 +1093,7 @@ export const en: Messages = {
       rowsOrder: "Order of the rows",
       inventories: "Inventories",
       inventoriesIntro:
-        "Choose the inventories whose objects the diagrams of this catalogue may link to and show.",
+        "Choose the inventories whose objects the diagrams of this catalog may link to and show.",
       inventoriesScope: "Usable inventories",
       inventoriesAll: "All inventories",
       inventoriesAllHint: "Diagrams may link to objects of every inventory.",
@@ -1141,7 +1143,7 @@ export const en: Messages = {
       import: "Import a diagram",
       importHint: "From a BPMN, ArchiMate, UML or JSON file.",
       empty: "Grouping",
-      emptyHint: "To organise other diagrams.",
+      emptyHint: "To organize other diagrams.",
     },
     entry: {
       record: "Record",
@@ -1351,7 +1353,7 @@ export const en: Messages = {
   },
   dashboard: {
     kpi: {
-      pending: "To validate",
+      pending: "To approve",
       active: "Published diagrams",
       drafts: "Drafts",
       review: "In review",
@@ -1367,7 +1369,7 @@ export const en: Messages = {
     catalogShortcut: "Catalog {name}",
     manageCatalogs: "Manage catalogs",
     favorites: "Your favorites",
-    pending: "To validate",
+    pending: "To approve",
     pendingHint: "Versions waiting for your decision",
     favoritesHint: "Your diagrams at hand",
     seeAll: "See all",
@@ -1506,7 +1508,7 @@ export const en: Messages = {
       bulkLimit: "At most 100 objects per action.",
       bulkDeleteTitle: "Delete {count} objects",
       bulkDeleteDescription:
-        "If an object is used by a relation, no object is deleted.",
+        "If a relation uses one of the objects, none is deleted. The links between these objects and diagram elements are deleted too, and cannot be recovered.",
       noMatch: "No object matches the search or filters.",
       editHint: "Double-click to edit",
       cellConflict:
@@ -1644,6 +1646,13 @@ export const en: Messages = {
       previewTitle: "Preview of the first 20 rows",
       previewEmpty: "No row.",
       save: "Save",
+      shrinkAccept: "Accept these removals…",
+      shrinkTitle: "Remove the objects missing from the feed?",
+      shrinkFeed:
+        "The feed no longer has {detail} of the inventory’s objects. If the source was under maintenance or answered only in part, cancel and synchronize again later.",
+      shrinkLinks:
+        "If you confirm, these objects and their diagram links are removed. The links do not come back, even if the objects return to the feed.",
+      shrinkConfirm: "Remove and synchronize",
       syncNow: "Synchronize now",
       pending: "Synchronization in progress…",
       remove: "Remove the source",
@@ -1683,6 +1692,9 @@ export const en: Messages = {
         ODATA_PAGE_TOO_LARGE: "A page exceeds 5 MB.",
         ODATA_PAGE_LIMIT: "More than 1,000 pages: run stopped.",
         ODATA_ROW_LIMIT: "More than 10,000 rows: run stopped.",
+        ODATA_FEED_SHRUNK:
+          "The feed no longer has {detail} of the objects: nothing was removed, the inventory and its diagram links are kept.",
+        ODATA_FEED_SHRINK_ACCEPTED: "Removal confirmed ({detail} objects).",
         ODATA_FEED_EMPTY:
           "The service returned no rows: the inventory is kept as it is.",
         ODATA_INVALID_RESPONSE: "Unreadable answer: not OData JSON.",
@@ -1724,7 +1736,7 @@ export const en: Messages = {
       restricted: "Restricted to some people",
       restrictedHint:
         "Off: every member who reads inventories sees it. On: only administrators and the people or functions below see it, everywhere (lists, relations, diagram links).",
-      openState: "Visible to every inventory reader.",
+      openState: "Visible to every inventory viewer.",
       restrictedState:
         "Restricted: visible only to administrators and the access below.",
       badge: "Restricted access",
@@ -2083,7 +2095,7 @@ export const en: Messages = {
     changePassword: "Change password",
     sessions: {
       title: "Open sessions",
-      hint: "The browsers where your account is signed in. Close a session you do not recognise, then change your password.",
+      hint: "The browsers where your account is signed in. Close a session you do not recognize, then change your password.",
       current: "This session",
       browserOn: "{browser} on {system}",
       unknownBrowser: "Unknown browser",
@@ -2133,7 +2145,7 @@ export const en: Messages = {
       "An overview to move around large diagrams. Hidden on small screens and in presentation.",
     alignmentGuides: "Alignment guides",
     alignmentGuidesHint:
-      "In a diagram, aligns moved shapes with the centre of the others.",
+      "In a diagram, aligns moved shapes with the center of the others.",
     currentPassword: "Current password",
     newPassword: "New password",
     newPasswordHint:
@@ -2580,7 +2592,7 @@ export const en: Messages = {
             removed: "Version deleted",
             publish: "Version published",
             archive: "Version archived",
-            stage_approved: "Approval step agreed",
+            stage_approved: "Approval step approved",
           },
         },
         document: {
@@ -2597,7 +2609,7 @@ export const en: Messages = {
             updated: "Responsibilities changed",
           },
           validation: {
-            configured: "Approval flow configured",
+            configured: "Approval workflow configured",
           },
           "public-share": {
             created: "Public share link created",
@@ -2641,6 +2653,9 @@ export const en: Messages = {
             saved: "OData source saved",
             deleted: "OData source deleted",
             synced: "OData source synchronized",
+            removal: {
+              accepted: "Removal of objects missing from the feed confirmed",
+            },
             sync: {
               requested: "OData synchronization requested",
               failed: "OData synchronization failed",
@@ -2734,7 +2749,7 @@ export const en: Messages = {
         action: "Action",
         code: "Action code",
         actor: "User",
-        email: "E-mail address",
+        email: "Email address",
         actorId: "Account identifier",
         resource: "Item concerned",
         resourceId: "Item identifier",
@@ -2769,7 +2784,7 @@ export const en: Messages = {
         name: "Name",
         before: "Before",
         after: "After",
-        email: "E-mail address",
+        email: "Email address",
         role: "Level",
         subject: "Granted to",
         level: "Right",
@@ -2828,7 +2843,7 @@ export const en: Messages = {
         childrenTitle: "Sub-diagram title",
         numbering: "Numbering",
         allInventories: "All inventories",
-        circuit: "Circuit",
+        circuit: "Workflow",
         steps: "Steps",
         enabled: "Enabled",
         authorCanValidate: "Author may approve",
@@ -2922,7 +2937,7 @@ export const en: Messages = {
       toggle: "{family}: show or hide permissions",
       notHeld: "You can only grant permissions you hold.",
       readOnly:
-        "You are viewing the roles. Changing them requires the “Manage roles” permission.",
+        "You are viewing the roles. Changing them requires the “Manage access roles” permission.",
       discard: "Discard changes",
       save: "Save permissions",
       saved: "Permissions saved.",
@@ -3100,7 +3115,7 @@ export const en: Messages = {
       PROCESS_CATEGORY_FOLLOWS_PARENT:
         "A sub-entry follows its parent's category. Change the parent's category instead.",
       PROCESS_PARENT_TOO_DEEP:
-        "This place would go beyond four levels. Choose a higher parent.",
+        "This place would go beyond five levels. Choose a higher parent.",
       FEEDBACK_SCOPE_TOO_LARGE:
         "This scope exceeds 500 comments or 1 MB of text. Add filters to analyze a complete corpus.",
       FEEDBACK_VERSION_CONFLICT:
@@ -3134,13 +3149,13 @@ export const en: Messages = {
       REPORT_VERSION_CONFLICT:
         "This analysis changed elsewhere. Open it again before editing.",
       VALIDATION_CONFIG_CONFLICT:
-        "The approval circuit changed elsewhere. Reload it before editing.",
+        "The approval workflow changed elsewhere. Reload it before editing.",
       VALIDATOR_UNAVAILABLE:
-        "A person or function in the circuit is no longer available.",
+        "A person or function in the workflow is no longer available.",
       REVIEW_CONTRIBUTOR_CANNOT_VALIDATE:
-        "You changed the meaning of this proposal: another validator or the backup decides this step.",
+        "You changed the meaning of this proposal: another approver or the backup decides this step.",
       REVIEW_AUTHOR_CANNOT_VALIDATE:
-        "You submitted this proposal: another validator decides this step.",
+        "You submitted this proposal: another approver decides this step.",
       REVIEW_VALIDATOR_REQUIRED:
         "Only an approver of the current step can decide.",
       PUBLISHED_VERSION_REQUIRED:
@@ -3155,7 +3170,7 @@ export const en: Messages = {
       VERSION_IN_FORCE:
         "Neither the version in force nor a proposal in approval can be removed.",
       VALIDATION_WORKFLOW_CONFLICT:
-        "This workflow belongs to another catalogue: reload the page and try again.",
+        "This workflow belongs to another catalog: reload the page and try again.",
       VERSION_SHARED:
         "A public link shows this version: revoke it before removing the version.",
       RESTORE_CONFLICT:

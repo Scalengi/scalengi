@@ -1,9 +1,10 @@
 //! Validation workflows: named per catalogue, one of them the default, off by
 //! default; a category may follow it, use another or have none. A submitted version freezes the circuit in a review
 //! round; any current validator of a step decides it, the last approval publishes.
+use super::inputs::{CatalogValidationInput, DraftAction};
 use crate::{
     error::{Error, Result},
-    infrastructure::database::{self as db, Param, Tx, id, json as param_json, optional_id},
+    infrastructure::database::{self as db, Param, Tx, id, json as param_json},
     modules::{
         authorization::public::{self as auth, Actor},
         catalog::public::{self as catalog, Level},
@@ -310,7 +311,7 @@ pub(crate) async fn save_catalog_config(
     tx: &mut Tx,
     a: &Actor,
     catalog: Uuid,
-    input: &Value,
+    input: &CatalogValidationInput,
 ) -> Result<Value> {
     catalog::access(tx, a, catalog, Level::Manage).await?;
     let current = db::rows(
@@ -325,27 +326,23 @@ pub(crate) async fn save_catalog_config(
         .first()
         .map(|r| r["revision"].clone())
         .unwrap_or(json!(0));
-    if revision != input["revision"] {
+    if revision != input.revision.get() {
         return Err(Error::new(409, "VALIDATION_CONFIG_CONFLICT"));
     }
-    let workflows = input["workflows"].as_array().ok_or_else(Error::invalid)?;
+    let workflows = &input.workflows;
     if workflows.len() > 20 {
         return Err(Error::invalid());
     }
     let mut known = HashSet::new();
     for workflow in workflows {
-        let workflow_id = auth::uuid(&workflow["id"])?;
-        let name = string(workflow, "name")?.trim();
-        if !known.insert(workflow_id) || name.is_empty() || name.chars().count() > 120 {
+        let name = workflow.name.trim();
+        if !known.insert(workflow.id) || name.is_empty() || name.chars().count() > 120 {
             return Err(Error::invalid());
         }
-        if workflow["steps"]
-            .as_array()
-            .is_none_or(|s| s.is_empty() || s.len() > 3)
-        {
+        if workflow.steps.is_empty() || workflow.steps.len() > 3 {
             return Err(Error::invalid());
         }
-        validate_subjects(tx, a, &workflow["steps"]).await?;
+        validate_subjects(tx, a, &json!(workflow.steps)).await?;
     }
     // A workflow id of another catalogue is refused: ids are chosen by the client.
     let elsewhere = db::one(
@@ -362,30 +359,22 @@ pub(crate) async fn save_catalog_config(
     if elsewhere["taken"] == true {
         return Err(Error::new(409, "VALIDATION_WORKFLOW_CONFLICT"));
     }
-    let listed = |value: &Value| -> Result<Option<Uuid>> {
-        if value.is_null() {
-            return Ok(None);
-        }
-        let workflow = auth::uuid(value)?;
-        if known.contains(&workflow) {
-            Ok(Some(workflow))
-        } else {
-            Err(Error::invalid())
-        }
-    };
-    let default = listed(&input["defaultWorkflowId"])?;
-    let categories = input["categories"].as_array().ok_or_else(Error::invalid)?;
+    // A workflow named by the catalogue or a category is one of those just sent.
+    let listed = |workflow: Option<Uuid>| workflow.is_none_or(|id| known.contains(&id));
+    let default = input.default_workflow_id;
+    if !listed(default) {
+        return Err(Error::invalid());
+    }
+    let categories = &input.categories;
     let mut chosen = HashSet::new();
     for category in categories {
-        let category_id = auth::uuid(&category["categoryId"])?;
-        if !chosen.insert(category_id) {
+        if !chosen.insert(category.category_id) || !listed(category.workflow_id) {
             return Err(Error::invalid());
         }
-        listed(&category["workflowId"])?;
         let exists = db::rows(
             tx,
             "SELECT id FROM categories WHERE org_id=$1 AND catalog_id=$2 AND id=$3",
-            &[id(a.org), id(catalog), id(category_id)],
+            &[id(a.org), id(catalog), id(category.category_id)],
         )
         .await?;
         if exists.is_empty() {
@@ -404,15 +393,15 @@ pub(crate) async fn save_catalog_config(
              parallel=EXCLUDED.parallel",
             &[
                 id(a.org),
-                optional_id(&workflow["id"])?,
+                id(workflow.id),
                 id(catalog),
-                Param::Text(Some(string(workflow, "name")?.trim().to_owned())),
-                param_json(&workflow["steps"]),
-                Param::Bool(workflow["authorCanValidate"] == true),
-                Param::Bool(workflow["multiStepValidator"] == true),
+                Param::Text(Some(workflow.name.trim().to_owned())),
+                param_json(&json!(workflow.steps)),
+                Param::Bool(workflow.author_can_validate),
+                Param::Bool(workflow.multi_step_validator),
                 // One parameter type whatever the value: the prepared statement is cached.
                 Param::Text(Some(position.to_string())),
-                Param::Bool(workflow["parallel"] == true),
+                Param::Bool(workflow.parallel),
             ],
         )
         .await?;
@@ -441,8 +430,8 @@ pub(crate) async fn save_catalog_config(
             "INSERT INTO category_validation(org_id,category_id,workflow_id) VALUES($1,$2,$3)",
             &[
                 id(a.org),
-                optional_id(&category["categoryId"])?,
-                optional_id(&category["workflowId"])?,
+                id(category.category_id),
+                Param::Id(category.workflow_id),
             ],
         )
         .await?;
@@ -482,9 +471,8 @@ pub(crate) async fn save_catalog_config(
     .await?;
     let default_steps = workflows
         .iter()
-        .find(|w| default.is_some_and(|d| auth::uuid(&w["id"]).is_ok_and(|w| w == d)))
-        .map(|w| w["steps"].clone())
-        .unwrap_or(json!([]));
+        .find(|w| default == Some(w.id))
+        .map_or(&[][..], |w| w.steps.as_slice());
     // The default workflow's steps and their validators, by name, as the circuit reads.
     let circuit = db::one(
         tx,
@@ -495,7 +483,7 @@ pub(crate) async fn save_catalog_config(
          ' ; ' ORDER BY s.n) AS circuit \
          FROM jsonb_array_elements(coalesce($2::jsonb,\
          '[]'::jsonb)) WITH ORDINALITY s(step,n)",
-        &[id(a.org), param_json(&default_steps)],
+        &[id(a.org), param_json(&json!(default_steps))],
     )
     .await?;
     auth::audit_detail(
@@ -504,7 +492,7 @@ pub(crate) async fn save_catalog_config(
         "catalog.validation.configured",
         catalog,
         None,
-        json!({"enabled":default.is_some(),"steps":default_steps.as_array().map_or(0, Vec::len),"circuit":circuit["circuit"],"workflows":workflows.len(),"categories":categories.len()}),
+        json!({"enabled":default.is_some(),"steps":default_steps.len(),"circuit":circuit["circuit"],"workflows":workflows.len(),"categories":categories.len()}),
     )
     .await?;
     catalog_config(tx, a, catalog).await
@@ -792,7 +780,7 @@ pub(super) async fn decide(
     a: &Actor,
     process: Uuid,
     version: Uuid,
-    action: &str,
+    action: DraftAction,
     reason: &str,
 ) -> Result<(Option<i64>, bool, bool)> {
     let Some(row) = current(tx, a, process, version).await? else {
@@ -826,7 +814,7 @@ pub(super) async fn decide(
             Param::Int(round),
             Param::Int(stage),
             id(a.user),
-            db::text(action),
+            db::text(action.as_str()),
             db::text(reason),
             Param::Bool(as_administrator),
         ],
@@ -834,7 +822,7 @@ pub(super) async fn decide(
     .await?;
     // The stage counts the approved steps: in order it is also the next step.
     let approved = row["stage"].as_i64().ok_or_else(Error::internal)? + 1;
-    if action == "approve" {
+    if action == DraftAction::Approve {
         db::execute(
             tx,
             "UPDATE process_reviews \

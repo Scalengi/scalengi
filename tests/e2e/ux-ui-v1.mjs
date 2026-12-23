@@ -479,6 +479,8 @@ try {
   await expand();
   await page.goto(origin + `/#modeling/${process}?mode=edit`);
   await expect.poll(mode).toBe("icons");
+  // The canvas is on screen before the window shrinks to a phone, which hides the minimap.
+  await expect(page.locator(".react-flow__minimap")).toHaveCount(1);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.screenshot({
     path: resolve(captures, "canvas-portable.png"),

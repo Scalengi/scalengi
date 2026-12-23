@@ -22,6 +22,13 @@ use uuid::Uuid;
 
 /// Rows of one run; also the organization's object capacity.
 pub(crate) const MAX_ROWS: usize = 10_000;
+/// A run that would remove at least this many fed objects, and more than one in five of
+/// them, waits for a confirmation: a truncated answer looks exactly like that.
+const LOSS_FLOOR: usize = 3;
+const LOSS_SHARE: usize = 5;
+const FEED_SHRUNK: &str = "ODATA_FEED_SHRUNK";
+/// The same refused run once somebody confirmed the removal.
+const SHRINK_ACCEPTED: &str = "ODATA_FEED_SHRINK_ACCEPTED";
 const SCHEDULER: &str = "inventory-sources";
 
 const SOURCE: &str = "SELECT service_url AS \"serviceUrl\",entity_set AS \"entitySet\",\
@@ -289,6 +296,10 @@ pub(crate) async fn save_source(
          key_property=excluded.key_property,schedule=excluded.schedule,\
          schedule_every=excluded.schedule_every,configured_by=excluded.configured_by,\
          requested_by=excluded.requested_by,requested_at=excluded.requested_at,\
+         mapping=CASE WHEN (inventory_sources.service_url,inventory_sources.entity_set,\
+         inventory_sources.key_property) IS DISTINCT FROM (excluded.service_url,\
+         excluded.entity_set,excluded.key_property) THEN excluded.mapping \
+         ELSE inventory_sources.mapping END,\
          next_run_at=CASE WHEN $12 THEN excluded.next_run_at ELSE \
          inventory_sources.next_run_at END,version=inventory_sources.version+1,\
          updated_at=clock_timestamp()",
@@ -334,11 +345,34 @@ pub(crate) async fn request_sync(
     tx: &mut Tx,
     a: &Actor,
     inventory: Uuid,
+    accepted: Option<Uuid>,
     encryption: bool,
 ) -> Result<Value> {
     // Synchronizing is configuring the source.
     a.require("odata.manage")?;
     writable(tx, a, inventory).await?;
+    if let Some(run) = accepted {
+        // Only the last run: what was confirmed is what the screen showed.
+        let changed = db::execute(
+            tx,
+            "UPDATE inventory_source_runs SET error=$4 \
+             WHERE org_id=$1 AND inventory_id=$2 AND id=$3 AND error=$5 \
+             AND id=(SELECT id FROM inventory_source_runs \
+             WHERE org_id=$1 AND inventory_id=$2 ORDER BY started_at DESC,id LIMIT 1)",
+            &[
+                id(a.org),
+                id(inventory),
+                id(run),
+                text(SHRINK_ACCEPTED),
+                text(FEED_SHRUNK),
+            ],
+        )
+        .await?;
+        if changed == 0 {
+            return Err(Error::new(409, "INVENTORY_SOURCE_VERSION_CONFLICT"));
+        }
+        auth::audit(tx, a, "inventory.source.removal.accepted", inventory).await?;
+    }
     db::one(
         tx,
         "UPDATE inventory_sources \
@@ -350,6 +384,28 @@ pub(crate) async fn request_sync(
     .await?;
     auth::audit(tx, a, "inventory.source.sync.requested", inventory).await?;
     source(tx, a, inventory, encryption).await
+}
+
+/// Whether losing `lost` of `fed` objects looks like a truncated answer.
+fn suspicious_loss(lost: usize, fed: usize) -> bool {
+    lost >= LOSS_FLOOR && lost * LOSS_SHARE > fed
+}
+
+/// Objects somebody agreed to lose: the refused run just before the current one.
+async fn accepted_loss(tx: &mut Tx, a: &Actor, inventory: Uuid) -> Result<usize> {
+    let last = db::rows(
+        tx,
+        "SELECT error,error_detail AS detail FROM inventory_source_runs \
+         WHERE org_id=$1 AND inventory_id=$2 AND status<>'running' \
+         ORDER BY started_at DESC,id LIMIT 1",
+        &[id(a.org), id(inventory)],
+    )
+    .await?;
+    Ok(last
+        .first()
+        .filter(|run| run["error"] == SHRINK_ACCEPTED)
+        .and_then(|run| run["detail"].as_str()?.split('/').next()?.parse().ok())
+        .unwrap_or(0))
 }
 
 // ---------- Conversion ----------
@@ -796,7 +852,7 @@ pub(crate) async fn sync_apply(
     let d = writable(tx, a, inventory).await?;
     let current = db::one(
         tx,
-        "SELECT version \
+        "SELECT version,mapping='[]'::jsonb AS fresh \
          FROM inventory_sources \
          WHERE org_id=$1 AND inventory_id=$2 FOR UPDATE",
         &[id(a.org), id(inventory)],
@@ -885,6 +941,19 @@ pub(crate) async fn sync_apply(
         }
     }
     let removed: Vec<Uuid> = all.into_iter().filter(|o| !kept.contains(o)).collect();
+    // A partial answer must not remove objects either: their diagram links would not come
+    // back with the next complete one. Connecting another feed was confirmed on screen.
+    let fed_before = keyed.len();
+    let lost = keyed.values().filter(|(o, _)| !kept.contains(o)).count();
+    if current["fresh"] != true
+        && suspicious_loss(lost, fed_before)
+        && lost > accepted_loss(tx, a, inventory).await?
+    {
+        return Ok(Err(Failure::with(
+            FEED_SHRUNK,
+            format!("{lost}/{fed_before}"),
+        )));
+    }
     if created.len() > removed.len() {
         let row = db::one(
             tx,
@@ -1159,7 +1228,7 @@ pub(crate) async fn audit_failure(tx: &mut Tx, a: &Actor, inventory: Uuid) -> Re
 
 #[cfg(test)]
 mod tests {
-    use super::{attribute_key, attribute_type, convert, derive, v2_date};
+    use super::{attribute_key, attribute_type, convert, derive, suspicious_loss, v2_date};
     use crate::infrastructure::odata::{EntitySet, Property};
     use serde_json::{Value, json};
     use std::collections::HashSet;
@@ -1178,6 +1247,16 @@ mod tests {
                 })
                 .collect(),
         }
+    }
+
+    #[test]
+    fn a_large_loss_waits_for_a_confirmation() {
+        assert!(suspicious_loss(15, 30));
+        assert!(suspicious_loss(3, 3));
+        assert!(suspicious_loss(3, 14));
+        assert!(!suspicious_loss(3, 15));
+        assert!(!suspicious_loss(2, 3));
+        assert!(!suspicious_loss(0, 0));
     }
 
     #[test]

@@ -63,7 +63,7 @@ export function FilterBar({
                 ? filter.value.toLocaleString(locale)
                 : filter.op === "before" || filter.op === "after"
                   ? new Date(filter.value).toLocaleDateString(locale)
-                  : `« ${filter.value} »`
+                  : t("common.quoted", { text: filter.value })
         : "";
     return `${field?.label ?? filter.field} ${op} ${value}`.trim();
   };

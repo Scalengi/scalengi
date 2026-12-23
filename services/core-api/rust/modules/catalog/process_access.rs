@@ -415,7 +415,7 @@ pub(crate) async fn import_receipt(
     tx: &mut Tx,
     a: &Actor,
     catalog: Uuid,
-    v: &Value,
+    request: Uuid,
     fingerprint: &str,
 ) -> Result<Option<Uuid>> {
     // Each created entry checks its own category; reading the catalogue suffices.
@@ -425,7 +425,7 @@ pub(crate) async fn import_receipt(
         "SELECT process_id,fingerprint \
          FROM process_imports \
          WHERE org_id=$1 AND actor_id=$2 AND request_id=$3",
-        &[id(a.org), id(a.user), id(uuid(&v["requestId"])?)],
+        &[id(a.org), id(a.user), id(request)],
     )
     .await?
     .into_iter()
@@ -447,7 +447,7 @@ pub(crate) async fn record_import(
     tx: &mut Tx,
     a: &Actor,
     process: Uuid,
-    v: &Value,
+    request: Uuid,
     fingerprint: &str,
 ) -> Result<()> {
     db::execute(
@@ -457,7 +457,7 @@ pub(crate) async fn record_import(
         &[
             id(a.org),
             id(a.user),
-            id(uuid(&v["requestId"])?),
+            id(request),
             id(process),
             text(fingerprint),
         ],

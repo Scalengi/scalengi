@@ -29,7 +29,7 @@ export function capturedImage(value: string) {
     !header.startsWith("data:") ||
     !["image/png", "image/svg+xml"].includes(mime)
   )
-    throw new Error("Capture image invalide");
+    throw new Error("Invalid image capture");
   const payload = value.slice(comma + 1);
   return header.endsWith(";base64")
     ? new Blob([Uint8Array.from(atob(payload), (char) => char.charCodeAt(0))], {

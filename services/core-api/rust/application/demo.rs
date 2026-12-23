@@ -223,7 +223,7 @@ pub(crate) async fn install(
         }
     }
     for ((process, element), targets) in elements {
-        let input = protocol.input(
+        let input = protocol.typed(
             "processLinksInput",
             json!({"revision":documents::link_revision(tx, actor, process).await?,"links":targets}),
         )?;
@@ -291,7 +291,7 @@ async fn responsibilities(
         }
     }
     for (element, assignments) in elements {
-        let input = protocol.input(
+        let input = protocol.typed(
             "responsibilitiesInput",
             json!({"revision":documents::responsibility_revision(tx, actor, process).await?,"assignments":assignments}),
         )?;
@@ -356,7 +356,7 @@ async fn publish_all(
     }
     if let (Some(catalog_id), Some(quality)) = (circuit_catalog, functions.get("quality-manager")) {
         let workflow = uuid::Uuid::new_v4();
-        let input = protocol.input(
+        let input = protocol.typed(
             "catalogValidationInput",
             json!({"revision":0,"defaultWorkflowId":workflow,"workflows":[{"id":workflow,"name":approval["workflow"],"steps":[{"name":approval["step"],"validators":[{"subjectType":"role","subjectId":quality},{"subjectType":"user","subjectId":actor.user}]}],"authorCanValidate":true,"multiStepValidator":false}],"categories":[]}),
         )?;
@@ -365,7 +365,7 @@ async fn publish_all(
             .iter()
             .find(|(catalog, _, review)| *catalog == catalog_id && *review)
         {
-            let input = protocol.input(
+            let input = protocol.typed(
                 "processDraftInput",
                 json!({"requestId":uuid::Uuid::new_v4(),"reason":""}),
             )?;
@@ -383,11 +383,19 @@ async fn publish(
     protocol: &Protocol,
     process: uuid::Uuid,
 ) -> Result<()> {
-    let input = protocol.input(
+    let input = protocol.typed(
         "processDraftInput",
         json!({"requestId":uuid::Uuid::new_v4(),"reason":""}),
     )?;
-    documents::draft_action(tx, actor, process, "publish", &input, protocol).await?;
+    documents::draft_action(
+        tx,
+        actor,
+        process,
+        documents::DraftAction::Publish,
+        &input,
+        protocol,
+    )
+    .await?;
     Ok(())
 }
 

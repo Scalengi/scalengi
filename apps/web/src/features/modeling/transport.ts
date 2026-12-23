@@ -18,7 +18,7 @@ export async function openSession(
 ) {
   const path = `/api/v1/processes/${id}/document`;
   const snapshot = await api.request(path, snapshotParser, { signal });
-  if (snapshot.document.id !== id) throw new Error("Document incompatible");
+  if (snapshot.document.id !== id) throw new Error("Unexpected document");
   // The published version and the draft keep separate checkpoints.
   const key = `scalengi.modeling.v1:${api.organizationId}:${api.userId}:${id}${snapshot.editable ? "" : ":published"}`;
   let checkpoint: string | null = null;
@@ -43,7 +43,7 @@ export async function openSession(
       };
     }
     if (restored.getSnapshot().document.id !== id)
-      throw new Error("Checkpoint incompatible");
+      throw new Error("Unexpected checkpoint");
     const resume = await api.request(`${path}/resume`, modelingResumeSchema, {
       method: "POST",
       body: { ids: restored.getSnapshot().pending.map((t) => t.id) },

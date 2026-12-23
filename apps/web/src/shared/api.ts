@@ -99,7 +99,7 @@ export class ApiClient {
       !response.body ||
       !response.headers.get("content-type")?.startsWith("text/event-stream")
     )
-      throw new Error("Flux collaboratif invalide");
+      throw new Error("Invalid live stream");
     return response.body.getReader();
   }
   async request<T>(

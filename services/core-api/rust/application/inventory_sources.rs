@@ -173,8 +173,12 @@ pub(super) async fn execute(
                     inventory::delete_source(&mut tx, &actor, key, encryption).await?
                 }
                 Operation::SyncInventorySource => {
-                    protocol.input("inventorySourceSyncInput", input)?;
-                    inventory::request_sync(&mut tx, &actor, key, encryption).await?
+                    let input = protocol.input("inventorySourceSyncInput", input)?;
+                    let accepted = input["acceptRun"]
+                        .as_str()
+                        .map(|run| uuid::Uuid::parse_str(run).map_err(|_| Error::invalid()))
+                        .transpose()?;
+                    inventory::request_sync(&mut tx, &actor, key, accepted, encryption).await?
                 }
                 _ => return Err(Error::new(404, "NOT_FOUND")),
             };

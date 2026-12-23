@@ -42,13 +42,14 @@ pub(super) async fn execute(
                 tx,
                 a,
                 target.id()?,
-                &input("catalogValidationInput")?,
+                &p.typed("catalogValidationInput", v)?,
             )
             .await
         }
         Operation::PublicShares => documents::public_shares(tx, a, target.id()?).await,
         Operation::CreatePublicShare => {
-            documents::create_public_share(tx, a, target.id()?, &input("publicShareInput")?).await
+            documents::create_public_share(tx, a, target.id()?, &p.typed("publicShareInput", v)?)
+                .await
         }
         Operation::RevokePublicShare => {
             documents::revoke_public_share(tx, a, target.id()?, target.child()?).await
@@ -59,7 +60,7 @@ pub(super) async fn execute(
                 a,
                 target.id()?,
                 target.element()?,
-                &input("responsibilitiesInput")?,
+                &p.typed("responsibilitiesInput", v)?,
             )
             .await?;
             // A change of meaning during approval moves the proposal (ADR 0043).
@@ -88,7 +89,7 @@ pub(super) async fn execute(
                 a,
                 target.id()?,
                 target.element()?,
-                &input("processLinksInput")?,
+                &p.typed("processLinksInput", v)?,
             )
             .await?;
             // A change of meaning during approval moves the proposal (ADR 0043).
@@ -122,14 +123,13 @@ pub(super) async fn execute(
             documents::restore_preview(tx, a, target.id()?, target.child()?, p).await
         }
         Operation::RestoreProcessVersion => {
-            let v = input("processVersionRestoreInput")?;
+            let v: documents::VersionRestoreInput = p.typed("processVersionRestoreInput", v)?;
             if let Some(receipt) =
                 documents::restoration_receipt(tx, a, target.id()?, target.child()?, &v).await?
             {
                 return Ok(receipt);
             }
-            collaboration::prepare_restore(tx, a, target.id()?, auth::uuid(&v["sessionId"])?)
-                .await?;
+            collaboration::prepare_restore(tx, a, target.id()?, v.session_id).await?;
             // Extensions keep what they attach to restored occurrences consistent.
             let hooks = p.hooks();
             let mut retained = Vec::new();
@@ -170,16 +170,24 @@ pub(super) async fn execute(
         | Operation::PublishProcessDraft
         | Operation::WithdrawProcessDraft => {
             let action = match operation {
-                Operation::SubmitProcessDraft => "submit",
-                Operation::PublishProcessDraft => "publish",
-                _ => "withdraw",
+                Operation::SubmitProcessDraft => documents::DraftAction::Submit,
+                Operation::PublishProcessDraft => documents::DraftAction::Publish,
+                _ => documents::DraftAction::Withdraw,
             };
-            documents::draft_action(tx, a, target.id()?, action, &input("processDraftInput")?, p)
-                .await
+            documents::draft_action(
+                tx,
+                a,
+                target.id()?,
+                action,
+                &p.typed("processDraftInput", v)?,
+                p,
+            )
+            .await
         }
         Operation::DecideProcessDraft => {
-            let decision = input("processDraftDecisionInput")?;
-            let action = protocol_action(&decision)?;
+            let (action, decision) = p
+                .typed::<documents::DraftDecisionInput>("processDraftDecisionInput", v)?
+                .into_action();
             documents::draft_action(tx, a, target.id()?, action, &decision, p).await
         }
         Operation::ProcessContext => {
@@ -217,15 +225,16 @@ pub(super) async fn execute(
             let catalog_id = target.id()?;
             let fingerprint =
                 documents::fingerprint(&json!({"catalogId":catalog_id,"input":value}))?;
+            let import: documents::ProcessImportInput = Protocol::read(value)?;
             if let Some(id) =
-                catalog::import_receipt(tx, a, catalog_id, &value, &fingerprint).await?
+                catalog::import_receipt(tx, a, catalog_id, import.request_id, &fingerprint).await?
             {
                 return Ok(json!({"id":id}));
             }
-            let created=catalog::process(tx,a,catalog_id,None,Some(&json!({"name":value["name"],"description":"","categoryId":value.get("categoryId").cloned().unwrap_or(Value::Null),"status":"draft","parentId":value.get("parentId").cloned().unwrap_or(Value::Null)}))).await?;
+            let created=catalog::process(tx,a,catalog_id,None,Some(&json!({"name":import.name,"description":"","categoryId":import.category_id,"status":"draft","parentId":import.parent_id}))).await?;
             let id = auth::uuid(&created["id"])?;
-            documents::import_new(tx, a, id, &value["document"], p).await?;
-            catalog::record_import(tx, a, id, &value, &fingerprint).await?;
+            documents::import_new(tx, a, id, &import.document, p).await?;
+            catalog::record_import(tx, a, id, import.request_id, &fingerprint).await?;
             Ok(created)
         }
         // A catalogue entry without a diagram gets one, blank or from a file;
@@ -236,11 +245,11 @@ pub(super) async fn execute(
             Ok(json!({"ok":true}))
         }
         Operation::ImportDiagram => {
-            let value = input("diagramImportInput")?;
+            let documents::DiagramImportInput { mut document } =
+                p.typed("diagramImportInput", v)?;
             let id = target.id()?;
             documents::create_empty(tx, a, id, p).await?;
             // The entry keeps its name: the file's title does not rename it.
-            let mut document = value["document"].clone();
             let name = documents::snapshot(tx, a, id, true, p).await?["document"]["title"].clone();
             document
                 .as_object_mut()
@@ -250,7 +259,7 @@ pub(super) async fn execute(
             Ok(json!({"ok":true}))
         }
         Operation::ImportHierarchy => {
-            import_hierarchy(tx, a, target.id()?, &input("hierarchyImportInput")?, p).await
+            import_hierarchy(tx, a, target.id()?, input("hierarchyImportInput")?, p).await
         }
         Operation::Snapshot => documents::reader_snapshot(tx, a, target.id()?, p).await,
         Operation::Commit => {
@@ -317,12 +326,13 @@ async fn import_hierarchy(
     tx: &mut db::Tx,
     a: &auth::Actor,
     catalog_id: uuid::Uuid,
-    value: &Value,
+    value: Value,
     p: &Protocol,
 ) -> Result<Value> {
     let fingerprint = documents::fingerprint(&json!({"catalogId":catalog_id,"input":value}))?;
+    let import: documents::HierarchyImportInput = Protocol::read(value)?;
     // Replaying a finished import creates nothing more.
-    if catalog::import_receipt(tx, a, catalog_id, value, &fingerprint)
+    if catalog::import_receipt(tx, a, catalog_id, import.request_id, &fingerprint)
         .await?
         .is_some()
     {
@@ -331,20 +341,19 @@ async fn import_hierarchy(
     // The import tab is for Gérer, and a line pointing outside the
     // catalogue is refused rather than skipped.
     catalog::access(tx, a, catalog_id, catalog::Level::Manage).await?;
-    let categories_in = value["categories"].as_array().ok_or_else(Error::invalid)?;
-    let nodes = value["nodes"].as_array().ok_or_else(Error::invalid)?;
-    for (table, list) in [("categories", categories_in), ("processes", nodes)] {
-        for line in list.iter().filter(|line| !line["existingId"].is_null()) {
+    let reused_categories = import.categories.iter().filter_map(|c| c.existing_id);
+    let reused_entries = import.nodes.iter().filter_map(|n| n.existing_id);
+    for (table, reused) in [
+        ("categories", reused_categories.collect::<Vec<_>>()),
+        ("processes", reused_entries.collect()),
+    ] {
+        for existing in reused {
             let known = db::rows(
                 tx,
                 db::Statement::new("SELECT id FROM ")
                     .push(table)
                     .push(" WHERE org_id=$1 AND catalog_id=$2 AND id=$3"),
-                &[
-                    db::id(a.org),
-                    db::id(catalog_id),
-                    db::id(auth::uuid(&line["existingId"])?),
-                ],
+                &[db::id(a.org), db::id(catalog_id), db::id(existing)],
             )
             .await?;
             if known.is_empty() {
@@ -352,53 +361,51 @@ async fn import_hierarchy(
             }
         }
     }
-    let mut categories = Vec::with_capacity(categories_in.len());
+    let mut categories = Vec::with_capacity(import.categories.len());
     let mut created_categories = 0;
-    for category in categories_in {
-        if category["existingId"].is_null() {
+    for category in &import.categories {
+        if let Some(existing) = category.existing_id {
+            categories.push(existing);
+        } else {
             let created = catalog::category(
                 tx,
                 a,
                 catalog_id,
                 None,
-                Some(&json!({"name":category["name"],"description":""})),
+                Some(&json!({"name":category.name,"description":""})),
             )
             .await?;
             created_categories += 1;
-            categories.push(created["id"].clone());
-        } else {
-            categories.push(category["existingId"].clone());
+            categories.push(auth::uuid(&created["id"])?);
         }
     }
-    let mut ids: Vec<Value> = Vec::with_capacity(nodes.len());
+    let mut ids: Vec<uuid::Uuid> = Vec::with_capacity(import.nodes.len());
     let (mut diagrams, mut imported) = (0, 0);
     let mut first: Option<uuid::Uuid> = None;
-    for node in nodes {
-        let parent = match node["parent"].as_u64() {
+    let position =
+        |index: documents::Whole| usize::try_from(index.get()).map_err(|_| Error::invalid());
+    for node in import.nodes {
+        let parent = match node.parent {
             // `ids` holds the nodes before this one only: a parent always comes first.
-            Some(parent) => Some(
-                ids.get(usize::try_from(parent).map_err(|_| Error::invalid())?)
-                    .ok_or_else(Error::invalid)?
-                    .clone(),
+            Some(parent) => Some(*ids.get(position(parent)?).ok_or_else(Error::invalid)?),
+            None => None,
+        };
+        let category = match node.category {
+            // A sub-diagram takes the category of its parent.
+            Some(_) if parent.is_some() => return Err(Error::invalid()),
+            Some(category) => Some(
+                *categories
+                    .get(position(category)?)
+                    .ok_or_else(Error::invalid)?,
             ),
             None => None,
         };
-        let category = match node["category"].as_u64() {
-            // A sub-diagram takes the category of its parent.
-            Some(_) if parent.is_some() => return Err(Error::invalid()),
-            Some(category) => categories
-                .get(usize::try_from(category).map_err(|_| Error::invalid())?)
-                .ok_or_else(Error::invalid)?
-                .clone(),
-            None => Value::Null,
-        };
-        let document = node.get("document").filter(|d| !d.is_null());
-        if !node["existingId"].is_null() {
+        if let Some(existing) = node.existing_id {
             // Reused as it is: neither renamed, moved nor overwritten.
-            if document.is_some() {
+            if node.document.is_some() {
                 return Err(Error::invalid());
             }
-            ids.push(node["existingId"].clone());
+            ids.push(existing);
             continue;
         }
         let created = catalog::process(
@@ -407,8 +414,8 @@ async fn import_hierarchy(
             catalog_id,
             None,
             Some(&json!({
-                "name":node["name"],
-                "description":node.get("description").cloned().unwrap_or_else(|| json!("")),
+                "name":node.name,
+                "description":node.description,
                 "categoryId":category,
                 "status":"draft",
                 "parentId":parent,
@@ -417,15 +424,15 @@ async fn import_hierarchy(
         .await?;
         let id = auth::uuid(&created["id"])?;
         diagrams += 1;
-        if let Some(document) = document {
-            documents::import_new(tx, a, id, document, p).await?;
+        if let Some(document) = node.document {
+            documents::import_new(tx, a, id, &document, p).await?;
             imported += 1;
         }
         first.get_or_insert(id);
-        ids.push(created["id"].clone());
+        ids.push(id);
     }
     if let Some(first) = first {
-        catalog::record_import(tx, a, first, value, &fingerprint).await?;
+        catalog::record_import(tx, a, first, import.request_id, &fingerprint).await?;
     }
     let counts = json!({"categories":created_categories,"diagrams":diagrams,"documents":imported});
     if created_categories + diagrams > 0 {
@@ -442,13 +449,4 @@ async fn import_hierarchy(
         auth::audit_unchanged(tx).await?;
     }
     Ok(counts)
-}
-
-/// The decision of a validator: approve or reject.
-fn protocol_action(decision: &serde_json::Value) -> crate::error::Result<&'static str> {
-    match decision["action"].as_str() {
-        Some("approve") => Ok("approve"),
-        Some("reject") => Ok("reject"),
-        _ => Err(crate::error::Error::invalid()),
-    }
 }

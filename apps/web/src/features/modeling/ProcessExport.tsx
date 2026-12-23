@@ -121,7 +121,7 @@ export function ProcessExport({
         return;
       }
       if (chosenFormat === "png" || chosenFormat === "svg") {
-        if (!canvas.current) throw new Error("Canevas indisponible");
+        if (!canvas.current) throw new Error("Canvas unavailable");
         const value = await (
           chosenFormat === "png" ? exportDiagramPng : exportDiagramSvg
         )(canvas.current, state.document);
