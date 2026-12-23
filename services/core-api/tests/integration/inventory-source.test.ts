@@ -859,6 +859,109 @@ it("fails a run atomically on duplicate keys, oversize pages, foreign next links
   for (const row of runs.rows) expect(row.text).not.toContain(password);
 });
 
+it("keeps the objects and their links when the feed shrinks, until somebody confirms", async () => {
+  const usual = fake.rows;
+  const row = (code: string) => ({
+    Code: code,
+    Label: `Application ${code}`,
+    Cost: 1,
+    Active: true,
+    Since: null,
+  });
+  const complete = ["A1", "S2", "S3", "S4", "S5", "S6"].map(row);
+  const accept = (run: string) =>
+    request(owner, `${path}/sync`, "POST", { acceptRun: run });
+  const links = async () =>
+    (
+      await admin.query(
+        "SELECT target_object_id AS id FROM modeling_process_links WHERE org_id=$1",
+        [org],
+      )
+    ).rows.map((l) => l.id);
+  // Two of the three known objects leave: too few to look like a truncated answer.
+  fake.rows = complete;
+  expect(await sync()).toMatchObject({ status: "succeeded", missing: 2 });
+  const before = (await objects()).items.map((i) => [i.id, i.version]).sort();
+  const linked = await links();
+  expect(linked).toEqual([manual["CRM"]]);
+
+  // Half of the feed, without the linked object: nothing moves, run after run.
+  fake.rows = complete.slice(3);
+  const refused = await sync();
+  expect(refused).toMatchObject({
+    status: "failed",
+    error: "ODATA_FEED_SHRUNK",
+    errorDetail: "3/6",
+    missing: 0,
+  });
+  const again = await sync();
+  expect(again.error).toBe("ODATA_FEED_SHRUNK");
+  expect((await objects()).items.map((i) => [i.id, i.version]).sort()).toEqual(
+    before,
+  );
+  expect(await links()).toEqual(linked);
+
+  // Only the last refusal can be confirmed, by somebody who manages the source.
+  expect((await accept(refused.id)).statusCode).toBe(409);
+  expect((await accept(randomUUID())).statusCode).toBe(409);
+  const stranger = await request(reader, `${path}/sync`, "POST", {
+    acceptRun: again.id,
+  });
+  expect(stranger.statusCode).toBe(403);
+
+  // The complete feed is back: identities and links never left.
+  fake.rows = complete;
+  expect(await sync()).toMatchObject({ created: 0, updated: 0, missing: 0 });
+  expect(await links()).toEqual(linked);
+
+  // A confirmation covers what was shown, not a larger loss.
+  fake.rows = complete.slice(0, 3);
+  const shown = await sync();
+  expect(shown.errorDetail).toBe("3/6");
+  fake.rows = complete.slice(0, 1);
+  expect((await accept(shown.id)).statusCode).toBe(200);
+  const larger = await settle();
+  expect(larger).toMatchObject({
+    error: "ODATA_FEED_SHRUNK",
+    errorDetail: "5/6",
+  });
+  expect((await accept(larger.id)).statusCode).toBe(200);
+  expect(await settle()).toMatchObject({ status: "succeeded", missing: 5 });
+  expect((await source()).runs[1]!.error).toBe("ODATA_FEED_SHRINK_ACCEPTED");
+  expect(await links()).toEqual(linked);
+
+  // Another key was confirmed on the connection screen: its first run replaces all.
+  fake.rows = complete;
+  expect(await sync()).toMatchObject({ created: 5 });
+  const connect = async (keyProperty: string) => {
+    const version = (await source()).source!.version;
+    const saved = await request(owner, path, "PUT", {
+      ...connection(),
+      secret: password,
+      entitySet: "Applications",
+      keyProperty,
+      schedule: "off",
+      scheduleEvery: 1,
+      expectedVersion: version,
+    });
+    expect(saved.statusCode, saved.body).toBe(200);
+    return settle();
+  };
+  expect(await connect("Label")).toMatchObject({
+    status: "succeeded",
+    missing: 6,
+    created: 6,
+  });
+  // The next one is guarded again.
+  fake.rows = complete.slice(3);
+  expect((await sync()).error).toBe("ODATA_FEED_SHRUNK");
+  fake.rows = usual;
+  expect(await connect("Code")).toMatchObject({ status: "succeeded" });
+  await admin.query("UPDATE inventory_sources SET version=1 WHERE org_id=$1", [
+    org,
+  ]);
+}, 60000);
+
 it("refuses private, loopback-only-in-tests and metadata addresses", async () => {
   for (const address of [
     "http://10.0.0.1/svc/",

@@ -1534,7 +1534,7 @@ export const es: Messages = {
       bulkLimit: "Como máximo 100 objetos por acción.",
       bulkDeleteTitle: "Eliminar {count} objetos",
       bulkDeleteDescription:
-        "Si un objeto se usa en una relación, no se elimina ningún objeto.",
+        "Si una relación usa alguno de los objetos, no se elimina ninguno. Los vínculos entre estos objetos y los elementos de los diagramas también se eliminan, sin posibilidad de recuperarlos.",
       noMatch: "Ningún objeto coincide con la búsqueda o los filtros.",
       editHint: "Doble clic para modificar",
       cellConflict:
@@ -1674,6 +1674,13 @@ export const es: Messages = {
       previewTitle: "Vista previa de las 20 primeras filas",
       previewEmpty: "Ninguna fila.",
       save: "Guardar",
+      shrinkAccept: "Aceptar estas eliminaciones…",
+      shrinkTitle: "¿Eliminar los objetos ausentes de la fuente?",
+      shrinkFeed:
+        "La fuente ya no contiene {detail} de los objetos del inventario. Si estaba en mantenimiento o respondió solo en parte, cancele y vuelva a sincronizar más tarde.",
+      shrinkLinks:
+        "Si confirma, se eliminan estos objetos y sus vínculos con los diagramas. Los vínculos no vuelven, aunque los objetos reaparezcan en la fuente.",
+      shrinkConfirm: "Eliminar y sincronizar",
       syncNow: "Sincronizar ahora",
       pending: "Sincronización en curso…",
       remove: "Eliminar la fuente",
@@ -1714,6 +1721,10 @@ export const es: Messages = {
         ODATA_PAGE_TOO_LARGE: "Una página supera 5 MB.",
         ODATA_PAGE_LIMIT: "Más de 1000 páginas: sincronización detenida.",
         ODATA_ROW_LIMIT: "Más de 10 000 filas: sincronización detenida.",
+        ODATA_FEED_SHRUNK:
+          "La fuente ya no contiene {detail} de los objetos: no se eliminó nada, se conservan el inventario y los vínculos de los diagramas.",
+        ODATA_FEED_SHRINK_ACCEPTED:
+          "Eliminación confirmada ({detail} objetos).",
         ODATA_FEED_EMPTY:
           "El servicio no devolvió ninguna fila: el inventario se conserva tal cual.",
         ODATA_INVALID_RESPONSE: "Respuesta ilegible: no es JSON OData.",
@@ -2685,6 +2696,10 @@ export const es: Messages = {
             saved: "Fuente OData guardada",
             deleted: "Fuente OData eliminada",
             synced: "Fuente OData sincronizada",
+            removal: {
+              accepted:
+                "Eliminación de los objetos ausentes de la fuente confirmada",
+            },
             sync: {
               requested: "Sincronización OData solicitada",
               failed: "Sincronización OData fallida",

@@ -1508,7 +1508,7 @@ export const en: Messages = {
       bulkLimit: "At most 100 objects per action.",
       bulkDeleteTitle: "Delete {count} objects",
       bulkDeleteDescription:
-        "If an object is used by a relation, no object is deleted.",
+        "If a relation uses one of the objects, none is deleted. The links between these objects and diagram elements are deleted too, and cannot be recovered.",
       noMatch: "No object matches the search or filters.",
       editHint: "Double-click to edit",
       cellConflict:
@@ -1646,6 +1646,13 @@ export const en: Messages = {
       previewTitle: "Preview of the first 20 rows",
       previewEmpty: "No row.",
       save: "Save",
+      shrinkAccept: "Accept these removals…",
+      shrinkTitle: "Remove the objects missing from the feed?",
+      shrinkFeed:
+        "The feed no longer has {detail} of the inventory’s objects. If the source was under maintenance or answered only in part, cancel and synchronize again later.",
+      shrinkLinks:
+        "If you confirm, these objects and their diagram links are removed. The links do not come back, even if the objects return to the feed.",
+      shrinkConfirm: "Remove and synchronize",
       syncNow: "Synchronize now",
       pending: "Synchronization in progress…",
       remove: "Remove the source",
@@ -1685,6 +1692,9 @@ export const en: Messages = {
         ODATA_PAGE_TOO_LARGE: "A page exceeds 5 MB.",
         ODATA_PAGE_LIMIT: "More than 1,000 pages: run stopped.",
         ODATA_ROW_LIMIT: "More than 10,000 rows: run stopped.",
+        ODATA_FEED_SHRUNK:
+          "The feed no longer has {detail} of the objects: nothing was removed, the inventory and its diagram links are kept.",
+        ODATA_FEED_SHRINK_ACCEPTED: "Removal confirmed ({detail} objects).",
         ODATA_FEED_EMPTY:
           "The service returned no rows: the inventory is kept as it is.",
         ODATA_INVALID_RESPONSE: "Unreadable answer: not OData JSON.",
@@ -2643,6 +2653,9 @@ export const en: Messages = {
             saved: "OData source saved",
             deleted: "OData source deleted",
             synced: "OData source synchronized",
+            removal: {
+              accepted: "Removal of objects missing from the feed confirmed",
+            },
             sync: {
               requested: "OData synchronization requested",
               failed: "OData synchronization failed",

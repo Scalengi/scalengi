@@ -301,6 +301,50 @@ try {
   await page.getByText("ERP Finance").waitFor();
   await expect(page.getByText("Wiki interne")).toHaveCount(0);
 
+  // Five more applications, then an answer that lost most of them: nothing is removed
+  // until somebody confirms.
+  const kept = rows;
+  rows = [
+    ...kept,
+    ...["B1", "B2", "B3", "B4", "B5"].map((code) => ({
+      Code: code,
+      Label: `Service ${code}`,
+      Cost: 10,
+      Active: true,
+    })),
+  ];
+  panel = await openSource();
+  await panel.getByRole("button", { name: "Synchroniser maintenant" }).click();
+  await panel
+    .getByText("5 créés · 0 mis à jour · 0 supprimés")
+    .waitFor({ timeout: 15000 });
+  rows = kept;
+  await panel.getByRole("button", { name: "Synchroniser maintenant" }).click();
+  await panel
+    .getByText("Le flux ne contient plus 5/7 des objets")
+    .waitFor({ timeout: 15000 });
+  const inventoryObjects = async () =>
+    (await request(`/inventories/${inventory}/objects`)).total;
+  assert.equal(await inventoryObjects(), 7);
+  await panel
+    .getByRole("button", { name: "Accepter ces suppressions…" })
+    .click();
+  const removal = page.getByRole("dialog", {
+    name: "Supprimer les objets absents du flux ?",
+  });
+  await removal.getByText("Les liens ne reviennent pas").waitFor();
+  await page.screenshot({
+    path: resolve(captures, "suppression-a-confirmer.png"),
+    animations: "disabled",
+  });
+  await removal
+    .getByRole("button", { name: "Supprimer et synchroniser" })
+    .click();
+  await panel
+    .getByText("0 créés · 0 mis à jour · 5 supprimés")
+    .waitFor({ timeout: 15000 });
+  assert.equal(await inventoryObjects(), 2);
+
   // The service stops: the run fails and says why.
   service.closeAllConnections();
   service.close();
@@ -317,7 +361,7 @@ try {
   });
   assert.deepEqual(errors, []);
   console.log(
-    "OData source browser passed: Basic auth refused then accepted, discovery, derived structure preview, replacement confirmation (cancel then confirm), encrypted secret kept, first run replacing attributes and items, fed badge, read-only list and item, resync update and removal, stopped service error.",
+    "OData source browser passed: Basic auth refused then accepted, discovery, derived structure preview, replacement confirmation (cancel then confirm), encrypted secret kept, first run replacing attributes and items, fed badge, read-only list and item, resync update and removal, large removal held until confirmed, stopped service error.",
   );
 } finally {
   await browser?.close();
