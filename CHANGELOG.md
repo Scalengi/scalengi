@@ -6,7 +6,7 @@ All notable changes to Scalengi are recorded here. Versions follow [Semantic Ver
 
 ### Added
 
-- **The interface in German.** Sign-in, screens, messages, lists, the enterprise metamodel and the demo organization exist in German. A new organization offers it; in an existing one, an administrator adds it in **Tool settings → General**. `SCALENGI_DEFAULT_LANGUAGE` accepts `de`. The tools of the diagram editor are in German too, with Scalengi Modeling 1.3.0.
+- **The interface in German.** Sign-in, screens, messages, lists, the enterprise metamodel and the demo organization exist in German. A new organization offers it; in an existing one, an administrator adds it in **Tool settings → General**. `SCALENGI_DEFAULT_LANGUAGE` accepts `de`. The tools of the diagram editor are in German too, with [Scalengi Modeling 1.3.0](https://github.com/Scalengi/scalengi-modeling/releases/tag/v1.3.0).
 - **Linked objects only.** An inventory has a third access choice, next to "by access role" and "restricted to some people": only administrators open its list, and everyone else sees an object where a diagram links to it. Metamodel → the type → Access.
 - **Part of an inventory in a catalog.** A catalog that allows only some inventories can keep, for each one, only the objects of a list view shared with the organization. Diagrams of the catalog then offer and show these objects only. Catalog settings → Inventories.
 - **Objects in a catalog.** The same setting can open an inventory to the members of the catalog: they get an Objects list next to the diagrams, read only, without access to the Inventories area.

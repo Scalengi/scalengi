@@ -1,12 +1,12 @@
 {
   "version": "1.3.0",
   "archive": "scalengi-modeling-1.3.0.tgz",
-  "sha256": "0ad0530b6c34c9ebe9ac2982f349fb46904b18eb2ae46b8f1984adfeb66f63dc",
-  "status": "candidate",
-  "release": null,
+  "sha256": "90cfcf21b0abfb28cf57f49d32e2125e3841e87676bfb36ed6616094e0f9c287",
+  "status": "published",
+  "release": "https://github.com/Scalengi/scalengi-modeling/releases/tag/v1.3.0",
   "sourceRepository": "Scalengi/scalengi-modeling",
-  "sourceCommit": "54d6180",
+  "sourceCommit": "2038d34",
   "changeLicense": "AGPL-3.0-only",
-  "firstPublicRelease": "2026-12-23",
-  "changeDate": "2030-12-23"
+  "firstPublicRelease": "2026-12-24",
+  "changeDate": "2030-12-24"
 }

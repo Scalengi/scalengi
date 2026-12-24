@@ -493,7 +493,7 @@ packages:
     resolution: {integrity: sha512-9r1cDtD0TxNBF9lVoW3Xj29xy+K+6581w4SN++wpqCDp+PG7i6hL1iU6H3pxy0ULkApALahn4s8uvN/AsKAIWA==}
 
   '@scalengi/modeling@file:vendor/scalengi-modeling-1.3.0.tgz':
-    resolution: {integrity: sha512-ElHtOW1bptQMavfplvCUXA6sPh8pfEZehloqTnMckhXIc6q907pSvjKl6o6vo48/7XcWRivaAZO+gJ3lECPCwg==, tarball: file:vendor/scalengi-modeling-1.3.0.tgz}
+    resolution: {integrity: sha512-C7EIoNuHtKnqothLd+kL4PQedXTCAfkg9KC3E9HArXTrFeEvSvqvdlfKOl2UvcgWbouArZ3F6FTFnxlGGf0JDA==, tarball: file:vendor/scalengi-modeling-1.3.0.tgz}
     version: 1.3.0
     peerDependencies:
       react: ^19.0.0
