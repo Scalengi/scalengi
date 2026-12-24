@@ -31,6 +31,18 @@ The release also attaches `compose.yml` and the Helm chart, `scalengi-chart.tgz`
 
 An interrupted run leaves untagged digests only, which nothing installs. The release with `release-images.json` identifies a validated set. No `latest` tag and no automatic deployment.
 
+### A flaw without a fix
+
+Trivy stops a release, candidate or stable, on any HIGH or CRITICAL flaw, even one that has no fix. A maintainer can accept one flaw in `config/security-exceptions.json`, in a reviewed pull request: its CVE, the exact version of the package, **one release**, the reason, the owner and a review date at most 90 days away. Everything else still stops the release, and so does an entry that is past its date or written for another release.
+
+So before every release:
+
+1. look for a fix of each listed flaw ([Debian tracker](https://security-tracker.debian.org/tracker/), then a new digest of the base image in both Dockerfiles);
+2. if there is one, update the image and remove the entry;
+3. if there is none, the maintainer decides again, and the entry takes the new release and a new date.
+
+`Security watch` ignores this list: it keeps reporting the flaw every day until it is fixed.
+
 ## Monitoring
 
 `Security watch` checks pnpm dependencies daily (from moderate), the Cargo lockfile, the sources and the images of the latest stable and candidate. `DAST isolated` also replays the scan on Tuesdays and on demand. Dependabot proposes updates each week, compatible ones grouped by ecosystem and major ones apart; they go through the same checks.

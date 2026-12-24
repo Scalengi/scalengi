@@ -18,7 +18,7 @@ import re
 import subprocess
 from pathlib import Path
 
-from control import ROOT, validate
+from control import ROOT, accepted_flaws, validate
 
 PLATFORMS = ('linux/amd64', 'linux/arm64')
 
@@ -111,6 +111,9 @@ def main():
 
     report = ROOT / 'reports'
     report.mkdir(exist_ok=True)
+    # JSON is YAML: Trivy reads the package and the date of an entry from a .yaml file only.
+    accepted = report / 'accepted-flaws.yaml'
+    accepted.write_text(json.dumps(accepted_flaws(ROOT, version), indent=2) + '\n')
     # Before any image is built: a chart that does not package stops the release early.
     chart = package_chart(report, tags[0])
     manifest = []
@@ -133,7 +136,7 @@ def main():
         for platform in PLATFORMS:
             arch = platform.split('/')[1]
             run(['trivy', 'image', '--platform', platform, '--scanners', 'vuln', '--severity', 'HIGH,CRITICAL',
-                 '--exit-code', '1', image])
+                 '--ignorefile', str(accepted), '--show-suppressed', '--exit-code', '1', image])
             run(['trivy', 'image', '--platform', platform, '--format', 'spdx-json',
                  '--output', str(report / f'{name}-{arch}-sbom.spdx.json'), image])
         # Signs the index and each platform image it lists.

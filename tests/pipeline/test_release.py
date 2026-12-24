@@ -75,6 +75,9 @@ class Steps(unittest.TestCase):
         (self.root / 'config').mkdir()
         shutil.copy(SOURCE / 'config/components.json', self.root / 'config/components.json')
         shutil.copy(SOURCE / 'compose.yml', self.root / 'compose.yml')
+        (self.root / 'config/security-exceptions.json').write_text(json.dumps({'exceptions': [
+            {'id': 'CVE-2026-0001', 'package': 'pkg:deb/debian/libc6@2.41-1', 'release': '1.0.1',
+             'reason': 'test', 'reviewOn': '2027-01-24'}]}))
         (self.root / 'CHANGELOG.md').write_text('## 1.0.1\n\nFixes.\n\n## 1.0.0\n\nFirst.\n')
 
     def tearDown(self):
@@ -121,6 +124,17 @@ class Steps(unittest.TestCase):
         pinned = (self.root / 'reports/compose.yml').read_text()
         self.assertIn('${SCALENGI_VERSION:-1.0.1}', pinned)
         self.assertIn(str(self.root / 'reports/scalengi-chart.tgz'), calls[-1])
+
+    def test_every_scan_blocks_on_all_but_the_flaws_accepted_for_this_release(self):
+        for version, accepted in [('1.0.1', ['CVE-2026-0001']), ('1.0.2', [])]:
+            (self.root / 'CHANGELOG.md').write_text(f'## {version}\n\nFixes.\n')
+            scans = [c for c in self.release(version, ['v1.0.0'], 'candidate') if c[0] == 'trivy' and '--exit-code' in c]
+            self.assertEqual(len(scans), 4)
+            for scan in scans:
+                self.assertEqual(scan[scan.index('--severity') + 1], 'HIGH,CRITICAL')
+                self.assertEqual(scan[scan.index('--exit-code') + 1], '1')
+                listed = json.loads(Path(scan[scan.index('--ignorefile') + 1]).read_text())['vulnerabilities']
+                self.assertEqual([entry['id'] for entry in listed], accepted)
 
     def test_the_first_release_has_nothing_to_upgrade_from(self):
         calls = self.release('1.0.0', [], 'stable')
