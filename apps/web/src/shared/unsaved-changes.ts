@@ -62,6 +62,12 @@ export type UnsavedChanges = {
   readonly save: () => Promise<boolean>;
   /** Forgets the changes and shows the saved values again. */
   readonly discard: () => void;
+  /**
+   * Changes that save themselves (the diagram editor): waited for before any question,
+   * which is asked only if some are still not saved. `false`: one was refused, the page
+   * says why, so the user stays.
+   */
+  readonly settle?: () => Promise<boolean>;
 };
 
 type Entry = UnsavedChanges & {
@@ -207,12 +213,28 @@ export function answerQuestion(answer: UnsavedAnswer) {
  * changes are saved or discarded as the user chose; `false` to stay.
  */
 export async function confirmLeave(scope?: string) {
+  const settling = dirtyEntries(scope).flatMap(([, entry]) =>
+    entry.settle ? [entry.settle()] : [],
+  );
+  if (settling.length && (await Promise.all(settling)).includes(false))
+    return false;
   if (!hasUnsavedChanges(scope)) return true;
   const answer = await askToSave();
   if (answer === "stay") return false;
   if (answer === "save") return saveUnsaved(scope);
   discardUnsaved(scope);
   return true;
+}
+
+/** A text still being typed on the canvas is a change only once it loses the focus. */
+function endCanvasTyping() {
+  if (typeof document === "undefined") return;
+  const active = document.activeElement;
+  if (
+    active instanceof HTMLElement &&
+    active.closest("[data-scalengi-package]")
+  )
+    active.blur();
 }
 
 let bypass = false;
@@ -226,6 +248,7 @@ export function installUnsavedGuard(target: Window = window) {
   let current = target.location.href;
   const onHashChange = (event: Event) => {
     const next = target.location.href;
+    if (!bypass && next !== current) endCanvasTyping();
     if (bypass || next === current || !hasUnsavedChanges()) {
       current = next;
       return;
@@ -249,6 +272,7 @@ export function installUnsavedGuard(target: Window = window) {
     });
   };
   const onBeforeUnload = (event: BeforeUnloadEvent) => {
+    endCanvasTyping();
     if (!hasUnsavedChanges()) return;
     event.preventDefault();
     // Older browsers only ask when a value is set.

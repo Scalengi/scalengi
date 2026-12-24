@@ -4,6 +4,7 @@ import {
   modelingSnapshotSchema,
 } from "@scalengi/contracts";
 import type { ApiClient } from "../../shared/api.js";
+import { checkpointPrefix } from "../../shared/kept-changes.js";
 import { freeRegistry, registry } from "./registry.js";
 export const snapshotParser = {
   parse(raw: unknown) {
@@ -20,7 +21,7 @@ export async function openSession(
   const snapshot = await api.request(path, snapshotParser, { signal });
   if (snapshot.document.id !== id) throw new Error("Unexpected document");
   // The published version and the draft keep separate checkpoints.
-  const key = `scalengi.modeling.v1:${api.organizationId}:${api.userId}:${id}${snapshot.editable ? "" : ":published"}${api.viewing ? ":view-as" : ""}`;
+  const key = `${checkpointPrefix}${api.organizationId}:${api.userId}:${id}${snapshot.editable ? "" : ":published"}${api.viewing ? ":view-as" : ""}`;
   let checkpoint: string | null = null;
   try {
     // A view as someone else saves nothing: there is nothing to resume.

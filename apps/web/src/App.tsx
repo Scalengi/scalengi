@@ -576,7 +576,9 @@ function Application({
       );
     }
   }, [page, selected, organization?.role]);
-  function changeOrg(id: string) {
+  async function changeOrg(id: string) {
+    // Another organization closes the open page at once: ask first.
+    if (!(await confirmLeave())) return;
     if (view && view.organizationId !== id) void control.exit();
     setRequestedOrg(id);
     try {
@@ -585,9 +587,14 @@ function Application({
       /* Storage is optional; authorization always comes from the server. */
     }
     location.hash = "#home";
+    // With the choice: the address still names the former organization until the
+    // browser reports its change, and would win over it.
+    setHash("#home");
   }
   async function logout() {
     setLogoutError(null);
+    // Once signed out, nothing can be saved any more.
+    if (!(await confirmLeave())) return;
     try {
       await control.exit();
       await api.request(
@@ -617,7 +624,7 @@ function Application({
                 page={page}
                 immersive={Boolean(modelingId)}
                 accountOpen={accountOpen}
-                onOrganization={changeOrg}
+                onOrganization={(id) => void changeOrg(id)}
                 onAccount={() => setAccountOpen(true)}
                 onLogout={() => void logout()}
                 onViewAs={mayViewAs(own) ? () => setChoosing(true) : undefined}

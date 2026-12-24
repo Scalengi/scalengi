@@ -888,6 +888,8 @@ export const en: Messages = {
       collaboration: "Collaboration",
     },
     sync: {
+      notSaved:
+        "The server is not answering: your latest changes are not saved yet. Keep this tab open.",
       lockExpired: "The lock expired. Check the change, then apply it again.",
       saving: "Saving…",
       denied: "Access removed",
@@ -2244,6 +2246,8 @@ export const en: Messages = {
     },
   },
   session: {
+    keptChanges:
+      "The latest changes to a diagram are not saved yet. Keep this tab open, sign in here, then open the diagram again to get them back.",
     addressMismatch:
       "You opened {opened}, but this Scalengi is configured for {configured}: sign-in works only there. Open that address, or ask the operator to change it.",
     openAddress: "Open {configured}",

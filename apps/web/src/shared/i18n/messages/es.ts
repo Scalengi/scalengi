@@ -909,6 +909,8 @@ export const es: Messages = {
       collaboration: "Colaboración",
     },
     sync: {
+      notSaved:
+        "El servidor no responde: sus últimos cambios aún no se han guardado. Mantenga abierta esta pestaña.",
       lockExpired:
         "El bloqueo ha caducado. Compruebe el cambio y vuelva a aplicarlo.",
       saving: "Guardando…",
@@ -2279,6 +2281,8 @@ export const es: Messages = {
     },
   },
   session: {
+    keptChanges:
+      "Los últimos cambios de un diagrama aún no se han guardado. Mantenga abierta esta pestaña, inicie sesión aquí y vuelva a abrir el diagrama para recuperarlos.",
     addressMismatch:
       "Ha abierto {opened}, pero este Scalengi está configurado para {configured}: el inicio de sesión solo funciona en esa dirección. Ábrala, o pida al operador que la cambie.",
     openAddress: "Abrir {configured}",

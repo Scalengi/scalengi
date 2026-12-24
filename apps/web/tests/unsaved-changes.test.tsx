@@ -259,3 +259,54 @@ describe("settings pages save on demand", () => {
     ).toContain('type="submit"');
   });
 });
+
+describe("changes that save themselves", () => {
+  /** A diagram: `finish` ends the save under way. */
+  const saving = () => {
+    let finish: (kept: boolean) => void = () => undefined;
+    const settled = new Promise<boolean>((resolve) => {
+      finish = resolve;
+    });
+    const value = changes();
+    const entry = registerUnsaved({ ...value, settle: () => settled });
+    return {
+      value,
+      finish: (saved: boolean, kept = true) => {
+        if (saved) entry.update({ ...value, dirty: false });
+        finish(kept);
+      },
+    };
+  };
+
+  it("leaves once the save under way ends, without a question", async () => {
+    const { target } = fakeWindow();
+    const remove = installUnsavedGuard(target as unknown as Window);
+    const diagram = saving();
+    const leaving = confirmLeave();
+    await Promise.resolve();
+    expect(currentQuestion()).toBe(false);
+    diagram.finish(true);
+    expect(await leaving).toBe(true);
+    expect(diagram.value.discard).not.toHaveBeenCalled();
+    remove();
+  });
+
+  it("asks when the save does not end", async () => {
+    const { target } = fakeWindow();
+    const remove = installUnsavedGuard(target as unknown as Window);
+    const diagram = saving();
+    const leaving = confirmLeave();
+    diagram.finish(false);
+    await vi.waitFor(() => expect(currentQuestion()).toBe(true));
+    answerQuestion("stay");
+    expect(await leaving).toBe(false);
+    remove();
+  });
+
+  it("stays when the server refused a change", async () => {
+    const diagram = saving();
+    const leaving = confirmLeave();
+    diagram.finish(true, false);
+    expect(await leaving).toBe(false);
+  });
+});

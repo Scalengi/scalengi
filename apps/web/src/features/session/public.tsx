@@ -16,6 +16,7 @@ import {
   Panel,
 } from "../../shared/ui.js";
 import { useI18n } from "../../shared/i18n/public.js";
+import { hasKeptChanges } from "../../shared/kept-changes.js";
 import { SecondFactorCodeField, SecondFactorSetup } from "./SecondFactor.js";
 export {
   ConfirmationFields,
@@ -58,6 +59,8 @@ export function Login({
   const [password, setPassword] = useState("");
   /** The password is right and the account has a second factor: only the code is left. */
   const [askCode, setAskCode] = useState(false);
+  /** The session ended while a diagram was still being saved. */
+  const [kept] = useState(hasKeptChanges);
   const load = useCallback(
     (signal: AbortSignal) =>
       api.request("/api/auth/oidc/config", authenticationConfigSchema, {
@@ -94,6 +97,11 @@ export function Login({
     <div className="login">
       <Panel title={t("session.title")}>
         <AddressNotice opened={location.origin} configured={publicOrigin} />
+        {kept && (
+          <p role="status" className="notice">
+            {t("session.keptChanges")}
+          </p>
+        )}
         {new URLSearchParams(location.search).has("ssoError") && (
           <p role="alert">{t("authentication.ssoError")}</p>
         )}

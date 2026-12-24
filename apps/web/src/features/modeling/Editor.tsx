@@ -136,6 +136,7 @@ import { useProcessContext } from "./use-process-context.js";
 import { useProcessDraft } from "./use-process-draft.js";
 import {
   useCompactLayout,
+  useSaveBeforeLeaving,
   useSessionCheckpoint,
 } from "./use-session-checkpoint.js";
 
@@ -1015,6 +1016,9 @@ export function Editor({
     storageKey,
     metadata.current,
   );
+  useSaveBeforeLeaving(session, storageKey, () =>
+    setWaitHint({ text: t("modeling.sync.notSaved") }),
+  );
   useEffect(() => {
     if (restoreTarget !== null && state.revision >= restoreTarget) {
       setRestoreTarget(null);
@@ -1132,7 +1136,7 @@ export function Editor({
             denied
               ? t("modeling.editor.issue.denied")
               : !live.connected
-                ? t("modeling.editor.issue.connecting")
+                ? (waitHint?.text ?? t("modeling.editor.issue.connecting"))
                 : error
                   ? t(
                       error instanceof ApiError &&

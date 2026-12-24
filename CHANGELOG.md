@@ -26,6 +26,8 @@ All notable changes to Scalengi are recorded here. Versions follow [Semantic Ver
 
 ### Fixed
 
+- **Leaving a diagram right after a change no longer loses it.** Going to another page, changing organization or signing out while the editor was still saving dropped the last changes, without a word. Scalengi now finishes saving first, including a text still being typed on the canvas, and asks before leaving if the server does not answer. If the session ends meanwhile, the sign-in page says that changes are waiting in this tab.
+- Changing organization from a diagram opened by a link opens the chosen organization, not the previous one again.
 - The tools of the diagram editor (library, properties, menus) follow the language of the interface. They stayed in French in an English or Spanish interface.
 - **Tool settings → Modules** names the inventories module in French and Spanish. It stayed in English.
 - **A truncated OData answer no longer removes objects.** A synchronization that would delete many objects at once (three or more, and over a fifth of the inventory) now stops and keeps the inventory with its diagram links, which did not come back with the next complete answer. The connection screen shows the refusal, and lets you confirm a real removal.

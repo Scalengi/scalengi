@@ -910,6 +910,8 @@ export const fr = {
       collaboration: "Collaboration",
     },
     sync: {
+      notSaved:
+        "Le serveur ne répond pas : vos dernières modifications ne sont pas encore enregistrées. Gardez cet onglet ouvert.",
       lockExpired:
         "Le verrou a expiré. Réappliquez la modification après vérification.",
       saving: "Enregistrement…",
@@ -2285,6 +2287,8 @@ export const fr = {
     },
   },
   session: {
+    keptChanges:
+      "Les dernières modifications d’un schéma ne sont pas encore enregistrées. Gardez cet onglet ouvert, connectez-vous ici, puis rouvrez le schéma pour les retrouver.",
     addressMismatch:
       "Vous avez ouvert {opened}, mais ce Scalengi est configuré pour {configured} : la connexion ne fonctionne qu’à cette adresse. Ouvrez-la, ou demandez à l’opérateur de la changer.",
     openAddress: "Ouvrir {configured}",

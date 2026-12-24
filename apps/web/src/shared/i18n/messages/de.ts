@@ -921,6 +921,8 @@ export const de: Messages = {
       collaboration: "Zusammenarbeit",
     },
     sync: {
+      notSaved:
+        "Der Server antwortet nicht: Ihre letzten Änderungen sind noch nicht gespeichert. Lassen Sie diesen Tab geöffnet.",
       lockExpired:
         "Die Sperre ist abgelaufen. Prüfen Sie die Änderung und wenden Sie sie dann erneut an.",
       saving: "Wird gespeichert…",
@@ -2321,6 +2323,8 @@ export const de: Messages = {
     },
   },
   session: {
+    keptChanges:
+      "Die letzten Änderungen an einem Diagramm sind noch nicht gespeichert. Lassen Sie diesen Tab geöffnet, melden Sie sich hier an und öffnen Sie das Diagramm erneut, um sie wiederzufinden.",
     addressMismatch:
       "Sie haben {opened} geöffnet, aber dieses Scalengi ist für {configured} konfiguriert: Die Anmeldung funktioniert nur unter dieser Adresse. Öffnen Sie sie oder bitten Sie den Betreiber, sie zu ändern.",
     openAddress: "{configured} öffnen",
