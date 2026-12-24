@@ -574,6 +574,8 @@ export const en: Messages = {
       title: "Changes",
       open: "Compare side by side",
       stale: "The draft changed since you opened this.",
+      proposalStale:
+        "The proposal changed since you opened this. Refresh to read the new one before you decide.",
       refresh: "Refresh",
       sides: "Sides of the comparison",
       proposal: "Proposal",

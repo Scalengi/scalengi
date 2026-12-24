@@ -517,6 +517,16 @@
   .proposal-review .muted {
     margin: 0;
   }
+  .proposal-stale {
+    display: grid;
+    justify-items: start;
+    gap: 10px;
+    margin: 0;
+  }
+  .proposal-stale p,
+  .proposal-stale button {
+    margin: 0;
+  }
   .modeling-access-form fieldset {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

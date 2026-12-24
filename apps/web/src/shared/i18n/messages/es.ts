@@ -593,6 +593,8 @@ export const es: Messages = {
       title: "Cambios",
       open: "Comparar lado a lado",
       stale: "El borrador cambió desde que lo abrió.",
+      proposalStale:
+        "La propuesta cambió desde que la abrió. Actualice para releer la nueva antes de decidir.",
       refresh: "Actualizar",
       sides: "Lados de la comparación",
       proposal: "Propuesta",

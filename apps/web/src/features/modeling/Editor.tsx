@@ -851,6 +851,17 @@ export function Editor({
                       onDecided={decided}
                       onStale={stale}
                       stale={replaced}
+                      shown={{
+                        id:
+                          comparison.state.status === "ready"
+                            ? comparison.state.data?.proposalId
+                            : undefined,
+                        onRefresh: () => {
+                          setReplaced(null);
+                          reloadDraft();
+                          comparison.reload();
+                        },
+                      }}
                     />
                   )}
                 </CompareChanges>

@@ -602,6 +602,8 @@ export const de: Messages = {
       title: "Änderungen",
       open: "Nebeneinander vergleichen",
       stale: "Der Entwurf hat sich seit dem Öffnen geändert.",
+      proposalStale:
+        "Der Vorschlag hat sich seit dem Öffnen geändert. Aktualisieren Sie, um den neuen vor Ihrer Entscheidung zu lesen.",
       refresh: "Aktualisieren",
       sides: "Seiten des Vergleichs",
       proposal: "Vorschlag",

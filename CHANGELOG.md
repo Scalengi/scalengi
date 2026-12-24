@@ -27,6 +27,7 @@ All notable changes to Scalengi are recorded here. Versions follow [Semantic Ver
 ### Fixed
 
 - **Leaving a diagram right after a change no longer loses it.** Going to another page, changing organization or signing out while the editor was still saving dropped the last changes, without a word. Scalengi now finishes saving first, including a text still being typed on the canvas, and asks before leaving if the server does not answer. If the session ends meanwhile, the sign-in page says that changes are waiting in this tab.
+- **Approving publishes what was read.** When someone changed a diagram while an approver was examining it, the approval applied to the new proposal, although the screen still showed the former one. Scalengi now says that the proposal changed and waits until the new one has been read again, for an approval as for a refusal. The reason being written stays.
 - Changing organization from a diagram opened by a link opens the chosen organization, not the previous one again.
 - The tools of the diagram editor (library, properties, menus) follow the language of the interface. They stayed in French in an English or Spanish interface.
 - **Tool settings → Modules** names the inventories module in French and Spanish. It stayed in English.

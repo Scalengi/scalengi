@@ -593,6 +593,8 @@ export const fr = {
       title: "Changements",
       open: "Comparer côte à côte",
       stale: "Le brouillon a changé depuis l’ouverture.",
+      proposalStale:
+        "La proposition a changé depuis l’ouverture. Actualisez pour relire la nouvelle avant de décider.",
       refresh: "Actualiser",
       sides: "Côtés de la comparaison",
       proposal: "Proposition",

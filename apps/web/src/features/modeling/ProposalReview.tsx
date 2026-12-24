@@ -20,6 +20,7 @@ export function ProposalReview({
   onDecided,
   onStale,
   stale: replaced = null,
+  shown,
 }: {
   api: ApiClient;
   id: string;
@@ -31,6 +32,8 @@ export function ProposalReview({
   onStale: (cause: unknown) => void;
   /** Why the review shows another proposal than the one decided on. */
   stale?: unknown;
+  /** Under the comparison: the proposal it shows, the only one that can be decided. */
+  shown?: { id: string | undefined; onRefresh: () => void };
 }) {
   const { t, formatDate } = useI18n();
   const [reason, setReason] = useState("");
@@ -46,6 +49,8 @@ export function ProposalReview({
   // In parallel, the step decided is not always the first one still open.
   const step = progress.steps[progress.decidingStage ?? progress.stage];
   const last = progress.stage + 1 >= progress.steps.length;
+  // The draft follows the writers live, the drawing under the validator's eyes does not.
+  const outdated = shown !== undefined && shown.id !== proposal.id;
   const decide = (action: "approve" | "reject") =>
     void mutation.run(() =>
       api
@@ -83,6 +88,14 @@ export function ProposalReview({
       {onCompare && (
         <Button onClick={onCompare}>{t("modeling.compare.open")}</Button>
       )}
+      {shown && outdated && (
+        <div className="notice proposal-stale" role="status">
+          <p>{t("modeling.compare.proposalStale")}</p>
+          <Button onClick={shown.onRefresh}>
+            {t("modeling.compare.refresh")}
+          </Button>
+        </div>
+      )}
       <Field label={t("modeling.versions.reason")}>
         <textarea
           value={reason}
@@ -93,14 +106,14 @@ export function ProposalReview({
       </Field>
       <div className="form-actions">
         <Button
-          disabled={mutation.busy || !reason.trim()}
+          disabled={mutation.busy || outdated || !reason.trim()}
           onClick={() => decide("reject")}
         >
           {t("modeling.versions.actions.reject")}
         </Button>
         <Button
           className="primary"
-          disabled={mutation.busy}
+          disabled={mutation.busy || outdated}
           onClick={() => decide("approve")}
         >
           {last || !step

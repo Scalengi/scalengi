@@ -60,6 +60,18 @@ export function useComparison(
           : target.kind === "version"
             ? `&version=${target.id}`
             : "";
+      // Read first: a proposal replaced during the loading then differs from the live
+      // draft, and the decision waits until the new one is on screen.
+      const proposal =
+        target.kind === "proposal"
+          ? (
+              await draftApi.request(
+                `/api/v1/processes/${id}/draft`,
+                processDraftSchema,
+                { signal },
+              )
+            ).proposal
+          : null;
       const changes = await draftApi.request(
         `/api/v1/processes/${id}/changes?page=1&limit=100${query}`,
         processChangesSchema,
@@ -84,14 +96,9 @@ export function useComparison(
       let after: DiagramDocument;
       let openedAt = revision;
       if (target.kind === "version") after = await copy(target.id);
-      else if (target.kind === "proposal") {
-        const draft = await draftApi.request(
-          `/api/v1/processes/${id}/draft`,
-          processDraftSchema,
-          { signal },
-        );
-        after = draft.proposal ? await copy(draft.proposal.id) : empty;
-      } else {
+      else if (target.kind === "proposal")
+        after = proposal ? await copy(proposal.id) : empty;
+      else {
         const current = await draftApi.request(
           `/api/v1/processes/${id}/document`,
           modelingSnapshotSchema,
@@ -100,11 +107,12 @@ export function useComparison(
         after = validateDocument(current.document, registry);
         openedAt = current.revision;
       }
-      return { changes, before, after, openedAt };
+      return { changes, before, after, openedAt, proposalId: proposal?.id };
     },
     [draftApi, id, target],
   );
-  const { state, reload } = useResource(load);
+  // A refresh keeps the drawing until the new one is there, and the reason being written.
+  const { state, reload } = useResource(load, true);
   const [focus, setFocus] = useState<{
     key: number;
     before?: DiagramViewportRequest;
