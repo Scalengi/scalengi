@@ -8,7 +8,7 @@ REPORT=ROOT/'reports/stack'
 PROJECT='scalengi-stack-review'
 BASE='https://127.0.0.1:18443'
 VERSION=(ROOT/'VERSION').read_text().strip()
-PG='postgres:18.6-alpine@sha256:77f585114c32fbca283dc835b0596f4e52b51b4c6662d7810b2f4084f60a1873'
+PG='postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5'
 PROXY='nginx:1.29.8-alpine@sha256:5616878291a2eed594aee8db4dade5878cf7edcb475e59193904b198d9b830de'
 
 class Stack:

@@ -37,7 +37,7 @@ x-hardening: &hardening
 services:
   # One-shot: generates the secrets on the first start, then exits.
   secrets:
-    image: postgres:18.6-alpine@sha256:77f585114c32fbca283dc835b0596f4e52b51b4c6662d7810b2f4084f60a1873
+    image: postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
     # Also hands the init SQL to the read-only database through the same volume.
     entrypoint: [sh, -c, 'sh /scalengi/generate-secrets.sh && mkdir -p /run/scalengi/init && install -m 0400 -o 70 -g 70 /scalengi/init-databases.sql /run/scalengi/init/']
     configs:
@@ -57,7 +57,7 @@ services:
   # scalengi_identity (accounts, sessions, SSO). Each has its own roles, and no role
   # can connect to the other database.
   database:
-    image: postgres:18.6-alpine@sha256:77f585114c32fbca283dc835b0596f4e52b51b4c6662d7810b2f4084f60a1873
+    image: postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
     user: "70:70"
     entrypoint:
       - sh
@@ -99,7 +99,7 @@ services:
   # there, when the copy fails. Also `docker compose run --rm backup list`, `now` and
   # `restore <name>`: see docs/operations/upgrade.md.
   backup:
-    image: postgres:18.6-alpine@sha256:77f585114c32fbca283dc835b0596f4e52b51b4c6662d7810b2f4084f60a1873
+    image: postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
     entrypoint: [sh, /scalengi/backup.sh]
     command: [auto]
     user: "0:0"
