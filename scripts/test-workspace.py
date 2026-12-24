@@ -230,6 +230,8 @@ def main():
     command = main_command(env)
     if command[-1] == 'test:integration' or flag('base') or flag('core-edition'):
         subprocess.run(['node', 'services/core-api/tools/test-migrations.mjs'], env=env, check=True)
+        # Files run two at a time: their cleanup must not cross the sealing of the audit log.
+        subprocess.run(['node', 'services/core-api/tools/guard-test-cleanup.mjs'], env=env, check=True)
     for step in [command] + follow_ups():
         result = subprocess.call(step, env=env)
         if result != 0:

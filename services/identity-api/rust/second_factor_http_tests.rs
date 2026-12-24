@@ -407,7 +407,7 @@ async fn an_administrator_requires_it_and_resets_a_lost_device() {
         ),
     ] {
         let (status, _) = instance.call(&member, method, &path, json!({})).await;
-        assert_eq!(status, StatusCode::FORBIDDEN, "{method} {path}");
+        assert_eq!(status, StatusCode::FORBIDDEN, "{method} as a member");
     }
     // Whoever requires it has one first.
     let everyone = json!({"required": "everyone"});
