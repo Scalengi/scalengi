@@ -35,6 +35,7 @@ All notable changes to Scalengi are recorded here. Versions follow [Semantic Ver
 - The message that refuses a diagram placed too deep now gives the real limit, five levels.
 - The editor takes its phone layout, without the minimap, even when the window shrinks while the diagram is loading.
 - Relations and inventory exports answer much faster in an organization with tens of thousands of links.
+- Restoring a backup now also revokes the OData tokens, like the public links: create them again.
 - Import and live editing messages that stayed in French now follow the language of the interface.
 - The minimap shows the shapes inside a pool, a lane or a group. It drew these as solid black blocks.
 
@@ -43,6 +44,7 @@ All notable changes to Scalengi are recorded here. Versions follow [Semantic Ver
 - **A backup before every upgrade.** `docker compose up -d` with a new version first copies both databases and the encryption keys, and keeps the last five copies. If the copy fails, nothing is upgraded. `docker compose run --rm backup restore <name>` puts one back. The first start creates the `backups` volume, on the same disk: set `SCALENGI_BACKUP_DIR` to use another folder, and keep copies on another machine. On Kubernetes, back up yourself as before.
 - **All or nothing.** The Core migrations of an upgrade now share one transaction, and the identity ones follow. If a Core migration stops, nothing is changed and the previous version starts again.
 - Scalengi refuses to start on an empty database when the installation is more than an hour old, instead of opening an empty application: its volume was lost ([limits](docs/operations/upgrade.md#the-backup-before-each-upgrade)).
+- **PostgreSQL 18.7.** The database image moves from 18.6 to 18.7, a [security release](https://www.postgresql.org/about/news/postgresql-187-1712-1616-1520-1425-and-19-rc-2-released-3442/). No export is needed; the database restarts once. An external PostgreSQL server is yours to update.
 - The Core database gets migrations 015, 016, 020, 022 and 024, and the identity database gets migrations 005 and 006. Existing inventories and catalogs keep their access. Existing log events are sealed at the first start.
 - Back up the Core database first: migration 020 stores each link between objects once, and going back means restoring the backup. If the two copies of a link differ, it stops, nothing is changed and the previous version starts again ([upgrade guide](docs/operations/upgrade.md)).
 - `compose.yml` generates a new key, `identity/encryption-key`: back it up with the databases, like the connector key. With `deploy/compose.production.yml`, set `SCALENGI_AUTH_ENCRYPTION_KEY`; without it, nobody can turn on a second factor.
