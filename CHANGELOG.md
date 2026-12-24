@@ -31,6 +31,7 @@ All notable changes to Scalengi are recorded here. Versions follow [Semantic Ver
 - The tools of the diagram editor (library, properties, menus) follow the language of the interface. They stayed in French in an English or Spanish interface.
 - **Tool settings → Modules** names the inventories module in French and Spanish. It stayed in English.
 - **A truncated OData answer no longer removes objects.** A synchronization that would delete many objects at once (three or more, and over a fifth of the inventory) now stops and keeps the inventory with its diagram links, which did not come back with the next complete answer. The connection screen shows the refusal, and lets you confirm a real removal.
+- **Changing the type of an attribute no longer alters its values.** From text, `12,000` became 12, `00042` became 42 and `03/04/2026` became 3 April without a word. A value that can be read in two ways, or that would lose digits, now stops the change: the screen names the objects to fix and the accepted formats, and nothing is saved.
 - Deleting inventory objects now says that their links with diagram elements are deleted too.
 - The message that refuses a diagram placed too deep now gives the real limit, five levels.
 - The editor takes its phone layout, without the minimap, even when the window shrinks while the diagram is loading.

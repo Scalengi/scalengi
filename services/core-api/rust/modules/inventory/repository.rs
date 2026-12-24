@@ -587,7 +587,8 @@ fn valid_date(value: &str) -> bool {
     };
     (1..=days).contains(&day)
 }
-/// A date written `YYYY-MM-DD` or `DD/MM/YYYY`, as `YYYY-MM-DD`.
+/// A date written `YYYY-MM-DD` or `DD/MM/YYYY`, as `YYYY-MM-DD`. `03/04/2026` is 3 April
+/// for some and 4 March for others: a day that could also be the month is refused.
 fn to_date(value: &str) -> Option<String> {
     if valid_date(value) {
         return Some(value.to_owned());
@@ -600,9 +601,53 @@ fn to_date(value: &str) -> Option<String> {
         return None;
     };
     let date = format!("{year:04}-{month:02}-{day:02}");
-    (*year >= 1000 && valid_date(&date)).then_some(date)
+    let clear = *day > 12 || day == month;
+    (*year >= 1000 && clear && valid_date(&date)).then_some(date)
 }
-/// A stored value under the attribute's new type, or None when it cannot be kept.
+/// A number written `12000`, `12.5` or `12,5`. What a number would not give back is refused:
+/// a separator that may group thousands (`12,000`, `1.234`), the zeros a code starts with
+/// (`00042`), a sign or an exponent (`+33`, `1e3`), and more digits than a page shows exactly.
+fn to_number(value: &str) -> Option<Value> {
+    let digits = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit());
+    let unsigned = value.strip_prefix('-').unwrap_or(value);
+    let (whole, decimals) = match unsigned.split_once(['.', ',']) {
+        Some((whole, decimals)) => (whole, Some(decimals)),
+        None => (unsigned, None),
+    };
+    if !digits(whole)
+        || !decimals.is_none_or(digits)
+        || (whole.len() > 1 && whole.starts_with('0'))
+        || whole.len() + decimals.map_or(0, str::len) > 15
+    {
+        return None;
+    }
+    let Some(decimals) = decimals else {
+        return value.parse::<i64>().ok().map(Value::from);
+    };
+    // Thousands come after one to three digits; `0,125` and `1234,567` cannot be read so.
+    if decimals.len() == 3 && whole != "0" && whole.len() <= 3 {
+        return None;
+    }
+    let number = value.replace(',', ".").parse::<f64>().ok()?;
+    serde_json::Number::from_f64(number).map(Value::Number)
+}
+/// The one option a text names, by id or by label, case ignored. Two options may share a
+/// label: neither is then chosen.
+fn to_option(options: &[Value], text: &str) -> Option<Value> {
+    let text = text.trim();
+    if let Some(option) = options.iter().find(|o| o["id"] == text) {
+        return Some(option["id"].clone());
+    }
+    let mut named = options.iter().filter(|o| {
+        o["label"]
+            .as_str()
+            .is_some_and(|l| l.trim().to_lowercase() == text.to_lowercase())
+    });
+    let option = named.next()?;
+    named.next().is_none().then(|| option["id"].clone())
+}
+/// A stored value under the attribute's new type, or None when it cannot be kept or when
+/// its meaning would change: the object is then named, and nothing is saved.
 /// Text becomes a date, an address, a number or an option (matched by label, case ignored,
 /// or by id; split on `,` or `;` for a multiple choice); an option becomes its label.
 /// Other changes keep the value as it is, and the usual checks then accept or refuse it.
@@ -614,14 +659,7 @@ fn convert_value(old: &Value, new: &Value, value: &Value) -> Option<Value> {
         return match to {
             "date" => to_date(text).map(Value::String),
             "url" => valid_url(text).then(|| json!(text)),
-            "number" => {
-                let text = text.replace(',', ".");
-                text.parse::<i64>().map(Value::from).ok().or_else(|| {
-                    text.parse::<f64>()
-                        .ok()
-                        .and_then(|n| serde_json::Number::from_f64(n).map(Value::Number))
-                })
-            }
+            "number" => to_number(text),
             "boolean" => match text.to_lowercase().as_str() {
                 "true" | "oui" | "yes" | "sí" | "si" | "1" => Some(json!(true)),
                 "false" | "non" | "no" | "0" => Some(json!(false)),
@@ -629,29 +667,17 @@ fn convert_value(old: &Value, new: &Value, value: &Value) -> Option<Value> {
             },
             "choice" => {
                 let options = new["options"].as_array()?;
-                let find = |part: &str| {
-                    let part = part.trim();
-                    options
-                        .iter()
-                        .find(|o| {
-                            o["id"] == part
-                                || o["label"]
-                                    .as_str()
-                                    .is_some_and(|l| l.trim().to_lowercase() == part.to_lowercase())
-                        })
-                        .map(|o| o["id"].clone())
-                };
                 if new["choiceCardinality"] == "multiple" {
                     let mut ids: Vec<Value> = Vec::new();
                     for part in text.split([',', ';']).filter(|p| !p.trim().is_empty()) {
-                        let found = find(part)?;
+                        let found = to_option(options, part)?;
                         if !ids.contains(&found) {
                             ids.push(found);
                         }
                     }
-                    Some(Value::Array(ids))
+                    (!ids.is_empty()).then_some(Value::Array(ids))
                 } else {
-                    find(text)
+                    to_option(options, text)
                 }
             }
             _ => None,
@@ -1230,10 +1256,72 @@ mod tests {
     #[test]
     fn dates_convert_from_text() {
         assert_eq!(to_date("2026-12-05").as_deref(), Some("2026-12-05"));
-        assert_eq!(to_date("5/12/2026").as_deref(), Some("2026-12-05"));
+        assert_eq!(to_date("25/12/2026").as_deref(), Some("2026-12-25"));
+        assert_eq!(to_date("4/04/2026").as_deref(), Some("2026-04-04"));
+        // Two readings, in two countries.
+        assert_eq!(to_date("03/04/2026"), None);
+        assert_eq!(to_date("5/12/2026"), None);
         assert_eq!(to_date("31/02/2026"), None);
         assert_eq!(to_date("12/2026"), None);
         assert_eq!(to_date("demain"), None);
+    }
+
+    #[test]
+    fn numbers_convert_only_when_nothing_is_lost() {
+        let number = |text: &str| {
+            convert_value(
+                &json!({"type":"text"}),
+                &json!({"type":"number"}),
+                &json!(text),
+            )
+        };
+        for (text, expected) in [
+            ("0", json!(0)),
+            ("12000", json!(12000)),
+            ("-7", json!(-7)),
+            (" 42 ", json!(42)),
+            ("12.5", json!(12.5)),
+            ("12,50", json!(12.5)),
+            ("0,125", json!(0.125)),
+            ("1234,567", json!(1234.567)),
+            ("73282932000074", json!(73_282_932_000_074_i64)),
+        ] {
+            assert_eq!(number(text), Some(expected), "{text}");
+        }
+        for text in [
+            "12,000",
+            "1,234",
+            "12.000",
+            "-1.234",
+            "1,234,567",
+            "1.234,56",
+            "12 000",
+            "00042",
+            "-007",
+            "+33612345678",
+            "1e3",
+            "90071992547409931",
+            "0.1234567890123456",
+            "12,",
+            "-",
+            "NaN",
+            "inf",
+        ] {
+            assert_eq!(number(text), None, "{text}");
+        }
+    }
+
+    #[test]
+    fn a_label_two_options_share_names_none() {
+        let text = json!({"type":"text"});
+        let mut twice = choice("multiple");
+        twice["options"][1]["label"] = json!("a");
+        assert_eq!(convert_value(&text, &twice, &json!("A")), None);
+        assert_eq!(convert_value(&text, &twice, &json!(B)), Some(json!([B])));
+        assert_eq!(
+            convert_value(&text, &choice("multiple"), &json!(" ; ")),
+            None
+        );
     }
 
     #[test]
@@ -1241,8 +1329,8 @@ mod tests {
         let text = json!({"type":"text"});
         let typed = |kind: &str| json!({"type":kind});
         assert_eq!(
-            convert_value(&text, &typed("date"), &json!(" 05/12/2026 ")),
-            Some(json!("2026-12-05"))
+            convert_value(&text, &typed("date"), &json!(" 25/12/2026 ")),
+            Some(json!("2026-12-25"))
         );
         assert_eq!(
             convert_value(&text, &typed("date"), &json!("bientôt")),

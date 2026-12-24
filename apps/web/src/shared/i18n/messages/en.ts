@@ -3407,7 +3407,7 @@ export const en: Messages = {
       INVENTORY_VALUE_INVALID:
         "A value does not match its attribute's type or requirement.",
       INVENTORY_VALUE_CONVERSION:
-        "Some existing values cannot be converted to the new type (date, address, number or unknown option). Fix them or add the missing options, then save again.",
+        "Some existing values cannot be converted to the new type without the risk of changing their meaning. Accepted formats: date 2026-04-03, number 12000 or 12.5 (no thousands separator, no leading zero), address https://…, an existing option of the list. Fix these values or add the missing options, then save again. You can also keep the Text type.",
       INVENTORY_IMPORT_INVALID:
         "The file is invalid or larger than 5 MB. Nothing was imported.",
       INVENTORY_IMPORT_CONFLICT:

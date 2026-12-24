@@ -3459,7 +3459,7 @@ export const es: Messages = {
       INVENTORY_VALUE_INVALID:
         "Un valor no respeta el tipo o la obligatoriedad de su atributo.",
       INVENTORY_VALUE_CONVERSION:
-        "Algunos valores existentes no se pueden convertir al nuevo tipo (fecha, dirección, número u opción desconocida). Corríjalos o añada las opciones que faltan y vuelva a guardar.",
+        "Algunos valores existentes no se pueden convertir al nuevo tipo sin riesgo de cambiar su significado. Formatos aceptados: fecha 2026-04-03, número 12000 o 12.5 (sin separador de miles ni ceros a la izquierda), dirección https://…, opción existente de la lista. Corrija estos valores o añada las opciones que faltan y vuelva a guardar. También puede conservar el tipo Texto.",
       INVENTORY_IMPORT_INVALID:
         "El archivo no es válido o supera los 5 MB. No se ha importado nada.",
       INVENTORY_IMPORT_CONFLICT:

@@ -3521,7 +3521,7 @@ export const de: Messages = {
       INVENTORY_VALUE_INVALID:
         "Ein Wert entspricht nicht dem Typ oder der Pflichtangabe seines Attributs.",
       INVENTORY_VALUE_CONVERSION:
-        "Einige vorhandene Werte lassen sich nicht in den neuen Typ umwandeln (Datum, Adresse, Zahl oder unbekannte Option). Korrigieren Sie sie oder fügen Sie die fehlenden Optionen hinzu und speichern Sie erneut.",
+        "Einige vorhandene Werte lassen sich nicht in den neuen Typ umwandeln, ohne dass sich ihre Bedeutung ändern könnte. Zulässige Formate: Datum 2026-04-03, Zahl 12000 oder 12.5 (ohne Tausendertrennzeichen und ohne führende Null), Adresse https://…, vorhandene Option der Liste. Korrigieren Sie diese Werte oder fügen Sie die fehlenden Optionen hinzu und speichern Sie erneut. Sie können auch den Typ Text beibehalten.",
       INVENTORY_IMPORT_INVALID:
         "Die Datei ist ungültig oder größer als 5 MB. Es wurde nichts importiert.",
       INVENTORY_IMPORT_CONFLICT:

@@ -3466,7 +3466,7 @@ export const fr = {
       INVENTORY_VALUE_INVALID:
         "Une valeur ne respecte pas le type ou l’obligation de son attribut.",
       INVENTORY_VALUE_CONVERSION:
-        "Des valeurs existantes ne peuvent pas être converties vers le nouveau type (date, adresse, nombre ou option inconnue). Corrigez-les ou ajoutez les options manquantes, puis enregistrez à nouveau.",
+        "Des valeurs existantes ne peuvent pas être converties vers le nouveau type sans risque d’en changer le sens. Formats acceptés : date 2026-04-03, nombre 12000 ou 12.5 (sans séparateur de milliers ni zéro au début), adresse https://…, option existante de la liste. Corrigez ces valeurs ou ajoutez les options manquantes, puis enregistrez à nouveau. Vous pouvez aussi garder le type Texte.",
       INVENTORY_IMPORT_INVALID:
         "Le fichier est invalide ou dépasse 5 Mo. Aucun élément n’a été importé.",
       INVENTORY_IMPORT_CONFLICT:
