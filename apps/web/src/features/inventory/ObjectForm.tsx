@@ -413,13 +413,16 @@ export function ObjectForm({
                 }))
               }
             />
-            {mutation.error != null && <ErrorNotice error={mutation.error} />}
             {showBar && (
               <div
                 className="object-save-bar"
                 role="group"
                 aria-label={t("inventory.fields.unsaved")}
               >
+                {/* Next to the button, in view: the record is longer than the screen. */}
+                {mutation.error != null && (
+                  <ErrorNotice error={mutation.error} />
+                )}
                 <span className="object-save-state">
                   {dirty ? t("inventory.fields.unsaved") : null}
                 </span>
