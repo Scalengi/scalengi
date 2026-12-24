@@ -39,6 +39,7 @@ BROWSER = {
     'access-roles': ('access-roles.mjs', 'access roles and their levels'),
     'admin-permissions': ('admin-permissions.mjs', 'fine-grained administration rights'),
     'unsaved-changes': ('unsaved-changes.mjs', 'save on demand and the unsaved-changes question'),
+    'leave-editor': ('leave-editor.mjs', 'leaving a diagram while it saves: link, back button, stopped server'),
     'role-gating': ('role-gating.mjs', 'what each role sees in the navigation'),
     'view-as': ('view-as.mjs', 'an administrator views as a role or a function'),
     'inventory': ('inventory-list.mjs', 'inventory lists: sort, filters, views, bulk edit'),
