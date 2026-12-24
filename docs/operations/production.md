@@ -119,10 +119,10 @@ To restore, on the same installation or on a new one started with the same versi
    docker compose -p scalengi exec -T database pg_restore -U postgres -d scalengi_identity --role=identity_migrator --clean --if-exists --no-owner --exit-on-error --single-transaction < scalengi-identity.dump
    ```
 
-4. Before reopening, close what the backup must not bring back: open editing sessions, sign-in sessions, and public links (a backup can predate a revocation; managers recreate the links they need).
+4. Before reopening, close what the backup must not bring back: open editing sessions, sign-in sessions, public links and OData tokens (a backup can predate a revocation; people recreate the links and tokens they need).
 
    ```bash
-   docker compose -p scalengi exec -T database psql -U postgres -d scalengi -c "DELETE FROM modeling_sessions; UPDATE process_public_shares SET revoked_at = COALESCE(revoked_at, clock_timestamp());"
+   docker compose -p scalengi exec -T database psql -U postgres -d scalengi -c "DELETE FROM modeling_sessions; UPDATE process_public_shares SET revoked_at = COALESCE(revoked_at, clock_timestamp()); UPDATE odata_feed_tokens SET revoked_at = COALESCE(revoked_at, clock_timestamp());"
    docker compose -p scalengi exec -T database psql -U postgres -d scalengi_identity -c "DELETE FROM tower_sessions;"
    ```
 

@@ -35,7 +35,7 @@ docker compose stop core identity
 docker compose run --rm backup restore <name>   # puts a copy back
 ```
 
-`restore` first copies the current state, then replaces both databases, closes the sessions and revokes the public links. Then start the version that made the copy: its `compose.yml`, or `SCALENGI_VERSION`. Work done since the copy is not in it.
+`restore` first copies the current state, then replaces both databases, closes the sessions and revokes the public links and the OData tokens. Then start the version that made the copy: its `compose.yml`, or `SCALENGI_VERSION`. Work done since the copy is not in it, and neither are the security changes: deactivate again the members, and remove again the rights, that were withdrawn since.
 
 The copies hold every account, secret and diagram, and they are on the same machine: a lost disk loses them too, and `docker compose down -v` deletes them. `SCALENGI_BACKUP_DIR=/srv/scalengi-backups` writes them to a folder instead of the `backups` volume; copy that folder to another machine, encrypted. `SCALENGI_BACKUP=off` skips the copy, if you take your own. With `deploy/compose.production.yml`, the two keys stay in your environment file: keep it with the copies. Without `SCALENGI_CONNECTOR_KEY`, the OData passwords must be entered again. Without `SCALENGI_AUTH_ENCRYPTION_KEY`, the codes of the authenticator applications no longer work: people use a recovery code, or an administrator resets their account.
 

@@ -97,8 +97,9 @@ case "${1:-auto}" in
       pg_restore -d "$database" --role="$role" --clean --if-exists --no-owner \
         --exit-on-error --single-transaction "$backups/.restoring/$database.dump"
     done
-    # A backup can predate a revocation: sessions and public links do not come back.
-    query scalengi "DELETE FROM modeling_sessions; UPDATE process_public_shares SET revoked_at = COALESCE(revoked_at, clock_timestamp())" > /dev/null
+    # A backup can predate a revocation: sessions, public links and OData tokens do not
+    # come back.
+    query scalengi "DELETE FROM modeling_sessions; UPDATE process_public_shares SET revoked_at = COALESCE(revoked_at, clock_timestamp()); UPDATE odata_feed_tokens SET revoked_at = COALESCE(revoked_at, clock_timestamp())" > /dev/null
     query scalengi_identity "DELETE FROM tower_sessions" > /dev/null
     for key in core/connector-key identity/encryption-key; do
       [ ! -f "$backups/.restoring/${key#*/}" ] || cmp -s "$backups/.restoring/${key#*/}" "$secrets/$key" ||

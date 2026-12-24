@@ -131,6 +131,17 @@ class ComposeInstall(unittest.TestCase):
             (root / 'backups/.version').write_text('1.3.9 024/6')
             self.assertIn('Backup written', start())
 
+    def test_a_restore_brings_no_revoked_access_back(self):
+        """A copy can predate a revocation: sessions, public links and OData tokens end there."""
+        script = (ROOT / 'deploy/local/backup.sh').read_text()
+        restore = script[script.index('  restore)'):]
+        guide = (ROOT / 'docs/operations/production.md').read_text()
+        for text in [restore, guide]:
+            for statement in ['DELETE FROM modeling_sessions', 'DELETE FROM tower_sessions',
+                              'UPDATE process_public_shares SET revoked_at = COALESCE(revoked_at, clock_timestamp())',
+                              'UPDATE odata_feed_tokens SET revoked_at = COALESCE(revoked_at, clock_timestamp())']:
+                self.assertIn(statement, text)
+
     def test_restart_keeps_the_core_reachable(self):
         """No shared network namespace: `docker compose restart` would cut the Core off."""
         for path in ['compose.yml', 'deploy/compose.production.yml']:
