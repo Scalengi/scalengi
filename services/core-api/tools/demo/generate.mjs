@@ -45,7 +45,7 @@ const metamodel = JSON.parse(
   readFileSync(resolve(root, "config/metamodels/enterprise-v4.json"), "utf8"),
 );
 const registry = createRegistryFromLibraries(bundledLibraries);
-const locales = ["fr", "en", "es"];
+const locales = ["fr", "en", "es", "de"];
 
 /** Stable RFC 4122 v5 identifiers, so regenerating gives the same files. */
 const NAMESPACE = Buffer.from("6f1d3c52a0b94e8c9d2f7a41c3e5b812", "hex");
@@ -348,21 +348,25 @@ const objectId = (inventoryName, key) =>
 const known = new Set(inventory.map((item) => `${item.inventory}/${item.key}`));
 if (known.size !== inventory.length) throw new Error("Duplicate inventory key");
 
+/** The relations that start from a type: an object names its targets under their key. */
+const relationsOf = (definition) =>
+  metamodel.relations.filter((r) => r.sourceTypeId === definition.id);
+
 function item(entry, index) {
   const definition = definitions[entry.inventory];
   if (!definition) throw new Error(`Unknown inventory ${entry.inventory}`);
   const values = {};
   for (const [key, raw] of Object.entries(entry.values)) {
     if (raw === undefined || raw === null) continue;
+    const relation = relationsOf(definition).find((r) => r.key === key);
     const attribute = definition.attributes.find((a) => a.key === key);
-    if (!attribute)
+    if (!relation && !attribute)
       throw new Error(
         `${entry.inventory}/${entry.key}: unknown attribute ${key}`,
       );
-    if (attribute.type === "relation" && Array.isArray(raw) && raw.length === 0)
-      continue;
-    if (attribute.type === "relation") {
-      const target = inventoryOf[attribute.relationInventoryId];
+    if (relation && Array.isArray(raw) && raw.length === 0) continue;
+    if (relation) {
+      const target = inventoryOf[relation.targetTypeId];
       const ref = (k) => {
         if (!known.has(`${target}/${k}`))
           throw new Error(
@@ -370,7 +374,7 @@ function item(entry, index) {
           );
         return objectId(target, k);
       };
-      if (attribute.relationCardinality === "single") {
+      if (relation.targetsPerSource === "single") {
         if (typeof raw !== "string")
           throw new Error(
             `${entry.inventory}/${entry.key}.${key}: single relation`,
@@ -419,6 +423,11 @@ function item(entry, index) {
     if (attribute.required && values[attribute.key] === undefined)
       throw new Error(
         `${entry.inventory}/${entry.key}: ${attribute.key} required`,
+      );
+  for (const relation of relationsOf(definition))
+    if (relation.targetRequired && values[relation.key] === undefined)
+      throw new Error(
+        `${entry.inventory}/${entry.key}: ${relation.key} required`,
       );
   return {
     id: objectId(entry.inventory, entry.key),

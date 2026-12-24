@@ -176,6 +176,7 @@ for (const [path, schemaName] of [
   ["/api/v1/processes/{id}/document/elements", "modelingElementsQueryInput"],
   ["/api/v1/processes/{id}/document/commits", "modelingJournalQueryInput"],
   ["/api/v1/processes/{id}/document/live/{child}", "modelingJournalQueryInput"],
+  ["/api/v1/catalogs/{id}/inventory-objects", "catalogInventoryObjectsInput"],
   ["/api/v1/processes/{id}/link-targets", "processLinkTargetsInput"],
   ["/api/v1/processes/{id}/link-scopes", "processLinkScopesInput"],
   ["/api/v1/audit-events", "auditEventsQueryInput"],

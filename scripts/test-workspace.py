@@ -35,10 +35,13 @@ BROWSER = {
     'contextual-ui': ('compact-overlays.mjs', 'compact overlays, then the compact inspector'),
     'ux-v1': ('ux-ui-v1.mjs', 'navigation, minimap, account menu, dark and phone widths'),
     'languages': ('languages.mjs', 'interface languages'),
+    'content-languages': ('content-languages.mjs', 'names and texts read and entered in several languages'),
     'access-roles': ('access-roles.mjs', 'access roles and their levels'),
     'admin-permissions': ('admin-permissions.mjs', 'fine-grained administration rights'),
     'unsaved-changes': ('unsaved-changes.mjs', 'save on demand and the unsaved-changes question'),
+    'leave-editor': ('leave-editor.mjs', 'leaving a diagram while it saves: link, back button, stopped server'),
     'role-gating': ('role-gating.mjs', 'what each role sees in the navigation'),
+    'view-as': ('view-as.mjs', 'an administrator views as a role or a function'),
     'inventory': ('inventory-list.mjs', 'inventory lists: sort, filters, views, bulk edit'),
     'inventory-attributes': ('inventory-attributes.mjs', 'typed fields, attribute groups, save bar'),
     'pseudo': ('pseudo-locale.mjs', 'pseudo-locale: no hard-coded text, long strings'),
@@ -51,6 +54,7 @@ BROWSER = {
     'odata': ('odata-source.mjs', 'an OData service feeds an inventory'),
     'org-creation': ('org-creation.mjs', 'three starting contents at organization creation'),
     'metamodel-layers': ('metamodel-layers.mjs', 'metamodel layers: create, rename, order, delete'),
+    'metamodel-relations': ('metamodel-relations.mjs', 'relations read in both directions, their rules and links'),
     'branding': ('branding.mjs', 'instance name, icon and logo'),
     'notifications': ('notifications.mjs', 'bell, panel and update status'),
     'catalog-entries': ('catalog-entries.mjs', 'catalog entries without a diagram'),
@@ -65,6 +69,7 @@ BROWSER = {
     'published-reading': ('published-reading.mjs', 'readers read the published version'),
     'validator-notifications': ('validator-notifications.mjs', 'validator notifications, named history'),
     'accounts-sso': ('accounts-sso.mjs', 'accounts, forced password change, single sign-on'),
+    'catalog-scopes': ('catalog-scopes.mjs', 'inventory scopes of a catalog, listed for its members'),
     'inventory-rights': ('inventory-rights.mjs', 'inventory edit shares and conversions'),
     'audit-details': ('audit-details.mjs', 'audit details, refusals, labels'),
     'rights-and-feeds': ('rights-and-feeds.mjs', 'role caps, category badge, settings tabs'),
@@ -89,8 +94,9 @@ TELEMETRY_CHECKS = {'variables.mjs', 'telemetry.mjs', 'ingestion.mjs'}
 RECIPES = [name for name in BROWSER if name != 'ux-v1']
 BASE_FILES = ['workspace', 'access-roles', 'modeling', 'collaboration', 'versions', 'responsibilities',
               'concurrency', 'rate-limits', 'inventory', 'inventory-lists', 'metamodel', 'feedback', 'demo',
-              'notifications', 'audit', 'access-escalation', 'access-levels-circuit', 'published-reading',
-              'validator-notifications', 'approval-order', 'accounts-sso', 'inventory-rights', 'audit-details', 'rights-and-feeds']
+              'notifications', 'audit', 'audit-chain', 'access-escalation', 'access-levels-circuit', 'published-reading',
+              'validator-notifications', 'approval-order', 'accounts-sso', 'inventory-rights', 'inventory-access', 'inventory-relations', 'audit-details', 'rights-and-feeds',
+              'view-as', 'multilingual-content']
 CORE_FILES = ['core-edition', 'workspace', 'access-roles', 'modeling', 'collaboration', 'versions',
               'responsibilities', 'concurrency', 'notifications', 'audit']
 EXTENSION_ONLY = ['--gateway', '--archive-only', '--telemetry-history-only', '--ingestion-browser',
@@ -225,6 +231,8 @@ def main():
     command = main_command(env)
     if command[-1] == 'test:integration' or flag('base') or flag('core-edition'):
         subprocess.run(['node', 'services/core-api/tools/test-migrations.mjs'], env=env, check=True)
+        # Files run two at a time: their cleanup must not cross the sealing of the audit log.
+        subprocess.run(['node', 'services/core-api/tools/guard-test-cleanup.mjs'], env=env, check=True)
     for step in [command] + follow_ups():
         result = subprocess.call(step, env=env)
         if result != 0:

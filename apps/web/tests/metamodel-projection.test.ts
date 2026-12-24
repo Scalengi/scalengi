@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
-import type { InventoryDefinition } from "@scalengi/contracts";
+import type {
+  InventoryDefinition,
+  InventoryRelationInput,
+} from "@scalengi/contracts";
 const date = "2026-10-13T00:00:00Z";
 const attributes = [
   "title",
@@ -36,6 +39,27 @@ const inventory: InventoryDefinition = {
   updatedAt: date,
 };
 
+const relation = (
+  sourceTypeId: string,
+  targetTypeId: string,
+  update: Partial<InventoryRelationInput> = {},
+): InventoryRelationInput => ({
+  id: randomUUID(),
+  key: "uses",
+  sourceTypeId,
+  targetTypeId,
+  forwardLabel: "utilise",
+  reverseLabel: "est utilisé par",
+  description: "",
+  targetsPerSource: "multiple",
+  sourcesPerTarget: "multiple",
+  targetRequired: false,
+  sourceRequired: false,
+  symmetric: false,
+  acyclic: false,
+  ...update,
+});
+
 // A metamodel describes types and incoming links even before any business object exists.
 describe("complete metamodel projection", () => {
   it("keeps isolated types, incoming relations and the configured target cardinality", async () => {
@@ -53,21 +77,12 @@ describe("complete metamodel projection", () => {
       name: "Sans objets",
       attributes: [],
     };
-    const source = {
-      ...inventory,
-      attributes: [
-        {
-          id: randomUUID(),
-          key: "target",
-          label: "Cible requise",
-          type: "relation" as const,
-          required: true,
-          relationInventoryId: target.id,
-          relationCardinality: "single" as const,
-        },
-      ],
-    };
-    const result = prepareMetamodel([target, isolated, source], []);
+    const source = { ...inventory, attributes: [] };
+    const uses = relation(source.id, target.id, {
+      targetsPerSource: "single",
+      targetRequired: true,
+    });
+    const result = prepareMetamodel([target, isolated, source], [], [uses]);
     expect(result.objectTypes.map((i) => i.id)).toEqual([
       target.id,
       isolated.id,
@@ -77,6 +92,9 @@ describe("complete metamodel projection", () => {
       expect.objectContaining({
         sourceTypeId: source.id,
         targetTypeId: target.id,
+        label: "utilise",
+        reverseLabel: "est utilisé par",
+        sourceCardinality: "0..*",
         targetCardinality: "1",
       }),
     ]);
@@ -84,21 +102,11 @@ describe("complete metamodel projection", () => {
   it("never inserts builtin example objects or relations to a missing type", async () => {
     const { prepareMetamodel } =
       await import("../src/features/inventory/metamodel-projection.js");
-    const source = {
-      ...inventory,
-      attributes: [
-        {
-          id: randomUUID(),
-          key: "hidden",
-          label: "Absent",
-          type: "relation" as const,
-          required: false,
-          relationInventoryId: randomUUID(),
-          relationCardinality: "multiple" as const,
-        },
-      ],
-    };
-    const result = prepareMetamodel([source], []);
+    const result = prepareMetamodel(
+      [inventory],
+      [],
+      [relation(inventory.id, randomUUID())],
+    );
     expect(result.relationTypes).toEqual([]);
     expect(result.objectTypes).toHaveLength(1);
   });

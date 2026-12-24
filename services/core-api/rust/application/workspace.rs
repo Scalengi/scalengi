@@ -142,6 +142,57 @@ impl Workspace {
             }
         })
     }
+    /// Seals new audit events every ten seconds (ADR 0053), and writes the head of each chain
+    /// that moved to the output, at start then every hour: a copy kept by a central log tool
+    /// is what a server administrator cannot rewrite.
+    pub(crate) fn watch_audit_chain(
+        &self,
+        mut stop: tokio::sync::watch::Receiver<bool>,
+    ) -> tokio::task::JoinHandle<()> {
+        const HEADS_EVERY: std::time::Duration = std::time::Duration::from_secs(3600);
+        let pool = self.pool.clone();
+        tokio::spawn(async move {
+            let mut written = std::collections::HashMap::new();
+            let mut due = tokio::time::Instant::now();
+            loop {
+                let sealed = auth::seal_audit_events(&pool).await;
+                match &sealed {
+                    // More events than one round takes: go on at once.
+                    Ok(sealed) if *sealed >= 2000 => {
+                        if *stop.borrow() {
+                            return;
+                        }
+                        continue;
+                    }
+                    Ok(_) => {}
+                    Err(_) => tracing::warn!("Audit events not sealed; retried in ten seconds"),
+                }
+                if sealed.is_ok()
+                    && tokio::time::Instant::now() >= due
+                    && let Ok(heads) = auth::audit_chain_heads(&pool).await
+                {
+                    for (organization, (seal, hash)) in &heads {
+                        if written.get(organization) != Some(&(*seal, hash.clone())) {
+                            tracing::info!(
+                                target: "scalengi_security",
+                                event = "audit.chain",
+                                format = 1,
+                                organization = organization.as_str(),
+                                seal,
+                                hash = hash.as_str()
+                            );
+                        }
+                    }
+                    written = heads;
+                    due += HEADS_EVERY;
+                }
+                tokio::select! {
+                    _ = tokio::time::sleep(std::time::Duration::from_secs(10)) => {}
+                    _ = stop.changed() => return,
+                }
+            }
+        })
+    }
     /// Delivers pending events to the services behind the gateway, oldest first.
     /// An unreachable extension keeps its events, in order, for the next round.
     pub(crate) async fn deliver_events(
@@ -397,8 +448,13 @@ impl Workspace {
                     self.branding_organization,
                 )
                 .await?;
+                // Checked before the commit: an answer out of contract keeps nothing.
                 self.protocol.response(response, &mut value)?;
                 tx.commit().await?;
+                if crate::context::viewing_as().is_some() {
+                    self.viewed_organization(session, org, &mut value).await?;
+                    self.protocol.response(response, &mut value)?;
+                }
                 value
             }
             Operation::CreateOrganization => {
@@ -499,7 +555,9 @@ impl Workspace {
                     }
                     Err(error) => {
                         drop(tx);
-                        if super::handlers::sensitive_refusal(&operation, &error)
+                        // A preview writes nothing, and its refusals are the expected ones.
+                        if crate::context::viewing_as().is_none()
+                            && super::handlers::sensitive_refusal(&operation, &error)
                             && self
                                 .refusal(session, org, &name, resource, &error)
                                 .await
@@ -550,6 +608,27 @@ impl Workspace {
             }
         }
         Ok(value)
+    }
+    /// The workspace of an administrator who views as someone else: the open organization
+    /// carries the simulated rights, everything else stays theirs (ADR 0054).
+    async fn viewed_organization(
+        &self,
+        session: &Session,
+        org: Option<Uuid>,
+        value: &mut Value,
+    ) -> Result<()> {
+        let org = org.ok_or_else(Error::invalid)?;
+        let (mut tx, actor) = auth::scoped(&self.pool, session, org, false).await?;
+        let viewed = org::organizations(&mut tx, actor.user, &self.protocol.permissions()).await?;
+        tx.commit().await?;
+        let viewed = Error::found(viewed.into_iter().next())?;
+        let entry = value["organizations"]
+            .as_array_mut()
+            .into_iter()
+            .flatten()
+            .find(|entry| entry["id"] == viewed["id"]);
+        *Error::found(entry)? = viewed;
+        Ok(())
     }
     /// The refused change rolled back; the refusal is written on its
     /// own, with the code that was answered and the operation that was asked.
@@ -629,6 +708,7 @@ impl Workspace {
             org: room.organization,
             role: auth::Role::Member,
             permissions: auth::Permissions::default(),
+            content: None,
         };
         collaboration::leave(&mut tx, &actor, room.document, room.editor).await?;
         tx.commit().await?;

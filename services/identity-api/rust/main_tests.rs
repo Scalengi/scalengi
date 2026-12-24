@@ -19,6 +19,7 @@ async fn test_app() -> Router {
         installation_profile: config::InstallationProfile::Standard,
         installation_profile_explicit: false,
         bootstrap_token: Some(crate::config::TEST_BOOTSTRAP_TOKEN.into()),
+        encryption_key: second_factor::Key::parse(second_factor::TEST_KEY),
     };
     let pool = db::test_connect(&database_url)
         .await
@@ -61,6 +62,7 @@ async fn oidc_state() -> AppState {
         installation_profile: config::InstallationProfile::Standard,
         installation_profile_explicit: false,
         bootstrap_token: Some(crate::config::TEST_BOOTSTRAP_TOKEN.into()),
+        encryption_key: second_factor::Key::parse(second_factor::TEST_KEY),
     };
     let pool = db::test_connect(&database_url)
         .await
@@ -968,6 +970,7 @@ async fn sessions_survive_instance_replacement_and_password_rotation_revokes_oth
         installation_profile: config::InstallationProfile::Standard,
         installation_profile_explicit: false,
         bootstrap_token: Some(crate::config::TEST_BOOTSTRAP_TOKEN.into()),
+        encryption_key: second_factor::Key::parse(second_factor::TEST_KEY),
     };
     let first = app(AppState {
         pool: pool.clone(),
@@ -1231,3 +1234,6 @@ mod journal_tests;
 mod accounts_tests;
 #[path = "devices_tests.rs"]
 mod devices_tests;
+
+#[path = "second_factor_http_tests.rs"]
+mod second_factor_http_tests;

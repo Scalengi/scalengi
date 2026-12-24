@@ -148,7 +148,7 @@ try {
   await expect(
     panel.getByRole("heading", { name: "Langues", exact: true }),
   ).toBeVisible();
-  for (const name of ["Français", "English", "Español"])
+  for (const name of ["Français", "English", "Español", "Deutsch"])
     await expect(
       panel.getByRole("checkbox", { name, exact: true }),
     ).toBeChecked();
@@ -160,6 +160,7 @@ try {
 
   // The administrator offers French and English, English by default: the whole shell follows.
   await panel.getByRole("checkbox", { name: "Español", exact: true }).uncheck();
+  await panel.getByRole("checkbox", { name: "Deutsch", exact: true }).uncheck();
   await panel
     .getByRole("combobox", { name: /^Langue par défaut/ })
     .selectOption("en");
@@ -371,7 +372,7 @@ try {
   ).toBeVisible();
   assert.equal(await lang(member.page), "en");
 
-  // Spanish everywhere, then mobile without horizontal overflow.
+  // Spanish everywhere.
   await request("/organization/languages", "PUT", {
     available: ["fr", "en", "es"],
     default: "es",
@@ -387,6 +388,21 @@ try {
     fullPage: true,
     animations: "disabled",
   });
+  // German has the longest words: the same page, then mobile without horizontal overflow.
+  await request("/organization/languages", "PUT", {
+    available: ["fr", "en", "es", "de"],
+    default: "de",
+  });
+  await owner.page.reload();
+  await expect(
+    owner.page.getByRole("heading", { name: "Sprachen", exact: true }),
+  ).toBeVisible();
+  assert.equal(await lang(owner.page), "de");
+  await owner.page.screenshot({
+    path: resolve(captures, "general-langues-de.png"),
+    fullPage: true,
+    animations: "disabled",
+  });
   await owner.page.setViewportSize({ width: 390, height: 844 });
   await expect
     .poll(() =>
@@ -396,7 +412,7 @@ try {
     )
     .toBe(true);
   await owner.page.screenshot({
-    path: resolve(captures, "general-langues-es-mobile.png"),
+    path: resolve(captures, "general-langues-de-mobile.png"),
     fullPage: true,
     animations: "disabled",
   });
@@ -428,7 +444,7 @@ try {
   ).organizations.find((o) => o.name === "Organización en español");
   created = own.id;
   assert.deepEqual(own.languages, {
-    available: ["fr", "en", "es"],
+    available: ["fr", "en", "es", "de"],
     default: "es",
   });
   await creator.page.goto(origin + "/#inventory");
@@ -455,7 +471,7 @@ try {
 
   assert.deepEqual(errors, []);
   console.log(
-    "Languages browser passed: new organization and its initial model in the creator's language, browser language before sign-in, organization offer and default, member fallback and personal choice, unavailable languages hidden, canvas kept without reload or revision, editor texts in English then French, home, module menu, Inventory and reports in English, Spanish and mobile.",
+    "Languages browser passed: new organization and its initial model in the creator's language, browser language before sign-in, organization offer and default, member fallback and personal choice, unavailable languages hidden, canvas kept without reload or revision, editor texts in English then French, home, module menu, Inventory and reports in English, Spanish, then German and mobile.",
   );
 } finally {
   await browser?.close();

@@ -33,6 +33,10 @@ const reasons = new Set([
   "inactive_account",
   "locked_account",
   "account_changed",
+  "wrong_code",
+  "codes_locked",
+  "codes_unavailable",
+  "too_many_wrong_codes",
 ]);
 const settings = /pub struct OidcSettings \{([^}]+)\}/.exec(sources)?.[1] ?? "";
 const fields = new Set([

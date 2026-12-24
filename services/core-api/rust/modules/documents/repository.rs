@@ -585,15 +585,21 @@ pub async fn element_context(
         )
         .await?;
     }
-    let head = db::rows(
-        tx,
-        "SELECT revision FROM modeling_documents WHERE org_id=$1 AND id=$2 FOR SHARE",
-        &[id(a.org), id(process)],
-    )
-    .await?;
+    let head = head_revision(tx, a, process).await?;
     Ok(
         json!({"editable":editable,"documentRevision":head.first().map(|r|r["revision"].clone()).unwrap_or(json!(0))}),
     )
+}
+
+/// The native head, kept as it is until the end of the transaction so that what is read
+/// next agrees with it. A preview reads one snapshot instead: it may not lock (ADR 0054).
+pub(crate) async fn head_revision(tx: &mut Tx, a: &Actor, process: Uuid) -> Result<Vec<Value>> {
+    let statement = if tx.viewing() {
+        "SELECT revision FROM modeling_documents WHERE org_id=$1 AND id=$2"
+    } else {
+        "SELECT revision FROM modeling_documents WHERE org_id=$1 AND id=$2 FOR SHARE"
+    };
+    db::rows(tx, statement, &[id(a.org), id(process)]).await
 }
 
 /// Resolve surviving native node identities for a host-owned sidecar in the current transaction.

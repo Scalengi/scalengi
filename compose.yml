@@ -25,6 +25,7 @@
 #   SCALENGI_ADMIN_EMAIL (default admin@scalengi.localhost), SCALENGI_PORT (default 8080),
 #   SCALENGI_LISTEN (default 0.0.0.0, every network interface),
 #   SCALENGI_URL (default http://localhost:<SCALENGI_PORT>; only single sign-on needs it),
+#   SCALENGI_BACKUP_DIR (default: the `backups` volume; a folder such as /srv/scalengi),
 #   SCALENGI_VERSION (default: the release this file comes from).
 # The images are published for Intel/AMD (amd64) and ARM (arm64, Apple Silicon included).
 # From a clone, `docker compose up -d --build` builds the images from the sources.
@@ -36,7 +37,7 @@ x-hardening: &hardening
 services:
   # One-shot: generates the secrets on the first start, then exits.
   secrets:
-    image: postgres:18.6-alpine@sha256:77f585114c32fbca283dc835b0596f4e52b51b4c6662d7810b2f4084f60a1873
+    image: postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
     # Also hands the init SQL to the read-only database through the same volume.
     entrypoint: [sh, -c, 'sh /scalengi/generate-secrets.sh && mkdir -p /run/scalengi/init && install -m 0400 -o 70 -g 70 /scalengi/init-databases.sql /run/scalengi/init/']
     configs:
@@ -56,7 +57,7 @@ services:
   # scalengi_identity (accounts, sessions, SSO). Each has its own roles, and no role
   # can connect to the other database.
   database:
-    image: postgres:18.6-alpine@sha256:77f585114c32fbca283dc835b0596f4e52b51b4c6662d7810b2f4084f60a1873
+    image: postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
     user: "70:70"
     entrypoint:
       - sh
@@ -93,6 +94,37 @@ services:
       secrets:
         condition: service_completed_successfully
     restart: unless-stopped
+  # One-shot, before the migrations: copies both databases when the version or the schema
+  # changes, five copies kept in the `backups` volume. It fails, and the upgrade stops
+  # there, when the copy fails. Also `docker compose run --rm backup list`, `now` and
+  # `restore <name>`: see docs/operations/upgrade.md.
+  backup:
+    image: postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+    entrypoint: [sh, /scalengi/backup.sh]
+    command: [auto]
+    user: "0:0"
+    # Not read-only: Compose cannot place an inline config in a read-only container.
+    configs:
+      - source: backup
+        target: /scalengi/backup.sh
+    networks: [database]
+    environment:
+      # The last migrations of this version, Core and identity (checked by tests).
+      SCALENGI_SCHEMA: "024/6"
+      SCALENGI_VERSION: ${SCALENGI_VERSION:-1.0.0}
+      SCALENGI_BACKUP: ${SCALENGI_BACKUP:-on}
+      SCALENGI_NEW_DATABASE: ${SCALENGI_NEW_DATABASE:-}
+    volumes:
+      - secrets:/run/scalengi:ro
+      - ${SCALENGI_BACKUP_DIR:-backups}:/backups
+    depends_on:
+      database:
+        condition: service_healthy
+    cap_drop: [ALL]
+    # Reads the keys, each owned by its service, and writes to a folder of any owner.
+    cap_add: [DAC_OVERRIDE]
+    security_opt: [no-new-privileges:true]
+    restart: "no"
   # One-shot: creates or upgrades the Core schema with the migrator role, then exits.
   core-migrate:
     image: ${SCALENGI_IMAGE_REPOSITORY:-ghcr.io/scalengi/scalengi}/core-api:${SCALENGI_VERSION:-1.0.0}
@@ -108,12 +140,13 @@ services:
     volumes:
       - secrets:/run/scalengi:ro
     depends_on:
-      database:
-        condition: service_healthy
+      backup:
+        condition: service_completed_successfully
     <<: *hardening
     # Retries while its database restarts alongside it (`docker compose restart`).
     restart: on-failure:10
-  # One-shot: applies the identity schema with the migrator role, then exits.
+  # One-shot: applies the identity schema with the migrator role, then exits. After the
+  # Core: when a Core migration refuses to go on, the previous version can start again.
   identity-migrate:
     image: ${SCALENGI_IMAGE_REPOSITORY:-ghcr.io/scalengi/scalengi}/identity-api:${SCALENGI_VERSION:-1.0.0}
     build:
@@ -127,8 +160,8 @@ services:
     volumes:
       - secrets:/run/scalengi:ro
     depends_on:
-      database:
-        condition: service_healthy
+      core-migrate:
+        condition: service_completed_successfully
     <<: *hardening
     restart: on-failure:10
   core:
@@ -151,7 +184,7 @@ services:
       RUST_LOG: warn
       SCALENGI_UPDATE_CHECK: ${SCALENGI_UPDATE_CHECK:-true}
       SCALENGI_STORAGE_QUOTA_MB: ${SCALENGI_STORAGE_QUOTA_MB:-}
-      # Language of the sign-in screens and of new organizations: en, fr or es.
+      # Language of the sign-in screens and of new organizations: en, fr, es or de.
       SCALENGI_DEFAULT_LANGUAGE: ${SCALENGI_DEFAULT_LANGUAGE:-en}
       SCALENGI_CONNECTOR_KEY_FILE: /run/scalengi/core/connector-key
     volumes:
@@ -188,6 +221,7 @@ services:
       SCALENGI_AUTH_ALLOWED_ORIGINS: ${SCALENGI_DOMAIN:+https://}${SCALENGI_DOMAIN:-${SCALENGI_URL:-http://localhost:${SCALENGI_PORT:-8080}}}
       # Secure cookies as soon as the address is HTTPS.
       SCALENGI_AUTH_COOKIE_SECURE: auto
+      SCALENGI_AUTH_ENCRYPTION_KEY_FILE: /run/scalengi/identity/encryption-key
       SCALENGI_INSTALLATION_PROFILE: standard
       # First start only: creates this administrator and prints a one-time password.
       SCALENGI_INITIAL_ADMIN_EMAIL: ${SCALENGI_ADMIN_EMAIL:-admin@scalengi.localhost}
@@ -250,19 +284,19 @@ networks:
 volumes:
   secrets:
   database-data:
+  backups:
   https-data:
 configs:
   # Kept in this file so that it works on its own, without a clone.
-  # Same content as deploy/local/generate-secrets.sh and deploy/init-databases.sql (checked by tests).
+  # Same content as deploy/local/*.sh and deploy/init-databases.sql (checked by tests).
   generate-secrets:
     content: |
       #!/bin/sh
       # First start of compose.yml: generates the database passwords, connection URLs and the
       # connector key once, in the `secrets` volume, each file readable only by the service
-      # that uses it. Later starts keep them.
+      # that uses it. Later starts keep them, and add a secret that a new release needs.
       set -eu
       root=/run/scalengi
-      [ -f "$$root/.generated" ] && exit 0
       random() { od -An -tx1 -N"$$1" /dev/urandom | tr -d ' \n'; }
       write() { # path owner content
         mkdir -p "$$(dirname "$$root/$$1")"
@@ -271,6 +305,9 @@ configs:
         chown "$$2" "$$root/$$1"
         chmod 0400 "$$root/$$1"
       }
+      # Encrypts the second factors of the accounts. Never replaced: they could not be read.
+      [ -s "$$root/identity/encryption-key" ] || write identity/encryption-key 10002:10002 "$$(random 32)"
+      [ -f "$$root/.generated" ] && exit 0
       admin=$$(random 24); migrator=$$(random 24); app=$$(random 24)
       identity_migrator=$$(random 24); identity_app=$$(random 24)
       # One user per reader: PostgreSQL runs as 70, the Core as 10001, the identity service
@@ -287,6 +324,121 @@ configs:
       write identity-migrate/migration-url 10004:10004 "postgresql://identity_migrator:$$identity_migrator@database:5432/scalengi_identity"
       touch "$$root/.generated"
       echo "Secrets generated."
+  backup:
+    content: |
+      #!/bin/sh
+      # Copies both databases, and the two encryption keys when they live in the `secrets`
+      # volume, before an upgrade changes anything. No copy, no upgrade.
+      #   auto            before each start: does nothing unless the version or the schema changes
+      #   now             a copy on request
+      #   list            the copies kept
+      #   restore <name>  puts a copy back, after a copy of the current state
+      set -eu
+      umask 077
+      backups=/backups
+      secrets=/run/scalengi
+      export PGHOST=database PGUSER=postgres PGCONNECT_TIMEOUT=5
+      [ -n "$${PGPASSWORD-}" ] || PGPASSWORD=$$(cat "$$secrets/database/admin")
+      export PGPASSWORD
+
+      stop() { echo "$$*" >&2; exit 1; }
+      query() { psql -X -A -t -v ON_ERROR_STOP=1 -d "$$1" -c "$$2"; }
+      latest() { # database table: the last migration applied, or nothing
+        [ -z "$$(query "$$1" "SELECT to_regclass('public.$$2')")" ] || query "$$1" "SELECT max(version) FROM $$2"
+      }
+      schema() {
+        core=$$(latest scalengi schema_migrations)
+        identity=$$(latest scalengi_identity identity_schema_versions)
+        echo "$${core:-none}/$${identity:-none}"
+      }
+      keys() { # folder of a copy
+        [ -f "$$1/connector-key" ] ||
+          echo "This backup does not hold the encryption keys. Keep SCALENGI_CONNECTOR_KEY and SCALENGI_AUTH_ENCRYPTION_KEY with it: without them, OData passwords and authenticator codes are lost."
+      }
+      marker() { cat "$$backups/.version" 2> /dev/null || true; }
+      copy() { # reason
+        rm -rf "$$backups/.partial"
+        mkdir "$$backups/.partial"
+        for database in scalengi scalengi_identity; do
+          if ! pg_dump -d "$$database" --format=custom --file="$$backups/.partial/$$database.dump" ||
+            ! pg_restore --list "$$backups/.partial/$$database.dump" > /dev/null; then
+            rm -rf "$$backups/.partial"
+            stop "The backup failed: nothing was changed. Free some disk space, then start again."
+          fi
+        done
+        for key in core/connector-key identity/encryption-key; do
+          [ ! -f "$$secrets/$$key" ] || cat "$$secrets/$$key" > "$$backups/.partial/$${key#*/}"
+        done
+        keys "$$backups/.partial"
+        # The last version started, unless its upgrade never went through.
+        now=$$(schema) version=unknown
+        [ "$$(marker | cut -d' ' -f2)" != "$$now" ] || version=$$(marker | cut -d' ' -f1)
+        echo "schema $$now, version $$version" > "$$backups/.partial/README"
+        sync
+        name="$$(date -u +%Y%m%d-%H%M%S)-$$1"
+        mv "$$backups/.partial" "$$backups/$$name"
+        # The five last copies are kept.
+        ls "$$backups" | sort -r | tail -n +6 | while read -r old; do rm -rf "$${backups:?}/$$old"; done
+        echo "Backup written: $$name"
+      }
+
+      for _ in $$(seq 60); do pg_isready -q && break; sleep 1; done
+
+      case "$${1:-auto}" in
+        auto)
+          now=$$(schema)
+          if [ "$$now" = none/none ]; then
+            # The secrets are created just before the database: old secrets, or an old start
+            # noted next to the copies, mean that the volume of an empty database is gone.
+            if [ "$${SCALENGI_NEW_DATABASE:-}" != true ] && [ -n "$$(find "$$secrets/.generated" "$$backups/.version" -mmin +60 2> /dev/null)" ]; then
+              stop "The database is empty, but this installation is not new: its volume may be lost or renamed. Put the volume or a backup back, or set SCALENGI_NEW_DATABASE=true to start from nothing."
+            fi
+          elif [ "$$now" != "$$SCALENGI_SCHEMA" ] || [ "$$(marker)" != "$$SCALENGI_VERSION $$SCALENGI_SCHEMA" ]; then
+            # Core upgraded, identity not: this version has not run, and the copy made before the
+            # first attempt is the way back. New ones would push it out of the five kept.
+            if [ "$$(marker)" = "$$SCALENGI_VERSION $$SCALENGI_SCHEMA" ] && [ "$${now%/*}" = "$${SCALENGI_SCHEMA%/*}" ]; then
+              echo "The previous attempt stopped half way: no new backup."
+            elif [ "$${SCALENGI_BACKUP:-}" = off ]; then
+              echo "SCALENGI_BACKUP=off: no backup before this upgrade."
+            else
+              copy "before-$$SCALENGI_VERSION"
+            fi
+          fi
+          echo "$$SCALENGI_VERSION $$SCALENGI_SCHEMA" > "$$backups/.version"
+          ;;
+        now) copy manual ;;
+        list) for name in $$(ls "$$backups"); do echo "$$name  $$(cat "$$backups/$$name/README")"; done ;;
+        restore)
+          from="$$backups/$${2:?Give the name of a backup, see: list}"
+          [ -f "$$from/scalengi.dump" ] && [ -f "$$from/scalengi_identity.dump" ] || stop "No backup named $$2."
+          for database in scalengi scalengi_identity; do pg_restore --list "$$from/$$database.dump" > /dev/null; done
+          [ "$$(query postgres "SELECT count(*) FROM pg_stat_activity WHERE usename IN ('scalengi_app','identity_app')")" = 0 ] ||
+            stop "Scalengi is running. First: docker compose stop core identity"
+          # Held aside: the copy of the current state must not push it out of the five kept.
+          rm -rf "$$backups/.restoring"
+          cp -R "$$from" "$$backups/.restoring"
+          [ "$$(schema)" = none/none ] || copy before-restore
+          for pair in scalengi:scalengi_migrator scalengi_identity:identity_migrator; do
+            database=$${pair%:*} role=$${pair#*:}
+            # Loading a dump keeps what a newer version added, which would block the next upgrade.
+            query "$$database" "DROP OWNED BY $$role" > /dev/null
+            pg_restore -d "$$database" --role="$$role" --clean --if-exists --no-owner \
+              --exit-on-error --single-transaction "$$backups/.restoring/$$database.dump"
+          done
+          # A backup can predate a revocation: sessions, public links and OData tokens do not
+          # come back.
+          query scalengi "DELETE FROM modeling_sessions; UPDATE process_public_shares SET revoked_at = COALESCE(revoked_at, clock_timestamp()); UPDATE odata_feed_tokens SET revoked_at = COALESCE(revoked_at, clock_timestamp())" > /dev/null
+          query scalengi_identity "DELETE FROM tower_sessions" > /dev/null
+          for key in core/connector-key identity/encryption-key; do
+            [ ! -f "$$backups/.restoring/$${key#*/}" ] || cmp -s "$$backups/.restoring/$${key#*/}" "$$secrets/$$key" ||
+              echo "The key $$key differs from the one of the backup: put it back in the secrets volume."
+          done
+          keys "$$backups/.restoring"
+          echo "Restored: $$2 ($$(cat "$$backups/.restoring/README")). Now start the version that ran then."
+          rm -rf "$$backups/.restoring"
+          ;;
+        *) stop "Usage: auto, now, list or restore <name>" ;;
+      esac
   init-databases:
     content: |
       -- First start of the single PostgreSQL server (compose.yml, deploy/compose.production.yml):

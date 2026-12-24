@@ -1,6 +1,7 @@
 use super::super::workspace::search_query;
 use crate::modules::catalog::public as catalog;
 use crate::modules::documents::public as documents;
+use crate::modules::inventory::public as inventory;
 use crate::modules::organization::public as org;
 use crate::{
     application::request::{Command, Operation},
@@ -36,6 +37,9 @@ pub(super) async fn execute(
         Operation::SaveBranding => org::save_branding(tx, a, &input("organizationBranding")?).await,
         Operation::SaveLanguageSettings => {
             org::save_language_settings(tx, a, &input("languageSettings")?).await
+        }
+        Operation::SaveContentLanguages => {
+            org::save_content_languages(tx, a, &input("contentLanguages")?).await
         }
         Operation::AccessRoles => org::access_roles(tx, a, &p.permissions()).await,
         Operation::CreateAccessRole => {
@@ -129,6 +133,17 @@ pub(super) async fn execute(
         Operation::Catalogs => Ok(json!({"catalogs":catalog::list(tx,a).await?})),
         Operation::CreateCatalog => catalog::save(tx, a, None, &input("catalogInput")?).await,
         Operation::CatalogDetail => catalog::detail(tx, a, target.id()?).await,
+        // Inventories this catalogue lists for its members, whatever their right to open
+        // the Inventories area.
+        Operation::CatalogInventoryScopes => {
+            let scopes = catalog::browsable_scopes(tx, a, target.id()?).await?;
+            inventory::link_scopes(tx, a, Some(&scopes)).await
+        }
+        Operation::CatalogInventoryObjects => {
+            let scopes = catalog::browsable_scopes(tx, a, target.id()?).await?;
+            let input = p.input("catalogInventoryObjectsInput", q)?;
+            inventory::search_link_targets(tx, a, &input, Some(&scopes)).await
+        }
         Operation::UpdateCatalog => {
             // A catalogue the actor does not manage refuses before its body is read.
             let id = target.id()?;

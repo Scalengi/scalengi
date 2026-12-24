@@ -1,0 +1,150 @@
+@scope ([data-scalengi-ui]) to ([data-scalengi-package]) {
+  .workspace-shell.viewing-as {
+    --view-as-height: 40px;
+    grid-template-rows: var(--view-as-height) minmax(0, 1fr);
+  }
+  .view-as-bar {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    height: var(--view-as-height);
+    padding: 0 12px;
+    font-size: 13px;
+    color: var(--text);
+    background: color-mix(in srgb, var(--warning) 20%, var(--surface));
+    border-bottom: 1px solid var(--warning);
+  }
+  .view-as-bar > svg {
+    flex: none;
+  }
+  .view-as-bar > p,
+  .view-as-fullscreen > p {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    margin: 0;
+  }
+  .view-as-label {
+    white-space: nowrap;
+  }
+  .view-as-part {
+    min-width: 0;
+    padding: 2px 8px;
+    border: 1px solid var(--warning);
+    border-radius: 6px;
+    background: var(--surface);
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .view-as-part.own {
+    font-weight: 400;
+    border-style: dashed;
+  }
+  .view-as-read-only {
+    margin-left: auto;
+    white-space: nowrap;
+  }
+  .view-as-bar > button {
+    flex: none;
+    min-height: 28px;
+    padding: 0 10px;
+    gap: 6px;
+    font-size: 13px;
+    background: var(--surface);
+  }
+  .view-as-bar > .view-as-exit {
+    color: var(--surface);
+    background: var(--text);
+    border-color: var(--text);
+  }
+  /* Above every surface of the page, never in the way of the pointer. */
+  .view-as-frame {
+    position: fixed;
+    z-index: 2000;
+    inset: 0;
+    border: 3px solid var(--warning);
+    pointer-events: none;
+  }
+  .view-as-fullscreen {
+    inset: 0;
+    width: auto;
+    height: auto;
+    margin: 0;
+    padding: 0;
+    border: 3px solid var(--warning);
+    background: transparent;
+    color: var(--text);
+    pointer-events: none;
+    overflow: visible;
+  }
+  .view-as-fullscreen > p {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    max-width: 60vw;
+    padding: 4px 12px;
+    transform: translateX(-50%);
+    font-size: 12px;
+    border-radius: 0 0 8px 8px;
+    background: color-mix(in srgb, var(--warning) 20%, var(--surface));
+  }
+  .viewing-as.sidebar-hidden .sidebar,
+  .viewing-as .sidebar-reveal {
+    top: var(--view-as-height);
+  }
+  @media (max-width: 900px) {
+    .viewing-as .sidebar {
+      top: var(--view-as-height);
+      height: calc(100dvh - var(--view-as-height));
+    }
+    .view-as-label,
+    .view-as-read-only,
+    .view-as-bar > button > span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .view-as-bar > .view-as-exit {
+      margin-left: 0;
+    }
+    .view-as-bar > p {
+      flex: 1;
+    }
+  }
+  .view-as-dialog {
+    max-width: 520px;
+  }
+  .view-as-dialog form {
+    display: grid;
+    gap: 14px;
+  }
+  .view-as-summary {
+    margin: 0;
+    padding: 10px 12px;
+    border-radius: 6px;
+    background: var(--secondary);
+    font-size: 13px;
+  }
+  .view-as-summary small {
+    display: block;
+    margin-top: 6px;
+    font-size: 12px;
+  }
+  .view-as-notes {
+    margin: 0;
+    padding-left: 18px;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .view-as-lost {
+    display: grid;
+    gap: 12px;
+  }
+}

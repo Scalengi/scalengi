@@ -17,7 +17,12 @@ export const inventoryExtension: WebExtension = {
   navigation: [
     {
       page: "inventory",
-      label: { fr: "Inventaires", en: "Inventories", es: "Inventarios" },
+      label: {
+        fr: "Inventaires",
+        en: "Inventories",
+        es: "Inventarios",
+        de: "Inventare",
+      },
       icon: Boxes,
       order: 10,
       // A role may see linked objects in diagrams without this area.
@@ -40,7 +45,12 @@ export const inventoryExtension: WebExtension = {
       section: "metamodel",
       // The metamodel has its own permission.
       permission: "metamodel.manage",
-      label: { fr: "Métamodèle", en: "Metamodel", es: "Metamodelo" },
+      label: {
+        fr: "Métamodèle",
+        en: "Metamodel",
+        es: "Metamodelo",
+        de: "Metamodell",
+      },
       after: "catalogs",
       render: ({ api, selectedType }) => (
         <Suspense fallback={<Loading />}>

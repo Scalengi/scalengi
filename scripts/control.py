@@ -9,6 +9,18 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def read_exceptions(root):
+    return json.loads((root / 'config/security-exceptions.json').read_text())['exceptions']
+
+
+def accepted_flaws(root, version):
+    """The flaws accepted for this release, as a Trivy ignore file; every other one still blocks."""
+    return {'vulnerabilities': [
+        {'id': item['id'], 'purls': [item['package']], 'expired_at': item['reviewOn'] + 'T00:00:00Z',
+         'statement': item['reason']}
+        for item in read_exceptions(root) if item['release'] == version]}
+
+
 def validate(root=ROOT, release=False, today=None):
     today = today or dt.date.today()
     errors = []
@@ -56,22 +68,26 @@ def validate(root=ROOT, release=False, today=None):
             if manifest.name in ('package.json', 'Cargo.toml', 'pyproject.toml', 'go.mod') and 'node_modules' not in manifest.parts:
                 if manifest.parent.resolve() not in registered:
                     errors.append(f'Composant hors pipeline : {manifest.relative_to(root)}')
-    exceptions = json.loads((root / 'config/security-exceptions.json').read_text())['exceptions']
+    exceptions = read_exceptions(root)
+    version = (root / 'VERSION').read_text().strip() if release and exceptions else None
     for item in exceptions:
-        if not all(item.get(key) for key in ('id', 'reason', 'owner', 'scope', 'reviewOn')):
+        if not all(item.get(key) for key in ('id', 'package', 'release', 'reason', 'owner', 'scope', 'reviewOn')):
             errors.append('Exception incomplète')
             continue
+        # One flaw, in one exact version of one package, for one release: nothing wider.
+        if not re.fullmatch(r'CVE-\d{4}-\d{4,}', item['id']) or not re.fullmatch(r'pkg:[a-z]+/[\w./%-]+@[\w.%~-]+', item['package']) \
+                or not re.fullmatch(r'\d+\.\d+\.\d+', item['release']):
+            errors.append(f'Exception trop large : {item["id"]}')
+        if release and item['release'] != version:
+            errors.append(f'Exception prévue pour {item["release"]}, pas pour {version} : {item["id"]} à revérifier')
         try:
             review = dt.date.fromisoformat(item['reviewOn'])
             if review <= today or review > today + dt.timedelta(days=90):
                 errors.append(f'Exception expirée ou réexamen trop lointain : {item["id"]}')
         except ValueError:
             errors.append('Date de réexamen invalide')
-    # Le registre ne désactive jamais un scanner ; il trace uniquement une décision.
     if release and not components:
         errors.append('Aucune application enregistrée : livraison interdite')
-    if release and exceptions:
-        errors.append('Exceptions présentes : adapter explicitement le gate scanner avant release')
     if release and not (root / 'services/extensions/telemetry/Cargo.toml').is_file():
         # The public export must not release drafts whose licensing decisions are pending.
         for name in ['LICENSE', 'CLA.md']:

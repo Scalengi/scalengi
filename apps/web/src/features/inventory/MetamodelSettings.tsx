@@ -1,14 +1,9 @@
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-  type ReactNode,
-} from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Map,
   List,
   Layers,
+  Spline,
   Plus,
   Pencil,
   Trash2,
@@ -18,10 +13,11 @@ import {
   inventoriesSchema,
   inventoryLayerLimit,
   inventoryLayersSchema,
+  inventoryRelationsSchema,
   metamodelPresetSchema,
   okSchema,
 } from "@scalengi/contracts";
-import type { InventoryDefinition } from "@scalengi/contracts";
+import type { InventoryRelationInput } from "@scalengi/contracts";
 import type { ApiClient } from "../../shared/api.js";
 import {
   Button,
@@ -45,17 +41,16 @@ import {
 } from "../../shared/use-resource.js";
 import { DefinitionForm as InventoryDefinitionForm } from "./DefinitionForm.js";
 import { RepositoryTransfer } from "./RepositoryTransfer.js";
-import { InventoryAccess } from "./InventoryAccess.js";
-import { InventorySource } from "./InventorySource.js";
 import { MetamodelView } from "./MetamodelView.js";
-import { groupAttributes } from "./model/public.js";
+import { createRelation, incomplete, relationsOf } from "./model/relations.js";
 import { LayerPanel } from "./LayerPanel.js";
-import type { MetamodelLayer } from "./metamodel-projection.js";
+import { RelationPanel } from "./RelationPanel.js";
+import { TypePanel } from "./TypePanel.js";
 import { useI18n } from "../../shared/i18n/public.js";
 import { confirmLeave } from "../../shared/unsaved-changes.js";
 /**
- * Settings › Metamodel: the map as an overview, then the types
- * and the layers as lists. Whatever the view, an element opens in the panel on the
+ * Settings › Metamodel: the map as an overview, then the types,
+ * the relations and the layers as lists. Whatever the view, an element opens in the panel on the
  * right, where it is edited, saved or deleted, like every administration page.
  */
 export function MetamodelSettings({
@@ -67,7 +62,7 @@ export function MetamodelSettings({
 }) {
   const load = useCallback(
     async (signal: AbortSignal) => {
-      const [current, preset, layers] = await Promise.all([
+      const [current, preset, layers, relations] = await Promise.all([
         api.request("/api/v1/inventories", inventoriesSchema, { signal }),
         api.request(
           "/api/v1/inventory/metamodel/default",
@@ -78,13 +73,18 @@ export function MetamodelSettings({
         api.request("/api/v1/inventory/layers", inventoryLayersSchema, {
           signal,
         }),
+        api.request("/api/v1/inventory/relations", inventoryRelationsSchema, {
+          signal,
+        }),
       ]);
-      return { current, preset, layers };
+      return { current, preset, layers, relations };
     },
     [api],
   );
   const { state, reload } = useResource(load, true, sameResource);
-  const [view, setView] = useState<"map" | "types" | "layers">("map");
+  const [view, setView] = useState<"map" | "types" | "relations" | "layers">(
+    "map",
+  );
   const { t } = useI18n();
   const [proposed, setProposed] = useState(false);
   const selected = initialType;
@@ -94,6 +94,17 @@ export function MetamodelSettings({
   );
   // Layer in the panel of the layers view: its id, or "new".
   const [layerId, setLayerId] = useState<string | null>(null);
+  // Relation in the panel, over the type it was opened from: its id, or a new one.
+  const [relationId, setRelationId] = useState<string | null>(null);
+  const [newRelation, setNewRelation] = useState<InventoryRelationInput | null>(
+    null,
+  );
+  const openRelation = (id: string | null) => {
+    setNewRelation(null);
+    setRelationId(id);
+  };
+  // Only the relations whose opposite text is still to write.
+  const [toComplete, setToComplete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   useEffect(() => {
     const timer = setInterval(() => {
@@ -150,6 +161,52 @@ export function MetamodelSettings({
     ],
     [t],
   );
+  const relationColumns = useMemo<ColumnDef<RelationRow>[]>(
+    () => [
+      {
+        id: "source",
+        header: t("inventory.relations.source"),
+        accessorFn: (row) => row.source,
+        meta: { filter: "select" },
+      },
+      {
+        id: "forward",
+        header: t("inventory.relations.reads"),
+        accessorFn: (row) => row.forward,
+        cell: ({ row: { original } }) => <strong>{original.forward}</strong>,
+      },
+      {
+        id: "target",
+        header: t("inventory.relations.target"),
+        accessorFn: (row) => row.target,
+        meta: { filter: "select" },
+      },
+      {
+        id: "reverse",
+        header: t("inventory.relations.otherDirection"),
+        accessorFn: (row) => row.reverse ?? "",
+        cell: ({ row: { original } }) =>
+          original.reverse ?? (
+            <span className="badge">{t("inventory.relations.toComplete")}</span>
+          ),
+      },
+      {
+        id: "allowed",
+        header: t("inventory.relations.allowed"),
+        accessorFn: (row) =>
+          t(`inventory.relations.cardinality.${row.allowed}`),
+        meta: { filter: "select" },
+      },
+      {
+        id: "links",
+        header: t("inventory.relations.inUse"),
+        accessorFn: (row) => row.links ?? 0,
+        meta: { filter: "number" },
+        size: 120,
+      },
+    ],
+    [t],
+  );
   const layerColumns = useMemo<ColumnDef<LayerRow>[]>(
     () => [
       {
@@ -184,18 +241,25 @@ export function MetamodelSettings({
   if (state.status === "error")
     return <ErrorNotice error={state.error} retry={reload} />;
   const { current, preset, layers } = state.data;
+  const stored = state.data.relations;
   const preview = proposed || current.inventories.length === 0;
   const definitions = preview ? preset.definitions : current.inventories;
   // The proposed model shows its own layers; the organization's otherwise.
   const groups = preview ? preset.groups : layers.layers;
   const type = definitions.find((d) => d.id === selected);
   const editable = current.inventories.find((d) => d.id === selected);
-  const relations = definitions.flatMap((d) =>
-    d.attributes.filter((a) => a.type === "relation"),
-  ).length;
+  const relations: readonly InventoryRelationInput[] = preview
+    ? preset.relations
+    : stored.relations;
+  const storedRelation = preview
+    ? undefined
+    : stored.relations.find((r) => r.id === relationId);
+  const relation =
+    newRelation ?? relations.find((r) => r.id === relationId) ?? null;
   const layer = layers.layers.find((l) => l.id === layerId) ?? null;
   const choose = (id: string | null) => {
     setDeleting(false);
+    openRelation(null);
     location.hash = id
       ? `#settings/metamodel?typeId=${id}`
       : "#settings/metamodel";
@@ -208,8 +272,27 @@ export function MetamodelSettings({
       groups.find((g) => g.typeIds.includes(d.id))?.label ??
       t("inventory.metamodel.otherTypes"),
     attributes: d.attributes.filter((a) => a.type !== "relation").length,
-    relations: d.attributes.filter((a) => a.type === "relation").length,
+    relations: relationsOf(d.id, relations).length,
   }));
+  const nameOf = (id: string) =>
+    definitions.find((d) => d.id === id)?.name ??
+    t("inventory.metamodel.typeUnavailable");
+  const missing = relations.filter(incomplete).length;
+  const relationRows: RelationRow[] = relations
+    .filter((r) => !toComplete || !missing || incomplete(r))
+    .map((r): RelationRow => ({
+      id: r.id,
+      source: nameOf(r.sourceTypeId),
+      forward: r.forwardLabel,
+      target: nameOf(r.targetTypeId),
+      reverse: r.symmetric ? r.forwardLabel : r.reverseLabel,
+      allowed: `${r.sourcesPerTarget}_${r.targetsPerSource}`,
+      links: stored.relations.find((s) => s.id === r.id)?.links ?? null,
+    }))
+    .sort(
+      (a, b) =>
+        a.source.localeCompare(b.source) || a.target.localeCompare(b.target),
+    );
   const layerRows: LayerRow[] = layers.layers.map((l, index) => ({
     id: l.id,
     position: index + 1,
@@ -231,6 +314,13 @@ export function MetamodelSettings({
       setProposed(false);
       setEdit("new");
     });
+  // The types of a relation are inventories that exist, never proposed ones.
+  const canRelate = stored.canEdit && !preview;
+  const createRelationFrom = (sourceTypeId?: string) =>
+    guarded(() => {
+      setRelationId(null);
+      setNewRelation(createRelation(current.inventories, sourceTypeId));
+    });
   const createLayer = () => guarded(() => setLayerId("new"));
   const createAction =
     view === "layers"
@@ -244,11 +334,17 @@ export function MetamodelSettings({
             <Plus size={15} /> {t("inventory.metamodel.createLayer")}
           </Button>
         )
-      : current.canEdit && (
-          <Button className="primary" onClick={createType}>
-            <Plus size={15} /> {t("inventory.metamodel.createType")}
-          </Button>
-        );
+      : view === "relations"
+        ? canRelate && (
+            <Button className="primary" onClick={() => createRelationFrom()}>
+              <Plus size={15} /> {t("inventory.relations.create")}
+            </Button>
+          )
+        : current.canEdit && (
+            <Button className="primary" onClick={createType}>
+              <Plus size={15} /> {t("inventory.metamodel.createType")}
+            </Button>
+          );
   const typeDetail =
     edit && current.canEdit ? (
       <DetailPanel
@@ -281,7 +377,9 @@ export function MetamodelSettings({
           api={api}
           metamodel
           definition={edit === "existing" ? editable : undefined}
-          definitions={current.inventories}
+          relationKeys={stored.relations
+            .filter((r) => r.sourceTypeId === editable?.id)
+            .map((r) => r.key)}
           layers={layers}
           onCancel={() => setEdit(null)}
           onSaved={(id) => {
@@ -299,8 +397,14 @@ export function MetamodelSettings({
         onAccessChanged={reload}
         type={type}
         definitions={definitions}
+        relations={relations}
         groups={groups}
-        onOpen={choose}
+        onOpenRelation={(id) => guarded(() => openRelation(id))}
+        onAddRelation={
+          canRelate && editable
+            ? () => createRelationFrom(editable.id)
+            : undefined
+        }
         onClose={() => choose(null)}
         notice={
           deleting &&
@@ -342,6 +446,26 @@ export function MetamodelSettings({
         }
       />
     ) : undefined;
+  const relationDetail = relation ? (
+    <RelationPanel
+      key={`${relation.id}:${storedRelation?.version ?? 0}`}
+      api={api}
+      relation={relation}
+      version={storedRelation?.version ?? null}
+      links={storedRelation?.links ?? null}
+      types={definitions}
+      canEdit={canRelate}
+      onSaved={(id) => {
+        openRelation(id);
+        reload();
+      }}
+      onDeleted={() => {
+        openRelation(null);
+        reload();
+      }}
+      onClose={() => openRelation(null)}
+    />
+  ) : undefined;
   const layerDetail =
     layerId && (layerId === "new" || layer) ? (
       <LayerPanel
@@ -374,7 +498,7 @@ export function MetamodelSettings({
             {preview ? `${t("inventory.metamodel.proposed")} · ` : ""}
             {t("inventory.metamodel.counts", {
               types: definitions.length,
-              relations,
+              relations: relations.length,
             })}
           </span>
         </div>
@@ -390,6 +514,12 @@ export function MetamodelSettings({
             onClick={() => guarded(() => setView("types"))}
           >
             <List size={14} /> {t("inventory.metamodel.types")}
+          </Button>
+          <Button
+            aria-pressed={view === "relations"}
+            onClick={() => guarded(() => setView("relations"))}
+          >
+            <Spline size={14} /> {t("inventory.metamodel.relations")}
           </Button>
           <Button
             aria-pressed={view === "layers"}
@@ -409,6 +539,15 @@ export function MetamodelSettings({
             canEdit={current.canEdit}
             onChanged={reload}
           />
+        )}
+        {view === "relations" && missing > 0 && (
+          <Button
+            aria-pressed={toComplete}
+            title={t("inventory.relations.toCompleteHint")}
+            onClick={() => setToComplete(!toComplete)}
+          >
+            {t("inventory.relations.toCompleteCount", { count: missing })}
+          </Button>
         )}
         <Button
           className="icon-button"
@@ -433,6 +572,7 @@ export function MetamodelSettings({
               onClick={() => {
                 setProposed(!proposed);
                 setEdit(null);
+                openRelation(null);
               }}
             >
               {proposed
@@ -469,13 +609,24 @@ export function MetamodelSettings({
       )}
       {install.error != null && <ErrorNotice error={install.error} />}
       {/* The canvas or the list takes the width; the element opens on the right. */}
-      <ListWithDetail detail={view === "layers" ? layerDetail : typeDetail}>
+      <ListWithDetail
+        detail={
+          view === "layers"
+            ? layerDetail
+            : view === "relations"
+              ? relationDetail
+              : (relationDetail ?? typeDetail)
+        }
+      >
         {view === "map" && definitions.length > 0 && (
           <MetamodelView
             definitions={definitions}
+            relations={relations}
             groups={groups}
             selectedId={selected}
-            onOpen={choose}
+            selectedRelationId={relation?.id}
+            onOpen={(id) => guarded(() => choose(id))}
+            onOpenRelation={(id) => guarded(() => openRelation(id))}
           />
         )}
         {view === "types" && (
@@ -495,6 +646,32 @@ export function MetamodelSettings({
                 {current.canEdit && (
                   <Button className="primary" onClick={createType}>
                     <Plus size={15} /> {t("inventory.metamodel.createType")}
+                  </Button>
+                )}
+              </Empty>
+            }
+          />
+        )}
+        {view === "relations" && (
+          <DataTable
+            caption={t("inventory.relations.caption")}
+            data={relationRows}
+            columns={relationColumns}
+            getRowId={(row) => row.id}
+            activeId={relation?.id}
+            onOpen={(row) => guarded(() => openRelation(row.id))}
+            hasMore={false}
+            loading={false}
+            onLoadMore={() => undefined}
+            density="compact"
+            empty={
+              <Empty title={t("inventory.relations.none")}>
+                {canRelate && (
+                  <Button
+                    className="primary"
+                    onClick={() => createRelationFrom()}
+                  >
+                    <Plus size={15} /> {t("inventory.relations.create")}
                   </Button>
                 )}
               </Empty>
@@ -538,224 +715,13 @@ type TypeRow = {
   relations: number;
 };
 type LayerRow = { id: string; position: number; label: string; types: string };
-
-type MetamodelType = Pick<
-  InventoryDefinition,
-  "id" | "name" | "description" | "color" | "attributes" | "attributeGroups"
->;
-
-/** A type of the metamodel in the page's panel: general, attributes, relations. */
-function TypePanel({
-  api,
-  inventoryId,
-  onAccessChanged,
-  type,
-  definitions,
-  groups,
-  actions,
-  notice,
-  onOpen,
-  onClose,
-}: {
-  api: ApiClient;
-  /** The installed inventory behind the type, whose access can be managed. */
-  inventoryId: string | null;
-  onAccessChanged: () => void;
-  type: MetamodelType;
-  definitions: readonly MetamodelType[];
-  groups: readonly MetamodelLayer[];
-  actions?: ReactNode;
-  /** The confirmation of a deletion, at the top of the panel. */
-  notice?: ReactNode;
-  onOpen: (id: string) => void;
-  onClose: () => void;
-}) {
-  const { t } = useI18n();
-  const [tab, setTab] = useState<
-    "general" | "attributes" | "relations" | "access" | "odata"
-  >("general");
-  const fields = type.attributes.filter((a) => a.type !== "relation");
-  const outgoing = type.attributes.filter((a) => a.type === "relation");
-  const incoming = definitions.flatMap((d) =>
-    d.id === type.id
-      ? []
-      : d.attributes
-          .filter(
-            (a) => a.type === "relation" && a.relationInventoryId === type.id,
-          )
-          .map((a) => ({ source: d, attribute: a })),
-  );
-  const nameOf = (id: string | null | undefined) =>
-    definitions.find((d) => d.id === id)?.name ??
-    t("inventory.metamodel.typeUnavailable");
-  const cardinality = (value: "single" | "multiple" | undefined) =>
-    t(
-      value === "multiple"
-        ? "inventory.definition.multiple"
-        : "inventory.definition.single",
-    );
-  const layer = groups.find((g) => g.typeIds.includes(type.id))?.label;
-  const tabs = inventoryId
-    ? (["general", "attributes", "relations", "access", "odata"] as const)
-    : (["general", "attributes", "relations"] as const);
-  return (
-    <DetailPanel
-      title={t("inventory.metamodel.typeDetail", { name: type.name })}
-      heading={
-        <>
-          <i
-            className="metamodel-type-color"
-            style={{ background: type.color }}
-            aria-hidden="true"
-          />
-          {type.name}
-        </>
-      }
-      actions={actions}
-      onClose={onClose}
-      className="metamodel-panel"
-    >
-      {notice}
-      <div className="tabs metamodel-panel-tabs">
-        {tabs.map((id) => (
-          <Button
-            key={id}
-            aria-pressed={tab === id}
-            onClick={() =>
-              void confirmLeave().then((leave) => {
-                if (leave) setTab(id);
-              })
-            }
-          >
-            {t(`inventory.metamodel.tabs.${id}`)}
-            <small>
-              {id === "attributes"
-                ? fields.length
-                : id === "relations"
-                  ? outgoing.length + incoming.length
-                  : ""}
-            </small>
-          </Button>
-        ))}
-      </div>
-      {tab === "general" && (
-        <dl className="metamodel-facts">
-          <dt>{t("catalog.form.descriptionLabel")}</dt>
-          <dd>{type.description || t("inventory.metamodel.noDescription")}</dd>
-          {layer && (
-            <>
-              <dt>{t("inventory.metamodel.layer")}</dt>
-              <dd>{layer}</dd>
-            </>
-          )}
-          <dt>{t("inventory.definition.attributes")}</dt>
-          <dd>{fields.length}</dd>
-          <dt>{t("inventory.metamodel.relations")}</dt>
-          <dd>{outgoing.length + incoming.length}</dd>
-        </dl>
-      )}
-      {tab === "attributes" &&
-        (fields.length ? (
-          // One table per attribute group, the default section last.
-          groupAttributes(type, fields).map((section, index, all) => (
-            <section key={section.id ?? "default"} className="metamodel-group">
-              {all.length > 1 || section.id ? (
-                <h4>
-                  {section.label ?? t("inventory.fields.otherAttributes")}
-                </h4>
-              ) : null}
-              <table className="data-table metamodel-panel-table">
-                <thead>
-                  <tr>
-                    <th>{t("inventory.metamodel.attribute")}</th>
-                    <th>{t("inventory.metamodel.fieldType")}</th>
-                    <th>{t("inventory.definition.required")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {section.attributes.map((a) => (
-                    <tr key={a.id}>
-                      <td>{a.label}</td>
-                      <td>
-                        {t(`inventory.definition.types.${a.type}`)}
-                        {a.type === "choice" && a.options && (
-                          <small className="metamodel-options">
-                            {a.options.map((o) => o.label).join(", ")}
-                          </small>
-                        )}
-                      </td>
-                      <td>{a.required ? t("inventory.metamodel.yes") : "—"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </section>
-          ))
-        ) : (
-          <p className="muted">{t("inventory.metamodel.noAttribute")}</p>
-        ))}
-      {tab === "access" && inventoryId && (
-        <InventoryAccess
-          api={api}
-          inventoryId={inventoryId}
-          name={type.name}
-          onChanged={onAccessChanged}
-        />
-      )}
-      {tab === "odata" && inventoryId && (
-        <InventorySource
-          api={api}
-          inventoryId={inventoryId}
-          name={type.name}
-          attributes={type.attributes}
-        />
-      )}
-      {tab === "relations" && (
-        <>
-          <h3>{t("inventory.metamodel.outgoing")}</h3>
-          {outgoing.length ? (
-            <ul className="metamodel-relation-list">
-              {outgoing.map((a) => (
-                <li key={a.id}>
-                  <span>{a.label}</span>
-                  <button
-                    type="button"
-                    className="link-button"
-                    onClick={() =>
-                      a.relationInventoryId && onOpen(a.relationInventoryId)
-                    }
-                  >
-                    {nameOf(a.relationInventoryId)}
-                  </button>
-                  <small>{cardinality(a.relationCardinality)}</small>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="muted">{t("inventory.metamodel.noRelation")}</p>
-          )}
-          <h3>{t("inventory.metamodel.incoming")}</h3>
-          {incoming.length ? (
-            <ul className="metamodel-relation-list">
-              {incoming.map(({ source, attribute }) => (
-                <li key={`${source.id}:${attribute.id}`}>
-                  <button
-                    type="button"
-                    className="link-button"
-                    onClick={() => onOpen(source.id)}
-                  >
-                    {source.name}
-                  </button>
-                  <span>{attribute.label}</span>
-                  <small>{cardinality(attribute.relationCardinality)}</small>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="muted">{t("inventory.metamodel.noRelation")}</p>
-          )}
-        </>
-      )}
-    </DetailPanel>
-  );
-}
+type RelationRow = {
+  id: string;
+  source: string;
+  forward: string;
+  target: string;
+  reverse: string | null;
+  /** Sources per target, then targets per source. */
+  allowed: `${"single" | "multiple"}_${"single" | "multiple"}`;
+  links: number | null;
+};

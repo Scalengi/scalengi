@@ -16,9 +16,17 @@ Invariants: filtering by permissions; stable identifiers; explicit publication a
 
 Process projections expose `version`; PUT requires it and refuses conflicts atomically. `GET /catalogs/search` filters authorizations before totals and paging. The full index used by the dashboard and the pickers stays capped at 1000.
 
+## Translations
+
+With [content languages](organization.md#content-languages) on, a diagram carries `translations` (name and description by language). A request with `X-Scalengi-Content-Language` gets the name and description in that language, and the entered ones in `reference`. A search looks in every offered language. Sending `translations` while the option is off answers `409 CONTENT_LANGUAGES_OFF`; leaving it out keeps the stored ones.
+
 ## Access
 
 `process_access.rs` carries access, context, directory, grants and import receipts behind the public Catalog facade. `process_permissions` and `process_imports` use tenant columns, composite foreign keys and forced RLS. Rights are given per catalog, category and diagram on four levels (View, Create, Edit, Manage). Details, lists, search and counters filter diagrams before totals and LIMIT; a category without its own access stays hidden unless it holds an accessible diagram.
+
+## Inventories of a catalog
+
+`inventory_scopes.rs` holds the allowed inventories of a catalog, each whole or narrowed to a shared list view, and the ones its members may list ([ADR 0051](../adr/0051-inventory-browse-mode-and-catalog-scopes.md)). `inventory_scope` gives Documents the scope to apply to link search and to visible links; the Inventory module turns the view into a condition. Routes: `GET /catalogs/{id}/inventory-scopes` and `/inventory-objects`.
 
 ## Versions
 

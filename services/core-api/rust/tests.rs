@@ -71,6 +71,7 @@ fn actor_with(role: Role, keys: &[&str]) -> Actor {
         org: uuid::Uuid::new_v4(),
         role,
         permissions: Permissions::of(keys.iter().map(|key| (*key).to_owned())),
+        content: None,
     }
 }
 const MEMBER: &[&str] = &[
@@ -265,6 +266,7 @@ fn csrf_rejects_foreign_missing_and_different_byte_lengths() {
             display_name: "Member".into(),
             is_active: true,
             must_change_password: false,
+            must_enrol_second_factor: false,
             auth_provider: "local".into(),
         },
         csrf_token: "a".repeat(32),
@@ -1818,7 +1820,8 @@ fn a_fresh_instance_defaults_to_english() -> Result<(), Box<dyn std::error::Erro
         parse(Some(" ES ")).map_err(|e| e.code)?.default_locale,
         "es"
     );
-    for invalid in ["de", "french", "fr-FR"] {
+    assert_eq!(parse(Some("de")).map_err(|e| e.code)?.default_locale, "de");
+    for invalid in ["it", "french", "fr-FR"] {
         assert!(parse(Some(invalid)).is_err(), "{invalid}");
     }
     Ok(())

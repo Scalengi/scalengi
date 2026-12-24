@@ -57,10 +57,16 @@ async fn preview(
         .filter(|(id, element)| before.get(*id).is_some_and(|old| *old != **element))
         .count();
     // The status follows the publication: a restore into the draft leaves it as it is.
-    let metadata = ["name", "description", "categoryId"]
+    let mut metadata = ["name", "description", "categoryId"]
         .into_iter()
         .filter(|k| record[*k] != copy["metadata"][*k])
         .collect::<Vec<_>>();
+    if let (Some(content), Some(texts)) = (&a.content, copy["metadata"].get("translations"))
+        && crate::domain::translations::offered(content, texts)
+            != crate::domain::translations::offered(content, &record["translations"])
+    {
+        metadata.push("translations");
+    }
     let mut issues = Vec::new();
     if !documents::restoration_subjects_available(tx, a, &copy["responsibilities"]).await? {
         issues.push("RESPONSIBILITY_SUBJECT_UNAVAILABLE")
@@ -199,7 +205,11 @@ pub(crate) async fn restore_version(
     let backup = documents::capture_backup(tx, a, process, &input.backup(), p).await?;
     let rev = replace_content(tx, a, process, &current, &copy, p).await?;
     let record = catalog::process_record(tx, a, process).await?;
-    let metadata = json!({"name":copy["metadata"]["name"],"description":copy["metadata"]["description"],"status":record["status"],"categoryId":copy["metadata"]["categoryId"],"version":record["version"]});
+    let mut metadata = json!({"name":copy["metadata"]["name"],"description":copy["metadata"]["description"],"status":record["status"],"categoryId":copy["metadata"]["categoryId"],"version":record["version"]});
+    // A copy older than the translations says nothing about them: the current ones stay.
+    if let (Some(content), Some(texts)) = (&a.content, copy["metadata"].get("translations")) {
+        metadata["translations"] = crate::domain::translations::offered(content, texts);
+    }
     catalog::process(
         tx,
         a,

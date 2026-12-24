@@ -5,7 +5,7 @@ use crate::{
         workspace::after,
     },
     composition::State,
-    context::{EditorContext, Origin, Session},
+    context::{EditorContext, Origin, Session, VIEW_AS, viewing_as},
     error::{Error, Result},
 };
 use axum::{
@@ -54,6 +54,21 @@ pub(super) fn user_agent(headers: &axum::http::HeaderMap) -> String {
         .unwrap_or_default()
 }
 pub async fn handle(
+    state: ExtractState<State>,
+    req: Request,
+    operation: Operation,
+    pattern: &str,
+) -> Result<Response> {
+    match super::view_as::choice(req.headers())? {
+        Some(choice) => {
+            VIEW_AS
+                .scope(choice, serve(state, req, operation, pattern))
+                .await
+        }
+        None => serve(state, req, operation, pattern).await,
+    }
+}
+async fn serve(
     ExtractState(s): ExtractState<State>,
     req: Request,
     operation: Operation,
@@ -84,13 +99,21 @@ pub async fn handle(
         published_reading: headers
             .get("x-scalengi-reading")
             .is_some_and(|value| value.as_bytes() == b"published"),
+        content_locale: headers
+            .get("x-scalengi-content-language")
+            .and_then(|value| value.to_str().ok())
+            .map(|value| value.chars().take(20).collect()),
     };
     let identity = s.identity.as_ref().ok_or_else(Error::internal)?;
     let session = identity.session(raw_cookie(&headers)).await?;
-    // An account with a password set by an administrator changes it
-    // first (identity /api/auth/password); until then only the workspace is read.
-    if session.user.must_change_password && operation != Operation::Workspace {
-        return Err(Error::new(403, "PASSWORD_CHANGE_REQUIRED"));
+    // Only the workspace is read before the account has done what it must: change a password
+    // set by an administrator, then set up a required second factor.
+    if operation != Operation::Workspace {
+        session.ready()?;
+    }
+    let viewing = viewing_as().is_some();
+    if viewing {
+        operation.admit_viewing()?;
     }
     if method != "GET" {
         super::csrf::mutation(
@@ -113,10 +136,12 @@ pub async fn handle(
     {
         return Err(Error::new(403, "INSTANCE_ADMIN_REQUIRED"));
     }
-    let organization = if matches!(
-        operation,
-        Operation::Workspace | Operation::Preferences | Operation::CreateOrganization
-    ) {
+    // A preview shows the rights of one organization, the open one.
+    let organization = if !viewing
+        && matches!(
+            operation,
+            Operation::Workspace | Operation::Preferences | Operation::CreateOrganization
+        ) {
         None
     } else {
         Some(parse_id(

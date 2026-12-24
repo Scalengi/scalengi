@@ -55,6 +55,31 @@
       "version": "011",
       "file": "011-external-links.sql",
       "sha256": "65edff96b00f988610f3bba130500c9b5c01f7b709d34c3ae6222bec1b048f97"
+    },
+    {
+      "version": "015",
+      "file": "015-inventory-browse-mode.sql",
+      "sha256": "92d3a7d76532f421d86e1e0a9c8d0374e8363f46b6661b302f2a0c81e8fb0b77"
+    },
+    {
+      "version": "016",
+      "file": "016-catalog-inventory-scopes.sql",
+      "sha256": "f34ec699654e51e7dd8a5bedba991a98a8c12b7e2dbffb7ff16f8f65e31c3b41"
+    },
+    {
+      "version": "020",
+      "file": "020-two-way-relations.sql",
+      "sha256": "352393994078a347eaaf3eabf8f20c124a8fa52d72ba0a9c83b296a0c5cfd9bb"
+    },
+    {
+      "version": "022",
+      "file": "022-multilingual-content.sql",
+      "sha256": "13535f724506318af451e0e93c9127e09ca9e95ea3a149c2ef6fbd63e06dc409"
+    },
+    {
+      "version": "024",
+      "file": "024-audit-chain.sql",
+      "sha256": "a962847277948263f3cdca2387d6157eac7ce454da5147b54a6963fa6ea4ced2"
     }
   ],
   "moved": [

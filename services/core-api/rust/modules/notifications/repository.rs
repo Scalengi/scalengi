@@ -21,7 +21,7 @@ pub(crate) struct Notice<'a> {
 /// Publishing belongs to no user: the transaction declares itself to the row policies,
 /// like extension-event delivery. It may only write instance notifications.
 pub(crate) async fn publisher(pool: &PgPool) -> Result<Tx> {
-    let mut tx = pool.begin().await?;
+    let mut tx: Tx = pool.begin().await?.into();
     db::execute(
         &mut tx,
         "SELECT set_config('app.delivery','notifications',true)",

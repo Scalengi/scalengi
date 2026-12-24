@@ -14,7 +14,11 @@ SSO administration and Entra ID ([ADR 0035](../adr/0035-identity-administration-
 
 Security log ([ADR 0046](../adr/0046-security-journal.md)): `GET /api/admin/security-events`, `POST /api/admin/security-events/export` and `GET/PATCH /api/admin/settings/security-retention`, for instance administrators only. Events live in `security_events`, which the runtime can only append to and read; a new action, reason or detail needs its label in the three catalogs, and a web test checks it. Contracts: `packages/contracts/src/security-journal.ts`.
 
+Integrity of the logs ([ADR 0053](../adr/0053-log-integrity.md)): each event is sealed in a chain of fingerprints; `scalengi-identity-api verify-journal` names the first altered event. A new column of `security_events` must be nullable, so that earlier fingerprints stay valid.
+
 Open sessions ([ADR 0048](../adr/0048-open-sessions.md)): `GET /api/auth/sessions`, `POST /api/auth/sessions/close-others` and `DELETE /api/auth/sessions/{session}` for the signed-in account, `POST /api/admin/users/{account}/sessions/close` for instance administrators. A session is named by a random handle, never by its cookie. Contracts: `packages/contracts/src/account-sessions.ts`.
+
+Second factor ([ADR 0063](../adr/0063-second-factor.md)): `/api/auth/second-factor` and its steps `start`, `confirm`, `recovery-codes` and `disable` for the signed-in account; `/api/admin/users/{account}/second-factor` and `/api/admin/settings/second-factor` for instance administrators. The sign-in answers 401 `SECOND_FACTOR_REQUIRED` only once the password is right. A session that must first set one up is refused everything else (`Session::ready` in the Core). Contracts: `packages/contracts/src/second-factor.ts`.
 
 Account list of the instance (backlog #14): the identity service answers `GET /api/admin/users` for instance administrators by pages of at most 500 accounts, with their public columns only, ordered by name then address. Filters `ids` (up to 1000), `email`, `role`, `search`, then `after` and `limit`. The Core never reads the whole list: it names the members of the organization, the address it adds or the administrators it shows.
 

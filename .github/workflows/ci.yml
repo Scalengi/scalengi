@@ -66,6 +66,8 @@ jobs:
       # version, and the release refuses a file that does not match the lockfiles.
       - name: Third-party notices of a release
         run: git diff --quiet HEAD^1 HEAD -- VERSION || node scripts/third-party-notices.mjs --check
+      # Renders the Helm chart (tests/pipeline/test_helm_chart.py).
+      - run: bash scripts/install-helm.sh
       - run: make check
       - run: python3 scripts/check-components.py
   secrets:
@@ -99,6 +101,10 @@ jobs:
           severity: HIGH,CRITICAL
           exit-code: '1'
           format: table
+      # The scan above skips the chart, whose address is required: give it one.
+      - run: >-
+          trivy config --exit-code 1 --severity HIGH,CRITICAL
+          --helm-set url=https://scalengi.example.org deploy/helm
   container:
     runs-on: ubuntu-24.04
     timeout-minutes: 60

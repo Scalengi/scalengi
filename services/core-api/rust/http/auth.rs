@@ -35,6 +35,9 @@ pub async fn relay(ExtractState(s): ExtractState<State>, req: Request) -> Result
     }
     let method = req.method().as_str().to_owned();
     let headers = req.headers().clone();
+    if path != "/api/auth/logout" {
+        super::view_as::outside(&headers)?;
+    }
     let client = req
         .extensions()
         .get::<super::peer::ClientAddress>()
@@ -95,10 +98,16 @@ pub async fn relay(ExtractState(s): ExtractState<State>, req: Request) -> Result
     let result = identity
         .call(&path, &method, raw_cookie, csrf, origin, Some(&input))
         .await?;
+    let refusal = super::second_factor::refusal(result.status, &result.payload);
+    // A right password that still lacks its code is neither a success nor a failure.
     if let Some(subject) = &login_subject
         && matches!(result.status, 200 | 401)
+        && refusal != Some("SECOND_FACTOR_REQUIRED")
     {
         s.record_login(subject, result.status == 200).await;
+    }
+    if let Some(code) = refusal {
+        return Err(Error::new(result.status, code));
     }
     // The password rules are told apart, by a stable code.
     if result.status == 400 {

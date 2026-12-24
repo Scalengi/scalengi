@@ -2,6 +2,7 @@ pub mod modeling;
 pub mod notation_rules;
 pub mod releases;
 pub mod semantics;
+pub mod translations;
 
 /// Domain failures have no HTTP/framework dependency; mapping is owned by the adapter.
 #[derive(Debug)]

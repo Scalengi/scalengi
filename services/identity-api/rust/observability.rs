@@ -7,6 +7,21 @@ use axum::{
 };
 use tracing::Instrument;
 
+/// Security events and chain heads stay in the output whatever the level chosen for the
+/// rest, unless `RUST_LOG` names their target.
+pub fn log_filter(chosen: &str) -> String {
+    let filter = if chosen.trim().is_empty() {
+        "scalengi_identity_api=info"
+    } else {
+        chosen
+    };
+    if filter.contains("scalengi_security") {
+        filter.to_owned()
+    } else {
+        format!("{filter},scalengi_security=info")
+    }
+}
+
 /// Where a request came from, as the Core forwards it: this service listens on the private
 /// network only and the Core never relays these headers from a browser.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -90,6 +105,19 @@ pub async fn request(req: Request, next: Next) -> Response {
 mod tests {
     use super::Origin;
     use axum::http::HeaderMap;
+
+    #[test]
+    fn security_events_are_kept_unless_the_operator_says_otherwise() {
+        assert_eq!(super::log_filter("warn"), "warn,scalengi_security=info");
+        assert_eq!(
+            super::log_filter(""),
+            "scalengi_identity_api=info,scalengi_security=info"
+        );
+        assert_eq!(
+            super::log_filter("warn,scalengi_security=off"),
+            "warn,scalengi_security=off"
+        );
+    }
 
     #[test]
     fn a_forwarded_origin_is_bounded_and_malformed_values_are_dropped() {

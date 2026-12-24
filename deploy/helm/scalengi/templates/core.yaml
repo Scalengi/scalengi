@@ -1,0 +1,111 @@
+{{- $name := printf "%s-core" (include "scalengi.name" .) }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "scalengi.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "scalengi.selector" . | nindent 4 }}
+    app.kubernetes.io/component: core
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "scalengi.labels" . | nindent 4 }}
+spec:
+  # One process holds the live collaboration state (ADR 0042): never two, even during an
+  # upgrade.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "scalengi.selector" . | nindent 6 }}
+      app.kubernetes.io/component: core
+  template:
+    metadata:
+      labels:
+        {{- include "scalengi.labels" . | nindent 8 }}
+        app.kubernetes.io/component: core
+      annotations:
+        kubectl.kubernetes.io/default-container: core
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      initContainers:
+        {{- with include "scalengi.waitForDatabase" (dict "root" . "identity" true) }}
+        {{- . | nindent 8 }}
+        {{- end }}
+        # Applies the Core schema with the migrator role, which only this step holds.
+        - name: core-migrate
+          image: {{ include "scalengi.image" (dict "root" . "name" "core-api") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: [scalengi-core-api, migrate]
+          securityContext:
+            {{- include "scalengi.container" . | nindent 12 }}
+          env:
+            {{- include "scalengi.databaseUrl" (dict "root" . "name" "MIGRATION_DATABASE_URL" "role" "scalengi_migrator" "password" "core-migrator-password" "database" "scalengi" "url" "core-migration-url") | nindent 12 }}
+            - name: RUST_LOG
+              value: info
+          resources:
+            {{- toYaml .Values.core.resources | nindent 12 }}
+      containers:
+        - name: core
+          image: {{ include "scalengi.image" (dict "root" . "name" "core-api") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- include "scalengi.container" . | nindent 12 }}
+          env:
+            {{- include "scalengi.databaseUrl" (dict "root" . "name" "DATABASE_URL" "role" "scalengi_app" "password" "core-password" "database" "scalengi" "url" "core-database-url") | nindent 12 }}
+            {{- include "scalengi.fromSecret" (dict "root" . "name" "SCALENGI_CONNECTOR_KEY" "key" "connector-key") | nindent 12 }}
+            {{- /* NODE_ENV auto: production mode as soon as the address is HTTPS. */}}
+            {{- $env := dict
+                  "IDENTITY_URL" (printf "http://%s-identity:8788" (include "scalengi.name" .))
+                  "PUBLIC_ORIGIN" (include "scalengi.url" .)
+                  "NODE_ENV" "auto"
+                  "TRUSTED_PROXY_IPS" (include "scalengi.trustedProxies" .)
+                  "SCALENGI_UPDATE_CHECK" .Values.updateCheck
+                  "SCALENGI_STORAGE_QUOTA_MB" .Values.storageQuotaMb
+                  "SCALENGI_DEFAULT_LANGUAGE" .Values.defaultLanguage
+                  "RUST_LOG" "warn" }}
+            {{- include "scalengi.env" (dict "chart" $env "operator" .Values.core.env) | trim | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: 4000
+          startupProbe:
+            httpGet: { path: /health/live, port: http }
+            periodSeconds: 2
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: { path: /health/ready, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health/live, port: http }
+            periodSeconds: 20
+            timeoutSeconds: 5
+          resources:
+            {{- toYaml .Values.core.resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 32Mi

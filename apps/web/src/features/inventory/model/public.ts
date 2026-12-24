@@ -22,7 +22,8 @@ function slugifyKey(value: string): string {
       .normalize("NFD")
       .replace(/[̀-ͯ]/g, "")
       .replace(/[^a-z0-9]+/g, "_")
-      .replace(/^_+|_+$/g, "")
+      // A key starts with a letter.
+      .replace(/^[_0-9]+|_+$/g, "")
       .slice(0, 48) || "attribut"
   );
 }
@@ -31,13 +32,15 @@ export function uniqueAttributeKey(
   label: string,
   attributes: readonly InventoryAttribute[],
   currentId?: string,
+  reserved: readonly string[] = [],
 ): string {
   const base = slugifyKey(label);
-  const used = new Set(
-    attributes
+  const used = new Set([
+    ...reserved,
+    ...attributes
       .filter((attribute) => attribute.id !== currentId)
       .map((attribute) => attribute.key),
-  );
+  ]);
   if (!used.has(base)) return base;
   for (let index = 2; index < 100; index += 1) {
     const candidate = `${base}_${index}`;
@@ -199,3 +202,4 @@ export function parseRepositoryText(content: string): unknown {
     return parse(content) as unknown;
   }
 }
+export { useGroupLabel } from "./use-group-label.js";

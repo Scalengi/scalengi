@@ -60,6 +60,10 @@ export const processLinkTargetsInputSchema = z.strictObject({
   /** Narrows the search to one catalog (diagrams) or one inventory (objects). */
   scopeId: idSchema.optional(),
 });
+/** Objects a catalog opens to its members; `scopeId` narrows them to one inventory. */
+export const catalogInventoryObjectsInputSchema = processLinkTargetsInputSchema
+  .omit({ targetType: true })
+  .extend({ limit: z.coerce.number().int().min(1).max(50).default(50) });
 export const processLinkScopesInputSchema = z.strictObject({
   targetType: processLinkTargetTypeSchema.default("process"),
 });
@@ -83,6 +87,10 @@ export const processLinkTargetsSchema = z.strictObject({
   total: z.number().int().min(0),
   page: z.number().int().positive(),
   limit: z.number().int().min(1).max(20),
+});
+export const catalogInventoryObjectsSchema = processLinkTargetsSchema.extend({
+  targets: z.array(processLinkSchema).max(50),
+  limit: z.number().int().min(1).max(50),
 });
 /** Diagram elements that point at an inventory object. */
 export const inventoryObjectOccurrencesSchema = z.strictObject({

@@ -26,6 +26,38 @@ The **security log** (Administration → Security log) keeps the sign-ins, refus
 
 **Open sessions** ([ADR 0048](../adr/0048-open-sessions.md)): each person sees in Mon compte the browsers where their account is signed in, and can close them; an instance administrator can close every session of an account from Administration → Users. The browser and the client address of each session are kept in the identity database for as long as the session lasts.
 
+### Security events in the output
+
+Security events and chain heads are written to the output whatever `RUST_LOG` says, unless it names their target (`scalengi_security=off`). A central log tool can rely on this format: fields are only ever added, and `format` changes otherwise. Each is one JSON line whose `fields` object holds:
+
+| `event`             | Service  | Fields                                                                                                                                                                              |
+| ------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `identity.security` | identity | `format` (1), `event_id`, `action` (`signin.failed`, `password.changed`…), `outcome` (`success` or `failure`), and when they exist `reason`, `actor_id`, `subject_id`, `request_id` |
+| `security.chain`    | identity | `format` (1), `seal`, `hash`: the head of the security log's chain                                                                                                                  |
+| `audit.chain`       | Core     | `format` (1), `organization`, `seal`, `hash`: the head of that organization's chain                                                                                                 |
+
+An event line is written just before its transaction commits: in the rare case where the commit fails, the line exists and the event does not. Names, e-mail and client addresses stay in the security log: find them there with `event_id` or `request_id`.
+
+### Check that the logs were not altered
+
+Every event of the security log and of the audit logs is sealed within ten seconds in a chain of fingerprints ([ADR 0053](../adr/0053-log-integrity.md)). With `compose.yml` or the production Compose file, check them with the migration services:
+
+```sh
+docker compose run --rm core-migrate scalengi-core-api verify-audit
+docker compose run --rm identity-migrate scalengi-identity-api verify-journal
+```
+
+Each command prints the head of every chain, or names the first event that was changed or removed and exits with 1. It only reads, and can run while Scalengi is in use.
+
+Someone who owns the database can rebuild a whole chain. Keep the heads outside the server, from the output lines above or from the last check, and give one back:
+
+```sh
+docker compose run --rm identity-migrate scalengi-identity-api verify-journal --anchor <seal>:<hash>
+docker compose run --rm core-migrate scalengi-core-api verify-audit --anchor <organization>:<seal>:<hash>
+```
+
+A copy older than the retention can no longer be compared: use a more recent one. Restoring a backup also makes the copies taken after it fail.
+
 The host must collect and protect these logs, set their retention, configure alerts and provide infrastructure metrics. No external collection service is configured. Test reports include only synthetic accounts; cookies are redacted before archiving.
 
 ## Extension migrations

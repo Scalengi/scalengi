@@ -38,9 +38,7 @@ pub(super) async fn handle(
     let origin = state.origin.as_deref().ok_or_else(Error::internal)?;
     let raw_cookie = super::workspace::raw_cookie(request.headers()).to_owned();
     let session = identity.session(&raw_cookie).await?;
-    if session.user.must_change_password {
-        return Err(Error::new(403, "PASSWORD_CHANGE_REQUIRED"));
-    }
+    session.ready()?;
     let (method, path, answer, input) = match operation {
         Operation::SecurityEvents => (
             "GET",

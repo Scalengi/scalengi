@@ -9,11 +9,12 @@ use crate::{
 };
 use serde_json::{Value, json};
 
-/// French is the source of the preset; English and Spanish texts are keyed by it.
+/// French is the source of the preset; the other languages are keyed by it.
 fn localize(value: &mut Value, locale: &str) -> Result<()> {
     let source = match locale {
         "en" => include_str!("../../../../../config/metamodels/enterprise-v4.en.json"),
         "es" => include_str!("../../../../../config/metamodels/enterprise-v4.es.json"),
+        "de" => include_str!("../../../../../config/metamodels/enterprise-v4.de.json"),
         _ => return Ok(()),
     };
     let texts: serde_json::Map<String, Value> = serde_json::from_str(source)?;
@@ -21,8 +22,10 @@ fn localize(value: &mut Value, locale: &str) -> Result<()> {
         match value {
             Value::Object(map) => {
                 for (key, item) in map.iter_mut() {
-                    if matches!(key.as_str(), "name" | "description" | "label")
-                        && let Some(text) = item.as_str().and_then(|s| texts.get(s))
+                    if matches!(
+                        key.as_str(),
+                        "name" | "description" | "label" | "forwardLabel" | "reverseLabel"
+                    ) && let Some(text) = item.as_str().and_then(|s| texts.get(s))
                     {
                         *item = text.clone();
                         continue;
@@ -111,7 +114,7 @@ pub(crate) async fn install_preset(
         definition["updatedAt"] = clock["stamp"].clone();
     }
     let input = protocol.input("inventoryImportInput", json!({"mode":"merge","repository":{
-        "schemaVersion":1,"id":actor.org,"name":value["name"],"createdAt":clock["stamp"],"updatedAt":clock["stamp"],"inventories":definitions,"items":[]
+        "schemaVersion":2,"id":actor.org,"name":value["name"],"createdAt":clock["stamp"],"updatedAt":clock["stamp"],"inventories":definitions,"items":[],"relations":value["relations"]
     }}))?;
     inventory::import(tx, actor, &input).await?;
     // The model's layers become the organization's own, in its language.

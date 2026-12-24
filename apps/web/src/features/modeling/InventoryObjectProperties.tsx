@@ -1,7 +1,15 @@
 import {
+  Untranslated,
+  localizedItem,
+  translatable,
+  useContentLanguages,
+} from "../../shared/content-languages.js";
+import {
   inventoriesSchema,
+  inventoryLinksSchema,
   inventoryObjectSchema,
   type InventoryDefinition,
+  type InventoryLinks,
   type InventoryObject,
 } from "@scalengi/contracts";
 import { ArrowLeft, Boxes, ExternalLink, Eye, Lock } from "lucide-react";
@@ -18,6 +26,7 @@ import {
   getItemTitle,
   groupAttributes,
   isWebAddress,
+  useGroupLabel,
 } from "../inventory/model/public.js";
 import { FieldSection } from "../../shared/fields/public.js";
 
@@ -29,8 +38,6 @@ export type InventoryObjectTarget = {
   label?: string;
 };
 type Attribute = InventoryDefinition["attributes"][number];
-/** Relation targets resolved per object; more are counted, never fetched. */
-const RELATION_LIMIT = 25;
 
 /**
  * Element properties with a stack of inventory objects over them: opening a linked
@@ -42,13 +49,16 @@ export function InventoryObjectStack({
   api,
   elementLabel,
   initial,
+  onClose,
   children,
 }: {
   api: ApiClient;
   elementLabel: string;
   /** Opened from a canvas badge, the object shows first. */
   initial?: InventoryObjectTarget | undefined;
-  children: (open: (target: InventoryObjectTarget) => void) => ReactNode;
+  /** Outside an element, going back from the first object closes the stack. */
+  onClose?: () => void;
+  children?: (open: (target: InventoryObjectTarget) => void) => ReactNode;
 }) {
   const [stack, setStack] = useState<readonly InventoryObjectTarget[]>(
     initial ? [initial] : [],
@@ -59,7 +69,7 @@ export function InventoryObjectStack({
     [],
   );
   const top = stack.at(-1);
-  if (!top) return <>{children(open)}</>;
+  if (!top) return <>{children?.(open)}</>;
   const previous = stack.at(-2);
   return (
     <InventoryObjectProperties
@@ -67,7 +77,10 @@ export function InventoryObjectStack({
       api={api}
       target={top}
       backLabel={previous ? (previous.label ?? "") : elementLabel}
-      onBack={() => setStack((current) => current.slice(0, -1))}
+      onBack={() => {
+        if (!previous && onClose) onClose();
+        else setStack((current) => current.slice(0, -1));
+      }}
       onOpen={open}
     />
   );
@@ -79,12 +92,11 @@ export type LoadedInventoryObject =
       status: "ready";
       inventory: InventoryDefinition;
       item: InventoryObject;
-      /** Readable relation targets per attribute key. */
-      relations: Record<string, RelationTarget[]>;
-      /** Relation targets left out: unreadable or beyond the limit. */
+      /** Its links, read from it: only the objects the reader may see. */
+      relations: InventoryLinks["groups"];
+      /** Links beyond those the server lists. */
       hidden: number;
     };
-type RelationTarget = { inventoryId: string; objectId: string; title: string };
 
 const denied = (failure: unknown) =>
   failure instanceof ApiError && [401, 403, 404].includes(failure.status);
@@ -96,9 +108,9 @@ const isEmpty = (value: InventoryObject["values"][string] | undefined) =>
   (Array.isArray(value) && !value.length);
 
 /**
- * Loads an object, its inventory's attribute definitions and the titles of its readable
- * relation targets. A refused or missing object (rights, restricted inventory) is
- * "denied"; an unreadable relation target is only counted.
+ * Loads an object, its inventory's attribute definitions and its links in both
+ * directions. A refused or missing object (rights, restricted inventory) is "denied"; the
+ * server leaves out the relations and objects the reader may not see.
  */
 export async function loadInventoryObject(
   api: Pick<ApiClient, "request">,
@@ -107,62 +119,29 @@ export async function loadInventoryObject(
   signal: AbortSignal,
 ): Promise<LoadedInventoryObject> {
   if (!readable) return { status: "denied" };
-  let definitions, item;
+  let definitions, item, links;
+  const path = `/api/v1/inventories/${target.inventoryId}/objects/${target.objectId}`;
   try {
-    [definitions, item] = await Promise.all([
+    [definitions, item, links] = await Promise.all([
       api.request("/api/v1/inventories", inventoriesSchema, { signal }),
-      api.request(
-        `/api/v1/inventories/${target.inventoryId}/objects/${target.objectId}`,
-        inventoryObjectSchema,
-        { signal },
-      ),
+      api.request(path, inventoryObjectSchema, { signal }),
+      api.request(`${path}/links`, inventoryLinksSchema, { signal }),
     ]);
   } catch (failure) {
     if (denied(failure)) return { status: "denied" };
     throw failure;
   }
-  const byId = new Map(definitions.inventories.map((d) => [d.id, d]));
-  const inventory = byId.get(target.inventoryId);
-  if (!inventory) return { status: "denied" };
-  const wanted: { key: string; inventoryId: string; objectId: string }[] = [];
-  let hidden = 0;
-  for (const attribute of inventory.attributes) {
-    const value = item.values[attribute.key];
-    if (attribute.type !== "relation" || isEmpty(value)) continue;
-    const ids = Array.isArray(value) ? value : [String(value)];
-    for (const objectId of ids) {
-      const related = attribute.relationInventoryId;
-      if (!related || !byId.has(related) || wanted.length >= RELATION_LIMIT)
-        hidden += 1;
-      else wanted.push({ key: attribute.key, inventoryId: related, objectId });
-    }
-  }
-  const resolved = await Promise.allSettled(
-    wanted.map((entry) =>
-      api.request(
-        `/api/v1/inventories/${entry.inventoryId}/objects/${entry.objectId}`,
-        inventoryObjectSchema,
-        { signal },
-      ),
-    ),
+  const inventory = definitions.inventories.find(
+    (d) => d.id === target.inventoryId,
   );
-  signal.throwIfAborted();
-  const relations: Record<string, RelationTarget[]> = {};
-  resolved.forEach((result, index) => {
-    const entry = wanted[index]!;
-    const definition = byId.get(entry.inventoryId)!;
-    // Unavailable targets never reveal an identifier.
-    if (result.status === "rejected") {
-      hidden += 1;
-      return;
-    }
-    (relations[entry.key] ??= []).push({
-      inventoryId: entry.inventoryId,
-      objectId: entry.objectId,
-      title: getItemTitle(result.value, definition),
-    });
-  });
-  return { status: "ready", inventory, item, relations, hidden };
+  if (!inventory) return { status: "denied" };
+  return {
+    status: "ready",
+    inventory,
+    item,
+    relations: links.groups.filter((group) => group.links.length),
+    hidden: links.groups.reduce((n, g) => n + g.total - g.links.length, 0),
+  };
 }
 
 /** Read-only properties of one inventory object, from the existing read routes. */
@@ -180,10 +159,12 @@ export function InventoryObjectProperties({
   onOpen: (target: InventoryObjectTarget) => void;
 }) {
   const { t, locale } = useI18n();
+  const groupLabel = useGroupLabel();
   const can = useCan();
   const modules = useOrganizationModules();
   const readable = modules.inventory && can("inventory.read");
   const { inventoryId, objectId } = target;
+  const { locale: language } = useContentLanguages();
   const load = useCallback(
     (signal: AbortSignal) =>
       loadInventoryObject(api, { inventoryId, objectId }, readable, signal),
@@ -195,43 +176,10 @@ export function InventoryObjectProperties({
       ? state.data
       : null;
   const title = loaded
-    ? getItemTitle(loaded.item, loaded.inventory)
+    ? getItemTitle(localizedItem(loaded.item, language), loaded.inventory)
     : (target.label ?? t("modeling.inventoryObject.unnamed"));
-  const value = (
-    attribute: Attribute,
-    data: Extract<LoadedInventoryObject, { status: "ready" }>,
-  ) => {
-    const raw = data.item.values[attribute.key];
-    if (attribute.type === "relation") {
-      const targets = data.relations[attribute.key] ?? [];
-      if (!targets.length)
-        return <span className="inventory-object-empty">—</span>;
-      return (
-        <ul className="inventory-object-relations">
-          {targets.map((related) => (
-            <li key={related.objectId}>
-              <button
-                type="button"
-                className="inventory-object-relation"
-                aria-label={t("modeling.inventoryObject.openRelated", {
-                  name: related.title,
-                })}
-                onClick={() =>
-                  onOpen({
-                    inventoryId: related.inventoryId,
-                    objectId: related.objectId,
-                    label: related.title,
-                  })
-                }
-              >
-                <Boxes size={11} aria-hidden="true" />
-                {related.title}
-              </button>
-            </li>
-          ))}
-        </ul>
-      );
-    }
+  const value = (attribute: Attribute, item: InventoryObject) => {
+    const raw = localizedItem(item, language).values[attribute.key];
     if (isEmpty(raw)) return <span className="inventory-object-empty">—</span>;
     if (attribute.type === "boolean")
       return t(raw ? "inventory.yes" : "inventory.no");
@@ -270,6 +218,9 @@ export function InventoryObjectProperties({
         }
       >
         {String(raw)}
+        {translatable(attribute) && (
+          <Untranslated of={item} field={attribute.key} text={raw} />
+        )}
       </span>
     );
   };
@@ -318,15 +269,19 @@ export function InventoryObjectProperties({
         </span>
       </header>
       {/* The Inventories area only for those who may browse it. */}
-      {loaded && modules.inventory && can("inventory.browse") && (
-        <a
-          className="inventory-object-open"
-          href={`#inventory/${inventoryId}/${objectId}`}
-        >
-          <ExternalLink size={12} aria-hidden="true" />
-          {t("modeling.inventoryObject.openInInventory")}
-        </a>
-      )}
+      {loaded &&
+        modules.inventory &&
+        can("inventory.browse") &&
+        (loaded.inventory.linksOnly !== true ||
+          loaded.inventory.access === "admin") && (
+          <a
+            className="inventory-object-open"
+            href={`#inventory/${inventoryId}/${objectId}`}
+          >
+            <ExternalLink size={12} aria-hidden="true" />
+            {t("modeling.inventoryObject.openInInventory")}
+          </a>
+        )}
       {state.status === "loading" ? (
         <Loading />
       ) : state.status === "error" ? (
@@ -339,7 +294,10 @@ export function InventoryObjectProperties({
       ) : loaded ? (
         <>
           {/* The attribute groups of the type, as in the inventory. */}
-          {groupAttributes(loaded.inventory).map((section, _, sections) => {
+          {groupAttributes(
+            loaded.inventory,
+            loaded.inventory.attributes.filter((a) => a.type !== "relation"),
+          ).map((section, _, sections) => {
             const list = (
               <dl className="inventory-object-attributes">
                 {section.attributes.map((attribute) => (
@@ -348,7 +306,7 @@ export function InventoryObjectProperties({
                     className="inventory-object-attribute"
                   >
                     <dt>{attribute.label}</dt>
-                    <dd>{value(attribute, loaded)}</dd>
+                    <dd>{value(attribute, loaded.item)}</dd>
                   </div>
                 ))}
               </dl>
@@ -365,6 +323,49 @@ export function InventoryObjectProperties({
               <div key="default">{list}</div>
             );
           })}
+          {loaded.relations.length > 0 && (
+            <FieldSection
+              title={t("inventory.metamodel.relations")}
+              count={loaded.relations.length}
+            >
+              <dl className="inventory-object-attributes">
+                {loaded.relations.map((group) => (
+                  <div
+                    key={`${group.relationId}:${group.direction}`}
+                    className="inventory-object-attribute"
+                  >
+                    <dt>{groupLabel(group)}</dt>
+                    <dd>
+                      <ul className="inventory-object-relations">
+                        {group.links.map((related) => (
+                          <li key={related.id}>
+                            <button
+                              type="button"
+                              className="inventory-object-relation"
+                              aria-label={t(
+                                "modeling.inventoryObject.openRelated",
+                                { name: related.name },
+                              )}
+                              onClick={() =>
+                                onOpen({
+                                  inventoryId: group.typeId,
+                                  objectId: related.id,
+                                  label: related.name,
+                                })
+                              }
+                            >
+                              <Boxes size={11} aria-hidden="true" />
+                              {related.name}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </FieldSection>
+          )}
           {loaded.hidden > 0 && (
             <p className="muted small">
               {t("modeling.inventoryObject.hiddenRelations", {

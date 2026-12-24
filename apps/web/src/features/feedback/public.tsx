@@ -225,7 +225,7 @@ function useFeedbackColumns(onSelect: (id: string) => void) {
         id: "feedback",
         header: translate("feedback.list.feedback"),
         accessorFn: (t) => t.content,
-        size: 380,
+        size: 350,
         cell: ({ row: { original: t } }) => (
           <button
             type="button"
@@ -296,7 +296,7 @@ function useFeedbackColumns(onSelect: (id: string) => void) {
           filter: "select",
           label: (s) => translate(statusNames[s as FeedbackThread["status"]]),
         },
-        size: 110,
+        size: 100,
         cell: ({ row: { original: t } }) => (
           <span className="badge">{translate(statusNames[t.status])}</span>
         ),
@@ -305,7 +305,7 @@ function useFeedbackColumns(onSelect: (id: string) => void) {
         id: "votes",
         header: translate("feedback.list.votes"),
         accessorFn: (t) => t.upvotes - t.downvotes,
-        size: 70,
+        size: 90,
         cell: ({ row: { original: t } }) => (
           <span className="cell-number">{t.upvotes - t.downvotes}</span>
         ),
@@ -314,7 +314,7 @@ function useFeedbackColumns(onSelect: (id: string) => void) {
         id: "replies",
         header: translate("feedback.list.replies"),
         accessorFn: (t) => t.replyCount,
-        size: 90,
+        size: 110,
         cell: ({ row: { original: t } }) => (
           <span
             className="cell-number feedback-row-replies"

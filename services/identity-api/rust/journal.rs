@@ -132,11 +132,11 @@ impl Event {
     pub async fn write(self, connection: &mut PgConnection) -> Result<(), postgres::Error> {
         let origin = Origin::current();
         let outcome = if self.failed { "failure" } else { "success" };
-        postgres::query(
+        let id: i64 = postgres::query_scalar(
             "INSERT INTO security_events(action, outcome, reason, actor_id, actor_email, \
              actor_name, subject_id, subject_email, subject_name, request_id, \
              client_address, user_agent, details) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::text::jsonb)",
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::text::jsonb) RETURNING id",
         )
         .bind(self.action)
         .bind(outcome)
@@ -151,16 +151,21 @@ impl Event {
         .bind(&origin.client_address)
         .bind(&origin.user_agent)
         .bind(Value::Object(self.details).to_string())
-        .execute(connection)
+        .fetch_one(connection)
         .await?;
-        // The container log keeps the same event without any address or name.
+        // The container log keeps the same event without any address or name. Its fields are
+        // a documented format (docs/operations/migrations-and-logs.md): only add to them.
         tracing::info!(
+            target: "scalengi_security",
             event = "identity.security",
+            format = 1,
+            event_id = id,
             action = self.action,
             outcome,
             reason = self.reason,
             actor_id = self.actor.id,
-            subject_id = self.subject.id
+            subject_id = self.subject.id,
+            request_id = origin.request_id
         );
         Ok(())
     }
@@ -238,6 +243,51 @@ pub async fn purge(pool: &PgPool) -> Result<i64, postgres::Error> {
     postgres::query_scalar("SELECT purge_security_events()")
         .fetch_one(pool)
         .await
+}
+
+/// Seals the committed events that wait (ADR 0053); returns how many.
+pub async fn seal(pool: &PgPool) -> Result<i64, postgres::Error> {
+    postgres::query_scalar("SELECT seal_security_events()")
+        .fetch_one(pool)
+        .await
+}
+
+/// Seals new events every ten seconds, and writes the head of the chain to the output when it
+/// moved, at start then every hour: a copy kept by a central log tool is what a server
+/// administrator cannot rewrite.
+pub async fn watch_chain(pool: PgPool) {
+    const HEAD_EVERY: std::time::Duration = std::time::Duration::from_secs(60 * 60);
+    let mut written = 0;
+    let mut due = tokio::time::Instant::now();
+    loop {
+        match seal(&pool).await {
+            // More events than one round takes: go on at once.
+            Ok(2000..) => continue,
+            Ok(_) if tokio::time::Instant::now() >= due => {
+                if let Ok((seal, hash)) = postgres::query_as::<_, (i64, String)>(
+                    "SELECT seq, encode(hash, 'hex') FROM security_chain",
+                )
+                .fetch_one(&pool)
+                .await
+                {
+                    if seal > written {
+                        tracing::info!(
+                            target: "scalengi_security",
+                            event = "security.chain",
+                            format = 1,
+                            seal,
+                            hash
+                        );
+                    }
+                    written = seal;
+                    due += HEAD_EVERY;
+                }
+            }
+            Ok(_) => {}
+            Err(_) => tracing::warn!("security events not sealed; next try in ten seconds"),
+        }
+        tokio::time::sleep(std::time::Duration::from_secs(10)).await;
+    }
 }
 
 /// At start, then every hour.

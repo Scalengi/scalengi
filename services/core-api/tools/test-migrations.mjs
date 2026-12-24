@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
 const url = process.env.TEST_ADMIN_DATABASE_URL;
@@ -102,6 +103,65 @@ try {
   }
   run(url);
 
+  // An upgrade that stops half way leaves the schema of the previous version, which
+  // refuses any other one; once the cause is gone, the same command completes.
+  {
+    const name = "migration_stopped_" + randomUUID().replaceAll("-", "");
+    const files = new URL("../../../db/", import.meta.url);
+    const { migrations } = JSON.parse(
+      readFileSync(new URL("manifest.json", files), "utf8"),
+    );
+    const previous = migrations.filter((item) => item.version < "012");
+    await main.query("CREATE DATABASE " + name);
+    const stopped = new URL(url);
+    stopped.pathname = "/" + name;
+    const target = new pg.Client({ connectionString: stopped.toString() });
+    await target.connect();
+    try {
+      await target.query(
+        "CREATE TABLE schema_migration_checksums (version text PRIMARY KEY, sha256 text NOT NULL)",
+      );
+      for (const item of previous) {
+        await target.query(
+          readFileSync(new URL("migrations/" + item.file, files), "utf8"),
+        );
+        await target.query(
+          "INSERT INTO schema_migration_checksums VALUES($1,$2)",
+          [item.version, item.sha256],
+        );
+      }
+      await target.query("CREATE TABLE audit_seals(occupied integer)");
+      rejected(stopped.toString(), /Migration 024 stopped[^]*No migration/);
+      const applied = async () =>
+        (
+          await target.query(
+            "SELECT version FROM schema_migrations ORDER BY version",
+          )
+        ).rows.map((row) => row.version);
+      assert.deepEqual(
+        await applied(),
+        previous.map((item) => item.version),
+      );
+      assert.equal(
+        (
+          await target.query(
+            "SELECT to_regclass('catalog_inventory_scopes') AS name",
+          )
+        ).rows[0].name,
+        null,
+      );
+      await target.query("DROP TABLE audit_seals");
+      run(stopped.toString(), "--core-only");
+      assert.deepEqual(
+        await applied(),
+        migrations.map((item) => item.version),
+      );
+    } finally {
+      await target.end();
+      await main.query("DROP DATABASE " + name);
+    }
+  }
+
   // A new installation contains no extension table until the extension is added.
   const name = "migration_fresh_" + randomUUID().replaceAll("-", "");
   await main.query("CREATE DATABASE " + name);
@@ -185,7 +245,7 @@ try {
     await main.query("DROP DATABASE " + name);
   }
   console.log(
-    `Migration history: adoption, mismatch rejection, fresh installation and idempotence passed (${withTelemetry ? "with extensions" : "Core"})`,
+    `Migration history: adoption, mismatch rejection, stopped upgrade, fresh installation and idempotence passed (${withTelemetry ? "with extensions" : "Core"})`,
   );
 } finally {
   await main.end();

@@ -1,0 +1,111 @@
+{{- $name := printf "%s-identity" (include "scalengi.name" .) }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "scalengi.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "scalengi.selector" . | nindent 4 }}
+    app.kubernetes.io/component: identity
+  ports:
+    - name: http
+      port: 8788
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "scalengi.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  # The old version stops before the migration of the new one starts.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "scalengi.selector" . | nindent 6 }}
+      app.kubernetes.io/component: identity
+  template:
+    metadata:
+      labels:
+        {{- include "scalengi.labels" . | nindent 8 }}
+        app.kubernetes.io/component: identity
+      annotations:
+        kubectl.kubernetes.io/default-container: identity
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      initContainers:
+        {{- with include "scalengi.waitForDatabase" (dict "root" . "identity" false) }}
+        {{- . | nindent 8 }}
+        {{- end }}
+        # Applies the identity schema with the migrator role, which only this step holds.
+        - name: identity-migrate
+          image: {{ include "scalengi.image" (dict "root" . "name" "identity-api") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: [scalengi-identity-api, migrate]
+          securityContext:
+            {{- include "scalengi.container" . | nindent 12 }}
+          env:
+            {{- include "scalengi.databaseUrl" (dict "root" . "name" "SCALENGI_IDENTITY_MIGRATION_DATABASE_URL" "role" "identity_migrator" "password" "identity-migrator-password" "database" "scalengi_identity" "url" "identity-migration-url") | nindent 12 }}
+          resources:
+            {{- toYaml .Values.identity.resources | nindent 12 }}
+      containers:
+        - name: identity
+          image: {{ include "scalengi.image" (dict "root" . "name" "identity-api") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- include "scalengi.container" . | nindent 12 }}
+          env:
+            {{- include "scalengi.databaseUrl" (dict "root" . "name" "SCALENGI_AUTH_DATABASE_URL" "role" "identity_app" "password" "identity-password" "database" "scalengi_identity" "url" "identity-database-url") | nindent 12 }}
+            # Optional: a Secret written before this key existed still starts, without second factor.
+            - name: SCALENGI_AUTH_ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "scalengi.secret" . }}
+                  key: encryption-key
+                  optional: true
+            {{- $env := dict
+                  "SCALENGI_AUTH_BIND" "0.0.0.0:8788"
+                  "SCALENGI_AUTH_PRIVATE_NETWORK" "true"
+                  "SCALENGI_AUTH_ALLOWED_ORIGINS" (include "scalengi.url" .)
+                  "SCALENGI_AUTH_COOKIE_SECURE" "auto"
+                  "SCALENGI_INSTALLATION_PROFILE" "standard"
+                  "SCALENGI_INITIAL_ADMIN_EMAIL" .Values.adminEmail
+                  "RUST_LOG" "warn" }}
+            {{- include "scalengi.env" (dict "chart" $env "operator" .Values.identity.env) | trim | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: 8788
+          startupProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 2
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 20
+            timeoutSeconds: 5
+          resources:
+            {{- toYaml .Values.identity.resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 32Mi

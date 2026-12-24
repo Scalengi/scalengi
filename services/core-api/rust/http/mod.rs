@@ -13,9 +13,11 @@ mod members;
 mod odata;
 mod peer;
 mod routes;
+mod second_factor;
 mod security_journal;
 mod share;
 mod streaming;
+mod view_as;
 mod workspace;
 use crate::application::workspace::{BrandingImage, DEFAULT_TOOL_NAME};
 use crate::{

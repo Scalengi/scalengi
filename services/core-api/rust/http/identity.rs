@@ -21,8 +21,14 @@ pub(super) async fn handle(
     if request.headers().contains_key(header::AUTHORIZATION) {
         return Err(Error::new(401, "UNAUTHORIZED"));
     }
+    if operation != Operation::AuthenticationConfig {
+        super::view_as::outside(request.headers())?;
+    }
     if super::account_sessions::handles(operation) {
         return super::account_sessions::handle(&state, request, operation).await;
+    }
+    if super::second_factor::handles(operation) {
+        return super::second_factor::handle(&state, request, operation).await;
     }
     if super::security_journal::handles(operation) {
         return super::security_journal::handle(&state, request, operation).await;
@@ -90,9 +96,7 @@ pub(super) async fn handle(
     let mut csrf = String::new();
     if matches!(operation, Operation::SaveOidcSettings | Operation::LinkOidc) {
         let session = identity.session(raw_cookie).await?;
-        if session.user.must_change_password {
-            return Err(Error::new(403, "PASSWORD_CHANGE_REQUIRED"));
-        }
+        session.ready()?;
         let origin = state.origin.as_deref().ok_or_else(Error::internal)?;
         super::csrf::mutation(&session, request.headers(), origin)?;
         let action = if operation == Operation::LinkOidc {

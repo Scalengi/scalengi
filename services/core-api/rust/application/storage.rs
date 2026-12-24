@@ -156,7 +156,7 @@ async fn measure(tx: &mut Tx, organization: Uuid) -> Result<u64> {
         "SELECT (SELECT COALESCE(sum(pg_column_size(c.payload)),0) FROM modeling_commits c WHERE c.org_id=$1)\
          +(SELECT COALESCE(sum(pg_column_size(e.properties)+length(e.label)+200),0) FROM modeling_elements e WHERE e.org_id=$1)\
          +(SELECT COALESCE(sum(pg_column_size(v.snapshot)+pg_column_size(v.metadata)+pg_column_size(v.responsibilities)+pg_column_size(v.links)),0) FROM process_versions v WHERE v.org_id=$1)\
-         +(SELECT COALESCE(sum(pg_column_size(o.values)),0) FROM inventory_objects o WHERE o.org_id=$1) AS bytes",
+         +(SELECT COALESCE(sum(pg_column_size(o.values)+pg_column_size(o.translations)),0) FROM inventory_objects o WHERE o.org_id=$1) AS bytes",
         &[Param::Id(Some(organization))],
     )
     .await?;

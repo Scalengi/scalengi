@@ -68,7 +68,7 @@ import { useMetadataDraft } from "./use-metadata-draft.js";
 import { ReadingToolbar } from "./ReadingToolbar.js";
 
 import "@scalengi/modeling/style.css";
-import type { ApiClient } from "../../shared/api.js";
+import { ApiError, type ApiClient } from "../../shared/api.js";
 import { HostSlot, PackageMount } from "../../shared/package-ui.js";
 import { TooltipButton } from "../../shared/TooltipButton.js";
 import { useAdministrator, useCan } from "../../shared/access.js";
@@ -136,6 +136,7 @@ import { useProcessContext } from "./use-process-context.js";
 import { useProcessDraft } from "./use-process-draft.js";
 import {
   useCompactLayout,
+  useSaveBeforeLeaving,
   useSessionCheckpoint,
 } from "./use-session-checkpoint.js";
 
@@ -850,6 +851,17 @@ export function Editor({
                       onDecided={decided}
                       onStale={stale}
                       stale={replaced}
+                      shown={{
+                        id:
+                          comparison.state.status === "ready"
+                            ? comparison.state.data?.proposalId
+                            : undefined,
+                        onRefresh: () => {
+                          setReplaced(null);
+                          reloadDraft();
+                          comparison.reload();
+                        },
+                      }}
                     />
                   )}
                 </CompareChanges>
@@ -1015,6 +1027,9 @@ export function Editor({
     storageKey,
     metadata.current,
   );
+  useSaveBeforeLeaving(session, storageKey, () =>
+    setWaitHint({ text: t("modeling.sync.notSaved") }),
+  );
   useEffect(() => {
     if (restoreTarget !== null && state.revision >= restoreTarget) {
       setRestoreTarget(null);
@@ -1132,9 +1147,14 @@ export function Editor({
             denied
               ? t("modeling.editor.issue.denied")
               : !live.connected
-                ? t("modeling.editor.issue.connecting")
+                ? (waitHint?.text ?? t("modeling.editor.issue.connecting"))
                 : error
-                  ? t("modeling.editor.issue.save")
+                  ? t(
+                      error instanceof ApiError &&
+                        error.code === "VIEW_AS_READ_ONLY"
+                        ? "modeling.editor.issue.viewAs"
+                        : "modeling.editor.issue.save",
+                    )
                   : storageFailed
                     ? t("modeling.editor.issue.storage")
                     : decorations.error
@@ -1584,6 +1604,7 @@ export function Editor({
                 diagram={{
                   name: context.process.name,
                   description: context.process.description,
+                  translations: context.process.translations,
                 }}
                 parents={parentsFor(focused)}
                 onGoUp={goUp}

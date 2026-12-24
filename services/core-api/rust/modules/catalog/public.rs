@@ -10,9 +10,9 @@ pub(crate) use super::repository::{may_write_category, permission};
 #[cfg(test)]
 pub(crate) use super::repository::{placement_fits, sibling_order};
 
+pub(crate) use super::inventory_scopes::{browsable_scopes, close_browsing, inventory_scope};
 pub(crate) use super::link_targets::{
-    inventory_scope, link_scopes, resolve_link_targets, restore_category_available,
-    search_link_targets,
+    link_scopes, resolve_link_targets, restore_category_available, search_link_targets,
 };
 pub(crate) use super::process_access::{
     archive_new, import_receipt, level as process_level, manage as manage_process, manages,

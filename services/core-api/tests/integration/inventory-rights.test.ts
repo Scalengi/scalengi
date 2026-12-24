@@ -326,6 +326,108 @@ it("refuses a type change that would lose values and names the objects", async (
   ).toBe(403);
 });
 
+it("converts a text only when its meaning is kept, and changes nothing otherwise", async () => {
+  const id = randomUUID();
+  const value = { ...code, id: randomUUID(), key: "value", label: "Valeur" };
+  const title = { ...definition.attributes[0]!, id: randomUUID() };
+  const typed = (type: string) => ({
+    ...definition,
+    id,
+    name: "Conversions",
+    attributes: [title, { ...value, type }],
+  });
+  const path = `/inventories/${id}`;
+  let version: number | null = null;
+  const change = async (type: string, method: "PUT" | "POST") =>
+    request(
+      owner,
+      method === "PUT" ? path : `${path}/conversion-check`,
+      method,
+      { definition: typed(type), expectedVersion: version },
+    );
+  const refresh = async () => {
+    version = inventoriesSchema
+      .parse(await ok(owner, "/inventories"))
+      .inventories.find((item) => item.id === id)!.version;
+  };
+  const write = async (object: string, name: string, text: string) => {
+    const stored = await request(owner, `${path}/objects/${object}`);
+    return ok(owner, `${path}/objects/${object}`, "PUT", {
+      values: { title: name, value: text },
+      expectedVersion: stored.statusCode === 200 ? stored.json().version : null,
+    });
+  };
+  const read = async (object: string) => ok(owner, `${path}/objects/${object}`);
+
+  expect((await change("text", "PUT")).statusCode).toBe(200);
+  await refresh();
+  const [clear, doubtful] = [randomUUID(), randomUUID()];
+
+  // Each of these was saved as another value, without a word.
+  for (const [type, good, texts] of [
+    [
+      "number",
+      "12000",
+      ["12,000", "1,234", "12.000", "00042", "1e3", "90071992547409931"],
+    ],
+    ["date", "2026-04-03", ["03/04/2026", "12/11/2026"]],
+  ] as const) {
+    await write(clear, "Clair", good);
+    for (const text of texts) {
+      await write(doubtful, "Douteux", text);
+      const before = [await read(clear), await read(doubtful)];
+      const check = inventoryConversionCheckSchema.parse(
+        (await change(type, "POST")).json(),
+      );
+      expect(check.blockers, text).toEqual([
+        {
+          attributeId: value.id,
+          attribute: "Valeur",
+          objects: [{ id: doubtful, name: "Douteux" }],
+          count: 1,
+        },
+      ]);
+      const refused = await change(type, "PUT");
+      expect(refused.statusCode, text).toBe(400);
+      expect(refused.json().error).toBe("INVENTORY_VALUE_CONVERSION");
+      // Neither the object to fix nor the one that converts has moved.
+      expect([await read(clear), await read(doubtful)]).toEqual(before);
+    }
+  }
+
+  // Usual values still convert, and the way back to a text keeps them.
+  for (const [type, first, second, converted, back] of [
+    ["number", "12000", "12,5", [12000, 12.5], ["12000", "12.5"]],
+    [
+      "date",
+      "2026-04-03",
+      "25/12/2026",
+      ["2026-04-03", "2026-12-25"],
+      ["2026-04-03", "2026-12-25"],
+    ],
+    ["boolean", "Oui", "no", [true, false], ["true", "false"]],
+  ] as const) {
+    await write(clear, "Clair", first);
+    await write(doubtful, "Douteux", second);
+    for (const [target, expected] of [
+      [type, converted],
+      ["text", back],
+    ] as const) {
+      const saved = await change(target, "PUT");
+      expect(saved.statusCode, saved.body).toBe(200);
+      await refresh();
+      expect([
+        (await read(clear)).values.value,
+        (await read(doubtful)).values.value,
+      ]).toEqual(expected);
+    }
+  }
+  // A text the numbers refuse stays free to be a long text.
+  await write(doubtful, "Douteux", "00042");
+  expect((await change("long_text", "PUT")).statusCode).toBe(200);
+  expect((await read(doubtful)).values.value).toBe("00042");
+}, 30000);
+
 it("adds the reading a role needs to the permissions it holds", async () => {
   const saved = async (name: string, permissions: string[]) => {
     const { id } = await ok(owner, "/access-roles", "POST", {

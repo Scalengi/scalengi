@@ -55,6 +55,18 @@ it("guesses the role of each column from its header", () => {
     "level2",
     "description",
   ]);
+  // The example of the German interface, and its other words.
+  expect(
+    guessRoles(["Makroprozess", "Prozess", "Teilprozess", "BPMN-Datei"]),
+  ).toEqual(["category", "level1", "level2", "file"]);
+  expect(
+    guessRoles(["Kategorie", "Ebene 1", "Ebene 2", "Beschreibung"]),
+  ).toEqual(["category", "level1", "level2", "description"]);
+  expect(guessRoles(["Prozess", "Aktivität", "Aufgabe"])).toEqual([
+    "level1",
+    "level2",
+    "level3",
+  ]);
   // The interface's own words name levels, not a file column.
   expect(
     guessRoles(["Catégorie", "Schéma", "Sous-schéma", "Fichier du schéma"]),

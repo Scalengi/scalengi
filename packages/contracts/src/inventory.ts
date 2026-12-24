@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { idSchema, nameSchema } from "./workspace.js";
+import { idSchema, localeSchema, nameSchema } from "./workspace.js";
 
 const key = z
   .string()
@@ -59,16 +59,23 @@ export const inventoryDefinitionInputSchema = z.strictObject({
     .max(inventoryAttributeGroupLimit)
     .optional(),
 });
+/** A stored type may hold relations only, which are not among its attributes (ADR 0055). */
+const storedAttributes = {
+  attributes: z.array(inventoryAttributeSchema).max(100),
+};
 const version = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER);
 const dates = {
   createdAt: z.iso.datetime({ offset: true }),
   updatedAt: z.iso.datetime({ offset: true }),
 };
 export const inventoryDefinitionSchema = inventoryDefinitionInputSchema.extend({
+  ...storedAttributes,
   ...dates,
   version,
   /** Shared with chosen members or roles only. */
   restricted: z.boolean().optional(),
+  /** Its objects show where they are linked; only administrators open its list. */
+  linksOnly: z.boolean().optional(),
   /** The reader's grant: owner or admin, or an explicit share. Null when open to all. */
   access: z.enum(["admin", "edit", "view"]).nullable().optional(),
   /** An OData feed drives the attributes and the objects, read-only here. */
@@ -79,9 +86,14 @@ export const inventoryDefinitionSchema = inventoryDefinitionInputSchema.extend({
 /** Access to one inventory: open to all readers until restricted. */
 export const inventoryAccessInputSchema = z.strictObject({
   restricted: z.boolean(),
+  /** Absent: unchanged. Set by administrators only, never with `restricted`. */
+  linksOnly: z.boolean().optional(),
 });
 export const inventoryAccessSchema = z.strictObject({
   restricted: z.boolean(),
+  linksOnly: z.boolean(),
+  /** Whether the reader may enter or leave the "links only" mode. */
+  administrator: z.boolean(),
   /** Configure right, and editing access once restricted. */
   manageable: z.boolean(),
   permissions: z
@@ -109,6 +121,12 @@ export const inventoryValueSchema = z.union([
   z.null(),
 ]);
 export const inventoryValuesSchema = z.record(key, inventoryValueSchema);
+/** Text attributes in one more language, by key (ADR 0057); an empty text is not kept. */
+export const inventoryTranslationsSchema = z.partialRecord(
+  localeSchema,
+  z.record(key, z.string().max(20000)),
+);
+export type InventoryTranslations = z.infer<typeof inventoryTranslationsSchema>;
 /** The object came from the inventory's OData source. */
 export const inventoryObjectSourceSchema = z.strictObject({
   key: z.string().max(500),
@@ -117,7 +135,10 @@ export const inventoryObjectSourceSchema = z.strictObject({
 export const inventoryObjectSchema = z.strictObject({
   id: idSchema,
   inventoryId: idSchema,
+  /** Always the reference, whatever the language asked for. */
   values: inventoryValuesSchema,
+  /** The languages the organization offers; absent while the option is off. */
+  translations: inventoryTranslationsSchema.optional(),
   ...dates,
   version,
   source: inventoryObjectSourceSchema.nullable().optional(),
@@ -141,8 +162,127 @@ export const inventoryConversionCheckSchema = z.strictObject({
     )
     .max(200),
 });
+/*
+ * Relations of the metamodel (ADR 0055): one type of link between two inventory types, with
+ * a text for each reading direction. A link is stored once; the opposite is a reading.
+ */
+const cardinality = z.enum(["single", "multiple"]);
+const relationFields = {
+  id: idSchema,
+  key,
+  sourceTypeId: idSchema,
+  targetTypeId: idSchema,
+  /** Reads from the source to the target: "uses". */
+  forwardLabel: z.string().trim().min(1).max(120),
+  /** Reads from the target to the source: "is used by". Null: not written yet, or the
+   * relation reads the same both ways. */
+  reverseLabel: z.string().trim().min(1).max(120).nullable(),
+  description: z.string().max(2000),
+  targetsPerSource: cardinality,
+  sourcesPerTarget: cardinality,
+  /** Every source needs at least one target: refused at save. */
+  targetRequired: z.boolean(),
+  /** Every target should have a source: shown, never refused. */
+  sourceRequired: z.boolean(),
+  /** Reads the same both ways, between objects of one type. */
+  symmetric: z.boolean(),
+  /** No object may lead back to itself. */
+  acyclic: z.boolean(),
+};
+export const inventoryRelationInputSchema = z.strictObject(relationFields);
+export const inventoryRelationSchema = z.strictObject({
+  ...relationFields,
+  ...dates,
+  version,
+  /** Links in use; null without the right to manage the metamodel. */
+  links: z.number().int().nonnegative().nullable(),
+});
+export const inventoryRelationsSchema = z.strictObject({
+  relations: z.array(inventoryRelationSchema).max(25000),
+  canEdit: z.boolean(),
+});
+export const inventoryRelationSaveInputSchema = z.strictObject({
+  relation: inventoryRelationInputSchema,
+  expectedVersion: version.nullable(),
+});
+/** What the stored links or objects would break in new rules. */
+export const inventoryRelationCheckSchema = z.strictObject({
+  blockers: z
+    .array(
+      z.strictObject({
+        reason: z.enum([
+          "types",
+          "targets",
+          "sources",
+          "loop",
+          "required",
+          "duplicate",
+        ]),
+        objects: z
+          .array(z.strictObject({ id: idSchema, name: z.string().max(500) }))
+          .max(5),
+        count: z.number().int().min(1),
+      }),
+    )
+    .max(6),
+});
+const linkDirection = z.enum(["forward", "reverse", "both"]);
+const linkChanges = z
+  .array(
+    z.strictObject({
+      relationId: idSchema,
+      /** Seen from the object of the request; "both" for a symmetric relation. */
+      direction: linkDirection,
+      objectId: idSchema,
+    }),
+  )
+  .max(1000);
+/** Links to add and to remove, all or nothing. */
+export const inventoryLinksInputSchema = z.strictObject({
+  add: linkChanges,
+  remove: linkChanges,
+});
+/** The relations of an object, or of a type, read from its side. */
+export const inventoryLinksSchema = z.strictObject({
+  groups: z
+    .array(
+      z.strictObject({
+        relationId: idSchema,
+        direction: linkDirection,
+        /** Null while the text of this direction is not written. */
+        label: z.string().max(120).nullable(),
+        forwardLabel: z.string().max(120),
+        description: z.string().max(2000),
+        typeId: idSchema,
+        typeName: nameSchema,
+        multiple: z.boolean(),
+        required: z.boolean(),
+        /** The reader may add and remove these links. */
+        editable: z.boolean(),
+        total: z.number().int().nonnegative(),
+        links: z
+          .array(z.strictObject({ id: idSchema, name: z.string().max(500) }))
+          .max(1000),
+      }),
+    )
+    .max(25000),
+});
+export type InventoryRelation = z.infer<typeof inventoryRelationSchema>;
+export type InventoryRelationInput = z.infer<
+  typeof inventoryRelationInputSchema
+>;
+export type InventoryRelations = z.infer<typeof inventoryRelationsSchema>;
+export type InventoryRelationCheck = z.infer<
+  typeof inventoryRelationCheckSchema
+>;
+export type InventoryLinks = z.infer<typeof inventoryLinksSchema>;
+export type InventoryLinksInput = z.infer<typeof inventoryLinksInputSchema>;
 export const inventoryObjectInputSchema = z.strictObject({
   values: inventoryValuesSchema,
+  /** Those sent replace the stored ones; left out, they stay. */
+  translations: inventoryTranslationsSchema.optional(),
+  /** Links changed with the object, in either direction, applied after the values. */
+  links: inventoryLinksInputSchema.optional(),
   expectedVersion: version.nullable(),
 });
 export const inventoryDeleteInputSchema = z.strictObject({
@@ -199,16 +339,22 @@ export const inventoryLayerAssignInputSchema = z.strictObject({
   expectedVersion: version,
 });
 export const inventoryRepositorySchema = z.strictObject({
-  schemaVersion: z.literal(1),
+  /** 1: relations among the attributes. 2: relations apart, with both texts. */
+  schemaVersion: z.union([z.literal(1), z.literal(2)]),
   id: idSchema,
   name: nameSchema,
   ...dates,
-  inventories: z.array(inventoryDefinitionInputSchema.extend(dates)).max(250),
+  inventories: z
+    .array(
+      inventoryDefinitionInputSchema.extend({ ...storedAttributes, ...dates }),
+    )
+    .max(250),
   items: z
     .array(inventoryObjectSchema.omit({ version: true, source: true }))
     .max(10000),
   /** Optional so that earlier files still import. */
   layers: z.array(inventoryLayerSchema).max(inventoryLayerLimit).optional(),
+  relations: z.array(inventoryRelationInputSchema).max(25000).optional(),
 });
 export const inventoryImportInputSchema = z.strictObject({
   repository: inventoryRepositorySchema,
@@ -244,6 +390,7 @@ export const metamodelPresetSchema = z.strictObject({
     )
     .max(10),
   definitions: z.array(inventoryDefinitionInputSchema).length(12),
+  relations: z.array(inventoryRelationInputSchema).max(200),
   availability: z.enum(["available", "installed", "partial", "conflict"]),
 });
 export const metamodelInstallInputSchema = z.strictObject({});

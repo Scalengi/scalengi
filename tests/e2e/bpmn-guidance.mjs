@@ -261,6 +261,10 @@ try {
   });
   await page.goto(origin + `/#modeling/${process}?mode=edit`);
   await page.locator(".sd-workbench").waitFor();
+  await page
+    .getByLabel("Collaboration", { exact: true })
+    .getByText("1 participant connecté", { exact: true })
+    .waitFor();
   const source = page.locator(`.react-flow__node[data-id="${end}"]`),
     target = page.locator(`.react-flow__node[data-id="${task}"]`);
   // Alpha.24: a single tool, links are drawn from the source's outline.

@@ -53,6 +53,7 @@ const catalog = {
   childrenTitle: null,
   showNumbering: false,
   inventoryIds: [],
+  inventoryScopes: [],
   ownerId: id(99),
   processCount: 3,
   permission: "edit",

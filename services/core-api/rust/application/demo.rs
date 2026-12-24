@@ -20,6 +20,7 @@ fn source(locale: &str) -> &'static str {
     match locale {
         "en" => include_str!("../../../../config/demo/industrial.en.json"),
         "es" => include_str!("../../../../config/demo/industrial.es.json"),
+        "de" => include_str!("../../../../config/demo/industrial.de.json"),
         _ => include_str!("../../../../config/demo/industrial.fr.json"),
     }
 }
@@ -162,7 +163,7 @@ pub(crate) async fn install(
     }
     let input = protocol.input(
         "inventoryImportInput",
-        json!({"mode":"merge","repository":{"schemaVersion":1,"id":actor.org,"name":data["organization"],"createdAt":clock["stamp"],"updatedAt":clock["stamp"],"inventories":[],"items":items}}),
+        json!({"mode":"merge","repository":{"schemaVersion":2,"id":actor.org,"name":data["organization"],"createdAt":clock["stamp"],"updatedAt":clock["stamp"],"inventories":[],"items":items}}),
     )?;
     inventory::import(tx, actor, &input).await?;
     // Attribute groups on some preset types, then the restricted inventories.
@@ -171,6 +172,7 @@ pub(crate) async fn install(
         let current = inventory::definition(tx, actor, inventory_id).await?;
         let groups = list(&entry["groups"])?;
         let mut attributes = list(&current["attributes"])?;
+        attributes.retain(|attribute| attribute["type"] != "relation");
         for attribute in &mut attributes {
             let group = groups.iter().find(|group| {
                 group["keys"]

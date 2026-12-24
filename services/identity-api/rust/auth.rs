@@ -35,9 +35,18 @@ pub struct BootstrapResponse {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SessionResponse {
-    pub user: PublicUser,
+    pub user: SessionUser,
     pub csrf_token: String,
     pub installation_profile: crate::config::InstallationProfile,
+}
+
+/// The signed-in account, and what it must do before anything else.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionUser {
+    #[serde(flatten)]
+    account: PublicUser,
+    must_enrol_second_factor: bool,
 }
 
 pub async fn administration_access(
@@ -159,6 +168,7 @@ pub async fn register(
             .map_err(session_error)?;
     }
     auth_session.login(&user).await.map_err(auth_error)?;
+    crate::second_factor::signed_in_with(&auth_session, "password").await?;
     Event::own("signin.succeeded", &user)
         .detail("method", "registration")
         .record(&state.pool)
@@ -223,6 +233,7 @@ pub async fn login(
             .map_err(session_error)?;
     }
     auth_session.login(&user).await.map_err(auth_error)?;
+    crate::second_factor::signed_in_with(&auth_session, "password").await?;
     Event::own("signin.succeeded", &user)
         .detail("method", "password")
         .record(&state.pool)
@@ -286,6 +297,54 @@ pub async fn update_profile(
 const PASSWORD_FAILURES: &str = "password_failures";
 const MAX_PASSWORD_FAILURES: i64 = 5;
 
+/// Asks a signed-in person for their password again. A held session must not guess it
+/// freely: failures count toward the account lock, and the session ends after five.
+/// `refused` is the event a wrong password records.
+pub async fn require_current_password(
+    state: &AppState,
+    auth_session: &AuthSession,
+    current: &UserRecord,
+    password: String,
+    refused: &'static str,
+) -> Result<(), ApiError> {
+    if !verify_password(password, current.password_hash.clone()).await {
+        // A held session must not guess the current password
+        // freely. Failures count toward the account lock, and a session ends after five.
+        let failures = auth_session
+            .session
+            .get::<i64>(PASSWORD_FAILURES)
+            .await
+            .map_err(session_error)?
+            .unwrap_or(0)
+            + 1;
+        Event::refused(refused, "wrong_password")
+            .by(current)
+            .about(current)
+            .record(&state.pool)
+            .await;
+        crate::backend::record_failed_password(&state.pool, current).await?;
+        if failures >= MAX_PASSWORD_FAILURES {
+            auth_session.logout().await.map_err(auth_error)?;
+            Event::refused("session.closed", "too_many_wrong_passwords")
+                .about(current)
+                .record(&state.pool)
+                .await;
+            return Err(ApiError::unauthorized());
+        }
+        auth_session
+            .session
+            .insert(PASSWORD_FAILURES, failures)
+            .await
+            .map_err(session_error)?;
+        return Err(ApiError::bad_request(
+            "invalid_current_password",
+            "Le mot de passe actuel est incorrect.",
+            Some("currentPassword"),
+        ));
+    }
+    Ok(())
+}
+
 pub async fn change_password(
     State(state): State<AppState>,
     auth_session: AuthSession,
@@ -303,41 +362,14 @@ pub async fn change_password(
             None,
         ));
     }
-    if !verify_password(body.current_password, current.password_hash.clone()).await {
-        // A held session must not guess the current password
-        // freely. Failures count toward the account lock, and a session ends after five.
-        let failures = auth_session
-            .session
-            .get::<i64>(PASSWORD_FAILURES)
-            .await
-            .map_err(session_error)?
-            .unwrap_or(0)
-            + 1;
-        Event::refused("password.change_failed", "wrong_password")
-            .by(&current)
-            .about(&current)
-            .record(&state.pool)
-            .await;
-        crate::backend::record_failed_password(&state.pool, &current).await?;
-        if failures >= MAX_PASSWORD_FAILURES {
-            auth_session.logout().await.map_err(auth_error)?;
-            Event::refused("session.closed", "too_many_wrong_passwords")
-                .about(&current)
-                .record(&state.pool)
-                .await;
-            return Err(ApiError::unauthorized());
-        }
-        auth_session
-            .session
-            .insert(PASSWORD_FAILURES, failures)
-            .await
-            .map_err(session_error)?;
-        return Err(ApiError::bad_request(
-            "invalid_current_password",
-            "Le mot de passe actuel est incorrect.",
-            Some("currentPassword"),
-        ));
-    }
+    require_current_password(
+        &state,
+        &auth_session,
+        &current,
+        body.current_password,
+        "password.change_failed",
+    )
+    .await?;
     validate_password(&body.new_password, &current.email)?;
     // A forced change must replace the password the administrator gave.
     if verify_password(body.new_password.clone(), current.password_hash.clone()).await {
@@ -463,8 +495,13 @@ async fn session_response(
     auth_session: &AuthSession,
     user: UserRecord,
 ) -> Result<Json<SessionResponse>, ApiError> {
+    let must_enrol_second_factor =
+        crate::second_factor::must_enrol(state, auth_session, &user).await?;
     Ok(Json(SessionResponse {
-        user: user.into(),
+        user: SessionUser {
+            account: user.into(),
+            must_enrol_second_factor,
+        },
         csrf_token: ensure_csrf_token(auth_session).await?,
         installation_profile: state.config.installation_profile,
     }))
@@ -505,5 +542,9 @@ fn session_error(error: tower_sessions::session::Error) -> ApiError {
 }
 
 fn auth_error(error: axum_login::Error<AuthBackend>) -> ApiError {
-    ApiError::Internal(format!("authentication session: {error}"))
+    match error {
+        // The backend's own refusals, such as a missing second factor, are for the person.
+        axum_login::Error::Backend(refusal @ ApiError::Client { .. }) => refusal,
+        error => ApiError::Internal(format!("authentication session: {error}")),
+    }
 }

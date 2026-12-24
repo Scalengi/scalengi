@@ -67,6 +67,7 @@ export const securityFamilies = [
   "session",
   "password",
   "account",
+  "second_factor",
   "settings",
   "journal",
 ] as const;

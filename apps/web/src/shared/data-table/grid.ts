@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import {
+  AG_GRID_LOCALE_DE,
   AG_GRID_LOCALE_EN,
   AG_GRID_LOCALE_ES,
   AG_GRID_LOCALE_FR,
@@ -336,7 +337,9 @@ export function gridLocaleText(
     ? AG_GRID_LOCALE_FR
     : locale.startsWith("es")
       ? AG_GRID_LOCALE_ES
-      : AG_GRID_LOCALE_EN;
+      : locale.startsWith("de")
+        ? AG_GRID_LOCALE_DE
+        : AG_GRID_LOCALE_EN;
   return pseudo ? pseudoMessages(base) : base;
 }
 

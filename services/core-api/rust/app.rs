@@ -2,8 +2,29 @@
 use crate::{composition::State, error::Result, extension::Extension, http};
 use std::sync::Arc;
 
-/// Logging, `--healthcheck` and `migrate`, shared by every binary. Returns whether one of
-/// the two commands was handled, in which case the process must not serve.
+/// Security events and chain heads stay in the output whatever the level chosen for the
+/// rest, unless `RUST_LOG` names their target.
+fn security_filter(chosen: &str, default: &str) -> String {
+    let filter = if chosen.trim().is_empty() {
+        default
+    } else {
+        chosen
+    };
+    if filter.contains("scalengi_security") {
+        filter.to_owned()
+    } else {
+        format!("{filter},scalengi_security=info")
+    }
+}
+
+/// The filter of the output; one that cannot be read gives way to the default.
+fn log_filter(chosen: &str, default: &str) -> tracing_subscriber::EnvFilter {
+    tracing_subscriber::EnvFilter::try_new(security_filter(chosen, default))
+        .unwrap_or_else(|_| security_filter("", default).into())
+}
+
+/// Logging, `--healthcheck`, `migrate` and `verify-audit`, shared by every binary. Returns
+/// whether one of the commands was handled, in which case the process must not serve.
 async fn prelude(
     extensions: &[Arc<dyn Extension>],
     log_targets: &[&str],
@@ -15,10 +36,10 @@ async fn prelude(
         .join(",");
     tracing_subscriber::fmt()
         .json()
-        .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| default_filter.into()),
-        )
+        .with_env_filter(log_filter(
+            &std::env::var("RUST_LOG").unwrap_or_default(),
+            &default_filter,
+        ))
         .with_target(false)
         .init();
     if std::env::args().any(|v| v == "--healthcheck") {
@@ -46,6 +67,16 @@ async fn prelude(
         .is_some_and(|command| command == "migrate")
     {
         if let Err(message) = crate::infrastructure::migrations::run(extensions, &arguments).await {
+            eprintln!("{message}");
+            std::process::exit(1);
+        }
+        return true;
+    }
+    if arguments
+        .first()
+        .is_some_and(|command| command == "verify-audit")
+    {
+        if let Err(message) = crate::infrastructure::integrity::run(&arguments[1..]).await {
             eprintln!("{message}");
             std::process::exit(1);
         }
@@ -235,6 +266,20 @@ async fn shutdown_signal() {
 #[cfg(test)]
 mod tests {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    #[test]
+    fn security_events_are_kept_unless_the_operator_says_otherwise() {
+        let filter = |chosen| super::security_filter(chosen, "scalengi_core_api=info");
+        assert_eq!(filter("warn"), "warn,scalengi_security=info");
+        assert_eq!(filter(""), "scalengi_core_api=info,scalengi_security=info");
+        assert_eq!(
+            filter("warn,scalengi_security=off"),
+            "warn,scalengi_security=off"
+        );
+        let unreadable = super::log_filter("info,foo=notalevel", "scalengi_core_api=info");
+        assert!(unreadable.to_string().contains("scalengi_security=info"));
+    }
+
     type Outcome<T = ()> = std::result::Result<T, Box<dyn std::error::Error>>;
 
     async fn server() -> Outcome<(std::net::SocketAddr, tokio::sync::oneshot::Sender<()>)> {

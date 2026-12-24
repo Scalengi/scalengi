@@ -1,3 +1,4 @@
+import { Untranslated } from "../../shared/content-languages.js";
 import type { ProcessContext, ProcessDraft } from "@scalengi/contracts";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import logo from "../../assets/logo-scalengi.png";
@@ -142,6 +143,11 @@ export function EditorSummary({
           </>
         )}
         {context.process.name}
+        <Untranslated
+          of={context.process}
+          field="name"
+          text={context.process.name}
+        />
       </h1>
       {context.circuit && context.process.status !== "archived" ? (
         <VersionPicker

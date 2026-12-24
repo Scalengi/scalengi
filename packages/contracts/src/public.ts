@@ -75,3 +75,4 @@ export * from "./notifications.js";
 export * from "./audit.js";
 export * from "./security-journal.js";
 export * from "./account-sessions.js";
+export * from "./second-factor.js";

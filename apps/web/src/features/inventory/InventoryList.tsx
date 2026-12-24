@@ -1,3 +1,4 @@
+import { useContentLanguages } from "../../shared/content-languages.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Rows3, Search } from "lucide-react";
 import type { InventoryDefinition, InventoryObject } from "@scalengi/contracts";
@@ -61,6 +62,7 @@ export function InventoryList({
   refreshKey: number;
 }) {
   const { t } = useI18n();
+  const { locale: language } = useContentLanguages();
   const rows = useInventoryRows(api, inventory.id, state);
   const { reload } = rows;
   // Reload after a change made in the detail panel, not on every new query.
@@ -244,7 +246,13 @@ export function InventoryList({
       titles = { ...titles, ...result.titles };
       if (page * 50 >= result.total) break;
     }
-    downloadCsv(`${inventory.name}.csv`, [titleField!, ...shown], all, titles);
+    downloadCsv(
+      `${inventory.name}.csv`,
+      [titleField!, ...shown],
+      all,
+      titles,
+      language,
+    );
   };
   return (
     <section className="inventory-list" aria-label={inventory.name}>
@@ -351,6 +359,7 @@ export function InventoryList({
               [titleField!, ...shown],
               selected,
               rows.titles,
+              language,
             )
           }
           onClear={() => setSelection({})}

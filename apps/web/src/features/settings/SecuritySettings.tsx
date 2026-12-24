@@ -73,7 +73,14 @@ export function securityFieldLabel(t: Translate, key: string): string {
 }
 
 // Only these details hold codes; a name or an address is shown as recorded.
-const codedDetails = new Set(["method", "source", "role", "signIn", "outcome"]);
+const codedDetails = new Set([
+  "method",
+  "source",
+  "role",
+  "signIn",
+  "outcome",
+  "required",
+]);
 function detailValue(
   t: Translate,
   key: string,

@@ -1,6 +1,6 @@
 // In a diagram, a linked inventory object opens read-only in the properties
 // panel instead of navigating to the inventory page. These tests read the loader
-// (existing read routes, rights, relation titles) and the panel's static markup.
+// (read routes, rights, links) and the panel's static markup.
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ApiError, type ApiClient } from "../src/shared/api.js";
@@ -52,13 +52,37 @@ const object = (inventory: string, n: number, values: object) => ({
   updatedAt: now,
   version: 1,
 });
+const group = (
+  label: string,
+  typeId: string,
+  total: number,
+  links: { id: string; name: string }[],
+) => ({
+  relationId: id(13),
+  direction: "forward",
+  label,
+  forwardLabel: label,
+  description: "",
+  typeId,
+  typeName: "Serveurs",
+  multiple: true,
+  required: false,
+  editable: false,
+  total,
+  links,
+});
 const objects: Record<string, object> = {
   [`${id(1)}/${id(100)}`]: object(id(1), 100, {
     title: "Maintenance prédictive",
     cost: 1200.5,
     servers: [id(200), id(201)],
   }),
-  [`${id(2)}/${id(200)}`]: object(id(2), 200, { title: "SRV-01" }),
+  [`${id(1)}/${id(100)}/links`]: {
+    groups: [
+      group("hébergée par", id(2), 2, [{ id: id(200), name: "SRV-01" }]),
+      group("utilisée par", id(3), 0, []),
+    ],
+  },
 };
 
 /** A fake API answering the two read routes; anything else is a 404. */
@@ -89,7 +113,7 @@ const fakeApi = (refuse = new Set<string>()) => {
 const signal = new AbortController().signal;
 
 describe("inventory object properties in the diagram", () => {
-  it("loads the object with its metamodel labels and readable relation titles", async () => {
+  it("loads the object with its metamodel labels and links by sentence", async () => {
     const { api, calls } = fakeApi();
     const loaded = await loadInventoryObject(
       api,
@@ -105,9 +129,9 @@ describe("inventory object properties in the diagram", () => {
       "Serveurs",
     ]);
     expect(loaded.item.values.title).toBe("Maintenance prédictive");
-    // SRV-01 is readable; the second target is missing and only counted.
-    expect(loaded.relations.servers).toEqual([
-      { inventoryId: id(2), objectId: id(200), title: "SRV-01" },
+    // Relations without a link are left out; links the server did not list are counted.
+    expect(loaded.relations.map((g) => [g.label, g.links])).toEqual([
+      ["hébergée par", [{ id: id(200), name: "SRV-01" }]],
     ]);
     expect(loaded.hidden).toBe(1);
     // Only existing read routes are used.
@@ -115,7 +139,9 @@ describe("inventory object properties in the diagram", () => {
       calls.every(
         (path) =>
           path === "/api/v1/inventories" ||
-          /^\/api\/v1\/inventories\/[\w-]+\/objects\/[\w-]+$/.test(path),
+          /^\/api\/v1\/inventories\/[\w-]+\/objects\/[\w-]+(\/links)?$/.test(
+            path,
+          ),
       ),
     ).toBe(true);
   });

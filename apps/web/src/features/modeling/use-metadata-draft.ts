@@ -1,10 +1,17 @@
 import { useRef, useState } from "react";
-import type { ProcessContext } from "@scalengi/contracts";
+import {
+  processTranslationsSchema,
+  type ProcessContext,
+} from "@scalengi/contracts";
+import {
+  enteredTexts,
+  sameTranslations,
+} from "../../shared/content-languages.js";
 import { statusLabels } from "../../shared/labels.js";
 
 type Metadata = Pick<
   ProcessContext["process"],
-  "name" | "description" | "status" | "version" | "categoryId"
+  "name" | "description" | "status" | "version" | "categoryId" | "translations"
 >;
 export type MetadataDraft = { original: Metadata; values: Metadata };
 
@@ -25,7 +32,9 @@ function isMetadata(value: unknown): value is Metadata {
     Number.isSafeInteger(value.version) &&
     value.version > 0 &&
     "categoryId" in value &&
-    (value.categoryId === null || typeof value.categoryId === "string")
+    (value.categoryId === null || typeof value.categoryId === "string") &&
+    (!("translations" in value) ||
+      processTranslationsSchema.safeParse(value.translations).success)
   );
 }
 
@@ -69,19 +78,22 @@ export function useMetadataDraft(
       setStorageFailed(true);
     }
   }
+  // The record edits the texts as entered, whatever the language of the page.
+  const stored: Metadata = {
+    ...enteredTexts(process),
+    status: process.status,
+    version: process.version,
+    categoryId: process.categoryId,
+    ...(process.translations ? { translations: process.translations } : {}),
+  };
   function update(values: Metadata) {
-    const original = draft?.original ?? {
-      name: process.name,
-      description: process.description,
-      status: process.status,
-      version: process.version,
-      categoryId: process.categoryId,
-    };
+    const original = draft?.original ?? stored;
     replace(
       values.name === original.name &&
         values.description === original.description &&
         values.status === original.status &&
-        (values.categoryId ?? null) === (original.categoryId ?? null)
+        (values.categoryId ?? null) === (original.categoryId ?? null) &&
+        sameTranslations(values.translations, original.translations)
         ? null
         : { original, values },
     );
@@ -90,7 +102,7 @@ export function useMetadataDraft(
     draft,
     current,
     storageFailed,
-    values: draft?.values ?? process,
+    values: draft?.values ?? stored,
     update,
     discard: () => replace(null),
   };

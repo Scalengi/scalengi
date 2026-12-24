@@ -32,6 +32,7 @@ export const localeNames: Readonly<Record<Locale, string>> = {
   fr: "Français",
   en: "English",
   es: "Español",
+  de: "Deutsch",
 };
 
 function isLocale(value: string): value is Locale {

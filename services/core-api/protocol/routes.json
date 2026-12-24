@@ -198,6 +198,24 @@
     "kind": "workspace"
   },
   {
+    "path": "/api/v1/catalogs/{id}/inventory-scopes",
+    "method": "get",
+    "operation": "CatalogInventoryScopes",
+    "response": "processLinkScopes",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/catalogs/{id}/inventory-objects",
+    "method": "get",
+    "operation": "CatalogInventoryObjects",
+    "response": "catalogInventoryObjects",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
     "path": "/api/v1/catalogs/{id}",
     "method": "put",
     "operation": "UpdateCatalog",
@@ -1057,6 +1075,69 @@
     "kind": "workspace"
   },
   {
+    "path": "/api/v1/inventory/relations",
+    "method": "get",
+    "operation": "InventoryRelations",
+    "response": "inventoryRelations",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/inventory/relations/{id}",
+    "method": "put",
+    "operation": "SaveInventoryRelation",
+    "response": "inventoryRelations",
+    "input": "inventoryRelationSaveInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/inventory/relations/{id}/check",
+    "method": "post",
+    "operation": "CheckInventoryRelation",
+    "response": "inventoryRelationCheck",
+    "input": "inventoryRelationSaveInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/inventory/relations/{id}",
+    "method": "delete",
+    "operation": "DeleteInventoryRelation",
+    "response": "inventoryRelations",
+    "input": "inventoryDeleteInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/inventories/{id}/relations",
+    "method": "get",
+    "operation": "InventoryTypeRelations",
+    "response": "inventoryLinks",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/inventories/{id}/objects/{child}/links",
+    "method": "get",
+    "operation": "InventoryObjectLinks",
+    "response": "inventoryLinks",
+    "input": null,
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/inventories/{id}/objects/{child}/links",
+    "method": "post",
+    "operation": "ChangeInventoryObjectLinks",
+    "response": "inventoryLinks",
+    "input": "inventoryLinksInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
     "path": "/api/v1/inventories/{id}/access",
     "method": "get",
     "operation": "InventoryAccess",
@@ -1488,6 +1569,15 @@
     "kind": "workspace"
   },
   {
+    "path": "/api/v1/view-as",
+    "method": "post",
+    "operation": "RecordViewAs",
+    "response": "viewAs",
+    "input": "viewAsInput",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
     "path": "/api/v1/organization/branding",
     "method": "get",
     "operation": "Branding",
@@ -1502,6 +1592,15 @@
     "operation": "SaveBranding",
     "response": "organizationBranding",
     "input": "organizationBranding",
+    "public": false,
+    "kind": "workspace"
+  },
+  {
+    "path": "/api/v1/organization/content-languages",
+    "method": "put",
+    "operation": "SaveContentLanguages",
+    "response": "contentLanguages",
+    "input": "contentLanguages",
     "public": false,
     "kind": "workspace"
   },
@@ -1619,6 +1718,87 @@
     "operation": "CloseMemberSessions",
     "response": "sessionsClosed",
     "input": "closeSessionsInput",
+    "public": false,
+    "kind": "identity"
+  },
+  {
+    "path": "/api/auth/second-factor",
+    "method": "get",
+    "operation": "AccountSecondFactor",
+    "response": "secondFactorStatus",
+    "input": null,
+    "public": false,
+    "kind": "identity"
+  },
+  {
+    "path": "/api/auth/second-factor/start",
+    "method": "post",
+    "operation": "StartSecondFactor",
+    "response": "secondFactorEnrolment",
+    "input": "secondFactorConfirmationInput",
+    "public": false,
+    "kind": "identity"
+  },
+  {
+    "path": "/api/auth/second-factor/confirm",
+    "method": "post",
+    "operation": "ConfirmSecondFactor",
+    "response": "recoveryCodes",
+    "input": "secondFactorCodeInput",
+    "public": false,
+    "kind": "identity"
+  },
+  {
+    "path": "/api/auth/second-factor/recovery-codes",
+    "method": "post",
+    "operation": "RenewRecoveryCodes",
+    "response": "recoveryCodes",
+    "input": "secondFactorConfirmationInput",
+    "public": false,
+    "kind": "identity"
+  },
+  {
+    "path": "/api/auth/second-factor/disable",
+    "method": "post",
+    "operation": "DisableSecondFactor",
+    "response": "secondFactorStatus",
+    "input": "secondFactorConfirmationInput",
+    "public": false,
+    "kind": "identity"
+  },
+  {
+    "path": "/api/admin/users/{account}/second-factor",
+    "method": "get",
+    "operation": "MemberSecondFactor",
+    "response": "secondFactorStatus",
+    "input": null,
+    "public": false,
+    "kind": "identity"
+  },
+  {
+    "path": "/api/admin/users/{account}/second-factor/reset",
+    "method": "post",
+    "operation": "ResetSecondFactor",
+    "response": "secondFactorStatus",
+    "input": "secondFactorResetInput",
+    "public": false,
+    "kind": "identity"
+  },
+  {
+    "path": "/api/admin/settings/second-factor",
+    "method": "get",
+    "operation": "SecondFactorSetting",
+    "response": "secondFactorSetting",
+    "input": null,
+    "public": false,
+    "kind": "identity"
+  },
+  {
+    "path": "/api/admin/settings/second-factor",
+    "method": "patch",
+    "operation": "SaveSecondFactorSetting",
+    "response": "secondFactorSetting",
+    "input": "secondFactorSettingInput",
     "public": false,
     "kind": "identity"
   },

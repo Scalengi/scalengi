@@ -303,6 +303,36 @@ pub(crate) async fn purge_audit_events(pool: &PgPool) -> Result<i64> {
     Ok(removed["removed"].as_i64().unwrap_or(0))
 }
 
+/// Seals the committed events that wait (ADR 0053); returns how many.
+pub(crate) async fn seal_audit_events(pool: &PgPool) -> Result<i64> {
+    let mut tx = db::begin(pool, uuid::Uuid::nil(), None).await?;
+    let sealed = db::one(&mut tx, "SELECT seal_audit_events() AS sealed", &[]).await?;
+    tx.commit().await?;
+    Ok(sealed["sealed"].as_i64().unwrap_or(0))
+}
+/// The last seal of every organization, by organization: its number and its hash.
+pub(crate) async fn audit_chain_heads(
+    pool: &PgPool,
+) -> Result<std::collections::HashMap<String, (i64, String)>> {
+    let mut tx = db::begin(pool, uuid::Uuid::nil(), None).await?;
+    let heads = db::rows(
+        &mut tx,
+        "SELECT org_id AS organization, seq, hash FROM audit_chain_heads()",
+        &[],
+    )
+    .await?;
+    tx.commit().await?;
+    Ok(heads
+        .iter()
+        .filter_map(|head| {
+            Some((
+                head["organization"].as_str()?.to_owned(),
+                (head["seq"].as_i64()?, head["hash"].as_str()?.to_owned()),
+            ))
+        })
+        .collect())
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Query, query};

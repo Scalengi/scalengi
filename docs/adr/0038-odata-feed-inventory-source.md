@@ -1,6 +1,6 @@
 # ADR 0038 — The OData feed drives its inventory
 
-4 December 2026. Status: accepted, requested by the owner. Replaces the rule "chosen mapping, objects never deleted".
+4 December 2026. Status: accepted, requested by the owner. Replaces the rule "chosen mapping, objects never deleted". Refined by [ADR 0055](0055-two-way-relations-of-the-metamodel.md): the relations of a fed inventory are now kept.
 
 ## Context
 

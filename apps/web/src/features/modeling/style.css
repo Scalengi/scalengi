@@ -517,6 +517,16 @@
   .proposal-review .muted {
     margin: 0;
   }
+  .proposal-stale {
+    display: grid;
+    justify-items: start;
+    gap: 10px;
+    margin: 0;
+  }
+  .proposal-stale p,
+  .proposal-stale button {
+    margin: 0;
+  }
   .modeling-access-form fieldset {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -1510,6 +1520,10 @@
     font: inherit;
     font-size: 12px;
     cursor: pointer;
+  }
+  /* A long name wraps beside its icon, which keeps its size. */
+  .inventory-object-relation svg {
+    flex: none;
   }
   .inventory-object-relation:hover,
   .inventory-object-relation:focus-visible {

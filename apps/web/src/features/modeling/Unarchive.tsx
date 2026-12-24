@@ -1,3 +1,4 @@
+import { enteredTexts } from "../../shared/content-languages.js";
 import type { ProcessContext } from "@scalengi/contracts";
 import { idResponseSchema } from "@scalengi/contracts";
 import { ArchiveRestore } from "lucide-react";
@@ -39,8 +40,7 @@ export function Unarchive({
                 method: "PUT",
                 body: {
                   version: process.version,
-                  name: process.name,
-                  description: process.description,
+                  ...enteredTexts(process),
                   status: "active",
                   categoryId: process.categoryId,
                 },

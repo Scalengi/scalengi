@@ -101,6 +101,15 @@ export const maxDiagramDepth = 5;
 /** An empty name keeps the default "Niveau n" for that level. */
 export const levelLabelSchema = z.string().trim().max(60);
 export const childrenTitleSchema = z.string().trim().min(1).max(120);
+/** What a catalog lets through of one inventory. */
+export const catalogInventoryScopeSchema = z.strictObject({
+  inventoryId: idSchema,
+  /** A list view shared with the organization: only its objects. Null: every object. */
+  listViewId: idSchema.nullable().default(null),
+  /** The members of the catalog may list these objects from the catalog. */
+  browsable: z.boolean().default(false),
+});
+export type CatalogInventoryScope = z.infer<typeof catalogInventoryScopeSchema>;
 export const catalogInputSchema = z
   .strictObject({
     name: nameSchema,
@@ -123,10 +132,20 @@ export const catalogInputSchema = z
      * every inventory. Left out on save, the current choice is kept.
      */
     inventoryIds: z.array(idSchema).max(500).nullable().optional(),
+    /**
+     * The same inventories with their scope; it wins over `inventoryIds`, which only adds
+     * or removes inventories and keeps the scope of those that stay.
+     */
+    inventoryScopes: z
+      .array(catalogInventoryScopeSchema)
+      .max(500)
+      .nullable()
+      .optional(),
   })
   .refine((v) => new Set(v.libraryKeys).size === v.libraryKeys.length);
 export const catalogSchema = catalogInputSchema.safeExtend({
   inventoryIds: z.array(idSchema).max(500).nullable(),
+  inventoryScopes: z.array(catalogInventoryScopeSchema).max(500).nullable(),
   id: idSchema,
   ownerId: idSchema,
   version: z.number().int().positive(),
@@ -159,9 +178,25 @@ export const processPlacementInputSchema = z.strictObject({
   parentId: idSchema.nullable(),
   childrenTitle: childrenTitleSchema.nullable(),
 });
+/** Interface languages shipped with this version (ADR 0033); French is the source. */
+export const supportedLocales = ["fr", "en", "es", "de"] as const;
+/** Texts of a diagram in one more language (ADR 0057); an empty text is not kept. */
+export const processTranslationsSchema = z.partialRecord(
+  z.enum(supportedLocales),
+  z.strictObject({
+    name: z.string().trim().max(120).optional(),
+    description: descriptionSchema.optional(),
+  }),
+);
+export type ProcessTranslations = z.infer<typeof processTranslationsSchema>;
 export const processInputSchema = z.strictObject({
   name: nameSchema,
   description: descriptionSchema,
+  /**
+   * Name and description per language offered by the organization. Those sent replace the
+   * stored ones; left out, they stay. Absent from the answers while the option is off.
+   */
+  translations: processTranslationsSchema.optional(),
   categoryId: idSchema.nullable().default(null),
   status: z.enum(["draft", "active", "review", "archived"]).default("draft"),
 });
@@ -181,7 +216,13 @@ export const processPositionInputSchema = z.strictObject({
 export const processUpdateSchema = processInputSchema.extend({
   version: z.number().int().positive().max(2147483646),
 });
+/** The texts as entered, when `name` and `description` are in the language asked for. */
+export const processReferenceSchema = z.strictObject({
+  name: z.string(),
+  description: z.string(),
+});
 export const processSchema = processInputSchema.extend({
+  reference: processReferenceSchema.optional(),
   version: z.number().int().positive(),
   id: idSchema,
   catalogId: idSchema,
@@ -221,8 +262,6 @@ export const categoryPermissionSchema = categoryPermissionInputSchema.extend({
   id: idSchema,
   label: z.string(),
 });
-/** Interface languages shipped with this version (ADR 0033); French is the source. */
-export const supportedLocales = ["fr", "en", "es"] as const;
 export const localeSchema = z.enum(supportedLocales);
 export type Locale = z.infer<typeof localeSchema>;
 /** Languages an organization offers; the default must be one of them (checked in Rust and SQL too). */
@@ -237,10 +276,33 @@ export const languageSettingsSchema = z
       value.available.includes(value.default),
     { message: "Default language must be one of the available languages" },
   );
+/**
+ * Texts of diagrams and inventory objects in several languages (ADR 0057). `reference` is
+ * the language of the texts already entered; `languages` are those people translate into.
+ */
+export const contentLanguagesSchema = z
+  .strictObject({
+    enabled: z.boolean(),
+    reference: localeSchema,
+    languages: z.array(localeSchema).max(supportedLocales.length - 1),
+  })
+  .refine(
+    (value) =>
+      new Set(value.languages).size === value.languages.length &&
+      !value.languages.includes(value.reference) &&
+      (!value.enabled || value.languages.length > 0),
+    { message: "Languages must be distinct and differ from the reference" },
+  );
+export type ContentLanguages = z.infer<typeof contentLanguagesSchema>;
+export const noContentLanguages: ContentLanguages = {
+  enabled: false,
+  reference: "fr",
+  languages: [],
+};
 export type LanguageSettings = z.infer<typeof languageSettingsSchema>;
-/** Only for servers older than the languages field, which all ran in French. */
+/** Only for servers older than the languages field: French, and the languages of that time. */
 export const defaultLanguageSettings = {
-  available: [...supportedLocales],
+  available: ["fr", "en", "es"],
   default: "fr",
 } as const satisfies LanguageSettings;
 export const preferencesSchema = z.strictObject({
@@ -280,6 +342,7 @@ export const organizationModuleInputSchema = z.strictObject({
 export const organizationSchema = z.strictObject({
   modules: organizationModulesSchema.default(defaultOrganizationModules),
   languages: languageSettingsSchema.default(defaultLanguageSettings),
+  contentLanguages: contentLanguagesSchema.default(noContentLanguages),
   /** Access role of the current account; null from servers before ADR 0032. */
   accessRoleId: idSchema.nullable().default(null),
   /** Its name, shown in the organization switcher; null when the organization has none. */
@@ -308,6 +371,37 @@ export const memberSchema = z.strictObject({
   active: z.boolean().default(true),
   roleIds: z.array(idSchema),
 });
+/**
+ * "View as" (ADR 0054): an administrator looks at the organization through an access
+ * role, a function, or both. Null keeps their own; at least one is chosen. This records
+ * the start, a change or the exit; each read then carries the choice in a header.
+ */
+export const viewAsInputSchema = z
+  .strictObject({
+    event: z.enum(["start", "change", "exit"]),
+    accessRoleId: idSchema.nullable().default(null),
+    /** `none`: someone who holds no function. */
+    functionId: z
+      .union([idSchema, z.literal("none")])
+      .nullable()
+      .default(null),
+  })
+  .refine((v) => v.accessRoleId !== null || v.functionId !== null);
+/** What is looked through, by name; null once deleted (exit only). */
+export const viewAsSchema = z.strictObject({
+  accessRole: z
+    .strictObject({
+      id: idSchema,
+      name: nameSchema,
+      systemKey: accessRoleSystemKeySchema.nullable(),
+      renamed: z.boolean().default(false),
+    })
+    .nullable(),
+  functions: z
+    .array(z.strictObject({ id: idSchema, name: nameSchema }))
+    .nullable(),
+});
+export type ViewAs = z.infer<typeof viewAsSchema>;
 export const memberActiveSchema = z.strictObject({ active: z.boolean() });
 /** How an account signs in: password only, single sign-on only, or both. */
 export const memberAuthProviderSchema = z.enum(["local", "oidc", "both"]);
@@ -436,6 +530,8 @@ export const userSchema = z.object({
   isActive: z.literal(true),
   /** A password set by an administrator is changed first. */
   mustChangePassword: z.boolean().default(false),
+  /** The instance requires a second factor this account sets up first (ADR 0063). */
+  mustEnrolSecondFactor: z.boolean().default(false),
   /** How the account signs in. */
   authProvider: z.enum(["local", "oidc", "both"]).default("local"),
 });
@@ -631,6 +727,11 @@ export const favoriteInputSchema = z.strictObject({ enabled: z.boolean() });
 export const loginInputSchema = z.strictObject({
   email: z.email(),
   password: z.string().min(1).max(1024),
+  /**
+   * Second factor of an account that has one: a code of the authenticator application or
+   * a recovery code. Without it, the answer is 401 `SECOND_FACTOR_REQUIRED`.
+   */
+  code: z.string().min(1).max(64).optional(),
 });
 export const profileInputSchema = z.strictObject({ displayName: nameSchema });
 export const passwordInputSchema = z.strictObject({

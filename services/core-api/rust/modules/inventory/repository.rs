@@ -1,4 +1,6 @@
+use super::{links, relations};
 use crate::{
+    domain::translations,
     error::{Error, Result},
     infrastructure::database::{self as db, Param, Tx, id, json, text},
     modules::authorization::public::{self as auth, Actor, uuid},
@@ -9,14 +11,14 @@ use std::collections::HashSet;
 use uuid::Uuid;
 const DEFINITION: &str = "SELECT id,name,description,icon,color,attributes,\
                           attribute_groups AS \"attributeGroups\",version,created_at AS \"createdAt\",\
-                          updated_at AS \"updatedAt\",restricted,\
+                          updated_at AS \"updatedAt\",restricted,links_only AS \"linksOnly\",\
                           scalengi_inventory_grant(org_id,id) AS access,\
                           EXISTS(SELECT 1 FROM inventory_sources s \
                           WHERE s.org_id=inventory_definitions.org_id \
                           AND s.inventory_id=inventory_definitions.id) AS fed \
                           FROM inventory_definitions \
                           WHERE org_id=$1 AND id=$2";
-const OBJECT: &str = "SELECT id,inventory_id AS \"inventoryId\",values,version,\
+const OBJECT: &str = "SELECT id,inventory_id AS \"inventoryId\",values,translations,version,\
                       created_at AS \"createdAt\",updated_at AS \"updatedAt\",\
                       (SELECT jsonb_build_object('key',s.source_key,'missing',s.missing) \
                       FROM inventory_source_objects s \
@@ -74,6 +76,12 @@ pub(crate) fn may_edit(a: &Actor, d: &Value) -> bool {
         a.can("inventory.edit")
     }
 }
+/// Whether the actor opens the inventory itself: its list, views and records to change.
+/// In "links only" mode only administrators do; everyone else meets its objects where a
+/// diagram or another object links to them (migration 015).
+pub(crate) fn browsable(d: &Value) -> bool {
+    d["linksOnly"] != true || d["access"] == "admin"
+}
 /// The definition when the actor may write its objects, else 403.
 pub(crate) async fn editable(tx: &mut Tx, a: &Actor, key: Uuid) -> Result<Value> {
     let d = definition(tx, a, key).await?;
@@ -99,19 +107,21 @@ fn fed_lock(d: &Value) -> Result<()> {
     }
     Ok(())
 }
-/// Attributes shown read-only on the page: every attribute of a fed inventory.
+/// Attributes shown read-only on the page: what the feed brings, never the relations.
 fn source_attributes(d: &Value) -> Result<Vec<String>> {
     if d["fed"] != true {
         return Ok(Vec::new());
     }
-    attributes(d)?
+    relations::fields(d)?
         .iter()
         .map(|a| Ok(string(a, "key")?.to_owned()))
         .collect()
 }
 pub async fn definition(tx: &mut Tx, a: &Actor, key: Uuid) -> Result<Value> {
     let mut d = db::one(tx, DEFINITION, &[id(a.org), id(key)]).await?;
-    d["editable"] = json!(may_edit(a, &d) && d["fed"] != true);
+    let relations = relations::readable(tx, a, Some(key)).await?;
+    relations::project(&mut d, &relations)?;
+    d["editable"] = json!(may_edit(a, &d) && browsable(&d) && d["fed"] != true);
     Ok(d)
 }
 pub(crate) async fn list(tx: &mut Tx, a: &Actor) -> Result<Value> {
@@ -119,7 +129,7 @@ pub(crate) async fn list(tx: &mut Tx, a: &Actor) -> Result<Value> {
         tx,
         "SELECT id,name,description,icon,color,attributes,\
          attribute_groups AS \"attributeGroups\",version,created_at AS \"createdAt\",\
-         updated_at AS \"updatedAt\",restricted,\
+         updated_at AS \"updatedAt\",restricted,links_only AS \"linksOnly\",\
          scalengi_inventory_grant(org_id,id) AS access,\
          EXISTS(SELECT 1 FROM inventory_sources s \
          WHERE s.org_id=inventory_definitions.org_id \
@@ -131,13 +141,15 @@ pub(crate) async fn list(tx: &mut Tx, a: &Actor) -> Result<Value> {
         &[id(a.org)],
     )
     .await?;
-    let rows: Vec<Value> = rows
+    let relations = relations::readable(tx, a, None).await?;
+    let rows = rows
         .into_iter()
         .map(|mut d| {
-            d["editable"] = json!(may_edit(a, &d) && d["fed"] != true);
-            d
+            relations::project(&mut d, &relations)?;
+            d["editable"] = json!(may_edit(a, &d) && browsable(&d) && d["fed"] != true);
+            Ok(d)
         })
-        .collect();
+        .collect::<Result<Vec<Value>>>()?;
     Ok(json!({"inventories":rows,"canEdit":a.can("metamodel.manage")}))
 }
 /// The type's attribute groups, in order; absent in earlier files means none.
@@ -213,29 +225,32 @@ fn validate_structure(v: &Value) -> Result<()> {
     }
     Ok(())
 }
-async fn relation_types(tx: &mut Tx, a: &Actor, v: &Value) -> Result<()> {
-    for attr in attributes(v)? {
-        if attr["type"] == "relation" {
-            let target = uuid(&attr["relationInventoryId"])?;
-            definition(tx, a, target)
-                .await
-                .map_err(|_| Error::new(400, "INVENTORY_RELATION_INVALID"))?;
-            db::execute(
-                tx,
-                "INSERT INTO inventory_relation_types(org_id,inventory_id,attribute_id,\
-                 target_inventory_id) \
-                 VALUES($1,$2,$3,$4)",
-                &[
-                    id(a.org),
-                    id(uuid(&v["id"])?),
-                    id(uuid(&attr["id"])?),
-                    id(target),
-                ],
-            )
-            .await?;
+/// The type without its relations, once those the request names are known to be the stored
+/// ones. An earlier client reads them among the attributes and sends them back; they
+/// change on their own route.
+fn without_relations(current: &Value, d: &Value) -> Result<Value> {
+    let known = attributes(current)?;
+    for sent in attributes(d)?.iter().filter(|a| a["type"] == "relation") {
+        let same = known.iter().any(|stored| {
+            [
+                "id",
+                "key",
+                "label",
+                "type",
+                "required",
+                "relationInventoryId",
+                "relationCardinality",
+            ]
+            .iter()
+            .all(|field| stored[*field] == sent[*field])
+        });
+        if !same {
+            return Err(Error::new(409, "INVENTORY_RELATION_ROUTE"));
         }
     }
-    Ok(())
+    let mut plain = d.clone();
+    plain["attributes"] = Value::Array(relations::fields(d)?);
+    Ok(plain)
 }
 /// Attributes of the stored type that keep their key and change type in `d`.
 fn type_changes<'a>(current: &'a Value, d: &'a Value) -> Result<Vec<(&'a Value, &'a Value)>> {
@@ -314,6 +329,7 @@ pub(crate) async fn conversion_check(
         return Err(Error::invalid());
     }
     let current = writable(tx, a, key).await?;
+    let d = &without_relations(&current, d)?;
     let existing = db::rows(
         tx,
         "SELECT id,values FROM inventory_objects WHERE org_id=$1 AND inventory_id=$2",
@@ -330,7 +346,30 @@ pub(crate) async fn save_definition(tx: &mut Tx, a: &Actor, key: Uuid, v: &Value
         return Err(Error::invalid());
     }
     validate_structure(d)?;
-    let current = db::rows(tx, DEFINITION, &[id(a.org), id(key)]).await?;
+    let known = !db::rows(tx, DEFINITION, &[id(a.org), id(key)])
+        .await?
+        .is_empty();
+    let current = if known {
+        Some(writable(tx, a, key).await?)
+    } else {
+        None
+    };
+    let created = d["attributes"].clone();
+    // A new type may bring its relations; a known one only its own attributes.
+    let d = &match &current {
+        Some(current) => without_relations(current, d)?,
+        None => {
+            let mut plain = d.clone();
+            plain["attributes"] = Value::Array(relations::fields(d)?);
+            plain
+        }
+    };
+    let current = current.map(|mut current| {
+        let stored = relations::fields(&current)?;
+        current["attributes"] = Value::Array(stored);
+        Ok::<_, Error>(current)
+    });
+    let current = current.transpose()?;
     // What changed in the structure, by attribute name.
     let mut details = json!({"name":d["name"]});
     let labels = |v: &Value| -> Vec<String> {
@@ -343,7 +382,7 @@ pub(crate) async fn save_definition(tx: &mut Tx, a: &Actor, key: Uuid, v: &Value
             })
             .unwrap_or_default()
     };
-    match current.first() {
+    match &current {
         Some(current) => {
             auth::audit_field_changes(
                 &mut details,
@@ -362,9 +401,9 @@ pub(crate) async fn save_definition(tx: &mut Tx, a: &Actor, key: Uuid, v: &Value
         }
         None => details["creation"] = json!(true),
     }
-    if let Some(current) = current.first() {
-        writable(tx, a, key).await?;
+    if let Some(current) = &current {
         check_version(current, v)?;
+        relations::check_fields(tx, key, attributes(d)?).await?;
         // Name, icon and colour stay editable; the attributes follow the feed.
         if current["fed"] == true && current["attributes"] != d["attributes"] {
             return Err(Error::new(409, "INVENTORY_SOURCE_LOCKED"));
@@ -421,26 +460,28 @@ pub(crate) async fn save_definition(tx: &mut Tx, a: &Actor, key: Uuid, v: &Value
             }
         }
         for item in &existing {
-            validate_values(
-                tx,
-                a,
-                d,
-                uuid(&item["id"])?,
-                &item["values"],
-                &item["values"],
-            )
-            .await?;
+            validate_values(d, &item["values"])?;
         }
+        // An attribute that is no longer a text leaves its translations behind.
+        let kept = attributes(d)?
+            .iter()
+            .filter_map(|attribute| attribute["key"].as_str())
+            .filter(|key| translatable(d, key))
+            .map(str::to_owned)
+            .collect();
         db::execute(
             tx,
-            "DELETE FROM inventory_relations WHERE org_id=$1 AND inventory_id=$2",
-            &[id(a.org), id(key)],
-        )
-        .await?;
-        db::execute(
-            tx,
-            "DELETE FROM inventory_relation_types WHERE org_id=$1 AND inventory_id=$2",
-            &[id(a.org), id(key)],
+            "UPDATE inventory_objects o \
+             SET translations=(SELECT coalesce(jsonb_object_agg(l.key,l.value-gone.keys),\
+             '{}'::jsonb) FROM jsonb_each(o.translations) l),\
+             version=version+1,updated_at=clock_timestamp() \
+             FROM (SELECT x.id,array_agg(DISTINCT f.key) AS keys FROM inventory_objects x \
+             CROSS JOIN LATERAL jsonb_each(x.translations) l \
+             CROSS JOIN LATERAL jsonb_object_keys(l.value) f(key) \
+             WHERE x.org_id=$1 AND x.inventory_id=$2 AND NOT f.key=ANY($3) \
+             GROUP BY x.id) gone \
+             WHERE o.org_id=$1 AND o.id=gone.id",
+            &[id(a.org), id(key), Param::Texts(kept)],
         )
         .await?;
         db::execute(
@@ -461,10 +502,6 @@ pub(crate) async fn save_definition(tx: &mut Tx, a: &Actor, key: Uuid, v: &Value
             ],
         )
         .await?;
-        relation_types(tx, a, d).await?;
-        for item in existing {
-            write_relations(tx, a, d, uuid(&item["id"])?, &item["values"]).await?;
-        }
     } else {
         if !v["expectedVersion"].is_null() {
             return Err(conflict());
@@ -487,7 +524,11 @@ pub(crate) async fn save_definition(tx: &mut Tx, a: &Actor, key: Uuid, v: &Value
             ],
         )
         .await?;
-        relation_types(tx, a, d).await?;
+        for attribute in created.as_array().into_iter().flatten() {
+            if attribute["type"] == "relation" {
+                relations::insert(tx, a, &relations::from_attribute(&d["id"], attribute)).await?;
+            }
+        }
     }
     auth::audit_detail(tx, a, "inventory.definition.saved", key, None, details).await?;
     definition(tx, a, key).await
@@ -501,13 +542,8 @@ pub(crate) async fn delete_definition(
     a.require("metamodel.manage")?;
     let gone = writable(tx, a, key).await?;
     check_version(&gone, v)?;
-    // Refuse deletion if it would drop any objects, incoming relation type or saved recipe.
-    db::execute(
-        tx,
-        "DELETE FROM inventory_relation_types WHERE org_id=$1 AND inventory_id=$2",
-        &[id(a.org), id(key)],
-    )
-    .await?;
+    // The relations that start from the type go with it (cascade); the database refuses it
+    // while it holds objects or another type has a relation to it.
     db::execute(
         tx,
         "DELETE FROM inventory_definitions WHERE org_id=$1 AND id=$2",
@@ -524,24 +560,6 @@ pub(crate) async fn delete_definition(
     )
     .await?;
     Ok(json!({"ok":true}))
-}
-fn targets(attr: &Value, value: &Value) -> Result<Vec<Uuid>> {
-    let ids = if value.is_null() || value == "" {
-        vec![]
-    } else if let Some(s) = value.as_str() {
-        vec![Uuid::parse_str(s).map_err(|_| Error::invalid())?]
-    } else if let Some(arr) = value.as_array() {
-        arr.iter().map(uuid).collect::<Result<Vec<_>>>()?
-    } else {
-        return Err(Error::invalid());
-    };
-    if (attr["relationCardinality"] == "single" && (ids.len() > 1 || value.is_array()))
-        || (attr["relationCardinality"] == "multiple" && !value.is_null() && !value.is_array())
-        || ids.iter().collect::<HashSet<_>>().len() != ids.len()
-    {
-        return Err(Error::new(400, "INVENTORY_RELATION_INVALID"));
-    }
-    Ok(ids)
 }
 /// A calendar date `YYYY-MM-DD`, as the date field writes it.
 fn valid_date(value: &str) -> bool {
@@ -569,7 +587,8 @@ fn valid_date(value: &str) -> bool {
     };
     (1..=days).contains(&day)
 }
-/// A date written `YYYY-MM-DD` or `DD/MM/YYYY`, as `YYYY-MM-DD`.
+/// A date written `YYYY-MM-DD` or `DD/MM/YYYY`, as `YYYY-MM-DD`. `03/04/2026` is 3 April
+/// for some and 4 March for others: a day that could also be the month is refused.
 fn to_date(value: &str) -> Option<String> {
     if valid_date(value) {
         return Some(value.to_owned());
@@ -582,9 +601,53 @@ fn to_date(value: &str) -> Option<String> {
         return None;
     };
     let date = format!("{year:04}-{month:02}-{day:02}");
-    (*year >= 1000 && valid_date(&date)).then_some(date)
+    let clear = *day > 12 || day == month;
+    (*year >= 1000 && clear && valid_date(&date)).then_some(date)
 }
-/// A stored value under the attribute's new type, or None when it cannot be kept.
+/// A number written `12000`, `12.5` or `12,5`. What a number would not give back is refused:
+/// a separator that may group thousands (`12,000`, `1.234`), the zeros a code starts with
+/// (`00042`), a sign or an exponent (`+33`, `1e3`), and more digits than a page shows exactly.
+fn to_number(value: &str) -> Option<Value> {
+    let digits = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit());
+    let unsigned = value.strip_prefix('-').unwrap_or(value);
+    let (whole, decimals) = match unsigned.split_once(['.', ',']) {
+        Some((whole, decimals)) => (whole, Some(decimals)),
+        None => (unsigned, None),
+    };
+    if !digits(whole)
+        || !decimals.is_none_or(digits)
+        || (whole.len() > 1 && whole.starts_with('0'))
+        || whole.len() + decimals.map_or(0, str::len) > 15
+    {
+        return None;
+    }
+    let Some(decimals) = decimals else {
+        return value.parse::<i64>().ok().map(Value::from);
+    };
+    // Thousands come after one to three digits; `0,125` and `1234,567` cannot be read so.
+    if decimals.len() == 3 && whole != "0" && whole.len() <= 3 {
+        return None;
+    }
+    let number = value.replace(',', ".").parse::<f64>().ok()?;
+    serde_json::Number::from_f64(number).map(Value::Number)
+}
+/// The one option a text names, by id or by label, case ignored. Two options may share a
+/// label: neither is then chosen.
+fn to_option(options: &[Value], text: &str) -> Option<Value> {
+    let text = text.trim();
+    if let Some(option) = options.iter().find(|o| o["id"] == text) {
+        return Some(option["id"].clone());
+    }
+    let mut named = options.iter().filter(|o| {
+        o["label"]
+            .as_str()
+            .is_some_and(|l| l.trim().to_lowercase() == text.to_lowercase())
+    });
+    let option = named.next()?;
+    named.next().is_none().then(|| option["id"].clone())
+}
+/// A stored value under the attribute's new type, or None when it cannot be kept or when
+/// its meaning would change: the object is then named, and nothing is saved.
 /// Text becomes a date, an address, a number or an option (matched by label, case ignored,
 /// or by id; split on `,` or `;` for a multiple choice); an option becomes its label.
 /// Other changes keep the value as it is, and the usual checks then accept or refuse it.
@@ -596,14 +659,7 @@ fn convert_value(old: &Value, new: &Value, value: &Value) -> Option<Value> {
         return match to {
             "date" => to_date(text).map(Value::String),
             "url" => valid_url(text).then(|| json!(text)),
-            "number" => {
-                let text = text.replace(',', ".");
-                text.parse::<i64>().map(Value::from).ok().or_else(|| {
-                    text.parse::<f64>()
-                        .ok()
-                        .and_then(|n| serde_json::Number::from_f64(n).map(Value::Number))
-                })
-            }
+            "number" => to_number(text),
             "boolean" => match text.to_lowercase().as_str() {
                 "true" | "oui" | "yes" | "sí" | "si" | "1" => Some(json!(true)),
                 "false" | "non" | "no" | "0" => Some(json!(false)),
@@ -611,29 +667,17 @@ fn convert_value(old: &Value, new: &Value, value: &Value) -> Option<Value> {
             },
             "choice" => {
                 let options = new["options"].as_array()?;
-                let find = |part: &str| {
-                    let part = part.trim();
-                    options
-                        .iter()
-                        .find(|o| {
-                            o["id"] == part
-                                || o["label"]
-                                    .as_str()
-                                    .is_some_and(|l| l.trim().to_lowercase() == part.to_lowercase())
-                        })
-                        .map(|o| o["id"].clone())
-                };
                 if new["choiceCardinality"] == "multiple" {
                     let mut ids: Vec<Value> = Vec::new();
                     for part in text.split([',', ';']).filter(|p| !p.trim().is_empty()) {
-                        let found = find(part)?;
+                        let found = to_option(options, part)?;
                         if !ids.contains(&found) {
                             ids.push(found);
                         }
                     }
-                    Some(Value::Array(ids))
+                    (!ids.is_empty()).then_some(Value::Array(ids))
                 } else {
-                    find(text)
+                    to_option(options, text)
                 }
             }
             _ => None,
@@ -685,19 +729,11 @@ fn valid_choice(attr: &Value, value: &Value) -> bool {
         _ => false,
     }
 }
-/// `kept`: the values stored before this change. A relation to an object of an inventory
-/// the actor cannot see cannot be checked; it is kept only if it was already stored.
-pub(crate) async fn validate_values(
-    tx: &mut Tx,
-    a: &Actor,
-    d: &Value,
-    key: Uuid,
-    v: &Value,
-    kept: &Value,
-) -> Result<()> {
+/// The values of the attributes alone; `links` checks the relations.
+pub(crate) fn validate_values(d: &Value, v: &Value) -> Result<()> {
     let values = v.as_object().ok_or_else(Error::invalid)?;
     let attrs = attributes(d)?;
-    if values.len() > 100
+    if values.len() > relations::FIELD_LIMIT
         || values
             .keys()
             .any(|key| !attrs.iter().any(|attr| attr["key"] == key.as_str()))
@@ -705,12 +741,14 @@ pub(crate) async fn validate_values(
         return Err(Error::invalid());
     }
     for attr in attrs {
-        let value = &v[string(attr, "key")?];
-        let empty = value.is_null() || value == "" || value.as_array().is_some_and(Vec::is_empty);
-        if attr["required"] == true && empty {
-            return Err(Error::new(400, "INVENTORY_VALUE_INVALID"));
+        if attr["type"] == "relation" {
+            continue;
         }
-        if empty {
+        let value = &v[string(attr, "key")?];
+        if empty_value(value) {
+            if attr["required"] == true {
+                return Err(Error::new(400, "INVENTORY_VALUE_INVALID"));
+            }
             continue;
         }
         let valid = match string(attr, "type")? {
@@ -720,28 +758,6 @@ pub(crate) async fn validate_values(
             "date" => value.as_str().is_some_and(valid_date),
             "url" => value.as_str().is_some_and(valid_url),
             "choice" => valid_choice(attr, value),
-            "relation" => {
-                let target = uuid(&attr["relationInventoryId"])?;
-                let hidden = db::rows(tx, DEFINITION, &[id(a.org), id(target)])
-                    .await?
-                    .is_empty();
-                let previous = if hidden {
-                    targets(attr, &kept[string(attr, "key")?]).unwrap_or_default()
-                } else {
-                    Vec::new()
-                };
-                for target_id in targets(attr, value)? {
-                    if target_id == key
-                        || (!previous.contains(&target_id)
-                            && db::rows(tx, OBJECT, &[id(a.org), id(target), id(target_id)])
-                                .await?
-                                .is_empty())
-                    {
-                        return Err(Error::new(400, "INVENTORY_RELATION_INVALID"));
-                    }
-                }
-                true
-            }
             _ => false,
         };
         if !valid {
@@ -750,48 +766,14 @@ pub(crate) async fn validate_values(
     }
     Ok(())
 }
-async fn write_relations(tx: &mut Tx, a: &Actor, d: &Value, key: Uuid, v: &Value) -> Result<()> {
-    for attr in attributes(d)? {
-        if attr["type"] == "relation" {
-            for target in targets(attr, &v[string(attr, "key")?])? {
-                db::execute(
-                    tx,
-                    "INSERT INTO inventory_relations(org_id,inventory_id,source_id,attribute_id,\
-                     target_inventory_id,target_id) \
-                     VALUES($1,$2,$3,$4,$5,$6)",
-                    &[
-                        id(a.org),
-                        id(uuid(&d["id"])?),
-                        id(key),
-                        id(uuid(&attr["id"])?),
-                        id(uuid(&attr["relationInventoryId"])?),
-                        id(target),
-                    ],
-                )
-                .await?;
-            }
-        }
+/// The values an object stores itself: its links live in `inventory_relations`.
+fn own_values(d: &Value, v: &Value) -> Result<Value> {
+    let mut own = v.clone();
+    let values = own.as_object_mut().ok_or_else(Error::invalid)?;
+    for attr in attributes(d)?.iter().filter(|a| a["type"] == "relation") {
+        values.remove(string(attr, "key")?);
     }
-    Ok(())
-}
-/// Keys of the relation attributes whose target inventory the actor cannot see.
-/// Their values (object identifiers) never leave the server; a save
-/// keeps them as stored.
-async fn hidden_relations(tx: &mut Tx, a: &Actor, d: &Value) -> Result<Vec<String>> {
-    let mut hidden = Vec::new();
-    for attr in attributes(d)? {
-        if attr["type"] != "relation" {
-            continue;
-        }
-        let target = uuid(&attr["relationInventoryId"])?;
-        if db::rows(tx, DEFINITION, &[id(a.org), id(target)])
-            .await?
-            .is_empty()
-        {
-            hidden.push(string(attr, "key")?.to_owned());
-        }
-    }
-    Ok(hidden)
+    Ok(own)
 }
 fn strip(item: &mut Value, hidden: &[String]) {
     if let Some(values) = item["values"].as_object_mut() {
@@ -800,10 +782,47 @@ fn strip(item: &mut Value, hidden: &[String]) {
         }
     }
 }
+/// What an answer says of the translations of an object: those offered, or nothing while
+/// the option is off. Its values stay the reference: the page picks the language, so that
+/// saving a form never writes a translation over the reference.
+fn shown(a: &Actor, item: &mut Value) {
+    let Some(fields) = item.as_object_mut() else {
+        return;
+    };
+    let stored = fields.remove("translations").unwrap_or(Value::Null);
+    if let Some(content) = &a.content {
+        fields.insert(
+            "translations".into(),
+            translations::offered(content, &stored),
+        );
+    }
+}
+/// Whether an attribute holds a text to translate.
+fn translatable(d: &Value, key: &str) -> bool {
+    d["attributes"].as_array().is_some_and(|attributes| {
+        attributes
+            .iter()
+            .any(|a| a["key"] == key && matches!(a["type"].as_str(), Some("text" | "long_text")))
+    })
+}
+/// The translations to store with an object, or `None` when the request says nothing.
+fn translated(a: &Actor, d: &Value, stored: &Value, v: &Value) -> Result<Option<Value>> {
+    let Some(sent) = v.get("translations").filter(|sent| !sent.is_null()) else {
+        return Ok(None);
+    };
+    match &a.content {
+        Some(content) => Ok(Some(translations::merge(content, stored, sent, |key| {
+            translatable(d, key)
+        })?)),
+        None if sent.as_object().is_some_and(serde_json::Map::is_empty) => Ok(None),
+        None => Err(Error::new(409, "CONTENT_LANGUAGES_OFF")),
+    }
+}
 pub async fn object(tx: &mut Tx, a: &Actor, inventory: Uuid, key: Uuid) -> Result<Value> {
-    let d = definition(tx, a, inventory).await?;
+    definition(tx, a, inventory).await?;
     let mut item = db::one(tx, OBJECT, &[id(a.org), id(inventory), id(key)]).await?;
-    strip(&mut item, &hidden_relations(tx, a, &d).await?);
+    links::attach(tx, a, std::slice::from_mut(&mut item)).await?;
+    shown(a, &mut item);
     Ok(item)
 }
 pub(crate) async fn save_object(
@@ -815,41 +834,27 @@ pub(crate) async fn save_object(
 ) -> Result<Value> {
     let d = editable(tx, a, inventory).await?;
     fed_lock(&d)?;
-    let existing = db::rows(tx, OBJECT, &[id(a.org), id(inventory), id(key)]).await?;
-    let kept = existing
-        .first()
-        .map(|current| current["values"].clone())
-        .unwrap_or(Value::Null);
-    // Relations into an inventory the editor cannot see were never shown to them;
-    // they stay as stored.
-    let mut v = v.clone();
-    for key in hidden_relations(tx, a, &d).await? {
-        let values = v["values"].as_object_mut().ok_or_else(Error::invalid)?;
-        // A value the editor could not have seen is either the stored one or forged.
-        if let Some(sent) = values.get(&key).filter(|value| !value.is_null())
-            && kept.get(&key) != Some(sent)
-        {
-            return Err(Error::new(400, "INVENTORY_RELATION_INVALID"));
-        }
-        match kept.get(&key).filter(|value| !value.is_null()) {
-            Some(value) => {
-                values.insert(key, value.clone());
-            }
-            None => {
-                values.remove(&key);
-            }
-        }
-    }
-    let v = &v;
-    validate_values(tx, a, &d, key, &v["values"], &kept).await?;
+    let mut existing = db::rows(tx, OBJECT, &[id(a.org), id(inventory), id(key)]).await?;
+    links::attach(tx, a, &mut existing).await?;
+    // Links into a type the editor cannot see are neither shown nor touched.
+    validate_values(&d, &v["values"])?;
+    let own = own_values(&d, &v["values"])?;
+    let none = json!({});
+    let stored = existing.first().map_or(&none, |item| &item["translations"]);
+    let texts = translated(a, &d, stored, v)?;
+    let languages = texts
+        .as_ref()
+        .map(|texts| translations::changed(stored, texts).join(", "))
+        .unwrap_or_default();
+    let texts = json(texts.as_ref().unwrap_or(stored));
     if let Some(current) = existing.first() {
         check_version(current, v)?;
         db::execute(
             tx,
             "UPDATE inventory_objects \
-             SET values=$4,version=version+1,updated_at=clock_timestamp() \
+             SET values=$4,translations=$5,version=version+1,updated_at=clock_timestamp() \
              WHERE org_id=$1 AND inventory_id=$2 AND id=$3",
-            &[id(a.org), id(inventory), id(key), json(&v["values"])],
+            &[id(a.org), id(inventory), id(key), json(&own), texts],
         )
         .await?;
     } else {
@@ -859,25 +864,27 @@ pub(crate) async fn save_object(
         capacity(tx, a, 0, 1).await?;
         db::execute(
             tx,
-            "INSERT INTO inventory_objects(org_id,inventory_id,id,values) VALUES($1,$2,$3,$4)",
-            &[id(a.org), id(inventory), id(key), json(&v["values"])],
+            "INSERT INTO inventory_objects(org_id,inventory_id,id,values,translations) \
+             VALUES($1,$2,$3,$4,$5)",
+            &[id(a.org), id(inventory), id(key), json(&own), texts],
         )
         .await?;
     }
-    db::execute(
-        tx,
-        "DELETE FROM inventory_relations WHERE org_id=$1 AND source_id=$2",
-        &[id(a.org), id(key)],
-    )
-    .await?;
-    write_relations(tx, a, &d, key, &v["values"]).await?;
+    let nothing = json!({});
+    let kept = existing.first().map_or(&nothing, |item| &item["values"]);
+    let (changed, known) = links::save(tx, a, inventory, key, v, kept).await?;
+    let mut details = json!({"inventory":d["name"]});
+    if !languages.is_empty() {
+        details["translations"] = json!(languages);
+    }
+    links::describe(tx, a, &known, &changed, key, &mut details).await?;
     auth::audit_detail(
         tx,
         a,
         "inventory.object.saved",
         key,
         v["values"]["name"].as_str(),
-        json!({"inventory":d["name"]}),
+        details,
     )
     .await?;
     object(tx, a, inventory, key).await
@@ -893,12 +900,8 @@ pub(crate) async fn delete_object(
     fed_lock(&d)?;
     let gone = object(tx, a, inventory, key).await?;
     check_version(&gone, v)?;
-    db::execute(
-        tx,
-        "DELETE FROM inventory_relations WHERE org_id=$1 AND source_id=$2",
-        &[id(a.org), id(key)],
-    )
-    .await?;
+    // The links it holds go with it (cascade), hidden ones included.
+    links::release(tx, a, key).await?;
     db::execute(
         tx,
         "DELETE FROM inventory_objects WHERE org_id=$1 AND inventory_id=$2 AND id=$3",
@@ -939,18 +942,23 @@ pub async fn page_with_values(
         Param::Texts(keys),
         json(overlays),
     ];
+    // `values` is what the caller reads, translated where it is, for the filters and the sort;
+    // the answer carries `reference`, the stored texts. A search looks into every language.
     // Server-side filters and sort; absent from the plain search query, which keeps its order.
     let filters = super::list_query::filters(&d, q, &mut params)?;
-    let sql = "SELECT id,inventory_id AS \"inventoryId\",values,version,\
-               created_at AS \"createdAt\",updated_at AS \"updatedAt\",\
+    let sql = "SELECT id,inventory_id AS \"inventoryId\",reference AS values,\
+               translations,version,created_at AS \"createdAt\",updated_at AS \"updatedAt\",\
                (SELECT jsonb_build_object('key',s.source_key,'missing',s.missing) \
                FROM inventory_source_objects s \
                WHERE s.org_id=$1 AND s.object_id=o.id) AS source \
-               FROM (SELECT id,inventory_id,values || COALESCE($5::jsonb->id::text,\
-               '{}'::jsonb) AS values,version,created_at,updated_at FROM inventory_objects \
+               FROM (SELECT org_id,id,inventory_id,values || COALESCE($5::jsonb->id::text,\
+               '{}'::jsonb) AS reference,values \
+               || COALESCE(translations->current_setting('app.content_locale',true),'{}'::jsonb) \
+               || COALESCE($5::jsonb->id::text,'{}'::jsonb) AS values,translations,version,created_at,updated_at FROM inventory_objects \
                WHERE org_id=$1 AND inventory_id=$2) o \
-               WHERE ($3='' OR EXISTS(SELECT 1 FROM jsonb_each_text(o.values) f \
-               WHERE f.key=ANY($4) AND strpos(lower(f.value),lower($3))>0))";
+               WHERE ($3='' OR EXISTS(SELECT 1 FROM jsonb_each_text(o.reference) f \
+               WHERE f.key=ANY($4) AND strpos(lower(f.value),lower($3))>0) \
+               OR strpos(lower(scalengi_translations_text(o.translations,$4)),lower($3))>0)";
     let selection = db::Statement::new(sql).append(&filters);
     let total = db::one(
         tx,
@@ -977,32 +985,11 @@ pub async fn page_with_values(
         &params,
     )
     .await?;
-    let hidden = hidden_relations(tx, a, &d).await?;
     let mut rows = rows;
+    let titles = links::attach(tx, a, &mut rows).await?;
     for row in &mut rows {
-        strip(row, &hidden);
+        shown(a, row);
     }
-    let source_ids = rows
-        .iter()
-        .map(|o| uuid(&o["id"]))
-        .collect::<Result<Vec<_>>>()?;
-    let targets = db::rows(
-        tx,
-        "SELECT DISTINCT o.id,\
-         coalesce(o.values->>coalesce((SELECT attr->>'key' \
-         FROM jsonb_array_elements(d.attributes) attr WHERE attr->>'key'='title' \
-         LIMIT 1),d.attributes->0->>'key'),o.id::text) AS title \
-         FROM inventory_relations r \
-         JOIN inventory_objects o ON o.org_id=r.org_id AND o.id=r.target_id \
-         JOIN inventory_definitions d ON d.org_id=o.org_id AND d.id=o.inventory_id \
-         WHERE r.org_id=$1 AND r.source_id=ANY($2)",
-        &[id(a.org), Param::Ids(source_ids)],
-    )
-    .await?;
-    let titles = targets
-        .into_iter()
-        .map(|t| Ok((string(&t, "id")?.to_owned(), t["title"].clone())))
-        .collect::<Result<serde_json::Map<String, Value>>>()?;
     Ok(
         json!({"inventory":d,"items":rows,"titles":titles,"total":total["total"],"page":page,"limit":limit,"sourceAttributes":source_attributes(&d)?}),
     )
@@ -1012,17 +999,36 @@ pub(crate) async fn export(tx: &mut Tx, a: &Actor) -> Result<Value> {
         .as_array()
         .ok_or_else(Error::internal)?
         .clone();
+    // An inventory the reader may not open does not leave in a file either.
+    definitions.retain(browsable);
+    let exported = definitions
+        .iter()
+        .map(|d| uuid(&d["id"]))
+        .collect::<Result<HashSet<_>>>()?;
+    let (relations, left): (Vec<_>, Vec<_>) = relations::readable(tx, a, None)
+        .await?
+        .into_iter()
+        .partition(|r| exported.contains(&r.source) && exported.contains(&r.target));
     // The portable format carries the structure, not who may see it.
     for d in &mut definitions {
+        d["attributes"] = Value::Array(relations::fields(d)?);
         let d = d.as_object_mut().ok_or_else(Error::internal)?;
-        for key in ["version", "restricted", "access", "fed", "editable"] {
+        for key in [
+            "version",
+            "restricted",
+            "linksOnly",
+            "access",
+            "fed",
+            "editable",
+        ] {
             d.remove(key);
         }
     }
     let mut rows = db::rows(
         tx,
-        "SELECT id,inventory_id AS \"inventoryId\",values,created_at AS \"createdAt\",\
-         updated_at AS \"updatedAt\" \
+        "SELECT id,inventory_id AS \"inventoryId\",values,\
+         CASE WHEN translations<>'{}'::jsonb THEN translations END AS translations,\
+         created_at AS \"createdAt\",updated_at AS \"updatedAt\" \
          FROM inventory_objects \
          WHERE org_id=$1 \
          ORDER BY id \
@@ -1030,20 +1036,20 @@ pub(crate) async fn export(tx: &mut Tx, a: &Actor) -> Result<Value> {
         &[id(a.org)],
     )
     .await?;
-    // No identifier of an object the reader cannot see.
-    let mut hidden = std::collections::HashMap::new();
-    for d in &definitions {
-        hidden.insert(
-            d["id"].as_str().unwrap_or("").to_owned(),
-            hidden_relations(tx, a, d).await?,
-        );
-    }
+    rows.retain(|row| uuid(&row["inventoryId"]).is_ok_and(|key| exported.contains(&key)));
+    links::attach(tx, a, &mut rows).await?;
+    // No identifier of an object of an inventory that is not in the file.
     for row in &mut rows {
-        let keys = hidden
-            .get(row["inventoryId"].as_str().unwrap_or(""))
-            .cloned()
-            .unwrap_or_default();
+        let keys: Vec<String> = left
+            .iter()
+            .filter(|r| row["inventoryId"] == r.value["sourceTypeId"])
+            .map(|r| r.key.clone())
+            .collect();
         strip(row, &keys);
+        // Every language stored, whatever the option: the file loses nothing.
+        if row["translations"].is_null() {
+            row.as_object_mut().map(|row| row.remove("translations"));
+        }
     }
     let org = db::one(
         tx,
@@ -1060,11 +1066,11 @@ pub(crate) async fn export(tx: &mut Tx, a: &Actor) -> Result<Value> {
         "inventory.exported",
         a.org,
         None,
-        json!({"format":"json","types":definitions.len(),"objects":rows.len()}),
+        json!({"format":"json","types":definitions.len(),"relations":relations.len(),"objects":rows.len()}),
     )
     .await?;
     Ok(
-        json!({"schemaVersion":1,"id":a.org,"name":org["name"],"createdAt":org["date"],"updatedAt":org["date"],"inventories":definitions,"items":rows,"layers":layers}),
+        json!({"schemaVersion":2,"id":a.org,"name":org["name"],"createdAt":org["date"],"updatedAt":org["date"],"inventories":definitions,"items":rows,"layers":layers,"relations":relations::portable(&relations)}),
     )
 }
 pub(crate) async fn import(tx: &mut Tx, a: &Actor, v: &Value) -> Result<Value> {
@@ -1096,7 +1102,7 @@ pub(crate) async fn import(tx: &mut Tx, a: &Actor, v: &Value) -> Result<Value> {
                 text(string(d, "description")?),
                 text(string(d, "icon")?),
                 text(string(d, "color")?),
-                json(&d["attributes"]),
+                json(&Value::Array(relations::fields(d)?)),
                 text(string(d, "createdAt")?),
                 text(string(d, "updatedAt")?),
                 json(&attribute_groups(d)),
@@ -1104,21 +1110,56 @@ pub(crate) async fn import(tx: &mut Tx, a: &Actor, v: &Value) -> Result<Value> {
         )
         .await?;
     }
+    // An earlier file carries its relations among the attributes, one text each. Two of its
+    // types could then share an attribute identifier, which now names one relation.
+    let mut incoming = r["relations"].as_array().cloned().unwrap_or_default();
     for d in &defs {
-        relation_types(tx, a, d).await?;
+        for attribute in attributes(d)?.iter().filter(|a| a["type"] == "relation") {
+            let mut relation = relations::from_attribute(&d["id"], attribute);
+            if incoming.iter().any(|other| other["id"] == relation["id"]) {
+                relation["id"] = json!(Uuid::new_v4());
+            }
+            incoming.push(relation);
+        }
     }
+    for relation in &incoming {
+        relations::insert(tx, a, relation).await?;
+    }
+    let known = relations::readable(tx, a, None).await?;
     // Every target inventory must be writable by the actor, like a single
-    // object save; `metamodel.manage` alone does not open a restricted inventory.
+    // object save; `metamodel.manage` alone opens neither a restricted inventory nor a
+    // "links only" one.
     let mut targets = HashSet::new();
     for item in items {
         let target = uuid(&item["inventoryId"])?;
-        if targets.insert(target) {
-            writable(tx, a, target).await?;
+        if targets.insert(target) && !browsable(&writable(tx, a, target).await?) {
+            return Err(Error::new(403, "FORBIDDEN"));
         }
     }
     seen.clear();
+    let mut types = std::collections::HashMap::new();
+    for key in &targets {
+        types.insert(*key, definition(tx, a, *key).await?);
+    }
+    let mut held = Vec::new();
+    // A file may hold any language Scalengi has: the organization offers the ones it chose.
+    let imported = translations::Content {
+        languages: crate::config::LOCALES.map(str::to_owned).to_vec(),
+        locale: None,
+    };
     for item in items {
         let key = uuid(&item["id"])?;
+        let inventory = uuid(&item["inventoryId"])?;
+        let mut values = item["values"].clone();
+        let d = types.get(&inventory).ok_or_else(Error::internal)?;
+        validate_values(d, &values)?;
+        let texts = match item.get("translations").filter(|texts| !texts.is_null()) {
+            Some(texts) => {
+                translations::merge(&imported, &json!({}), texts, |key| translatable(d, key))?
+            }
+            None => json!({}),
+        };
+        held.extend(links::detach(&known, inventory, key, &mut values)?);
         if !seen.insert(key)
             || !db::rows(
                 tx,
@@ -1133,24 +1174,26 @@ pub(crate) async fn import(tx: &mut Tx, a: &Actor, v: &Value) -> Result<Value> {
         db::execute(
             tx,
             "INSERT INTO inventory_objects(org_id,inventory_id,id,values,created_at,\
-             updated_at) \
-             VALUES($1,$2,$3,$4,$5::text::timestamptz,$6::text::timestamptz)",
+             updated_at,translations) \
+             VALUES($1,$2,$3,$4,$5::text::timestamptz,$6::text::timestamptz,$7)",
             &[
                 id(a.org),
-                id(uuid(&item["inventoryId"])?),
+                id(inventory),
                 id(key),
-                json(&item["values"]),
+                json(&values),
                 text(string(item, "createdAt")?),
                 text(string(item, "updatedAt")?),
+                json(&texts),
             ],
         )
         .await?;
     }
-    for item in items {
-        let d = definition(tx, a, uuid(&item["inventoryId"])?).await?;
-        validate_values(tx, a, &d, uuid(&item["id"])?, &item["values"], &Value::Null).await?;
-        write_relations(tx, a, &d, uuid(&item["id"])?, &item["values"]).await?;
-    }
+    links::insert(tx, a, &held).await?;
+    let concerned: Vec<_> = known
+        .iter()
+        .filter(|r| targets.contains(&r.source))
+        .collect();
+    relations::verify(tx, a, &concerned).await?;
     super::layers::import_layers(tx, a, r).await?;
     auth::audit_detail(
         tx,
@@ -1213,10 +1256,72 @@ mod tests {
     #[test]
     fn dates_convert_from_text() {
         assert_eq!(to_date("2026-12-05").as_deref(), Some("2026-12-05"));
-        assert_eq!(to_date("5/12/2026").as_deref(), Some("2026-12-05"));
+        assert_eq!(to_date("25/12/2026").as_deref(), Some("2026-12-25"));
+        assert_eq!(to_date("4/04/2026").as_deref(), Some("2026-04-04"));
+        // Two readings, in two countries.
+        assert_eq!(to_date("03/04/2026"), None);
+        assert_eq!(to_date("5/12/2026"), None);
         assert_eq!(to_date("31/02/2026"), None);
         assert_eq!(to_date("12/2026"), None);
         assert_eq!(to_date("demain"), None);
+    }
+
+    #[test]
+    fn numbers_convert_only_when_nothing_is_lost() {
+        let number = |text: &str| {
+            convert_value(
+                &json!({"type":"text"}),
+                &json!({"type":"number"}),
+                &json!(text),
+            )
+        };
+        for (text, expected) in [
+            ("0", json!(0)),
+            ("12000", json!(12000)),
+            ("-7", json!(-7)),
+            (" 42 ", json!(42)),
+            ("12.5", json!(12.5)),
+            ("12,50", json!(12.5)),
+            ("0,125", json!(0.125)),
+            ("1234,567", json!(1234.567)),
+            ("73282932000074", json!(73_282_932_000_074_i64)),
+        ] {
+            assert_eq!(number(text), Some(expected), "{text}");
+        }
+        for text in [
+            "12,000",
+            "1,234",
+            "12.000",
+            "-1.234",
+            "1,234,567",
+            "1.234,56",
+            "12 000",
+            "00042",
+            "-007",
+            "+33612345678",
+            "1e3",
+            "90071992547409931",
+            "0.1234567890123456",
+            "12,",
+            "-",
+            "NaN",
+            "inf",
+        ] {
+            assert_eq!(number(text), None, "{text}");
+        }
+    }
+
+    #[test]
+    fn a_label_two_options_share_names_none() {
+        let text = json!({"type":"text"});
+        let mut twice = choice("multiple");
+        twice["options"][1]["label"] = json!("a");
+        assert_eq!(convert_value(&text, &twice, &json!("A")), None);
+        assert_eq!(convert_value(&text, &twice, &json!(B)), Some(json!([B])));
+        assert_eq!(
+            convert_value(&text, &choice("multiple"), &json!(" ; ")),
+            None
+        );
     }
 
     #[test]
@@ -1224,8 +1329,8 @@ mod tests {
         let text = json!({"type":"text"});
         let typed = |kind: &str| json!({"type":kind});
         assert_eq!(
-            convert_value(&text, &typed("date"), &json!(" 05/12/2026 ")),
-            Some(json!("2026-12-05"))
+            convert_value(&text, &typed("date"), &json!(" 25/12/2026 ")),
+            Some(json!("2026-12-25"))
         );
         assert_eq!(
             convert_value(&text, &typed("date"), &json!("bientôt")),

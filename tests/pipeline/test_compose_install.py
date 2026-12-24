@@ -45,13 +45,18 @@ class ComposeInstall(unittest.TestCase):
     def test_no_secret_lives_in_the_file(self):
         self.assertNotRegex(self.compose, r'PASSWORD:\s*[^/\s]')
         for name in ['DATABASE_URL_FILE', 'MIGRATION_DATABASE_URL_FILE', 'SCALENGI_CONNECTOR_KEY_FILE',
-                     'SCALENGI_AUTH_DATABASE_URL_FILE', 'SCALENGI_IDENTITY_MIGRATION_DATABASE_URL_FILE']:
+                     'SCALENGI_AUTH_DATABASE_URL_FILE', 'SCALENGI_AUTH_ENCRYPTION_KEY_FILE',
+                     'SCALENGI_IDENTITY_MIGRATION_DATABASE_URL_FILE']:
             self.assertIn(name, self.compose)
 
     def test_secrets_are_generated_once_and_owner_only(self):
         self.assertIn('[ -f "$root/.generated" ] && exit 0', self.generator)
         self.assertIn('chmod 0400', self.generator)
         self.assertIn('/dev/urandom', self.generator)
+        # An installation of an earlier release gets the key of the second factors too.
+        self.assertLess(self.generator.index('write identity/encryption-key'),
+                        self.generator.index('&& exit 0'))
+        self.assertIn('[ -s "$root/identity/encryption-key" ] ||', self.generator)
 
     def test_standard_profile_and_migrator_roles(self):
         self.assertIn('SCALENGI_INSTALLATION_PROFILE: standard', self.compose)
@@ -64,12 +69,78 @@ class ComposeInstall(unittest.TestCase):
         self.assertNotRegex(self.compose, r'^\s+- \./', 'no bind mount from the repository')
         configs = self.compose[self.compose.index('\nconfigs:\n'):]
         for name, source in [('generate-secrets', 'deploy/local/generate-secrets.sh'),
+                             ('backup', 'deploy/local/backup.sh'),
                              ('init-databases', 'deploy/init-databases.sql')]:
             block = re.search(rf'^  {name}:\n    content: \|\n((?:      .*\n|\n)+)', configs, re.MULTILINE)
             self.assertIsNotNone(block, name)
             inline = '\n'.join(line[6:] for line in block.group(1).splitlines()).strip()
             expected = (ROOT / source).read_text().replace('$', '$$').strip()
             self.assertEqual(inline, expected, f'{name} differs from {source}')
+
+    def test_an_upgrade_starts_with_a_backup(self):
+        """Backup, then the Core, then identity: a refusal leaves the previous version usable."""
+        import json
+        core = json.loads((ROOT / 'db/manifest.json').read_text())['migrations'][-1]['version']
+        identity = max(int(path.name[:3]) for path in (ROOT / 'services/identity-api/migrations').glob('*.sql'))
+        after = '    depends_on:\n      {}:\n        condition: service_completed_successfully\n'
+        for path in ['compose.yml', 'deploy/compose.production.yml']:
+            text = (ROOT / path).read_text()
+            services = {name: text[text.index(f'\n  {name}:\n'):] for name in ['backup', 'core-migrate', 'identity-migrate']}
+            services = {name: re.split(r'\n(?=  [a-z-]+:\n)', block[1:])[0] for name, block in services.items()}
+            self.assertIn(f'SCALENGI_SCHEMA: "{core}/{identity}"', services['backup'], path)
+            self.assertIn('${SCALENGI_BACKUP_DIR:-backups}:/backups', services['backup'], path)
+            self.assertIn('restart: "no"', services['backup'], path)
+            self.assertIn(after.format('backup'), services['core-migrate'] + '\n', path)
+            self.assertIn(after.format('core-migrate'), services['identity-migrate'] + '\n', path)
+
+    def test_retries_keep_the_copy_from_before_the_upgrade(self):
+        """Core upgraded, identity not: however many retries, the way back stays."""
+        import os
+        import subprocess
+        import tempfile
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            for folder in ['bin', 'backups', 'secrets']:
+                (root / folder).mkdir()
+            tools = {
+                'pg_isready': 'exit 0', 'pg_restore': 'exit 0', 'sync': 'exit 0',
+                'pg_dump': 'for a; do case $a in --file=*) echo dump > "${a#--file=}";; esac; done',
+                'psql': f'case "$*" in *to_regclass*) echo yes;; *identity_schema_versions*) cat {root}/identity;; *) cat {root}/core;; esac',
+            }
+            for tool, body in tools.items():
+                (root / 'bin' / tool).write_text(f'#!/bin/sh\n{body}\n')
+                (root / 'bin' / tool).chmod(0o755)
+            script = root / 'backup.sh'
+            text = (ROOT / 'deploy/local/backup.sh').read_text()
+            script.write_text(text.replace('backups=/backups', f'backups={root}/backups').replace('secrets=/run/scalengi', f'secrets={root}/secrets'))
+            def start():
+                return subprocess.run(['sh', str(script), 'auto'], check=True, capture_output=True, text=True, env={
+                    'PATH': f'{root}/bin:{os.environ["PATH"]}', 'PGPASSWORD': 'test', 'SCALENGI_VERSION': '1.4.0', 'SCALENGI_SCHEMA': '024/6'}).stdout
+            (root / 'core').write_text('011')
+            (root / 'identity').write_text('4')
+            self.assertIn('does not hold the encryption keys', start())
+            copies = lambda: sorted(path.name for path in (root / 'backups').iterdir() if not path.name.startswith('.'))
+            first = copies()
+            self.assertEqual(len(first), 1)
+            (root / 'core').write_text('024')
+            self.assertIn('no new backup', start())
+            self.assertEqual(copies(), first)
+            (root / 'identity').write_text('6')
+            self.assertEqual(start(), '')
+            # The next version is another upgrade.
+            (root / 'backups/.version').write_text('1.3.9 024/6')
+            self.assertIn('Backup written', start())
+
+    def test_a_restore_brings_no_revoked_access_back(self):
+        """A copy can predate a revocation: sessions, public links and OData tokens end there."""
+        script = (ROOT / 'deploy/local/backup.sh').read_text()
+        restore = script[script.index('  restore)'):]
+        guide = (ROOT / 'docs/operations/production.md').read_text()
+        for text in [restore, guide]:
+            for statement in ['DELETE FROM modeling_sessions', 'DELETE FROM tower_sessions',
+                              'UPDATE process_public_shares SET revoked_at = COALESCE(revoked_at, clock_timestamp())',
+                              'UPDATE odata_feed_tokens SET revoked_at = COALESCE(revoked_at, clock_timestamp())']:
+                self.assertIn(statement, text)
 
     def test_restart_keeps_the_core_reachable(self):
         """No shared network namespace: `docker compose restart` would cut the Core off."""

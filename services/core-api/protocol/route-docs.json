@@ -186,6 +186,18 @@
       "tag": "Catalogs",
       "summary": "Read a catalog, its categories and diagrams"
     },
+    "CatalogInventoryScopes": {
+      "operationId": "listCatalogInventoryScopes",
+      "tag": "Catalogs",
+      "summary": "List the inventories a catalog opens to its members",
+      "description": "The scopes marked `browsable` in the catalog settings, with the number of objects each one lets through. Requires `inventory.read` and reading the catalog or one of its categories; `inventory.browse` is not needed. Someone who only received one diagram gets an empty list."
+    },
+    "CatalogInventoryObjects": {
+      "operationId": "searchCatalogInventoryObjects",
+      "tag": "Catalogs",
+      "summary": "Search the objects a catalog opens to its members (paginated)",
+      "description": "Only the objects of the `browsable` scopes of the catalog. `scopeId` narrows the search to one inventory. Same rights as the list of these inventories."
+    },
     "UpdateCatalog": {
       "operationId": "updateCatalog",
       "tag": "Catalogs",
@@ -611,6 +623,48 @@
       "summary": "List the objects a type change could not convert",
       "description": "Requires `metamodel.manage`. Saves nothing: for each attribute whose type changes, the first five objects whose value cannot be converted, by name, and their number."
     },
+    "InventoryRelations": {
+      "operationId": "listInventoryRelations",
+      "tag": "Inventories",
+      "summary": "List the relations between inventory types",
+      "description": "Only the relations whose two types the caller may read. `links`, the number of links in use, needs `metamodel.manage`."
+    },
+    "SaveInventoryRelation": {
+      "operationId": "saveInventoryRelation",
+      "tag": "Inventories",
+      "summary": "Create or update a relation between two types",
+      "description": "Requires `metamodel.manage`, writing the source type and reading the target type. Both reading texts are required, except for a symmetric relation. Refused with `409 INVENTORY_RELATION_CONFLICT` when stored links or objects break the new rules."
+    },
+    "CheckInventoryRelation": {
+      "operationId": "checkInventoryRelation",
+      "tag": "Inventories",
+      "summary": "List what new relation rules would break",
+      "description": "Same rights as saving. Saves nothing: per reason, the first five objects by name, and their number."
+    },
+    "DeleteInventoryRelation": {
+      "operationId": "deleteInventoryRelation",
+      "tag": "Inventories",
+      "summary": "Delete a relation without links",
+      "description": "Requires `metamodel.manage`. Refused with `409 INVENTORY_RELATION_IN_USE` while links use it."
+    },
+    "InventoryTypeRelations": {
+      "operationId": "listInventoryTypeRelations",
+      "tag": "Inventories",
+      "summary": "Read the relations of a type in both directions",
+      "description": "Same shape as the links of an object, without links: what a new object may be linked to."
+    },
+    "InventoryObjectLinks": {
+      "operationId": "listInventoryObjectLinks",
+      "tag": "Inventories",
+      "summary": "Read the links of an object in both directions",
+      "description": "Relations to a type the caller may not read are absent."
+    },
+    "ChangeInventoryObjectLinks": {
+      "operationId": "changeInventoryObjectLinks",
+      "tag": "Inventories",
+      "summary": "Add and remove links of an object, from either side",
+      "description": "Applied in one transaction: all or nothing. Each link needs writing the source type of its relation and reading its target type."
+    },
     "InventoryAccess": {
       "operationId": "getInventoryAccess",
       "tag": "Inventories",
@@ -619,8 +673,8 @@
     "SaveInventoryAccess": {
       "operationId": "saveInventoryAccess",
       "tag": "Inventories",
-      "summary": "Set an inventory open or restricted",
-      "description": "Requires `inventory.configure`."
+      "summary": "Set an inventory open, links only or restricted",
+      "description": "Requires `inventory.configure`. Entering or leaving `linksOnly` also requires an owner or an administrator (`403 ADMIN_ROLE_REQUIRED`). `linksOnly` and `restricted` exclude each other. Without `linksOnly`, the mode stays as it is."
     },
     "GrantInventoryPermission": {
       "operationId": "grantInventoryPermission",
@@ -806,6 +860,18 @@
       "tag": "Organization",
       "summary": "Save the responsibility mode"
     },
+    "RecordViewAs": {
+      "operationId": "recordViewAs",
+      "tag": "Organization",
+      "summary": "Record the start, change or exit of \"View as\"",
+      "description": "Reserved to system administrators. Writes one audit event and returns the access role and the functions looked through. The preview itself is asked for on each read with the `X-Scalengi-View-As` header: `role=<id>`, `function=<id>` or `function=none`, separated by `;`. Every change is then refused with `VIEW_AS_READ_ONLY`."
+    },
+    "SaveContentLanguages": {
+      "operationId": "saveContentLanguages",
+      "tag": "Organization",
+      "summary": "Save the languages of the names and texts",
+      "description": "Turns the translations of diagrams and inventory objects on or off, and says which language the texts already entered are in. An answer shows a diagram's `name` and `description` in the language of the `X-Scalengi-Content-Language` header when it is one of `languages`, with the entered texts in `reference`; without the header, or for another language, it shows the entered texts. The `values` of an inventory object always are the entered ones, with `translations` beside them."
+    },
     "SaveLanguageSettings": {
       "operationId": "saveLanguageSettings",
       "tag": "Organization",
@@ -880,6 +946,60 @@
       "tag": "Authentication",
       "summary": "Close every session of an account",
       "description": "Instance administrators only, for another account than their own. Recorded in the security journal."
+    },
+    "AccountSecondFactor": {
+      "operationId": "getAccountSecondFactor",
+      "tag": "Authentication",
+      "summary": "Second factor of your account",
+      "description": "Whether it is on, since when, how many recovery codes are left and whether the instance requires it."
+    },
+    "StartSecondFactor": {
+      "operationId": "startSecondFactor",
+      "tag": "Authentication",
+      "summary": "Set up a second factor",
+      "description": "Returns a new secret, its otpauth address and a QR code. Nothing changes at sign-in until a first code confirms it. Asks for the password and, to change device, a current code or a recovery code."
+    },
+    "ConfirmSecondFactor": {
+      "operationId": "confirmSecondFactor",
+      "tag": "Authentication",
+      "summary": "Turn the second factor on with a first code",
+      "description": "Returns ten single-use recovery codes, shown this once. Recorded in the security journal."
+    },
+    "RenewRecoveryCodes": {
+      "operationId": "renewRecoveryCodes",
+      "tag": "Authentication",
+      "summary": "Replace the recovery codes",
+      "description": "The former codes stop working. Asks for the password and a code. Recorded in the security journal."
+    },
+    "DisableSecondFactor": {
+      "operationId": "disableSecondFactor",
+      "tag": "Authentication",
+      "summary": "Turn the second factor off",
+      "description": "Refused when the instance requires it. Asks for the password and a code. Recorded in the security journal."
+    },
+    "MemberSecondFactor": {
+      "operationId": "getMemberSecondFactor",
+      "tag": "Authentication",
+      "summary": "Second factor of an account",
+      "description": "Instance administrators only."
+    },
+    "ResetSecondFactor": {
+      "operationId": "resetSecondFactor",
+      "tag": "Authentication",
+      "summary": "Reset the second factor of an account",
+      "description": "For someone who lost their device: they sign in with their password, and set up a new second factor if the instance requires it. Closes every session of the account. Instance administrators only, for another account than their own. Recorded in the security journal."
+    },
+    "SecondFactorSetting": {
+      "operationId": "getSecondFactorSetting",
+      "tag": "Authentication",
+      "summary": "Who must have a second factor",
+      "description": "Instance administrators only."
+    },
+    "SaveSecondFactorSetting": {
+      "operationId": "saveSecondFactorSetting",
+      "tag": "Authentication",
+      "summary": "Require a second factor",
+      "description": "Of nobody, of instance administrators or of every account with a password. Applies at once to open sessions. An administrator concerned by the choice has their own second factor first. Recorded in the security journal."
     },
     "OidcStart": {
       "operationId": "startOidc",

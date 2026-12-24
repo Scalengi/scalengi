@@ -28,7 +28,7 @@ pub(super) fn join(with_root: bool) -> &'static str {
 // The name is the one the caller reads (published for a reader), and a
 // search never matches a text of the work in progress the caller does not read.
 pub(super) const COLUMNS: &str = "f.id,f.process_id AS \"processId\",\
-                                  scalengi_reader_text(f.org_id,f.process_id,$2,'name',\
+                                  scalengi_reader_name(f.org_id,f.process_id,$2,\
                                   c.process_name) AS \"processName\",c.catalog_id AS \"catalogId\",\
                                   c.catalog_name AS \"catalogName\",f.element_id AS \"elementId\",\
                                   f.element_label AS \"elementLabel\",f.status,f.highlighted,f.archived,f.version,\
@@ -42,7 +42,7 @@ pub(super) const COLUMNS: &str = "f.id,f.process_id AS \"processId\",\
                                   WHERE v.org_id=f.org_id AND v.message_id=f.id AND v.vote=-1) AS downvotes,\
                                   (SELECT CASE v.vote WHEN 1 THEN 'up' ELSE 'down' END FROM feedback_votes v \
                                   WHERE v.org_id=f.org_id AND v.message_id=f.id AND v.user_id=$2) AS \"userVote\"";
-pub(super) const FILTER: &str = "f.org_id=$1 AND ($3::uuid IS NULL OR f.process_id=$3) AND ($4::uuid IS NULL OR c.catalog_id=$4) AND ($5::text IS NULL OR f.element_id=$5) AND (NOT $6::boolean OR f.element_id IS NULL) AND ($7='all' OR f.status=$7) AND (NOT $8::boolean OR f.highlighted) AND ($9::boolean OR NOT f.archived) AND ($10='' OR strpos(lower(root.content||' '||(CASE WHEN scalengi_reads_draft(f.org_id,f.process_id,$2) THEN coalesce(f.element_label,'') ELSE '' END)||' '||scalengi_reader_text(f.org_id,f.process_id,$2,'name',c.process_name)),lower($10))>0)";
+pub(super) const FILTER: &str = "f.org_id=$1 AND ($3::uuid IS NULL OR f.process_id=$3) AND ($4::uuid IS NULL OR c.catalog_id=$4) AND ($5::text IS NULL OR f.element_id=$5) AND (NOT $6::boolean OR f.element_id IS NULL) AND ($7='all' OR f.status=$7) AND (NOT $8::boolean OR f.highlighted) AND ($9::boolean OR NOT f.archived) AND ($10='' OR strpos(lower(root.content||' '||(CASE WHEN scalengi_reads_draft(f.org_id,f.process_id,$2) THEN coalesce(f.element_label,'') ELSE '' END)||' '||scalengi_reader_name(f.org_id,f.process_id,$2,c.process_name)),lower($10))>0)";
 pub(super) fn parameters(a: &Actor, q: &Value) -> Result<Vec<Param>> {
     if q["globalOnly"] == "true" && q.get("elementId").is_some() {
         return Err(Error::invalid());

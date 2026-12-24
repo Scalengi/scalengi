@@ -140,6 +140,7 @@ beforeAll(async () => {
       name: "Inventaires",
       permissions: [
         "process.read",
+        "process.edit",
         "inventory.read",
         "inventory.browse",
         "inventory.edit",
@@ -354,7 +355,17 @@ it("keeps relations to objects of an inventory the editor cannot see", async () 
   const exported = await request(member, "/inventory/export");
   expect(exported.statusCode, exported.body).toBe(200);
   expect(exported.body).not.toContain(people[0]);
-  const saved = await saveCrm(member, current.version, 20);
+  // The relation itself is hidden: its key is unknown to this editor, value or not.
+  expect((await saveCrm(member, current.version, 20)).statusCode).toBe(400);
+  const saved = await request(
+    member,
+    `/inventories/${inventory}/objects/${objects[0]}`,
+    "PUT",
+    {
+      values: { title: "CRM", cost: 20, critical: true },
+      expectedVersion: current.version,
+    },
+  );
   expect(saved.statusCode, saved.body).toBe(200);
   // Saving without the hidden relation keeps it as stored.
   const again = await request(
@@ -435,7 +446,7 @@ it("offers only visible inventories when an element links to an object", async (
       await request(owner, `/catalogs/${catalog}/permissions`, "POST", {
         userId: member.user.id,
         roleId: null,
-        permission: "view",
+        permission: "manage",
       })
     ).statusCode,
   ).toBe(200);
@@ -543,4 +554,100 @@ it("closes inventory access routes when the Inventory module is off", async () =
   } finally {
     expect((await toggle(true)).statusCode).toBe(200);
   }
+});
+
+it("opens a links only inventory to administrators alone", async () => {
+  const mode = (user: IdentitySession, body: object) =>
+    request(user, `/inventories/${owners}/access`, "PUT", body);
+  // The member configures inventories, but only administrators choose this mode.
+  const refused = await mode(member, { restricted: false, linksOnly: true });
+  expect(refused.statusCode, refused.body).toBe(403);
+  expect(refused.json().error).toBe("ADMIN_ROLE_REQUIRED");
+  expect(
+    (await mode(owner, { restricted: true, linksOnly: true })).statusCode,
+  ).toBe(400);
+  const saved = await mode(owner, { restricted: false, linksOnly: true });
+  expect(saved.statusCode, saved.body).toBe(200);
+  expect(saved.json()).toMatchObject({
+    restricted: false,
+    linksOnly: true,
+    administrator: true,
+  });
+  // The definition still describes linked objects, and says the list is closed.
+  const seen = inventoriesSchema
+    .parse((await request(member, "/inventories")).json())
+    .inventories.find((item) => item.id === owners)!;
+  expect(seen).toMatchObject({ linksOnly: true, editable: false });
+  const root = `/inventories/${owners}`;
+  const person = `${root}/objects/${people[0]}`;
+  for (const [path, method, body] of [
+    [`${root}/objects`, "GET", undefined],
+    [`${root}/objects/query`, "POST", {}],
+    [`${root}/list-views`, "GET", undefined],
+    [
+      `${root}/objects/bulk`,
+      "POST",
+      { items: [{ id: people[0], expectedVersion: 1 }], delete: true },
+    ],
+    [person, "PUT", { values: { title: "X" }, expectedVersion: 1 }],
+    [person, "DELETE", { expectedVersion: 1 }],
+  ] as const) {
+    const response = await request(member, path, method, body);
+    expect(response.statusCode, `${method} ${path}`).toBe(404);
+  }
+  // One object stays readable from a link; a relation still shows its name.
+  expect((await request(member, person)).json().values.title).toBe(
+    "Personne 0",
+  );
+  const page = (
+    await request(member, `/inventories/${inventory}/objects`)
+  ).json();
+  expect(Object.values(page.titles)).toContain("Personne 0");
+  // The export leaves the inventory and the references to it out.
+  const exported = await request(member, "/inventory/export");
+  expect(exported.statusCode, exported.body).toBe(200);
+  expect(
+    inventoryRepositorySchema
+      .parse(exported.json())
+      .inventories.map((item) => item.id),
+  ).toEqual([inventory]);
+  for (const id of people) expect(exported.body).not.toContain(id);
+  expect((await request(owner, "/inventory/export")).body).toContain(people[0]);
+  expect((await request(owner, `${root}/objects`)).statusCode).toBe(200);
+  // An import does not write where the list is closed, even with the right to import.
+  const file = {
+    ...exported.json(),
+    layers: [],
+    inventories: [],
+    items: [
+      {
+        id: randomUUID(),
+        inventoryId: owners,
+        values: { title: "Importé" },
+        createdAt: "2026-12-23T10:00:00Z",
+        updatedAt: "2026-12-23T10:00:00Z",
+      },
+    ],
+  };
+  const imported = await request(member, "/inventory/import", "POST", {
+    mode: "merge",
+    repository: file,
+  });
+  expect(imported.statusCode, imported.body).toBe(403);
+  // Leaving the mode is for administrators too; a client that does not know it keeps it.
+  expect(
+    (await mode(member, { restricted: false, linksOnly: false })).statusCode,
+  ).toBe(403);
+  expect((await mode(owner, { restricted: false })).json().linksOnly).toBe(
+    true,
+  );
+  const events = await admin.query(
+    "SELECT details FROM audit_events WHERE org_id=$1 AND action='inventory.access.saved' AND details->>'linksOnlyAfter'='true'",
+    [org],
+  );
+  expect(events.rows).toHaveLength(1);
+  expect(
+    (await mode(owner, { restricted: false, linksOnly: false })).statusCode,
+  ).toBe(200);
+  expect((await request(member, `${root}/objects`)).statusCode).toBe(200);
 });

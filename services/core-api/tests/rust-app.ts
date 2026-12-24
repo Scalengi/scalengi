@@ -358,7 +358,10 @@ export async function createApp(
               body:
                 typeof payload === "string" ? payload : JSON.stringify(payload),
             }),
-        signal: AbortSignal.timeout(15000),
+        // Longer on a machine that runs several recipes at once.
+        signal: AbortSignal.timeout(
+          Number(process.env["SCALENGI_TEST_REQUEST_TIMEOUT_MS"]) || 15000,
+        ),
       });
       const body = await response.text();
       return {

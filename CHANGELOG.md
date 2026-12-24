@@ -2,25 +2,57 @@
 
 All notable changes to Scalengi are recorded here. Versions follow [Semantic Versioning](https://semver.org/).
 
-## 1.3.1 — 2026-12-24
+## 1.4.0 — Unreleased
+
+### Added
+
+- **The interface in German.** Sign-in, screens, messages, lists, the enterprise metamodel and the demo organization exist in German. A new organization offers it; in an existing one, an administrator adds it in **Tool settings → General**. `SCALENGI_DEFAULT_LANGUAGE` accepts `de`. The tools of the diagram editor are in German too, with [Scalengi Modeling 1.3.0](https://github.com/Scalengi/scalengi-modeling/releases/tag/v1.3.0).
+- **Linked objects only.** An inventory has a third access choice, next to "by access role" and "restricted to some people": only administrators open its list, and everyone else sees an object where a diagram links to it. Metamodel → the type → Access.
+- **Part of an inventory in a catalog.** A catalog that allows only some inventories can keep, for each one, only the objects of a list view shared with the organization. Diagrams of the catalog then offer and show these objects only. Catalog settings → Inventories.
+- **Objects in a catalog.** The same setting can open an inventory to the members of the catalog: they get an Objects list next to the diagrams, read only, without access to the Inventories area.
+- **Relations read in both directions.** In the metamodel, a relation has its own tab, a text in each direction ("uses", "is used by") and its rules. Objects can be linked from either end (ADR 0055).
+- **View as a role or a function.** An administrator browses the application with the rights of an access role, a function, or both, read only, from the account menu. The server applies the usual checks, and the start, the changes and the end are in the audit log (ADR 0054).
+- **Content in several languages.** An organization can translate the names and descriptions of its diagrams and the texts of its inventory objects. Everyone reads them in the language of their interface, a search finds them in any language, and a text not translated yet shows the reference with a mark. Off by default: Tool settings → General → Content languages (ADR 0057).
+- **Second factor.** An account with a password can ask for a code from an authenticator application, with ten recovery codes. An instance administrator can require it, for the administrators or for everyone, and reset it for someone who lost their phone (ADR 0063).
+- **Kubernetes.** A Helm chart installs Scalengi on a cluster with one command, database included or external. It is tested on k3s. Each release attaches it (ADR 0059).
+- **Proof that the logs were not altered.** The security log and the audit logs are sealed in a chain of fingerprints. `scalengi-core-api verify-audit` and `scalengi-identity-api verify-journal` name the first event that was changed or removed (ADR 0053).
 
 ### Changed
 
-- **One word per notion.** A glossary (`docs/foundations/glossary.md`) sets the terms of the interface in French, English and Spanish, and the texts follow it. In English, the approval screens now say _approver_, _workflow_ and _approve_ everywhere, people who read what is published are _viewers_, and the A of RACI is _Accountable_. In Spanish, a diagram is always _diagrama_ and an OData feed _flujo_.
+- **One word per notion.** A glossary (`docs/foundations/glossary.md`) sets the terms of the interface in French, English, Spanish and German, and the texts follow it. In English, the approval screens now say _approver_, _workflow_ and _approve_ everywhere, people who read what is published are _viewers_, and the A of RACI is _Accountable_. In Spanish, a diagram is always _diagrama_ and an OData feed _flujo_.
+- Searching inventory objects to link to a diagram now requires the right to edit that diagram. A list view used by a catalog can no longer be deleted or made private.
+- API: changing a relation through its type answers `409 INVENTORY_RELATION_ROUTE`; use `/inventory/relations`. Reading is unchanged. In lists, the columns of relations come after the attributes.
+- **Typed document writes.** Links, responsibilities, approval settings, public links, drafts and version restores read typed inputs in the Core. Nothing changes for API clients.
 
 ### Fixed
 
+- **Leaving a diagram right after a change no longer loses it.** Going to another page, changing organization or signing out while the editor was still saving dropped the last changes, without a word. Scalengi now finishes saving first, including a text still being typed on the canvas, and asks before leaving if the server does not answer. If the session ends meanwhile, the sign-in page says that changes are waiting in this tab.
+- **Approving publishes what was read.** When someone changed a diagram while an approver was examining it, the approval applied to the new proposal, although the screen still showed the former one. Scalengi now says that the proposal changed and waits until the new one has been read again, for an approval as for a refusal. The reason being written stays.
+- **The CSV export of an inventory list contains the choices.** The columns of a choice attribute, such as a criticality or a lifecycle phase, came out empty although the list showed their value.
+- In inventory lists, the labels of choices and relations no longer fill the whole height of the row.
+- When an inventory object cannot be saved, the reason shows next to the **Save** button. It was at the end of the record, out of sight.
+- Changing organization from a diagram opened by a link opens the chosen organization, not the previous one again.
 - The tools of the diagram editor (library, properties, menus) follow the language of the interface. They stayed in French in an English or Spanish interface.
 - **Tool settings → Modules** names the inventories module in French and Spanish. It stayed in English.
 - **A truncated OData answer no longer removes objects.** A synchronization that would delete many objects at once (three or more, and over a fifth of the inventory) now stops and keeps the inventory with its diagram links, which did not come back with the next complete answer. The connection screen shows the refusal, and lets you confirm a real removal.
+- **Changing the type of an attribute no longer alters its values.** From text, `12,000` became 12, `00042` became 42 and `03/04/2026` became 3 April without a word. A value that can be read in two ways, or that would lose digits, now stops the change: the screen names the objects to fix and the accepted formats, and nothing is saved.
 - Deleting inventory objects now says that their links with diagram elements are deleted too.
 - The message that refuses a diagram placed too deep now gives the real limit, five levels.
 - The editor takes its phone layout, without the minimap, even when the window shrinks while the diagram is loading.
+- Relations and inventory exports answer much faster in an organization with tens of thousands of links.
+- Restoring a backup now also revokes the OData tokens, like the public links: create them again.
 - Import and live editing messages that stayed in French now follow the language of the interface.
+- The minimap shows the shapes inside a pool, a lane or a group. It drew these as solid black blocks.
 
 ### Upgrade
 
-- No migration: the usual upgrade is enough, and signed-in people stay signed in.
+- **A backup before every upgrade.** `docker compose up -d` with a new version first copies both databases and the encryption keys, and keeps the last five copies. If the copy fails, nothing is upgraded. `docker compose run --rm backup restore <name>` puts one back. The first start creates the `backups` volume, on the same disk: set `SCALENGI_BACKUP_DIR` to use another folder, and keep copies on another machine. On Kubernetes, back up yourself as before.
+- **All or nothing.** The Core migrations of an upgrade now share one transaction, and the identity ones follow. If a Core migration stops, nothing is changed and the previous version starts again.
+- Scalengi refuses to start on an empty database when the installation is more than an hour old, instead of opening an empty application: its volume was lost ([limits](docs/operations/upgrade.md#the-backup-before-each-upgrade)).
+- **PostgreSQL 18.7.** The database image moves from 18.6 to 18.7, a [security release](https://www.postgresql.org/about/news/postgresql-187-1712-1616-1520-1425-and-19-rc-2-released-3442/). No export is needed; the database restarts once. An external PostgreSQL server is yours to update.
+- The Core database gets migrations 015, 016, 020, 022 and 024, and the identity database gets migrations 005 and 006. Existing inventories and catalogs keep their access. Existing log events are sealed at the first start.
+- Back up the Core database first: migration 020 stores each link between objects once, and going back means restoring the backup. If the two copies of a link differ, it stops, nothing is changed and the previous version starts again ([upgrade guide](docs/operations/upgrade.md)).
+- `compose.yml` generates a new key, `identity/encryption-key`: back it up with the databases, like the connector key. With `deploy/compose.production.yml`, set `SCALENGI_AUTH_ENCRYPTION_KEY`; without it, nobody can turn on a second factor.
 
 ## 1.3.0 — 2026-12-21
 

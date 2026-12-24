@@ -101,6 +101,7 @@
     position: sticky;
     bottom: -20px;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 8px;
     margin: 16px -20px -20px;
@@ -108,6 +109,10 @@
     border-top: 1px solid var(--line);
     background: var(--surface);
     z-index: 2;
+  }
+  .object-save-bar .notice {
+    flex: 1 0 100%;
+    margin: 0;
   }
   .object-save-state {
     flex: 1;
@@ -202,8 +207,7 @@
     border-top: 1px solid var(--line);
   }
   .attribute-row > input:not([type="checkbox"]),
-  .attribute-row > select,
-  .attribute-relation select {
+  .attribute-row > select {
     min-height: 32px;
     padding: 4px 8px;
   }
@@ -212,13 +216,75 @@
     justify-content: flex-end;
     gap: 2px;
   }
-  .attribute-relation {
-    grid-column: 1 / -1;
+  /* Relations of the metamodel: a sentence per direction, then the links allowed. */
+  .relation-sentence {
+    overflow-wrap: anywhere;
+  }
+  .relation-sentence strong {
+    font-weight: 600;
+  }
+  .metamodel-panel .metamodel-relation-list {
     display: grid;
-    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    margin: 0 0 12px;
+    padding: 0;
+    list-style: none;
+  }
+  .metamodel-relation-list li {
+    border-bottom: 1px solid var(--line);
+  }
+  .metamodel-relation-list .link-button {
+    width: 100%;
+    justify-content: flex-start;
+    padding: 8px 0;
+    font-weight: 400;
+    color: var(--text);
+  }
+  .relation-types {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     gap: 8px;
-    padding-left: 16px;
-    border-left: 2px solid var(--line);
+    align-items: end;
+  }
+  .relation-types select {
+    width: 100%;
+  }
+  /* In line with the two lists, above the margin of their fields. */
+  .relation-types > button {
+    margin-bottom: 16px;
+  }
+  .relation-preview {
+    display: grid;
+    gap: 4px;
+    margin: 4px 0 12px;
+    padding: 8px 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--secondary);
+    font-size: 13px;
+  }
+  .relation-preview small {
+    color: var(--muted);
+  }
+  .relation-rules {
+    display: grid;
+    gap: 8px;
+    margin: 0 0 16px;
+    padding: 0;
+    border: 0;
+  }
+  .relation-rules .field,
+  .relation-rules .check-field {
+    margin-bottom: 0;
+  }
+  .relation-rules .check-field {
+    padding-bottom: 8px;
+    font-size: 12px;
+  }
+  .relation-rules legend {
+    padding: 0;
+    margin-bottom: 4px;
+    font-size: 12px;
+    font-weight: 600;
   }
   /* Attribute groups, choice options and the group of each attribute. */
   .attribute-groups {
@@ -771,10 +837,12 @@
   }
   .cell-chips {
     display: inline-flex;
+    align-items: center;
     gap: 4px;
   }
   .cell-chips .badge {
     font-size: 12px;
+    line-height: 1.5;
   }
   .cell-flag.on {
     color: var(--accent);

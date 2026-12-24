@@ -1,6 +1,7 @@
 //! Catalog policy is the public boundary consumed by documents/collaboration.
 use crate::protocol::string;
 use crate::{
+    domain::translations,
     error::{Error, Result},
     infrastructure::database::{self as db, Param, Tx, id, optional_id, text},
     modules::{
@@ -58,6 +59,13 @@ fn ceiling(a: &Actor, level: Level) -> Level {
 const PROJECTION: &str = "c.id,c.version,c.name,c.description,c.icon,c.library_keys AS \"libraryKeys\",\
                           c.level_labels AS \"levelLabels\",c.children_title AS \"childrenTitle\",\
                           c.show_numbering AS \"showNumbering\",c.inventory_ids AS \"inventoryIds\",\
+                          CASE WHEN c.inventory_ids IS NOT NULL THEN \
+                          coalesce((SELECT jsonb_agg(jsonb_build_object('inventoryId',i.id,\
+                          'listViewId',s.list_view_id,'browsable',coalesce(s.browsable,false)) \
+                          ORDER BY i.id) FROM unnest(c.inventory_ids) i(id) \
+                          LEFT JOIN catalog_inventory_scopes s ON s.org_id=c.org_id \
+                          AND s.catalog_id=c.id AND s.inventory_id=i.id),'[]'::jsonb) \
+                          END AS \"inventoryScopes\",\
                           c.owner_id AS \"ownerId\",\
                           (SELECT count(*)::int FROM processes p \
                           WHERE p.org_id=c.org_id AND p.catalog_id=c.id \
@@ -83,7 +91,9 @@ const PROJECTION: &str = "c.id,c.version,c.name,c.description,c.icon,c.library_k
 // A reader sees the published name and description.
 const PROCESS: &str = "p.id,p.version,scalengi_reader_text(p.org_id,p.id,$3,'name',p.name) AS name,\
                        scalengi_reader_text(p.org_id,p.id,$3,'description',\
-                       p.description) AS description,p.category_id AS \"categoryId\",\
+                       p.description) AS description,\
+                       scalengi_reader_translations(p.org_id,p.id,$3,p.translations) AS translations,\
+                       p.category_id AS \"categoryId\",\
                        p.catalog_id AS \"catalogId\",p.owner_id AS \"ownerId\",\
                        scalengi_shown_status(p.org_id,p.id,$3) AS status,\
                        to_char(p.updated_at AT TIME ZONE 'UTC',\
@@ -93,6 +103,13 @@ const PROCESS: &str = "p.id,p.version,scalengi_reader_text(p.org_id,p.id,$3,'nam
                        p.parent_id AS \"parentId\",p.children_title AS \"childrenTitle\",p.position,\
                        EXISTS(SELECT 1 FROM modeling_documents d \
                        WHERE d.org_id=p.org_id AND d.id=p.id) AS \"hasDiagram\"";
+/// The rows as the actor reads them: their language, and the reference beside it.
+fn shown(a: &Actor, mut rows: Vec<Value>) -> Vec<Value> {
+    for row in &mut rows {
+        translations::present(a.content.as_ref(), row);
+    }
+    rows
+}
 fn project(a: &Actor, mut v: Value) -> Result<Option<Value>> {
     let grants = v["grants"].as_array().ok_or_else(Error::internal)?;
     // A shared diagram or a category right shows the catalogue, read only.
@@ -254,12 +271,13 @@ pub(crate) async fn detail(tx: &mut Tx, a: &Actor, c: Uuid) -> Result<Value> {
                  FROM processes p \
                  WHERE p.org_id=$1 AND p.catalog_id=$2 \
                  AND p.id IN (SELECT scalengi_readable_processes($1,$3)) \
-                 ORDER BY p.updated_at DESC \
+                 ORDER BY p.updated_at DESC,p.id \
                  LIMIT 1000",
             ),
         &[id(a.org), id(c), id(a.user)],
     )
     .await?;
+    let processes = shown(a, processes);
     let manager = catalog["permission"] == "manage";
     let mut grants = if manager {
         db::rows(
@@ -323,8 +341,19 @@ const CATALOG_STATE: &str = "SELECT name,description,icon,array_to_string(librar
                              array_to_string(level_labels,' / ') AS levels,\
                              children_title AS \"childrenTitle\",show_numbering AS numbering,\
                              inventory_ids IS NULL AS \"allInventories\",\
-                             coalesce((SELECT array_agg(d.name ORDER BY d.name) FROM inventory_definitions d \
-                             WHERE d.org_id=c.org_id AND d.id=ANY(c.inventory_ids)),'{}') AS inventories \
+                             coalesce((SELECT array_agg(d.name||CASE WHEN s.list_view_id IS NULL THEN '' \
+                             ELSE ' › '||coalesce(v.name,'?') END ORDER BY d.name) \
+                             FROM inventory_definitions d \
+                             LEFT JOIN catalog_inventory_scopes s ON s.org_id=c.org_id \
+                             AND s.catalog_id=c.id AND s.inventory_id=d.id \
+                             LEFT JOIN inventory_list_views v ON v.org_id=s.org_id \
+                             AND v.id=s.list_view_id \
+                             WHERE d.org_id=c.org_id AND d.id=ANY(c.inventory_ids)),'{}') AS inventories,\
+                             coalesce((SELECT array_agg(d.name ORDER BY d.name) \
+                             FROM catalog_inventory_scopes s \
+                             JOIN inventory_definitions d ON d.org_id=s.org_id AND d.id=s.inventory_id \
+                             WHERE s.org_id=c.org_id AND s.catalog_id=c.id AND s.browsable),\
+                             '{}') AS \"browsableInventories\" \
                              FROM catalogs c \
                              WHERE org_id=$1 AND id=$2";
 fn names(v: &Value) -> Vec<String> {
@@ -391,28 +420,8 @@ pub(crate) async fn save(tx: &mut Tx, a: &Actor, target: Option<Uuid>, v: &Value
         )
         .await?;
     }
-    // Inventories this catalogue's diagrams may use; absent keeps the current
-    // choice, null allows every inventory.
-    if let Some(inventories) = v.get("inventoryIds") {
-        db::execute(
-            tx,
-            "UPDATE catalogs \
-             SET inventory_ids=CASE WHEN $3 THEN ARRAY(SELECT DISTINCT unnest($4::uuid[]) \
-             ORDER BY 1) END \
-             WHERE org_id=$1 AND id=$2",
-            &[
-                id(a.org),
-                id(dest),
-                Param::Bool(!inventories.is_null()),
-                if inventories.is_null() {
-                    Param::Ids(Vec::new())
-                } else {
-                    auth::ids(inventories)?
-                },
-            ],
-        )
-        .await?;
-    }
+    // Inventories this catalogue's diagrams may use, and their scope.
+    super::inventory_scopes::save(tx, a, dest, v).await?;
     let mut details = json!({"name":v["name"]});
     if let Some(before) = &before {
         let after = db::one(tx, CATALOG_STATE, &[id(a.org), id(dest)]).await?;
@@ -436,6 +445,12 @@ pub(crate) async fn save(tx: &mut Tx, a: &Actor, target: Option<Uuid>, v: &Value
             "inventories",
             &names(&before["inventories"]),
             &names(&after["inventories"]),
+        );
+        auth::audit_list_changes(
+            &mut details,
+            "browsableInventories",
+            &names(&before["browsableInventories"]),
+            &names(&after["browsableInventories"]),
         );
     }
     auth::audit_detail(
@@ -695,6 +710,40 @@ pub(crate) async fn category_grant(
     }
     Ok(json!({"ok":true}))
 }
+/// Writes the translations sent with an entry, beside its name and description (ADR 0057).
+/// Without any, the stored ones stay. Returns the languages that changed.
+async fn save_translations(tx: &mut Tx, a: &Actor, process: Uuid, v: &Value) -> Result<String> {
+    let Some(sent) = v.get("translations").filter(|sent| !sent.is_null()) else {
+        return Ok(String::new());
+    };
+    let Some(content) = &a.content else {
+        return match sent.as_object() {
+            Some(texts) if texts.is_empty() => Ok(String::new()),
+            _ => Err(Error::new(409, "CONTENT_LANGUAGES_OFF")),
+        };
+    };
+    let stored = db::one(
+        tx,
+        "SELECT translations FROM processes WHERE org_id=$1 AND id=$2",
+        &[id(a.org), id(process)],
+    )
+    .await?["translations"]
+        .take();
+    let merged = translations::merge(content, &stored, sent, |field| {
+        matches!(field, "name" | "description")
+    })?;
+    let changed = translations::changed(&stored, &merged);
+    if !changed.is_empty() {
+        // The write it goes with already counts as one change of version.
+        db::execute(
+            tx,
+            "UPDATE processes SET translations=$3 WHERE org_id=$1 AND id=$2",
+            &[id(a.org), id(process), Param::Json(merged)],
+        )
+        .await?;
+    }
+    Ok(changed.join(", "))
+}
 /// Who may delete a diagram.
 ///
 /// The diagram owner is `processes.owner_id`: the account that created the diagram, which is
@@ -947,9 +996,13 @@ pub(crate) async fn process(
                 .await?;
             }
         }
+        let translated = save_translations(tx, a, dest, v).await?;
         let after = db::one(tx, PROCESS_STATE, &[id(a.org), id(dest)]).await?;
         let mut details =
             json!({"name":after["name"],"status":after["status"],"category":after["category"]});
+        if !translated.is_empty() {
+            details["translations"] = json!(translated);
+        }
         let action = match &before {
             Some(before) => {
                 auth::audit_field_changes(
@@ -1066,7 +1119,8 @@ pub(crate) async fn overview(tx: &mut Tx, a: &Actor) -> Result<Value> {
     )
     .await?;
     count["catalogCount"] = json!(catalogs.len());
-    count["recent"] = json!(
+    count["recent"] = json!(shown(
+        a,
         db::rows(
             tx,
             db::Statement::new("SELECT ").push(PROCESS).push(
@@ -1075,14 +1129,15 @@ pub(crate) async fn overview(tx: &mut Tx, a: &Actor) -> Result<Value> {
                  WHERE p.org_id=$1 AND p.catalog_id=ANY($2::uuid[]) \
                  AND p.id IN (SELECT scalengi_readable_processes($1,$3)) AND EXISTS(SELECT 1 \
                  FROM modeling_documents d WHERE d.org_id=p.org_id AND d.id=p.id) \
-                 ORDER BY p.updated_at DESC \
+                 ORDER BY p.updated_at DESC,p.id \
                  LIMIT 8"
             ),
             &params
         )
         .await?
-    );
-    count["favorites"] = json!(
+    ));
+    count["favorites"] = json!(shown(
+        a,
         db::rows(
             tx,
             db::Statement::new("SELECT ").push(PROCESS).push(
@@ -1092,13 +1147,13 @@ pub(crate) async fn overview(tx: &mut Tx, a: &Actor) -> Result<Value> {
                  WHERE p.org_id=$1 AND p.catalog_id=ANY($2::uuid[]) \
                  AND p.id IN (SELECT scalengi_readable_processes($1,$3)) AND EXISTS(SELECT 1 \
                  FROM modeling_documents d WHERE d.org_id=p.org_id AND d.id=p.id) \
-                 ORDER BY p.updated_at DESC \
+                 ORDER BY p.updated_at DESC,p.id \
                  LIMIT 8"
             ),
             &params
         )
         .await?
-    );
+    ));
     // The versions waiting for the actor's decision.
     let pending = db::rows(
         tx,
@@ -1108,12 +1163,13 @@ pub(crate) async fn overview(tx: &mut Tx, a: &Actor) -> Result<Value> {
              WHERE p.org_id=$1 AND p.catalog_id=ANY($2::uuid[]) \
              AND p.id IN (SELECT scalengi_readable_processes($1,$3)) \
              AND scalengi_awaits_decision(p.org_id,p.id,$3) \
-             ORDER BY p.updated_at DESC \
+             ORDER BY p.updated_at DESC,p.id \
              LIMIT 50",
         ),
         &params,
     )
     .await?;
+    let pending = shown(a, pending);
     count["pendingCount"] = json!(pending.len());
     count["pending"] = json!(pending.into_iter().take(8).collect::<Vec<_>>());
     Ok(count)
@@ -1138,7 +1194,10 @@ pub(crate) async fn search(tx: &mut Tx, a: &Actor, q: &Value) -> Result<Value> {
     let condition = "p.org_id=$1 AND p.catalog_id=ANY($2::uuid[]) \
                      AND p.id IN (SELECT scalengi_readable_processes($1,$3)) AND ($4::text IS NULL \
                      OR scalengi_shown_status(p.org_id,p.id,$3)=$4) AND ($5::text='' \
-                     OR strpos(lower(p.name||' '||p.description),lower($5))>0) AND (NOT $6::boolean \
+                     OR strpos(lower(p.name||' '||p.description),lower($5))>0 \
+                     OR strpos(lower(scalengi_translations_text(\
+                     scalengi_reader_translations(p.org_id,p.id,$3,p.translations),\
+                     ARRAY['name','description'])),lower($5))>0) AND (NOT $6::boolean \
                      OR EXISTS(SELECT 1 FROM favorites f \
                      WHERE f.org_id=p.org_id AND f.process_id=p.id AND f.user_id=$3)) \
                      AND (NOT $7::boolean OR p.owner_id=$3) AND (NOT $8::boolean \
@@ -1169,7 +1228,7 @@ pub(crate) async fn search(tx: &mut Tx, a: &Actor, q: &Value) -> Result<Value> {
             .push(
                 ",c.name AS \"catalogName\",cat.name AS \"categoryName\",\
                  CASE WHEN scalengi_can_read_process(par.org_id,par.id,\
-                 $3) THEN par.name END AS \"parentName\" \
+                 $3) THEN scalengi_reader_name(par.org_id,par.id,$3,par.name) END AS \"parentName\" \
                  FROM processes p \
                  JOIN catalogs c ON c.org_id=p.org_id AND c.id=p.catalog_id \
                  LEFT JOIN categories cat ON cat.org_id=p.org_id AND cat.id=p.category_id \
@@ -1181,6 +1240,7 @@ pub(crate) async fn search(tx: &mut Tx, a: &Actor, q: &Value) -> Result<Value> {
         &params,
     )
     .await?;
+    let processes = shown(a, processes);
     let categories = if let Some(c) = c {
         db::rows(
             tx,

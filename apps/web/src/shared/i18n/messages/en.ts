@@ -574,6 +574,8 @@ export const en: Messages = {
       title: "Changes",
       open: "Compare side by side",
       stale: "The draft changed since you opened this.",
+      proposalStale:
+        "The proposal changed since you opened this. Refresh to read the new one before you decide.",
       refresh: "Refresh",
       sides: "Sides of the comparison",
       proposal: "Proposal",
@@ -631,6 +633,7 @@ export const en: Messages = {
         name: "name",
         description: "description",
         categoryId: "category",
+        translations: "translations",
       },
       aspect: {
         label: "renamed (was “{before}”)",
@@ -730,6 +733,7 @@ export const en: Messages = {
         description: "description",
         status: "status",
         categoryId: "category",
+        translations: "translations",
       },
       noChange: "no change",
       issues: {
@@ -856,6 +860,7 @@ export const en: Messages = {
         denied: "Diagram access removed",
         connecting: "Connecting",
         save: "Saving needs checking",
+        viewAs: "Read only: nothing is changed",
         storage: "Local recovery unavailable",
         business: "Business information unavailable",
         fullscreen: "Full screen unavailable",
@@ -885,6 +890,8 @@ export const en: Messages = {
       collaboration: "Collaboration",
     },
     sync: {
+      notSaved:
+        "The server is not answering: your latest changes are not saved yet. Keep this tab open.",
       lockExpired: "The lock expired. Check the change, then apply it again.",
       saving: "Saving…",
       denied: "Access removed",
@@ -916,6 +923,13 @@ export const en: Messages = {
       deleteDescription:
         "The diagram “{name}” and its metadata will be permanently deleted.",
     },
+  },
+  content: {
+    title: "Translations",
+    hint: "The texts above are in {language}, the reference language. An empty field shows the reference.",
+    progress: "{done} of {total} languages complete",
+    field: "{field} ({language})",
+    untranslated: "Not translated yet, shown in {language}",
   },
   labels: {
     status: {
@@ -1099,9 +1113,18 @@ export const en: Messages = {
       inventoriesAllHint: "Diagrams may link to objects of every inventory.",
       inventoriesSome: "Only some inventories",
       inventoriesSomeHint:
-        "Diagrams only offer and show objects of the ticked inventories.",
+        "Diagrams only offer and show objects of the ticked inventories, whole or through a shared view.",
       inventoriesAllowed: "Allowed inventories",
       inventoriesNone: "No inventory in the organization.",
+      inventoryScopeOf: "Objects offered: {name}",
+      inventoryWhole: "The whole inventory",
+      inventoryViewMissing: "View deleted or no longer shared",
+      inventoryViewKept: "Current saved view",
+      inventoryNoView:
+        "To offer only some of them, save a shared view in this inventory.",
+      inventoryBrowsable: "Catalog members can browse it",
+      inventoryBrowsableReserved:
+        "This inventory only shows linked objects: only an administrator can open it here.",
       moveUp: "Move {name} up",
       moveDown: "Move {name} down",
       title: "Settings · {name}",
@@ -1323,6 +1346,16 @@ export const en: Messages = {
       },
       busy: "Importing…",
       import: "Import",
+    },
+    objects: {
+      contents: "Catalog contents",
+      diagrams: "Diagrams",
+      title: "Objects",
+      search: "Search for an object",
+      inventory: "Inventory",
+      allInventories: "All inventories",
+      empty: "No object",
+      count: { one: "{count} object", other: "{count} objects" },
     },
     explorer: {
       pending: "Awaiting my decision",
@@ -1582,10 +1615,6 @@ export const en: Messages = {
       attributeGroup: "Group of attribute {number}",
       noGroup: "No group",
       required: "Required",
-      target: "Target inventory {number}",
-      cardinality: "Cardinality {number}",
-      single: "One target",
-      multiple: "Several targets",
       moveUp: "Move attribute {number} up",
       defaultAttribute: "Information",
       addAttribute: "Add an attribute",
@@ -1733,12 +1762,18 @@ export const en: Messages = {
       inactive:
         "These shares have no effect until the inventory is restricted to chosen people.",
       title: "Access to {name}",
-      restricted: "Restricted to some people",
-      restrictedHint:
-        "Off: every member who reads inventories sees it. On: only administrators and the people or functions below see it, everywhere (lists, relations, diagram links).",
-      openState: "Visible to every inventory viewer.",
-      restrictedState:
-        "Restricted: visible only to administrators and the access below.",
+      mode: "Who opens this inventory",
+      modes: {
+        open: "By access role",
+        openHint:
+          "Everyone whose access role reads the inventories opens it and sees its objects.",
+        links: "Linked objects only",
+        linksHint:
+          "Only administrators open the list. Everyone else sees an object where a diagram links to it.",
+        restricted: "Restricted to some people",
+        restrictedHint:
+          "Only administrators and the people or functions below see it, everywhere (lists, relations, diagram links).",
+      },
       badge: "Restricted access",
       grant: "Grant access",
       subject: "Person or function",
@@ -1754,6 +1789,70 @@ export const en: Messages = {
         "An administrator or someone who configures inventories can change this access.",
       lockout:
         "Grant yourself edit access first: you cannot remove your own access.",
+    },
+    relations: {
+      new: "New relation",
+      create: "Create a relation",
+      add: "Add a relation",
+      delete: "Delete the relation",
+      deleteInUse: "First remove the links that use this relation.",
+      deleteDescription:
+        "The relation disappears from its two types. No link uses it.",
+      caption: "Metamodel relations",
+      none: "No relation yet.",
+      source: "Source type",
+      target: "Target type",
+      reads: "Reads",
+      otherDirection: "In the other direction",
+      allowed: "Links allowed",
+      inUse: "Links in use",
+      toComplete: "To complete",
+      toCompleteHint:
+        "Relations whose text in the other direction is still to write",
+      noText: "(text to write)",
+      swap: "Swap the direction",
+      typesInUse: "Links use this relation: its types no longer change.",
+      forward: "Text from {from} to {to}",
+      reverse: "Text from {from} to {to}, the other way",
+      forwardExample: "uses",
+      reverseExample: "is used by",
+      preview: "The relation will read:",
+      sameType: "Between objects of the same type",
+      symmetric: "Reads the same in both directions",
+      acyclic: "Forbid loops (an object cannot lead back to itself)",
+      howMany: "One “{from}” object {label} how many “{to}” objects?",
+      one: "Only one",
+      several: "Several",
+      targetRequired:
+        "Every “{from}” object {label} at least one “{to}” object (required)",
+      sourceRequired:
+        "Every “{from}” object {label} at least one “{to}” object (reported, never blocking)",
+      reverseOf: "{type}, opposite of “{label}”",
+      expected: "At least one link is expected.",
+      toCompleteCount: {
+        one: "{count} to complete",
+        other: "{count} to complete",
+      },
+      more: { one: "and {count} more link", other: "and {count} more links" },
+      cardinality: {
+        single_single: "One to one",
+        single_multiple: "One to many",
+        multiple_single: "Many to one",
+        multiple_multiple: "Many to many",
+      },
+      blockers: {
+        types:
+          "These objects already have links between the current types: {objects}.",
+        targets:
+          "These objects have several links while only one would be allowed: {objects}.",
+        sources:
+          "These objects are linked from several objects while only one would be allowed: {objects}.",
+        loop: "These objects form a loop: {objects}.",
+        required:
+          "These objects have no link while one would be required: {objects}.",
+        duplicate:
+          "These objects are already linked in both directions: {objects}.",
+      },
     },
     metamodel: {
       map: {
@@ -1798,7 +1897,7 @@ export const en: Messages = {
       otherTypes: "Other types",
       title: "Metamodel",
       views: "Metamodel views",
-      types: "Types and relations",
+      types: "Types",
       proposed: "Proposed model",
       counts: "{types} types · {relations} relations",
       refresh: "Refresh the metamodel",
@@ -1849,12 +1948,9 @@ export const en: Messages = {
       fieldType: "Field type",
       yes: "Yes",
       noAttribute: "This type has no attribute yet.",
-      outgoing: "Outgoing relations",
-      incoming: "Incoming relations",
       noRelation: "No relation.",
-      typeDetail: "Attributes and relations: {name}",
+      typeDetail: "Type: {name}",
       attribute: "Attribute",
-      target: "Target",
       typeUnavailable: "Type unavailable",
       deleteDescription:
         "A type used by objects or relations cannot be deleted.",
@@ -2047,13 +2143,113 @@ export const en: Messages = {
     moduleDisabledBody:
       "An administrator can enable this module and its sources in Tool settings › Modules. Data is kept.",
   },
+  viewAs: {
+    menu: "View as…",
+    title: "View as",
+    description:
+      "Browse the application with the rights of a role, a function, or both.",
+    role: "Access role",
+    function: "Function",
+    keepRole: "Keep mine ({role})",
+    keepFunctions: "Keep mine",
+    noFunction: "No function",
+    ownFunctions: "Your functions",
+    chooseOne: "Choose a role, a function, or both.",
+    summary: "You will see the application with: {role} · {function}.",
+    functionOnly:
+      "You keep the Administrator role, which opens everything. Choose a role too to see a limited access.",
+    noteReadOnly: "Read only: you cannot change anything while this is on.",
+    notePersonal: "Access given to someone personally is not included.",
+    start: "Start",
+    change: "Change",
+    exit: "Exit",
+    changeView: "Change the view…",
+    exitView: "Exit the view",
+    barLabel: "You are viewing as:",
+    own: "{name} (yours)",
+    readOnly: "Read only",
+    tabTitle: "View {role} · {function}",
+    lostTitle: "This view is no longer available",
+  },
   organizations: {
     change: "Switch organization",
     signedIn: "Signed-in account",
     title: "Organizations",
     list: "Your organizations",
   },
+  secondFactor: {
+    title: "Second factor",
+    hint: "A code from your phone, asked for after your password. A stolen password is no longer enough.",
+    on: "On since {date}.",
+    off: "Off.",
+    unavailable:
+      "Unavailable: the operator must first set the server's encryption key.",
+    required: "Your administrator requires it: it cannot be turned off.",
+    enable: "Turn on the second factor",
+    replace: "Change device",
+    disable: "Turn off the second factor",
+    disableHint:
+      "Your password alone will sign you in again. Your recovery codes will stop working.",
+    applicationHint:
+      "You need an authenticator application, on your phone or in your password manager.",
+    continue: "Continue",
+    scan: "Scan this code with your application, then type the six digits it shows.",
+    qr: "QR code to scan with your authenticator application",
+    manual: "I cannot scan it",
+    manualHint:
+      "Type this key in your application, with the “time-based” type.",
+    firstCode: "Code shown by the application",
+    firstCodeHint: "Six digits, renewed every 30 seconds.",
+    confirm: "Turn on",
+    code: "Verification code",
+    codeHint: "The six digits of your application, or a recovery code.",
+    signIn: "Type the code of your application for {email}.",
+    otherAccount: "Use another account",
+    forcedTitle: "Turn on your second factor",
+    forcedIntro:
+      "Your administrator asks for a second factor on accounts with a password. Turn it on to continue.",
+    recovery: {
+      title: "Recovery codes",
+      intro:
+        "Keep these codes in a safe place: each one signs you in without your phone, once. They will not be shown again.",
+      left: {
+        zero: "No recovery code left: renew them.",
+        one: "{count} recovery code left.",
+        other: "{count} recovery codes left.",
+      },
+      copy: "Copy",
+      copied: "Codes copied.",
+      download: "Download",
+      done: "I have kept my codes",
+      renew: "Renew the recovery codes",
+      renewHint: "Ten new codes replace the former ones.",
+      fileTitle: "Scalengi recovery codes ({address})",
+      fileName: "scalengi-recovery-codes",
+    },
+    member: {
+      off: "Off.",
+      reset: "Reset the second factor",
+      resetTitle: "Reset the second factor of {name}?",
+      resetHint:
+        "For someone who lost their phone and their recovery codes. First check that the request really comes from them. Their sessions will be closed and their password will be enough until they turn it on again.",
+      done: "Second factor reset, sessions closed.",
+    },
+    requirement: {
+      description:
+        "Accounts signed in through single sign-on keep the second factor of their provider.",
+      label: "Second factor required",
+      hint: "Applies at once: a person concerned turns it on before going on, even when already signed in.",
+      off: "Of nobody",
+      admins: "Of the instance administrators",
+      everyone: "Of every account with a password",
+      saved: "Setting saved.",
+      noKey:
+        "The server has no encryption key (SCALENGI_AUTH_ENCRYPTION_KEY): nobody can turn on a second factor.",
+    },
+  },
   session: {
+    keptChanges:
+      "The latest changes to a diagram are not saved yet. Keep this tab open, sign in here, then open the diagram again to get them back.",
     addressMismatch:
       "You opened {opened}, but this Scalengi is configured for {configured}: sign-in works only there. Open that address, or ask the operator to change it.",
     openAddress: "Open {configured}",
@@ -2133,7 +2329,7 @@ export const en: Messages = {
     },
     language: "Interface language",
     languageHint:
-      "Among the languages your organization offers. Screens not yet translated stay in French.",
+      "Among the languages your organization offers. A screen not translated yet stays in English.",
     organizationLanguage: "Organization language ({language})",
     motion: "Animations",
     motionHint: "Choose Scalengi's motion independently of your computer.",
@@ -2255,6 +2451,18 @@ export const en: Messages = {
       atLeastOne: "Keep at least one language available.",
       adminOnly: "An administrator can change the languages.",
     },
+    contentLanguages: {
+      title: "Content languages",
+      description:
+        "The names and texts of diagrams and inventory objects can be entered in several languages. Everyone reads them in the language of their interface.",
+      enabled: "Translate content",
+      enabledHint:
+        "When off, everything shows in the reference language. Translations already entered are kept.",
+      reference: "Reference language",
+      referenceHint:
+        "The language of the texts already entered. It shows when a translation is missing.",
+      languages: "Translation languages",
+    },
     guidance: {
       title: "Modeling guidance",
       description:
@@ -2346,6 +2554,7 @@ export const en: Messages = {
         session: "Sessions",
         password: "Passwords",
         account: "Accounts",
+        second_factor: "Second factor",
         settings: "Sign-in settings",
         journal: "Security log",
       },
@@ -2377,8 +2586,17 @@ export const en: Messages = {
           sso_linked: "Account linked to SSO",
           sso_link_failed: "SSO link refused",
         },
+        second_factor: {
+          enabled: "Second factor turned on",
+          disabled: "Second factor turned off",
+          reset: "Second factor reset by an administrator",
+          refused: "Second factor: request refused",
+          recovery_used: "Recovery code used",
+          recovery_renewed: "Recovery codes renewed",
+        },
         settings: {
           sso_updated: "SSO settings changed",
+          second_factor_updated: "Second factor requirement changed",
           registration_updated: "Open registration changed",
         },
         journal: {
@@ -2395,6 +2613,10 @@ export const en: Messages = {
         account_changed: "Account changed while signing in",
         password_sign_in_disabled: "Password sign-in is turned off",
         too_many_wrong_passwords: "Too many wrong passwords",
+        wrong_code: "Wrong second factor code",
+        too_many_wrong_codes: "Too many wrong codes",
+        codes_locked: "Codes locked after too many errors",
+        codes_unavailable: "Server encryption key missing or changed",
         too_many_failures: "Too many refused sign-ins",
         oidc_account_inactive: "Deactivated account",
         oidc_account_not_provisioned:
@@ -2432,6 +2654,9 @@ export const en: Messages = {
         oidc_token_invalid: "Invalid identity token",
       },
       fields: {
+        required: "Second factor required",
+        left: "Recovery codes left",
+        deviceReplaced: "Device replaced",
         sessions: "Sessions closed",
         browser: "Browser",
         method: "Sign-in method",
@@ -2465,6 +2690,9 @@ export const en: Messages = {
         endSessionUrl: "Sign-out address",
       },
       values: {
+        off: "Of nobody",
+        admins: "Instance administrators",
+        everyone: "Every account with a password",
         password: "Password",
         sso: "SSO",
         oidc: "SSO",
@@ -2532,6 +2760,7 @@ export const en: Messages = {
         access: "Refusals",
         instance: "Instance",
         sso: "Single sign-on (SSO)",
+        "view-as": "View as",
       },
       actions: {
         catalog: {
@@ -2626,9 +2855,11 @@ export const en: Messages = {
             saved: "Inventory saved",
             deleted: "Inventory deleted",
           },
+          relation: { saved: "Relation saved", deleted: "Relation deleted" },
           object: {
             saved: "Inventory object saved",
             deleted: "Inventory object deleted",
+            links: { saved: "Object links changed" },
           },
           permission: {
             saved: "Inventory sharing granted",
@@ -2696,6 +2927,9 @@ export const en: Messages = {
           demo: {
             installed: "Demonstration data installed",
           },
+          "content-languages": {
+            updated: "Content languages changed",
+          },
           "modeling-guidance": {
             updated: "Modeling guidance changed",
           },
@@ -2730,6 +2964,11 @@ export const en: Messages = {
           provisioning: {
             saved: "Role of SSO accounts changed",
           },
+        },
+        "view-as": {
+          started: "View as started",
+          changed: "View as changed",
+          exited: "View as exited",
         },
         access: {
           denied: "Action refused",
@@ -2766,6 +3005,8 @@ export const en: Messages = {
         empty: "No value",
       },
       fields: {
+        reference: "Reference language",
+        translations: "Translations",
         order: "Order",
         rank: "Rank",
         highlighted: "Featured",
@@ -2792,6 +3033,9 @@ export const en: Messages = {
         revision: "Revision",
         elementsAdded: "Elements added",
         elementsRemoved: "Elements removed",
+        relations: "Relations",
+        linksAdded: "Links added",
+        linksRemoved: "Links removed",
         windowMinutes: "Grouping window (minutes)",
         reason: "Reason",
         element: "Diagram element",
@@ -2818,6 +3062,9 @@ export const en: Messages = {
         parent: "Parent",
         category: "Category",
         accessRole: "Access role",
+        function: "Function",
+        ownAccessRole: "Own role kept",
+        ownFunctions: "Own functions kept",
         functions: "Functions",
         functionsAdded: "Functions added",
         functionsRemoved: "Functions removed",
@@ -2828,6 +3075,8 @@ export const en: Messages = {
         attributesRetyped: "Attributes with a new type",
         inventoriesAdded: "Inventories added",
         inventoriesRemoved: "Inventories removed",
+        browsableInventoriesAdded: "Inventories opened to members",
+        browsableInventoriesRemoved: "Inventories closed to members",
         creation: "Creation",
         members: "Members",
         grants: "Access grants",
@@ -2843,6 +3092,7 @@ export const en: Messages = {
         childrenTitle: "Sub-diagram title",
         numbering: "Numbering",
         allInventories: "All inventories",
+        linksOnly: "Linked objects only",
         circuit: "Workflow",
         steps: "Steps",
         enabled: "Enabled",
@@ -3110,6 +3360,14 @@ export const en: Messages = {
       "This screen could not load. Check the connection, then try again.",
     unavailable: "The platform is unavailable. Try again.",
     codes: {
+      VIEW_AS_READ_ONLY:
+        "Nothing is changed while you view as another role. Exit the view to act.",
+      VIEW_AS_UNAVAILABLE:
+        "This concerns your account or the whole installation. Exit the view to use it.",
+      VIEW_AS_FORBIDDEN:
+        "Only administrators of the organization can view as another role.",
+      VIEW_AS_INVALID:
+        "The chosen role or function no longer exists. Exit the view, then choose another one.",
       PROCESS_PARENT_CYCLE:
         "A diagram cannot sit under itself or under one of its sub-diagrams.",
       PROCESS_CATEGORY_FOLLOWS_PARENT:
@@ -3127,14 +3385,31 @@ export const en: Messages = {
         "The repository has already been customized or a type has the same name. Refresh to see the existing metamodel.",
       INVENTORY_SOURCE_LOCKED:
         "This inventory is fed by an OData feed: its attributes and items are changed at the source.",
+      INVENTORY_SCOPE_UNAVAILABLE:
+        "A chosen view no longer exists or is no longer shared. Choose another one.",
+      LIST_VIEW_IN_USE:
+        "A catalog uses this view to choose its objects. Remove it from the catalog settings first.",
       INVENTORY_VERSION_CONFLICT:
         "This object or inventory changed elsewhere. Your input is kept; close the record and refresh before continuing.",
       INVENTORY_RELATION_INVALID:
         "A relation is invalid: check the target and the number of selected objects.",
+      INVENTORY_RELATION_ROUTE:
+        "Relations are changed in the Relations tab of the metamodel.",
+      INVENTORY_RELATION_DUPLICATE:
+        "A relation with the same text already exists between these two types.",
+      INVENTORY_RELATION_CONFLICT:
+        "Existing links do not follow these rules. Fix them, then save again.",
+      INVENTORY_RELATION_IN_USE:
+        "Links use this relation. Remove them before deleting it or changing its types.",
+      INVENTORY_RELATION_FULL:
+        "One of the chosen objects already has the only link this relation allows.",
+      INVENTORY_RELATION_LOOP:
+        "This link would form a loop, which this relation forbids.",
+      INVENTORY_RELATION_REQUIRED: "This relation needs at least one link.",
       INVENTORY_VALUE_INVALID:
         "A value does not match its attribute's type or requirement.",
       INVENTORY_VALUE_CONVERSION:
-        "Some existing values cannot be converted to the new type (date, address, number or unknown option). Fix them or add the missing options, then save again.",
+        "Some existing values cannot be converted to the new type without the risk of changing their meaning. Accepted formats: date 2026-04-03, number 12000 or 12.5 (no thousands separator, no leading zero), address https://…, an existing option of the list. Fix these values or add the missing options, then save again. You can also keep the Text type.",
       INVENTORY_IMPORT_INVALID:
         "The file is invalid or larger than 5 MB. Nothing was imported.",
       INVENTORY_IMPORT_CONFLICT:
@@ -3277,7 +3552,27 @@ export const en: Messages = {
         "You can only grant or remove permissions you hold yourself.",
       SYSTEM_ROLE_ADMIN_ONLY:
         "Only an administrator can change the system roles.",
+      CONTENT_LANGUAGES_OFF:
+        "Content translation is turned off for this organization.",
       CURRENT_SESSION: "Close this session by signing out.",
+      SECOND_FACTOR_REQUIRED:
+        "Type a code of your application or a recovery code.",
+      SECOND_FACTOR_INVALID:
+        "Wrong code, or one already used. Wait for the next code and check the time of your phone.",
+      SECOND_FACTOR_LOCKED:
+        "Too many wrong codes. Try again later, or use a recovery code.",
+      SECOND_FACTOR_UNAVAILABLE:
+        "The server does not have the second factor encryption key. Tell the operator; a recovery code still works.",
+      SECOND_FACTOR_EXPIRED: "This QR code is no longer valid. Start again.",
+      SECOND_FACTOR_MANDATORY:
+        "Your administrator requires a second factor: it cannot be turned off.",
+      SECOND_FACTOR_OWN_FIRST:
+        "First turn on your own second factor in My account.",
+      SECOND_FACTOR_OFF: "The second factor is not on.",
+      SECOND_FACTOR_NOT_APPLICABLE:
+        "This account signs in through single sign-on: its provider handles the second factor.",
+      SECOND_FACTOR_ENROLMENT_REQUIRED:
+        "A second factor is now required. Reload the page to turn it on.",
       PASSWORD_CHANGE_REQUIRED: "Choose a new password before you continue.",
       PASSWORD_CONTAINS_EMAIL:
         "The password must not contain the email address.",

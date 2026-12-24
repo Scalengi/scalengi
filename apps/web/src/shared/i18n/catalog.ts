@@ -67,6 +67,7 @@ export function translate(
 const loaders: Record<Exclude<Locale, "fr">, () => Promise<Messages>> = {
   en: () => import("./messages/en.js").then((module) => module.en),
   es: () => import("./messages/es.js").then((module) => module.es),
+  de: () => import("./messages/de.js").then((module) => module.de),
 };
 const loaded = new Map<Locale, Catalog>([["fr", sourceCatalog]]);
 /** Already loaded catalog, if any: lets a provider render without a loading frame. */

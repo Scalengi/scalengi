@@ -97,9 +97,14 @@ pub(super) async fn execute(
             Ok(value)
         }
         Operation::LinkTargets => {
-            catalog::process_access(tx, a, target.id()?, false).await?;
+            let (_, editable) = catalog::process_access(tx, a, target.id()?, false).await?;
             let input = p.input("processLinkTargetsInput", q)?;
             if input["targetType"] == "inventory" {
+                // Searching objects is for the people who link them; a reader sees the
+                // objects already linked.
+                if !editable {
+                    return Err(Error::new(403, "FORBIDDEN"));
+                }
                 let allowed = catalog::inventory_scope(tx, a, target.id()?).await?;
                 inventory::search_link_targets(tx, a, &input, allowed.as_deref()).await
             } else {
@@ -203,6 +208,8 @@ pub(super) async fn execute(
                 serde_json::json!(context["process"]["ownerId"] == a.user.to_string());
             // What the actor reads, and the published version.
             documents::describe_reading(tx, a, process, &mut context, p).await?;
+            // Its name and description in the language of the page.
+            crate::domain::translations::present(a.content.as_ref(), &mut context["process"]);
             Ok(context)
         }
         Operation::ProcessSubjects => catalog::process_directory(tx, a, target.id()?).await,

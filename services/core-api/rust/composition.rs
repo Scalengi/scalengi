@@ -208,6 +208,7 @@ impl State {
         }
         if workspace_configured && let Some(service) = workspace.as_ref() {
             extension_tasks.push(service.watch_audit_retention(shutdown.subscribe()));
+            extension_tasks.push(service.watch_audit_chain(shutdown.subscribe()));
         }
         if let (Some(remote), Some(service)) = (remote.clone(), workspace.clone()) {
             let mut stop = shutdown.subscribe();

@@ -1,3 +1,4 @@
+import { Untranslated } from "../../shared/content-languages.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Search,
@@ -9,6 +10,8 @@ import {
   ChevronRight,
   LayoutGrid,
   List,
+  Boxes,
+  Workflow,
 } from "lucide-react";
 import {
   catalogDetailSchema,
@@ -27,6 +30,9 @@ import {
   useLevel,
 } from "./CatalogShelves.js";
 import type { ProcessParent } from "./ProcessForm.js";
+import { CatalogObjects } from "./CatalogObjects.js";
+import { useCan } from "../../shared/access.js";
+import { useOrganizationModules } from "../../shared/modules.js";
 import {
   buildTree,
   inHierarchyOrder,
@@ -63,6 +69,9 @@ export function ProcessExplorer({
   onCreate?: (parent?: ProcessParent) => void;
 }) {
   const { t } = useI18n();
+  const canReadObjects = useCan()("inventory.read");
+  const { inventory: inventoryModule } = useOrganizationModules();
+  const [objects, setObjects] = useState(false);
   const [search, setSearch] = useState(filters.search ?? "");
   const section = useRef<HTMLElement>(null);
   const restored = useRef(false);
@@ -236,12 +245,46 @@ export function ProcessExplorer({
     : state.status === "ready"
       ? { ...state.data, paged: true }
       : null;
+  // The catalog opens objects of some inventories to its members (ADR 0051).
+  const listsObjects = Boolean(
+    canReadObjects &&
+    inventoryModule &&
+    catalogDetail?.catalog.inventoryScopes?.some((s) => s.browsable),
+  );
+  const contents = listsObjects && (
+    <div
+      className="view-toggle catalog-contents"
+      role="group"
+      aria-label={t("catalog.objects.contents")}
+    >
+      <Button aria-pressed={!objects} onClick={() => setObjects(false)}>
+        <Workflow size={16} />
+        {t("catalog.objects.diagrams")}
+      </Button>
+      <Button aria-pressed={objects} onClick={() => setObjects(true)}>
+        <Boxes size={16} />
+        {t("catalog.objects.title")}
+      </Button>
+    </div>
+  );
+  if (contents && objects && filters.catalogId)
+    return (
+      <section
+        ref={section}
+        className="process-explorer"
+        aria-label={t("catalog.explorer.region")}
+      >
+        {contents}
+        <CatalogObjects api={api} catalogId={filters.catalogId} />
+      </section>
+    );
   return (
     <section
       ref={section}
       className="process-explorer"
       aria-label={t("catalog.explorer.region")}
     >
+      {contents}
       <div className="explorer-toolbar">
         <form
           className="search-control"
@@ -446,9 +489,15 @@ export function ProcessExplorer({
                       <NumberedName number={numberOf?.(p.id)}>
                         {p.name}
                       </NumberedName>
+                      <Untranslated of={p} field="name" text={p.name} />
                     </h3>
                     <p className="muted">
                       {p.description || t("catalog.list.noDescription")}
+                      <Untranslated
+                        of={p}
+                        field="description"
+                        text={p.description}
+                      />
                     </p>
                   </div>
                   <div className="process-card-actions">

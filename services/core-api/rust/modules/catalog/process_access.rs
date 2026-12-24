@@ -152,10 +152,14 @@ async fn rights(tx: &mut Tx, a: &Actor, process: Uuid, write: bool) -> Result<Va
                  'edit')))) AS own \
                  FROM processes p \
                  JOIN catalogs c ON c.org_id=p.org_id AND c.id=p.catalog_id \
-                 WHERE p.org_id=$1 AND p.id=$2 FOR ",
+                 WHERE p.org_id=$1 AND p.id=$2",
             )
-            .push(if write { "UPDATE" } else { "SHARE" })
-            .push(" OF p"),
+            .push(match (write, tx.viewing()) {
+                (true, _) => " FOR UPDATE OF p",
+                (false, false) => " FOR SHARE OF p",
+                // A preview reads one snapshot and may not lock (ADR 0054).
+                (false, true) => "",
+            }),
         &[
             id(a.org),
             id(process),

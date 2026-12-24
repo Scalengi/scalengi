@@ -304,15 +304,13 @@ try {
   });
 
   // Types list: a type opens in the panel; its deletion is confirmed in place too.
-  await settings
-    .getByRole("button", { name: "Types et relations", exact: true })
-    .click();
+  await settings.getByRole("button", { name: "Types", exact: true }).click();
   await settings
     .getByRole("grid", { name: "Types du métamodèle", exact: true })
     .getByRole("row", { name: /Fournisseurs/ })
     .click();
   panel = settings.getByRole("complementary", {
-    name: "Attributs et relations : Fournisseurs",
+    name: "Type : Fournisseurs",
     exact: true,
   });
   await panel

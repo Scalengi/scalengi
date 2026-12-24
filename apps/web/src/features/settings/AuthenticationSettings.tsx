@@ -14,6 +14,7 @@ import {
   SettingsSurface,
 } from "../../shared/settings-page/SettingsPage.js";
 import { SsoAccountLink } from "./SsoAccountLink.js";
+import { SecondFactorRequirement } from "./SecondFactorSettings.js";
 import { InstanceAdmins, SsoProvisioning } from "./InstanceAccessSettings.js";
 
 /**
@@ -57,6 +58,7 @@ export function AuthenticationSettings({
               onReset={() => setResets((count) => count + 1)}
             />
             {state.data.enabled && <SsoAccountLink api={api} />}
+            <SecondFactorRequirement api={api} />
             <InstanceAdmins api={api} userId={userId} />
             <SsoProvisioning api={api} />
           </>

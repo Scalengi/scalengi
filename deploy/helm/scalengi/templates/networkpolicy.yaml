@@ -1,0 +1,49 @@
+{{- if .Values.networkPolicy.enabled }}
+{{- $name := include "scalengi.name" . }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-identity
+  labels:
+    {{- include "scalengi.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "scalengi.selector" . | nindent 6 }}
+      app.kubernetes.io/component: identity
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "scalengi.selector" . | nindent 14 }}
+              app.kubernetes.io/component: core
+      ports:
+        - port: http
+{{- if .Values.postgresql.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-database
+  labels:
+    {{- include "scalengi.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "scalengi.selector" . | nindent 6 }}
+      app.kubernetes.io/component: database
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "scalengi.selector" . | nindent 14 }}
+            matchExpressions:
+              - key: app.kubernetes.io/component
+                operator: In
+                values: [core, identity]
+      ports:
+        - port: postgresql
+{{- end }}
+{{- end }}

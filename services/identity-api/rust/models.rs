@@ -107,6 +107,8 @@ impl From<UserRecord> for PublicUser {
 pub struct Credentials {
     pub email: String,
     pub password: String,
+    /// The second factor of an account that has one, or one of its recovery codes.
+    pub code: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]

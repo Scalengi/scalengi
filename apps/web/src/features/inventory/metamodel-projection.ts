@@ -3,7 +3,10 @@ import type {
   ObjectType,
   RelationType,
 } from "./metamodel-map/MetamodelMap.js";
-import type { InventoryDefinition } from "@scalengi/contracts";
+import type {
+  InventoryDefinition,
+  InventoryRelationInput,
+} from "@scalengi/contracts";
 import {
   activeCatalog,
   translate,
@@ -16,7 +19,7 @@ const say = (key: MessageKey, params?: MessageParams) =>
   translate(activeCatalog(), key, params);
 export type MetamodelDefinition = Pick<
   InventoryDefinition,
-  "id" | "name" | "description" | "color" | "attributes"
+  "id" | "name" | "description" | "color"
 >;
 /**
  * A layer of the map: the organization's own or one of the proposed model.
@@ -30,6 +33,7 @@ export type MetamodelLayer = {
 export function prepareMetamodel(
   definitions: readonly MetamodelDefinition[],
   groups: readonly MetamodelLayer[] = [],
+  relations: readonly InventoryRelationInput[] = [],
 ) {
   const visible = new Set(definitions.map((d) => d.id));
   const layers = groups.filter((g) => g.typeIds.some((id) => visible.has(id)));
@@ -69,31 +73,26 @@ export function prepareMetamodel(
     color: d.color,
     layerId: layers.find((g) => g.typeIds.includes(d.id))?.id ?? "custom",
   }));
-  const relationTypes: RelationType[] = definitions.flatMap((d) =>
-    d.attributes
-      .filter(
-        (a) =>
-          a.type === "relation" &&
-          a.relationInventoryId &&
-          visible.has(a.relationInventoryId),
-      )
-      .map((a) => ({
-        id: `${d.id}:${a.id}`,
-        label: a.label,
-        sourceTypeId: d.id,
-        targetTypeId: a.relationInventoryId!,
-        sourceCardinality: "0..*",
-        targetCardinality:
-          a.relationCardinality === "single"
-            ? a.required
-              ? "1"
-              : "0..1"
-            : a.required
-              ? "1..*"
-              : "0..*",
-        description: "",
-      })),
-  );
+  const count = (cardinality: "single" | "multiple", required: boolean) =>
+    cardinality === "single"
+      ? required
+        ? "1"
+        : "0..1"
+      : required
+        ? "1..*"
+        : "0..*";
+  const relationTypes: RelationType[] = relations
+    .filter((r) => visible.has(r.sourceTypeId) && visible.has(r.targetTypeId))
+    .map((r) => ({
+      id: r.id,
+      label: r.forwardLabel,
+      reverseLabel: r.symmetric ? r.forwardLabel : r.reverseLabel,
+      sourceTypeId: r.sourceTypeId,
+      targetTypeId: r.targetTypeId,
+      sourceCardinality: count(r.sourcesPerTarget, r.sourceRequired),
+      targetCardinality: count(r.targetsPerSource, r.targetRequired),
+      description: r.description,
+    }));
   return {
     title: say("inventory.metamodel.projectionLabel"),
     layers: layerItems,

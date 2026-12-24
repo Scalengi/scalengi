@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "global": { "type": "object" },
+    "url": { "type": "string", "pattern": "^$|^https?://[^/?#@\\s]+$" },
+    "adminEmail": { "type": "string" },
+    "defaultLanguage": { "enum": ["en", "fr", "es", "de"] },
+    "updateCheck": { "type": "boolean" },
+    "storageQuotaMb": { "type": ["string", "integer"], "pattern": "^[0-9]*$" },
+    "existingSecret": { "type": "string" },
+    "ingress": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "className": { "type": "string" },
+        "annotations": { "type": "object" },
+        "tlsSecret": { "type": "string" },
+        "controller": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "trust": { "type": "boolean" },
+            "namespace": { "type": "string", "minLength": 1 },
+            "selector": { "type": "object" }
+          }
+        }
+      }
+    },
+    "trustedProxies": { "type": "string" },
+    "postgresql": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["runAsUser"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "image": { "type": "string" },
+        "storage": { "type": "string" },
+        "storageClass": { "type": "string" },
+        "runAsUser": { "type": "integer", "minimum": 1 },
+        "resources": { "type": "object" }
+      }
+    },
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "repository": { "type": "string" },
+        "tag": { "type": "string" },
+        "pullPolicy": { "enum": ["Always", "IfNotPresent", "Never"] }
+      }
+    },
+    "imagePullSecrets": { "type": "array" },
+    "core": { "$ref": "#/definitions/service" },
+    "identity": { "$ref": "#/definitions/service" },
+    "networkPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "enabled": { "type": "boolean" } }
+    }
+  },
+  "definitions": {
+    "service": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "env": { "type": "object" },
+        "resources": { "type": "object" }
+      }
+    }
+  }
+}

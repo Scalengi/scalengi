@@ -84,21 +84,23 @@ Running the command needs access to the Docker host, which already controls the 
 ## Upgrade
 
 1. Read the release notes, in particular the **Operator action** lines.
-2. Back up both databases (see below).
+2. The upgrade [copies both databases first](upgrade.md#the-backup-before-each-upgrade). Keep your own backup on another machine (see below).
 3. Set `SCALENGI_VERSION` to the new version and run `up -d --wait` again. The migration services apply every migration between your version and the new one, in order, before the services restart. You can jump several versions at once.
 
 Going back after a migration means restoring the backup: an older image refuses to start on a newer schema. See [Upgrade](upgrade.md).
 
 ## Back up and restore
 
-One PostgreSQL server holds both databases: `scalengi` (business data) and `scalengi_identity` (accounts, sessions, single sign-on). Back up both, in the same pass, together with the connector key.
+`backup now` and `backup restore` do this on one machine ([Upgrade](upgrade.md#the-backup-before-each-upgrade)). The steps below are for your own backups, or for another server.
+
+One PostgreSQL server holds both databases: `scalengi` (business data) and `scalengi_identity` (accounts, sessions, single sign-on). Back up both, in the same pass, together with the two encryption keys.
 
 ```bash
 docker compose -p scalengi exec -T database pg_dump -U postgres -d scalengi --format=custom > scalengi.dump
 docker compose -p scalengi exec -T database pg_dump -U postgres -d scalengi_identity --format=custom > scalengi-identity.dump
 ```
 
-Keep `SCALENGI_CONNECTOR_KEY` with them (with the root `compose.yml`, it is the file `core/connector-key` of the `secrets` volume). Store everything encrypted, off the host.
+Keep `SCALENGI_CONNECTOR_KEY` with them (with the root `compose.yml`, it is the file `core/connector-key` of the `secrets` volume), and `SCALENGI_AUTH_ENCRYPTION_KEY` (the file `identity/encryption-key`). Store everything encrypted, off the host.
 
 To restore, on the same installation or on a new one started with the same version:
 
@@ -117,20 +119,31 @@ To restore, on the same installation or on a new one started with the same versi
    docker compose -p scalengi exec -T database pg_restore -U postgres -d scalengi_identity --role=identity_migrator --clean --if-exists --no-owner --exit-on-error --single-transaction < scalengi-identity.dump
    ```
 
-4. Before reopening, close what the backup must not bring back: open editing sessions, sign-in sessions, and public links (a backup can predate a revocation; managers recreate the links they need).
+4. Before reopening, close what the backup must not bring back: open editing sessions, sign-in sessions, public links and OData tokens (a backup can predate a revocation; people recreate the links and tokens they need).
 
    ```bash
-   docker compose -p scalengi exec -T database psql -U postgres -d scalengi -c "DELETE FROM modeling_sessions; UPDATE process_public_shares SET revoked_at = COALESCE(revoked_at, clock_timestamp());"
+   docker compose -p scalengi exec -T database psql -U postgres -d scalengi -c "DELETE FROM modeling_sessions; UPDATE process_public_shares SET revoked_at = COALESCE(revoked_at, clock_timestamp()); UPDATE odata_feed_tokens SET revoked_at = COALESCE(revoked_at, clock_timestamp());"
    docker compose -p scalengi exec -T database psql -U postgres -d scalengi_identity -c "DELETE FROM tower_sessions;"
    ```
 
-5. Put back the connector key if the installation is new, then `docker compose -p scalengi up -d --wait`. The migration services check the restored schemas; everyone signs in again.
+5. Put back both keys if the installation is new, then `docker compose -p scalengi up -d --wait`. The migration services check the restored schemas; everyone signs in again.
 
 A backup that was never restored is not a verified backup: try this procedure on a test installation.
 
 ## Sessions and accounts
 
 `SCALENGI_AUTH_SESSION_HOURS` sets the inactivity expiry (1 to 168 hours); `SCALENGI_AUTH_SESSION_MAX_DAYS` the absolute age of a session, even an active one (1 to 90 days, 7 by default). After 50 consecutive failed passwords, an account is locked for 15 minutes and `account.locked` is logged.
+
+## Second factor
+
+People who sign in with a password can turn on a second factor in **My account**: a code of six digits from an authenticator application, and ten single-use recovery codes. In **Administration › Authentication**, an instance administrator can require it of the instance administrators or of every account with a password. The setting is off by default and applies at once, even to people already signed in. Single sign-on keeps the second factor of its provider.
+
+`SCALENGI_AUTH_ENCRYPTION_KEY` (or `SCALENGI_AUTH_ENCRYPTION_KEY_FILE`) encrypts the secrets of the authenticator applications: 64 hexadecimal characters, `openssl rand -hex 32`. The root `compose.yml` generates it, also when an earlier installation is upgraded. Without it, nobody can turn a second factor on. Keep it with the backups and never change it: with another key the codes of the applications no longer work. The recovery codes still do, and an administrator can reset an account.
+
+- **Someone lost their device and their recovery codes**: an instance administrator opens the member in **Administration › Users** and resets the second factor, after checking who is asking. The sessions of the account are closed.
+- **The only administrator lost theirs**: on the server, create another administrator with `scalengi-identity-api create-admin --email …`, sign in with it and reset the first account.
+- **Wrong codes**: every fifth one in a row blocks the codes of the account, for 15 minutes the first time, then twice as long each time, up to a day. Recovery codes still work. Everything is recorded in the security log.
+- **Codes refused although they are right**: check the clock of the server. A code is accepted 30 seconds early or late.
 
 ## Connector key
 
@@ -140,7 +153,7 @@ A backup that was never restored is not a verified backup: try this procedure on
 
 `SCALENGI_STORAGE_QUOTA_MB` caps the database space each organization may use (diagrams, versions, history, inventories): 5120 MB when empty, `0` for no limit. At the ceiling, writes that would grow the database are refused with `409 CAPACITY_REACHED` and the Core logs `storage.quota_reached`; reading and deleting keep working. A value that is not a number stops the Core at startup. Watch the free disk space of the database volume as well.
 
-`SCALENGI_DEFAULT_LANGUAGE` (`en`, `fr` or `es`, `en` when empty) is the language of the sign-in screens when the browser asks for none of these, and of an organization created through the API without a `locale`. Any other value stops the Core at startup. Existing organizations keep their own language.
+`SCALENGI_DEFAULT_LANGUAGE` (`en`, `fr`, `es` or `de`, `en` when empty) is the language of the sign-in screens when the browser asks for none of these, and of an organization created through the API without a `locale`. Any other value stops the Core at startup. Existing organizations keep their own languages; an administrator adds a newly shipped one in **Tool settings → General**.
 
 ## Verify the images
 

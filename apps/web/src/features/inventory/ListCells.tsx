@@ -1,10 +1,16 @@
+import {
+  Untranslated,
+  filledTranslations,
+  localizedItem,
+  useContentLanguages,
+} from "../../shared/content-languages.js";
 import { useRef, useState } from "react";
 import {
   inventoryObjectSchema,
   type InventoryObject,
 } from "@scalengi/contracts";
 import { ApiError, errorMessage, type ApiClient } from "../../shared/api.js";
-import { useI18n } from "../../shared/i18n/public.js";
+import { localeNames, useI18n } from "../../shared/i18n/public.js";
 import { formatDateValue, isWebAddress } from "./model/public.js";
 import { editableInline, type ListField } from "./list-fields.js";
 
@@ -48,6 +54,7 @@ export function CellValue({
   titles: Record<string, string>;
 }) {
   const { t, locale } = useI18n();
+  const { locale: language } = useContentLanguages();
   if (field.kind === "date") {
     const at = field.key === "createdAt" ? item.createdAt : item.updatedAt;
     return (
@@ -56,7 +63,9 @@ export function CellValue({
       </span>
     );
   }
-  const value: Value | undefined = item.values[field.key];
+  const value: Value | undefined = localizedItem(item, language).values[
+    field.key
+  ];
   if (
     value === null ||
     value === undefined ||
@@ -120,14 +129,25 @@ export function CellValue({
       <span className="cell-empty">—</span>
     );
   }
-  return <span className="cell-text">{String(value)}</span>;
+  return (
+    <span className="cell-text">
+      {String(value)}
+      {inTranslation(field) && (
+        <Untranslated of={item} field={field.key} text={value} />
+      )}
+    </span>
+  );
 }
+
+const inTranslation = (field: ListField) =>
+  field.type === "text" || field.type === "long_text";
 
 /**
  * A text, number or boolean cell edited in place. The value is written on the stored
  * object (never on live values laid over it), with its version. A refused save keeps
  * the cell open with the draft and says why: a conflict reloads the
- * current value so the draft can be validated again; Escape cancels.
+ * current value so the draft can be validated again; Escape cancels. A page read in a
+ * translated language edits that translation, never the reference (ADR 0057).
  */
 export function EditableCell({
   api,
@@ -155,10 +175,14 @@ export function EditableCell({
   // After a conflict, the version the person has now seen: validating again saves
   // over it even before the reloaded list reaches this cell.
   const seen = useRef<number | null>(null);
+  const content = useContentLanguages();
+  const language = inTranslation(field) ? content.locale : null;
   const editable = editableInline(field);
   if (!editable) return <CellValue field={field} item={item} titles={titles} />;
   const start = () => {
-    const value = item.values[field.key];
+    const value = language
+      ? item.translations?.[language]?.[field.key]
+      : item.values[field.key];
     setDraft(value === null || value === undefined ? "" : String(value));
     setFailure(null);
     seen.current = null;
@@ -200,12 +224,26 @@ export function EditableCell({
         {
           method: "PUT",
           body: {
-            values: { ...stored.values, [field.key]: value },
+            ...(language
+              ? {
+                  values: stored.values,
+                  translations: filledTranslations({
+                    ...stored.translations,
+                    [language]: {
+                      ...stored.translations?.[language],
+                      [field.key]: raw,
+                    },
+                  }),
+                }
+              : { values: { ...stored.values, [field.key]: value } }),
             expectedVersion: stored.version,
           },
         },
       );
-      onSaved({ ...saved, values: { ...item.values, [field.key]: value } });
+      onSaved({
+        ...saved,
+        values: language ? item.values : { ...item.values, [field.key]: value },
+      });
       setEditing(false);
     } catch (error) {
       if (
@@ -245,6 +283,12 @@ export function EditableCell({
       {failure}
     </span>
   );
+  const label = language
+    ? t("content.field", {
+        field: field.label,
+        language: localeNames[language],
+      })
+    : field.label;
   const described = failure ? { "aria-invalid": true as const } : {};
   return field.kind === "boolean" ? (
     <span className="cell-editor">
@@ -279,7 +323,10 @@ export function EditableCell({
         autoFocus
         className="cell-input"
         disabled={busy}
-        aria-label={field.label}
+        aria-label={label}
+        placeholder={
+          language ? String(item.values[field.key] ?? "") : undefined
+        }
         {...described}
         type={field.kind === "number" ? "number" : "text"}
         value={draft}
