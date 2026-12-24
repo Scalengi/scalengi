@@ -223,8 +223,14 @@ export function downloadCsv(
     const value = item.values[field.key];
     if (value === null || value === undefined) return "";
     if (field.kind === "relation")
+      // A choice shows its option labels, a relation the names of its targets.
       return (Array.isArray(value) ? value : [String(value)])
-        .map((id) => titles[id] ?? "")
+        .map(
+          (id) =>
+            (field.options
+              ? field.options.find((option) => option.id === id)?.label
+              : titles[id]) ?? "",
+        )
         .filter(Boolean)
         .join(", ");
     return typeof value === "number" || typeof value === "boolean"

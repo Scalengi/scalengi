@@ -837,10 +837,12 @@
   }
   .cell-chips {
     display: inline-flex;
+    align-items: center;
     gap: 4px;
   }
   .cell-chips .badge {
     font-size: 12px;
+    line-height: 1.5;
   }
   .cell-flag.on {
     color: var(--accent);
