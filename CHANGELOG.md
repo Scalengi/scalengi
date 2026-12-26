@@ -2,7 +2,7 @@
 
 All notable changes to Scalengi are recorded here. Versions follow [Semantic Versioning](https://semver.org/).
 
-## 1.4.0 — Unreleased
+## 1.4.0 — 2026-12-26
 
 ### Added
 
