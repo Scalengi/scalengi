@@ -21,6 +21,7 @@ WORKFLOW = '.github/workflows/ci.yml'
 MATRIX = 'services/core-api/tests/integration/role-matrix.json'
 POLICY = '.github/publication-policy.json'
 FLAWS = 'config/security-exceptions.json'
+COVERAGE = 'config/coverage.json'
 FILES = {
     TEST: 'it("adds", () => {\n  expect(1 + 1).toBe(2);\n  expect(2).toBe(2);\n});\nit("reads", () => { expect(a).toBe(a); });\n',
     RECIPE: 'await expect(page).toHaveTitle("a");\nassert.equal(1, 1);\n',
@@ -31,6 +32,7 @@ FILES = {
     MATRIX: json.dumps({'Read': ['member', 'admin']}),
     POLICY: json.dumps({'maxFileBytes': 10, 'forbiddenPaths': ['**/.env'], 'rules': [{'id': 'home', 'pattern': 'a|b'}], 'allow': []}),
     FLAWS: json.dumps({'exceptions': [{'id': 'CVE-2026-1', 'package': 'p@1', 'release': '1.4.0', 'reviewOn': '2027-01-01'}]}),
+    COVERAGE: json.dumps({'floors': {'web': 87.0}, 'changedLines': {'minimum': 80, 'blocking': True}}),
     'pnpm-workspace.yaml': 'onlyBuiltDependencies:\n  - esbuild\nminimumReleaseAge: 4320\n',
     '.gitleaks.toml': 'title = "none"\n',
     protections.ITSELF: 'print()\n',
@@ -141,6 +143,16 @@ class Protections(unittest.TestCase):
     def test_moved_step(self):
         self.replace(WORKFLOW, '      - run: pnpm lint\n', '')
         self.write('.github/workflows/lint.yml', 'jobs:\n  two:\n    steps:\n      - run: pnpm lint\n')
+        self.assertEqual(self.found(), [])
+
+    def test_lowered_coverage(self):
+        for old, new in (('87.0', '86.9'), ('"web"', '"other"'), ('80', '79'), ('true', 'false')):
+            with self.subTest(new):
+                self.replace(COVERAGE, old, new)
+                self.assertLowered(COVERAGE)
+
+    def test_raised_coverage(self):
+        self.replace(COVERAGE, '87.0', '88.0')
         self.assertEqual(self.found(), [])
 
     def test_accepted_flaw(self):

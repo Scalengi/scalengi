@@ -11,6 +11,7 @@ Read this before touching `tests/`, a `*.test.*` file, `.githooks`, `.github/wor
 | Wait for a state, not for a duration. | A fixed delay is too long here and too short in CI. | review |
 | Tests use throwaway databases, with fictitious people. Never an instance that holds someone's data. | Recipes delete what they find. | the test port, `scripts/guard.py` |
 | A new test file runs in a CI recipe. | A test nobody runs protects nothing. | `tests/pipeline/test_series.py` |
+| Changed lines are run by a test, and no component falls below its floor. | Untested code breaks without anyone knowing. | `scripts/coverage.py` |
 | Actions are pinned to a commit, with minimal permissions and a timeout; no failure is masked; `pull_request_target` is not allowed. | A workflow holds the project's keys. | `scripts/control.py` |
 
 ## Show that the test proves the fix

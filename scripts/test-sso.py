@@ -20,24 +20,25 @@ if not database.replace('_', '').isalnum():
 env = dict(os.environ, SCALENGI_IDENTITY_DB_PORT='5460', SCALENGI_IDENTITY_DATABASE_CONTAINER='scalengi-identity-test-identity-database-1')
 env['TEST_DATABASE_URL'] = f"postgresql://scalengi_app:{core['SCALENGI_APP_PASSWORD']}@127.0.0.1:5458/{database}"
 env['SCALENGI_IDENTITY_TEST_APP_DATABASE_URL'] = f"postgresql://identity_app:{identity['SCALENGI_IDENTITY_APP_PASSWORD']}@127.0.0.1:5460/scalengi_identity"
+NODE = ['node', *(['--import', './scripts/browser-coverage.mjs'] if os.environ.get('SCALENGI_COVERAGE') else [])]
 compose = ['docker', 'compose', '--env-file', '.tools/identity-postgres.env', '-p', 'scalengi-identity-test', '-f', 'deploy/compose.identity-database.yml']
 subprocess.run(['cargo', 'build', '--locked', '--manifest-path', 'services/identity-api/Cargo.toml'], check=True)
 try:
     subprocess.run(compose + ['up', '-d', '--wait', '--wait-timeout', '90'], env=env, check=True)
     subprocess.run(['python3', 'scripts/migrate-identity.py'], env=env, check=True)
-    subprocess.run(['node', 'tests/e2e/identity-sso.mjs'], env=env, check=True)
+    subprocess.run([*NODE, 'tests/e2e/identity-sso.mjs'], env=env, check=True)
     # The journal needs an instance without any account: it starts from an empty database.
     subprocess.run(compose + ['down', '-v'], env=env, check=True)
     subprocess.run(compose + ['up', '-d', '--wait', '--wait-timeout', '90'], env=env, check=True)
     subprocess.run(['python3', 'scripts/migrate-identity.py'], env=env, check=True)
-    subprocess.run(['node', 'tests/e2e/security-log.mjs'], env=env, check=True)
+    subprocess.run([*NODE, 'tests/e2e/security-log.mjs'], env=env, check=True)
     subprocess.run(compose + ['down', '-v'], env=env, check=True)
     subprocess.run(compose + ['up', '-d', '--wait', '--wait-timeout', '90'], env=env, check=True)
     subprocess.run(['python3', 'scripts/migrate-identity.py'], env=env, check=True)
-    subprocess.run(['node', 'tests/e2e/account-sessions.mjs'], env=env, check=True)
+    subprocess.run([*NODE, 'tests/e2e/account-sessions.mjs'], env=env, check=True)
     subprocess.run(compose + ['down', '-v'], env=env, check=True)
     subprocess.run(compose + ['up', '-d', '--wait', '--wait-timeout', '90'], env=env, check=True)
     subprocess.run(['python3', 'scripts/migrate-identity.py'], env=env, check=True)
-    subprocess.run(['node', 'tests/e2e/second-factor.mjs'], env=env, check=True)
+    subprocess.run([*NODE, 'tests/e2e/second-factor.mjs'], env=env, check=True)
 finally:
     subprocess.run(compose + ['down', '-v'], env=env, check=True)

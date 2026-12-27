@@ -38,6 +38,8 @@ python3 scripts/test-workspace.py --browser
 python3 scripts/test-workspace.py --recipes
 ```
 
+`--all-browser` runs the checks of `--base-browser`, `--browser` and `--recipes`, once each; CI adds `--shard=1/3` to share them between machines. On one machine, run one share at a time: some checks use the same port.
+
 `--recipes` runs every feature recipe (rights, approval circuit, inventories, OData, settings, audit log…) one after the other and lists the ones that failed; each can also run alone, for example `--role-gating-browser`. The recipes write their screenshots under `reports/screenshots/`, which Git ignores.
 
 The identity recipe has its own disposable PostgreSQL project and tests real sessions, OIDC with an isolated provider, migration and recovery:

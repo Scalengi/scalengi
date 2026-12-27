@@ -22,10 +22,23 @@ def series(workflow):
     return [line.split() for line in re.findall(r'python3 scripts/test-workspace\.py(.*)', content)]
 
 
+def shares(workflow):
+    """The browser checks of each `shard: <part>/<parts>` of a workflow's matrix."""
+    content = (SOURCE / '.github/workflows' / workflow).read_text()
+    found = []
+    for part in re.findall(r'^ +shard: (\d+/\d+)$', content, re.M):
+        with mock.patch.object(sys, 'argv', ['test-workspace.py', f'--shard={part}']):
+            found.append(workspace.shard(workspace.all_browser()))
+    return found
+
+
 def files_run(workflow):
     """Names of the test files those calls run, read from the commands themselves."""
     found = set()
     for flags in series(workflow):
+        if '--all-browser' in flags:
+            found.update(script for scripts in shares(workflow) for script in scripts)
+            continue
         calls = [[f'--{name}-browser'] for name in workspace.RECIPES] if '--recipes' in flags else [flags]
         for call in calls:
             with mock.patch.object(sys, 'argv', ['test-workspace.py', *(call or ['--base'])]):
@@ -52,6 +65,19 @@ class Series(unittest.TestCase):
         for workflow, elsewhere in (('ci.yml', set()), ('release.yml', CI_ONLY)):
             missing = written - files_run(workflow) - elsewhere
             self.assertEqual(sorted(missing), [], f'{workflow} never runs these test files')
+
+    def test_the_browser_shares_run_each_check_once(self):
+        found = [script for scripts in shares('ci.yml') for script in scripts]
+        self.assertEqual(sorted(found), sorted(workspace.all_browser()))
+        # The same checks as the three flags that a release runs one after the other.
+        flags = files_run('release.yml') & {path.name for path in (SOURCE / 'tests/e2e').glob('*.mjs')}
+        signed_in = set(re.findall(r'tests/e2e/([\w-]+\.mjs)', (SOURCE / 'scripts/test-sso.py').read_text()))
+        self.assertEqual(flags - signed_in, set(found))
+
+    def test_an_impossible_share_is_refused(self):
+        for asked in ('0/3', '4/3'):
+            with mock.patch.object(sys, 'argv', ['test-workspace.py', f'--shard={asked}']), self.assertRaises(SystemExit):
+                workspace.shard(workspace.all_browser())
 
     def test_integration_files_are_all_in_that_folder(self):
         tests = SOURCE / 'services/core-api/tests'

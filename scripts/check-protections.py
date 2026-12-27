@@ -205,12 +205,27 @@ def lowered_rights(before, after):
             yield f'{name}: {operation} opened to {", ".join(added)}'
 
 
+def lowered_coverage(before, after):
+    name = 'config/coverage.json'
+    was, now = before.json(name), after.json(name)
+    floors = now.get('floors', {})
+    for component, floor in sorted(was.get('floors', {}).items()):
+        if floors.get(component, 0) < floor:
+            yield f'{name}: {component} may fall to {floors.get(component, 0)} % of tested lines instead of {floor} %'
+    was, now = was.get('changedLines', {}), now.get('changedLines', {})
+    if now.get('minimum', 0) < was.get('minimum', 0):
+        yield f'{name}: {now.get("minimum", 0)} % of tested changed lines are enough instead of {was["minimum"]} %'
+    if was.get('blocking') and not now.get('blocking'):
+        yield f'{name}: untested changed lines no longer stop a pull request'
+
+
 def lowered(base, head=None, root='.'):
     before, after = Tree(base, root), Tree(head, root)
     pairs = changed_files(root, base, head)
     found = [*lowered_tests(before, after, pairs), *lowered_silencers(before, after, pairs),
              *lowered_steps(before, after), *lowered_exceptions(before, after),
-             *lowered_dependencies(before, after), *lowered_rights(before, after)]
+             *lowered_dependencies(before, after), *lowered_rights(before, after),
+             *lowered_coverage(before, after)]
     if any(old == ITSELF for old, _ in pairs):
         found.append(f'{ITSELF}: this check itself changed')
     return found

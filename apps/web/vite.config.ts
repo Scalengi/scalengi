@@ -12,6 +12,8 @@ export default defineConfig(({ mode }) => ({
         ? ["scalengi-core", ...defaultClientConditions]
         : [...defaultClientConditions],
   },
+  // Source maps tell scripts/browser-coverage.mjs which lines ran; never in a release.
+  build: { sourcemap: process.env["SCALENGI_COVERAGE"] ? "hidden" : false },
   server: {
     port: 3000,
     strictPort: true,

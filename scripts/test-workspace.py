@@ -7,6 +7,8 @@ Usage: python3 scripts/test-workspace.py [recipe flag]
   --base           integration tests of the base platform, one Core process
   --base-browser   two users and tabs, then the navigation and editor check
   --browser        the editor chain: modeling, appearance, notations, export, settings…
+  --all-browser    every browser check above and below, once each, with --shard=1/3 one
+                   third of them; failures listed (this is what CI runs, in parallel)
   --recipes        every feature check listed in RECIPES, one process each; failures listed
   --<name>-browser one feature check, for example --role-gating-browser (see BROWSER)
   --only <file>    one integration file, for example --only workspace
@@ -21,7 +23,8 @@ import sys
 from pathlib import Path
 
 HAS_TELEMETRY = Path('services/extensions/telemetry/Cargo.toml').is_file()
-CORE_BINARY = 'target/debug/scalengi-core-api'
+# scripts/coverage.py builds instrumented servers in a directory of their own.
+CORE_BINARY = os.environ.get('CARGO_TARGET_DIR', 'target') + '/debug/scalengi-core-api'
 FULL_BINARY = 'services/extensions/telemetry/target/debug/scalengi-full-api'
 TELEMETRY_BINARY = 'services/extensions/telemetry/target/debug/scalengi-telemetry'
 VITEST = ['pnpm', '--filter', '@scalengi/core-api', 'exec', 'vitest', 'run', '--maxWorkers=2',
@@ -92,6 +95,11 @@ BROWSER_CHAIN = ['core-modeling-ux.mjs', 'modeling-appearance.mjs', 'modeling-no
 TELEMETRY_CHECKS = {'variables.mjs', 'telemetry.mjs', 'ingestion.mjs'}
 # --recipes: the feature checks that the integration and browser chains do not already run.
 RECIPES = [name for name in BROWSER if name != 'ux-v1']
+# Seconds on a CI runner of the long checks, to share them out evenly; the others take about 7.
+SECONDS = {'modeling-notations.mjs': 129, 'modeling.mjs': 102, 'inventory-attributes.mjs': 36,
+           'role-gating.mjs': 29, 'pseudo-locale.mjs': 26, 'export-formats.mjs': 25, 'two-users.mjs': 8,
+           'presentation-links.mjs': 20, 'ux-ui-v1.mjs': 18, 'inventory-list.mjs': 17,
+           'odata-source.mjs': 15, 'responsibility-mode.mjs': 13, 'odata-feed.mjs': 11}
 INTEGRATION = Path('services/core-api/tests/integration')
 # Every integration file runs with --base, so a new one is never forgotten. The only
 # exceptions are listed here, each with where it runs instead.
@@ -111,7 +119,28 @@ def flag(name):
 
 
 def node(script):
-    return ['node', f'tests/e2e/{script}']
+    coverage = ['--import', './scripts/browser-coverage.mjs'] if os.environ.get('SCALENGI_COVERAGE') else []
+    return ['node', *coverage, f'tests/e2e/{script}']
+
+
+def shard(scripts):
+    """The part of the scripts that --shard=<part>/<parts> runs; all of them without it."""
+    asked = next((option.removeprefix('--shard=') for option in sys.argv if option.startswith('--shard=')), '1/1')
+    part, parts = (int(number) for number in asked.split('/'))
+    if not 1 <= part <= parts:
+        raise SystemExit('--shard takes <part>/<parts>, for example --shard=1/3')
+    # The longest first, each to the part that has the least to do.
+    shares = [[] for _ in range(parts)]
+    for script in sorted(scripts, key=lambda name: (-SECONDS.get(name, 7), name)):
+        min(shares, key=lambda share: sum(SECONDS.get(name, 7) for name in share)).append(script)
+    return shares[part - 1]
+
+
+def all_browser():
+    """Every browser check of the base platform, once."""
+    scripts = ['two-users.mjs', 'compact-inspector.mjs', 'modeling.mjs', *BROWSER_CHAIN,
+               *(BROWSER[name][0] for name in RECIPES)]
+    return [script for script in dict.fromkeys(scripts) if script not in TELEMETRY_CHECKS]
 
 
 def base_files():
@@ -150,7 +179,7 @@ def environment():
 def choose_build(env):
     """Base platform, gateway pair, open core or full build with Telemetry (ADR 0031)."""
     core = flag('core-edition') or flag('core-browser')
-    base = flag('base') or flag('base-browser') or any(flag(f'{name}-browser') for name in BROWSER)
+    base = flag('base') or flag('base-browser') or flag('all-browser') or any(flag(f'{name}-browser') for name in BROWSER)
     if base or (not HAS_TELEMETRY and not core):
         # Base platform: inventories, feedback and the rest, but no Telemetry service.
         env['SCALENGI_BASE_EDITION'] = '1'
@@ -236,6 +265,13 @@ def main():
         raise SystemExit('--gateway is a distinct extension recipe')
     env = environment()
     choose_build(env)
+    if flag('all-browser'):
+        scripts = shard(all_browser())
+        failed = [script for script in scripts if subprocess.call(node(script), env=env) != 0]
+        if failed:
+            raise SystemExit('Failed browser checks: ' + ', '.join(failed))
+        print(f'{len(scripts)} browser checks passed')
+        return 0
     command = main_command(env)
     if command[-1] == 'test:integration' or flag('base') or flag('core-edition'):
         subprocess.run(['node', 'services/core-api/tools/test-migrations.mjs'], env=env, check=True)

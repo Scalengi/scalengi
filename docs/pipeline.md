@@ -11,7 +11,8 @@ The CI workflow runs with `contents: read`, without production secrets or persis
 - `secrets`: Gitleaks on the history.
 - `security`: Trivy on sources, configuration and secrets; HIGH and CRITICAL block.
 - `identity`: real PostgreSQL identity, sessions, OIDC, restore and several instances.
-- `workspace`: throwaway PostgreSQL, migrations, drift refusal, cross-organization rights, concurrency, browsers and restore. `--base` runs every integration file; `--base-browser` covers the Core with several users and tabs. `tests/pipeline/test_series.py` refuses a test file that no series runs. `--recipes` then runs every feature recipe the other chains do not (rights, circuit, inventories, OData, settings, audit…), one process each, and lists all failures.
+- `workspace`: throwaway PostgreSQL, migrations, drift refusal, cross-organization rights, concurrency, browsers and restore. Five series run at the same time, each on its own machine with its own database: `integration` (`--base` runs every integration file, then the restore), `editions` (sign-in with the real identity service, open core edition) and three shares of `--all-browser`, which runs every browser check once (several users and tabs, editor, rights, circuit, inventories, OData, settings, audit…) and lists all failures. `tests/pipeline/test_series.py` refuses a test file that no series runs, and shares that forget a check.
+- `coverage`: see [Test coverage](#test-coverage).
 - `container`: full non-root images, real identity, HTTPS and trusted proxy, secure cookies, CSRF, isolation and revocation; passive ZAP scan, anonymous then authenticated, with proof that the session was recognized. Any unaccepted ZAP alert fails; redacted reports are kept 14 days.
 
 The Rust cache is keyed on OS, architecture, compiler and lockfiles. It speeds up checks; publishing rebuilds images without cache. No `pull_request_target`, hidden failure or fake test.
@@ -19,6 +20,18 @@ The Rust cache is keyed on OS, architecture, compiler and lockfiles. It speeds u
 The `Publication` workflow applies `.github/publication-policy.json`, looks for secrets in the history, reviews new dependencies, and runs zizmor, which looks for weaknesses in the workflows and the Dependabot settings (`actionlint`, in `foundation`, only looks for mistakes).
 
 Only accounts with write access, Dependabot included, can open a pull request: this is the repository setting "Pull requests: collaborators only", not a workflow.
+
+### Test coverage
+
+The summary of each run gives the share of lines that a test runs, for the Core, the identity service and the web application, and the changed lines that no test runs; GitHub also shows the first ones on the pull request.
+
+- **What counts.** Rust: unit tests, and integration tests against a server built to record its lines. Web: unit tests, and browser checks through the source maps of the build. The Rust lines run by a browser check only are not counted, nor is test code. SQL migrations, contracts and scripts are not measured.
+- **Floors** (`config/coverage.json`): a component below its floor fails. Raise a floor when the measure has clearly gone up; lowering one waits for a maintainer, like any [lowered protection](#lowered-protections).
+- **Changed lines**: at least 80 % must be run by a test. `"blocking": false` makes this a warning, for the first pull requests; set it to `true` to refuse them.
+
+A line that runs is not a line that is checked: coverage finds what no test touches, not a test without assertions.
+
+To measure locally: `bash scripts/install-llvm-cov.sh`, `rustup component add llvm-tools`, then the commands of the `identity` and `workspace` jobs, and `python3 scripts/coverage.py check --base origin/main`.
 
 ### New packages
 
@@ -28,7 +41,7 @@ pnpm checks the age when it chooses a version, not when it installs from the loc
 
 ### Lowered protections
 
-A pull request can turn the CI green by removing a test, skipping one, accepting a flaw or dropping a step. `scripts/check-protections.py` compares it with main and lists removed tests and assertions, skipped tests, silenced rules, masked failures, steps gone from the workflows and hooks, new exceptions, rights opened to more roles, and younger packages. Try it before pushing: `python3 scripts/check-protections.py`.
+A pull request can turn the CI green by removing a test, skipping one, accepting a flaw or dropping a step. `scripts/check-protections.py` compares it with main and lists removed tests and assertions, skipped tests, silenced rules, masked failures, steps gone from the workflows and hooks, new exceptions, rights opened to more roles, lower coverage thresholds, and younger packages. Try it before pushing: `python3 scripts/check-protections.py`.
 
 When the list is not empty, `gate` waits for a maintainer to approve the `lowered-protections` environment. The list is in the summary of the run. The approval is for that run: a new commit asks again. The check fails if the environment requires no approval or lets administrators skip it.
 
