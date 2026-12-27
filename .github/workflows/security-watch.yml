@@ -69,31 +69,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          # A flaw accepted for a release is read in the commit that release was built from.
+          fetch-depth: 0
           persist-credentials: false
-      - name: Find the image manifests of the latest releases
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-        run: |
-          mkdir -p reports
-          gh api "repos/$REPO/releases" > reports/releases.json
-          python3 - <<'CHECK'
-          import json,os,subprocess
-          releases=[r for r in json.load(open('reports/releases.json')) if not r['draft']]
-          if releases:
-              selected=[]
-              for prerelease in (False, True):
-                  match=next((r for r in releases if r['prerelease']==prerelease),None)
-                  if match:
-                      folder='reports/'+str(prerelease)
-                      os.makedirs(folder,exist_ok=True)
-                      subprocess.run(['gh','release','download',match['tag_name'],'--repo',os.environ['REPO'],'--pattern','release-images.json','--dir',folder],check=True)
-                      selected.extend(json.load(open(folder+'/release-images.json')))
-              json.dump(selected,open('reports/release-images.json','w'))
-          else:
-              open('reports/release-images.json','w').write('[]')
-              print('No release published yet: no image to scan.')
-          CHECK
       - run: |
           bash scripts/install-trivy.sh
           echo "$GITHUB_WORKSPACE/.tools" >> "$GITHUB_PATH"
@@ -104,11 +82,13 @@ jobs:
           scan-type: fs
           scan-ref: config
           scanners: misconfig
-      - name: Scan every published digest (no hidden failure)
+      - name: Scan every published digest, fail on what is not accepted
         env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
           TRIVY_USERNAME: ${{ github.actor }}
           TRIVY_PASSWORD: ${{ github.token }}
-        run: python3 scripts/scan-images.py reports/release-images.json
+        run: python3 scripts/scan-images.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
