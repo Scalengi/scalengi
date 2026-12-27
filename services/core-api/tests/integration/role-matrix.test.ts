@@ -860,6 +860,41 @@ it("keeps the identifiers of an organization useless in another one", async () =
   }
   expect(await stored()).toEqual(before);
 }, 120000);
+it("keeps the rows of an organization from the database role of the application", async () => {
+  const { rows: tables } = await admin.query(
+    `SELECT c.relname AS name, c.relkind='v' OR c.relrowsecurity AS protected
+     FROM pg_class c JOIN pg_attribute a ON a.attrelid=c.oid AND a.attname='org_id' AND NOT a.attisdropped
+     WHERE c.relnamespace='public'::regnamespace AND c.relkind IN ('r','p','v','m')
+     ORDER BY 1`,
+  );
+  expect(tables.filter((table) => !table.protected)).toEqual([]);
+  const { rows: readable } = await admin.query(
+    "SELECT name FROM unnest($1::text[]) name WHERE has_table_privilege('scalengi_app', name, 'SELECT')",
+    [tables.map((table) => table.name)],
+  );
+  let filled = 0;
+  const leaks: string[] = [];
+  for (const { name } of readable) {
+    const query = `SELECT count(*)::int AS rows FROM ${name} WHERE org_id=$1`;
+    const all = (await admin.query(query, [organization])).rows[0].rows;
+    if (all) filled++;
+    // No organization at all, then the one of someone else.
+    const none = await database.transaction(
+      users.stranger.user.id,
+      null,
+      (sql) => sql.query(query, [organization]),
+    );
+    const other = await database.transaction(
+      users.stranger.user.id,
+      elsewhere,
+      (sql) => sql.query(query, [organization]),
+    );
+    if (none.rows[0].rows) leaks.push(`${name} without an organization`);
+    if (other.rows[0].rows) leaks.push(`${name} from another organization`);
+  }
+  expect(leaks).toEqual([]);
+  expect(filled).toBeGreaterThan(30);
+});
 // Last: these tries succeed and change the organization, so reads come first and removals at
 // the end, each on something of its own.
 const kinds = {
