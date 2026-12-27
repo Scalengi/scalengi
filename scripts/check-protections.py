@@ -165,8 +165,10 @@ def lowered_exceptions(before, after):
         elif {**rule, 'message': ''} != {**rules[rule['id']], 'message': ''} \
                 and not set(rule['pattern'].split('|')) <= set(rules[rule['id']]['pattern'].split('|')):
             yield f'{name}: rule {rule["id"]} changed'
+    forbidden = new.get('forbiddenPaths', [])
     for path in old.get('forbiddenPaths', []):
-        if path not in new.get('forbiddenPaths', []):
+        # `folder/**` still forbids what a narrower path forbade.
+        if path not in forbidden and not any(kept.endswith('/**') and path.startswith(kept[:-2]) for kept in forbidden):
             yield f'{name}: {path} may now be published'
     for path in new.get('allowedPaths', []):
         if path not in old.get('allowedPaths', []):

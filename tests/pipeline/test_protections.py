@@ -171,6 +171,12 @@ class Protections(unittest.TestCase):
         policy = json.loads(FILES[POLICY])
         self.write(POLICY, json.dumps({**policy, 'rules': [{'id': 'home', 'pattern': 'a|b|c'}]}))
         self.assertEqual(protections.lowered(self.base, None, self.root), [])
+        self.write(POLICY, json.dumps({**policy, 'forbiddenPaths': ['**/.env', 'private/**']}))
+        wider = self.commit()
+        self.write(POLICY, json.dumps({**policy, 'forbiddenPaths': ['**/.env', 'private/notes/**']}))
+        narrower = self.commit()
+        self.assertEqual(protections.lowered(narrower, wider, self.root), [])
+        self.assertEqual(len(protections.lowered(wider, narrower, self.root)), 1)
         for change, text in (({'allow': [{'rule': 'home', 'path': 'x'}]}, 'exception added'), ({'rules': []}, 'removed'),
                              ({'rules': [{'id': 'home', 'pattern': 'a'}]}, 'changed'), ({'forbiddenPaths': []}, 'may now be published'),
                              ({'allowedPaths': ['.env']}, 'may now be published'), ({'maxFileBytes': 20}, 'larger files')):
