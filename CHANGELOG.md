@@ -2,6 +2,12 @@
 
 All notable changes to Scalengi are recorded here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Next version — Unreleased
+
+### Fixed
+
+- Viewing as a role or a function that is deleted at the same moment says that the view is no longer available, instead of a general error. API: a request cancelled by a concurrent change answers `503 BUSY` instead of `500`.
+
 ## 1.4.0 — 2026-12-26
 
 ### Added

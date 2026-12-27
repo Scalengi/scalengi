@@ -65,6 +65,9 @@ impl From<sqlx_core::error::Error> for Error {
                 Some("25006") => return Self::new(403, "VIEW_AS_READ_ONLY"),
                 Some("23505") => return Self::new(409, "ALREADY_EXISTS"),
                 Some("23503") => return Self::new(409, "RESOURCE_IN_USE"),
+                // Cancelled in favour of a concurrent change: nothing was kept, and the same
+                // request may succeed at once.
+                Some("40001" | "40P01") => return Self::new(503, "BUSY"),
                 // A value the schema let through and the database refuses
                 // (table check, text PostgreSQL cannot store, number or text out of range)
                 // is the caller's mistake, not a failure of the service.
