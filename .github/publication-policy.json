@@ -36,7 +36,7 @@
     },
     {
       "id": "private-repository",
-      "pattern": "CorentinPetitdemange/|@corentinpetitdemange/|Scalengi-Refonte",
+      "pattern": "CorentinPetitdemange/|CorentinLabs/|@corentinpetitdemange/|Scalengi-Refonte",
       "flags": "gi",
       "message": "points to a private repository, package scope or checkout; use the Scalengi organization and the @scalengi scope"
     },

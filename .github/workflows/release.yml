@@ -24,6 +24,14 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # GitHub creates a missing environment without any protection: check before the long run.
+      - name: Publishing waits for a maintainer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -o pipefail
+          gh api "repos/$REPO/environments/release" | python3 scripts/control.py --approval
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
         with:
           version: 10.32.1

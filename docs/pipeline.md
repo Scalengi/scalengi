@@ -16,11 +16,21 @@ The CI workflow runs with `contents: read`, without production secrets or persis
 
 The Rust cache is keyed on OS, architecture, compiler and lockfiles. It speeds up checks; publishing rebuilds images without cache. No `pull_request_target`, hidden failure or fake test.
 
+The `Publication` workflow applies `.github/publication-policy.json`, looks for secrets in the history, reviews new dependencies, and runs zizmor, which looks for weaknesses in the workflows and the Dependabot settings (`actionlint`, in `foundation`, only looks for mistakes).
+
+Only accounts with write access, Dependabot included, can open a pull request: this is the repository setting "Pull requests: collaborators only", not a workflow.
+
+### New packages
+
+A version is not used on the day it comes out: most compromised packages are found and withdrawn within days. pnpm refuses a version published less than three days ago (`minimumReleaseAge` in `pnpm-workspace.yaml`), and Dependabot proposes a version after seven days, for npm, Cargo, Docker and GitHub Actions. Dependabot security updates do not wait. For an urgent fix made by hand, list `name@version` and its advisory under `minimumReleaseAgeExclude`, and remove the line once the three days have passed.
+
+pnpm checks the age when it chooses a version, not when it installs from the lockfile. Cargo has no such setting: only Dependabot waits for it.
+
 Merging requires a pull request, an up-to-date branch and `gate`.
 
 ## Delivery
 
-`Release` is started manually on main, with a channel: `candidate` or `stable`. A new validation runs before publishing permissions are granted; the publishing job then waits for the `release` environment, whose required reviewers decide who may publish. BuildKit rebuilds the images on pinned bases with provenance and SBOM and pushes them **by digest only**; Trivy scans each digest, Cosign signs and then verifies the exact workflow identity. The HTTPS stack and ZAP run **on those same digests**. Only then are tags added to those digests, without rebuilding:
+`Release` is started manually on main, with a channel: `candidate` or `stable`. A new validation runs before publishing permissions are granted; the publishing job then waits for the `release` environment, whose required reviewers decide who may publish. The validation stops at once when that environment requires no approval or lets administrators skip it. BuildKit rebuilds the images on pinned bases with provenance and SBOM and pushes them **by digest only**; Trivy scans each digest, Cosign signs and then verifies the exact workflow identity. The HTTPS stack and ZAP run **on those same digests**. Only then are tags added to those digests, without rebuilding:
 
 - `candidate`: image tag `<VERSION>-rc.<n>` and prerelease `v<VERSION>-rc.<n>`, n counting that version's candidates from 1;
 - `stable`: image tags `<VERSION>`, `<MAJOR>.<MINOR>` and `<MAJOR>` (the moving tags never go back to an older release) and release `v<VERSION>`, whose notes are the version's section of `CHANGELOG.md`. A version already released is refused.
@@ -41,11 +51,11 @@ So before every release:
 2. if there is one, update the image and remove the entry;
 3. if there is none, the maintainer decides again, and the entry takes the new release and a new date.
 
-`Security watch` ignores this list: it keeps reporting the flaw every day until it is fixed.
+`Security watch` reads the same list, for the images already published. An accepted flaw is shown with its review date and leaves the watch green. The watch turns red for any other flaw, when a fix exists, and on the review date. It stays red, and GitHub sends its message each day, until the flaw is fixed or accepted. What was accepted for a release is also read in the commit that release was built from, so preparing the next release changes nothing for the images people run.
 
 ## Monitoring
 
-`Security watch` checks pnpm dependencies daily (from moderate), the Cargo lockfile, the sources and the images of the latest stable and candidate. `DAST isolated` also replays the scan on Tuesdays and on demand. Dependabot proposes updates each week, compatible ones grouped by ecosystem and major ones apart; they go through the same checks.
+`Security watch` checks pnpm dependencies daily (from moderate), the Cargo lockfile, the sources and the images of the latest stable release, and of the latest candidate until its version is released. `DAST isolated` also replays the scan on Tuesdays and on demand. Dependabot proposes updates each week, compatible ones grouped by ecosystem and major ones apart; they go through the same checks.
 
 Trivy and dependency audits do not replace semantic SAST or a penetration test. The ZAP scan is passive and fed by synthetic flows; it does not cover every interactive gesture.
 

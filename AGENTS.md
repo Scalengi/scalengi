@@ -45,7 +45,7 @@ Read [SECURITY.md](SECURITY.md) and [docs/pipeline.md](docs/pipeline.md) first.
   `db/manifest.json`; a merged migration is never edited.
 - Rust: no `unsafe`, no `unwrap` or `expect` outside tests, parameterized SQL only.
 - Workflows: actions pinned to a commit, minimal permissions, a timeout, no
-  masked failure. `pull_request_target` never touches pull request code.
+  masked failure. `pull_request_target` is not allowed.
 
 ## Interface
 
