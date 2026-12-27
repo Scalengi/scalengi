@@ -3,7 +3,7 @@
     <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/images/hero-dark-still.svg">
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/hero-light-still.svg">
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.svg">
-    <img src="docs/images/hero-light.svg" width="100%" alt="An order process draws itself across two lanes, then gets its responsibilities, its linked objects, a comment from the field and its approval.">
+    <img src="docs/images/hero-light.svg" width="100%" alt="People and tools connect and become a process, the process shows where work waits and what comes next, then everything gathers back into the Scalengi logo.">
   </picture>
 </p>
 
