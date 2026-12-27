@@ -9,6 +9,22 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 
 
+# In minutes: three days.
+MINIMUM_RELEASE_AGE = 4320
+
+
+def approval_errors(environment):
+    """The environment must wait for a person, whoever started the run."""
+    errors = []
+    name = environment.get('name', 'release')
+    if not any(rule.get('type') == 'required_reviewers' and rule.get('reviewers')
+               for rule in environment.get('protection_rules', [])):
+        errors.append(f"Environnement {name} : aucune approbation n'est exigée")
+    if environment.get('can_admins_bypass') is not False:
+        errors.append(f"Environnement {name} : un administrateur peut passer outre l'approbation")
+    return errors
+
+
 def read_exceptions(root):
     return json.loads((root / 'config/security-exceptions.json').read_text())['exceptions']
 
@@ -35,13 +51,16 @@ def validate(root=ROOT, release=False, today=None):
         for action in re.findall(r'uses:\s*([^\s#]+)', content):
             if not re.fullmatch(r'[\w./-]+@[0-9a-f]{40}', action):
                 errors.append(f'Action non figée : {path.name}: {action}')
-        # pull_request_target only in a workflow that never touches the PR's code.
-        if 'pull_request_target' in content and re.search(r'actions/checkout|\bref:|head\.sha|head_ref', content):
+        # It runs with write access on an outsider's pull request; GitHub blocks it by default.
+        if 'pull_request_target' in content:
             errors.append(f'Exécution PR privilégiée interdite : {path.name}')
         if 'permissions:' not in content or 'timeout-minutes:' not in content:
             errors.append(f'Permissions/délai manquants : {path.name}')
         if 'continue-on-error: true' in content:
             errors.append(f'Échec masqué : {path.name}')
+    age = re.search(r'^minimumReleaseAge: (\d+)$', (root / 'pnpm-workspace.yaml').read_text(), re.M)
+    if not age or int(age.group(1)) < MINIMUM_RELEASE_AGE:
+        errors.append('pnpm-workspace.yaml : minimumReleaseAge doit rester à trois jours ou plus')
     data = json.loads((root / 'config/components.json').read_text())
     if data.get('schemaVersion') != 1:
         errors.append('Version de registre inconnue')
@@ -100,10 +119,14 @@ def validate(root=ROOT, release=False, today=None):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--release', action='store_true')
+    parser.add_argument('--approval', action='store_true', help='reads a GitHub environment on standard input')
     args = parser.parse_args()
-    errors = validate(release=args.release)
+    errors = approval_errors(json.load(sys.stdin)) if args.approval else validate(release=args.release)
     for error in errors:
         print(error, file=sys.stderr)
     if errors:
         sys.exit(1)
+    if args.approval:
+        print('Un accord est exigé.')
+        sys.exit(0)
     print('Socle vérifié ; couverture applicative : ' + str(len(json.loads((ROOT / 'config/components.json').read_text())['components'])) + ' composant(s).')

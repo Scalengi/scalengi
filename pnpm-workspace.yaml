@@ -5,6 +5,10 @@ packages:
 onlyBuiltDependencies:
   - esbuild
 injectWorkspacePackages: true
+# A version published less than three days ago (4,320 minutes) is refused: most compromised
+# packages are found and withdrawn sooner. A security fix that cannot wait is listed under
+# `minimumReleaseAgeExclude`, as `name@version` with its advisory, until it is old enough.
+minimumReleaseAge: 4320
 syncInjectedDepsAfterScripts:
   - build
 overrides:

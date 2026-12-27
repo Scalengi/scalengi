@@ -1,0 +1,4 @@
+{
+  "floors": { "core-api": 87.5, "identity-api": 83.0, "web": 89.0 },
+  "changedLines": { "minimum": 80, "blocking": false }
+}

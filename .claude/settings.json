@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Edit|Write|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "test ! -f \"$CLAUDE_PROJECT_DIR/scripts/guard.py\" || python3 \"$CLAUDE_PROJECT_DIR/scripts/guard.py\" hook",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

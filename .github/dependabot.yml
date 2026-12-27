@@ -2,11 +2,14 @@ version: 2
 # Compatible updates arrive grouped, one pull request per ecosystem: a branch must be up to
 # date to merge, so one pull request per package meant one full CI run per package in turn.
 # A major version stays alone, because it usually needs code changes.
+# `cooldown`: a version is proposed a week after it came out. Security updates never wait.
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: monthly
+    cooldown:
+      default-days: 7
     groups:
       actions:
         patterns: ["*"]
@@ -23,6 +26,8 @@ updates:
         update-types: ["version-update:semver-major"]
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       # Released together, including their majors.
       ag-grid:
@@ -43,6 +48,8 @@ updates:
         update-types: ["version-update:semver-major"]
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       images:
         patterns: ["*"]
@@ -57,6 +64,8 @@ updates:
         versions: ["1.29.0"]
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       cargo-compatible:
         patterns: ["*"]

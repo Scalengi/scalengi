@@ -19,7 +19,8 @@ class Gates(unittest.TestCase):
         self.root = Path(self.tmp.name)
         for name in ['.github', 'config', 'docs']:
             shutil.copytree(SOURCE / name, self.root / name)
-        shutil.copy(SOURCE / 'VERSION', self.root / 'VERSION')
+        for name in ['VERSION', 'pnpm-workspace.yaml']:
+            shutil.copy(SOURCE / name, self.root / name)
         (self.root / 'config/components.json').write_text(json.dumps({'schemaVersion': 1, 'components': []}))
         for name in ['architecture.md', 'matrice-fonctionnalites.md', 'SECURITY.md']:
             if (SOURCE / name).is_file():
@@ -91,3 +92,18 @@ class Gates(unittest.TestCase):
         path = self.root / '.github/workflows/ci.yml'
         path.write_text(path.read_text().replace('pull_request:', 'pull_request_target:'))
         self.assertTrue(control.validate(self.root))
+
+    def test_a_shorter_wait_for_new_packages_is_rejected(self):
+        path = self.root / 'pnpm-workspace.yaml'
+        settings = path.read_text()
+        for value in ['minimumReleaseAge: 60', '']:
+            path.write_text(re.sub(r'^minimumReleaseAge: \d+$', value, settings, flags=re.M))
+            self.assertTrue(any('minimumReleaseAge' in error for error in control.validate(self.root)))
+
+    def test_a_release_needs_an_approval_nobody_can_skip(self):
+        reviewed = {'can_admins_bypass': False,
+                    'protection_rules': [{'type': 'required_reviewers', 'reviewers': [{'type': 'User'}]}]}
+        self.assertEqual(control.approval_errors(reviewed), [])
+        self.assertTrue(control.approval_errors({**reviewed, 'can_admins_bypass': True}))
+        self.assertTrue(control.approval_errors({**reviewed, 'protection_rules': [{'type': 'branch_policy'}]}))
+        self.assertTrue(control.approval_errors({}))

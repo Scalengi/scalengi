@@ -24,6 +24,14 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # GitHub creates a missing environment without any protection: check before the long run.
+      - name: Publishing waits for a maintainer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -o pipefail
+          gh api "repos/$REPO/environments/release" | python3 scripts/control.py --approval
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
         with:
           version: 10.32.1
@@ -63,7 +71,6 @@ jobs:
       - run: python3 scripts/test-identity.py --container
       - run: python3 scripts/prepare-database.py
       - run: docker compose --env-file .tools/postgres.env -p scalengi-workspace-test -f deploy/compose.database.yml up -d --wait --wait-timeout 90
-      - run: python3 scripts/test-workspace.py
       - run: python3 scripts/test-workspace.py --base
       - run: pnpm exec playwright install --with-deps chromium
       - run: python3 scripts/test-workspace.py --base-browser

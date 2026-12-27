@@ -25,15 +25,20 @@ pnpm exec playwright install chromium
 python3 scripts/test-workspace.py --base-browser
 ```
 
+`--base` runs every file of `services/core-api/tests/integration`: a new file needs no registration. `make check` fails when a test file belongs to no series, or when a test is skipped or focused.
+
+`role-matrix.test.ts` tries every operation of `protocol/routes.json` with each access role, a suspended member, a member the resource was not shared with, the administrator of another organization and no session, then checks that nothing changed. It also reads every organization table with the database role of the application, to prove the isolation rules hold without the API. A new operation fails there until `role-matrix.json` names the roles it is open to. Read that line in review as you would read the permission itself.
+
 The base recipe checks migration adoption and checksum rejection, access isolation, concurrent updates, diagrams, versions, inventories, feedback and demo data. It runs at most two test files at once to bound simultaneous PostgreSQL pools. Tests inside a file still exercise concurrent users and requests.
 
 To run the complete public browser recipe:
 
 ```sh
-python3 scripts/test-workspace.py
 python3 scripts/test-workspace.py --browser
 python3 scripts/test-workspace.py --recipes
 ```
+
+`--all-browser` runs the checks of `--base-browser`, `--browser` and `--recipes`, once each; CI adds `--shard=1/3` to share them between machines. On one machine, run one share at a time: some checks use the same port.
 
 `--recipes` runs every feature recipe (rights, approval circuit, inventories, OData, settings, audit log…) one after the other and lists the ones that failed; each can also run alone, for example `--role-gating-browser`. The recipes write their screenshots under `reports/screenshots/`, which Git ignores.
 

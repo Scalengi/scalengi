@@ -68,6 +68,10 @@ jobs:
         run: git diff --quiet HEAD^1 HEAD -- VERSION || node scripts/third-party-notices.mjs --check
       # Renders the Helm chart (tests/pipeline/test_helm_chart.py).
       - run: bash scripts/install-helm.sh
+      # The parent commit is main, for a pull request as for a merge.
+      - name: Merged migrations are untouched
+        if: github.event_name != 'workflow_dispatch'
+        run: python3 scripts/check-migrations.py --base HEAD^1
       - run: make check
       - run: python3 scripts/check-components.py
   secrets:
@@ -137,7 +141,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-            .tools/rust-audit
+            .tools/coverage
           key: rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}-audit-0.22.2-${{ hashFiles('Cargo.lock') }}-${{ github.job }}
           # A dependency update starts from the previous build: Cargo rebuilds what changed.
           restore-keys: |
@@ -146,12 +150,37 @@ jobs:
       - name: Rust toolchain
         run: |
           toolchain=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)
-          rustup toolchain install "$toolchain" --profile minimal --component clippy --component rustfmt
+          rustup toolchain install "$toolchain" --profile minimal --component clippy --component rustfmt --component llvm-tools
           rustup default "$toolchain"
-      - run: python3 scripts/test-identity.py --container
+      - run: bash scripts/install-llvm-cov.sh && python3 scripts/coverage.py clean
+      - run: python3 scripts/coverage.py run python3 scripts/test-identity.py --container
+      - run: python3 scripts/coverage.py rust reports/coverage/identity.lcov
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: coverage-identity
+          path: reports/coverage/
+          retention-days: 7
+  # Series that share nothing, each on its own machine with its own database. The browser
+  # checks are dealt out by scripts/test-workspace.py; tests/pipeline/test_series.py checks
+  # that together the series still run every test file.
   workspace:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - series: integration
+          - series: editions
+          - series: browser-1
+            shard: 1/3
+          - series: browser-2
+            shard: 2/3
+          - series: browser-3
+            shard: 3/3
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 25
+    env:
+      # Source maps for the web build, and the lines each browser check runs.
+      SCALENGI_COVERAGE: '1'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -169,40 +198,131 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-            .tools/rust-audit
-          key: rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}-audit-0.22.2-${{ hashFiles('Cargo.lock') }}-${{ github.job }}
+            .tools/coverage
+            .tools/core-edition
+          key: rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}-audit-0.22.2-${{ hashFiles('Cargo.lock') }}-${{ github.job }}-${{ matrix.shard && 'browser' || matrix.series }}
           # A dependency update starts from the previous build: Cargo rebuilds what changed.
           restore-keys: |
             rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}-audit-0.22.2-${{ hashFiles('Cargo.lock') }}-
             rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}-audit-0.22.2-
-      - name: Rust toolchain and audit
+      - name: Rust toolchain
         run: |
           toolchain=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)
-          rustup toolchain install "$toolchain" --profile minimal --component clippy --component rustfmt
+          rustup toolchain install "$toolchain" --profile minimal --component clippy --component rustfmt --component llvm-tools
           rustup default "$toolchain"
       - run: pnpm install --frozen-lockfile
-      - run: pnpm build
       - run: python3 scripts/prepare-database.py
       - run: docker compose --env-file .tools/postgres.env -p scalengi-workspace-test -f deploy/compose.database.yml up -d --wait --wait-timeout 90
-      - run: python3 scripts/test-workspace.py
-      - run: python3 scripts/test-workspace.py --base
-      - run: pnpm exec playwright install --with-deps chromium
-      - run: python3 scripts/test-workspace.py --base-browser
-      - run: python3 scripts/test-workspace.py --recipes
-      - run: python3 scripts/test-sso.py
-      - run: python3 scripts/test-workspace.py --browser
-      - run: cargo build --locked --manifest-path services/core-api/Cargo.toml --no-default-features --target-dir .tools/core-edition
-      - run: pnpm --filter @scalengi/web build:core
-      - run: SCALENGI_CORE_API_BINARY="$GITHUB_WORKSPACE/.tools/core-edition/debug/scalengi-core-api" python3 scripts/test-workspace.py --core-edition
-      - run: SCALENGI_CORE_API_BINARY="$GITHUB_WORKSPACE/.tools/core-edition/debug/scalengi-core-api" python3 scripts/test-workspace.py --core-browser
-      - run: python3 scripts/restore-workspace-test.py --core-only
+      # Integration tests, against a server that records which lines run.
+      - if: matrix.series == 'integration'
+        run: bash scripts/install-llvm-cov.sh && python3 scripts/coverage.py clean
+      - if: matrix.series == 'integration'
+        run: python3 scripts/coverage.py run pnpm build
+      - if: matrix.series == 'integration'
+        run: python3 scripts/coverage.py run cargo test --locked --manifest-path services/core-api/Cargo.toml
+      - if: matrix.series == 'integration'
+        run: python3 scripts/coverage.py run python3 scripts/test-workspace.py --base
+      - if: matrix.series == 'integration'
+        run: python3 scripts/restore-workspace-test.py --core-only
+      - if: matrix.series == 'integration'
+        run: python3 scripts/coverage.py rust reports/coverage/core.lcov
+      - if: matrix.series == 'integration'
+        run: pnpm --filter @scalengi/web test:coverage
+      - if: matrix.series != 'integration'
+        run: pnpm build
+      - if: matrix.series != 'integration'
+        run: pnpm exec playwright install --with-deps chromium
+      - if: matrix.shard
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: python3 scripts/test-workspace.py --all-browser --shard="$SHARD"
+      # Sign-in with the real identity service, then the open core edition.
+      - if: matrix.series == 'editions'
+        run: python3 scripts/test-sso.py
+      - if: matrix.series == 'editions'
+        run: cargo build --locked --manifest-path services/core-api/Cargo.toml --no-default-features --target-dir .tools/core-edition
+      - if: matrix.series == 'editions'
+        run: pnpm --filter @scalengi/web build:core
+      - if: matrix.series == 'editions'
+        run: SCALENGI_CORE_API_BINARY="$GITHUB_WORKSPACE/.tools/core-edition/debug/scalengi-core-api" python3 scripts/test-workspace.py --core-edition
+      - if: matrix.series == 'editions'
+        run: SCALENGI_CORE_API_BINARY="$GITHUB_WORKSPACE/.tools/core-edition/debug/scalengi-core-api" python3 scripts/test-workspace.py --core-browser
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: coverage-${{ matrix.series }}
+          path: reports/coverage/
+          if-no-files-found: error
+          retention-days: 7
       # Only once the database was started: an earlier failure leaves nothing to stop.
       - if: always() && hashFiles('.tools/postgres.env') != ''
         run: |
           docker compose --env-file .tools/postgres.env -p scalengi-workspace-test -f deploy/compose.database.yml down -v
+  coverage:
+    needs: [workspace, identity]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          # The parent commit is main, for a pull request as for a merge.
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: coverage-*
+          path: reports/coverage
+      - run: python3 scripts/coverage.py check --base HEAD^1
+  protections:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      lowered: ${{ steps.compare.outputs.lowered }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      # The version on main judges the change, so that a change cannot loosen its own check.
+      - name: Compare with main
+        id: compare
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -o pipefail
+          judge="$RUNNER_TEMP/judge"
+          mkdir "$judge"
+          if git cat-file -e HEAD^1:scripts/check-protections.py; then
+            git archive HEAD^1 scripts/check-protections.py scripts/control.py | tar -x -C "$judge" --strip-components=1
+          else
+            # Only the pull request that introduces the check has no version on main.
+            cp scripts/check-protections.py scripts/control.py "$judge"
+          fi
+          code=0
+          python3 "$judge/check-protections.py" --base HEAD^1 --head HEAD | tee -a "$GITHUB_STEP_SUMMARY" || code=$?
+          case "$code" in
+            0) echo "lowered=false" >> "$GITHUB_OUTPUT" ;;
+            3)
+              # GitHub creates a missing environment without any protection.
+              gh api "repos/$REPO/environments/lowered-protections" | python3 "$judge/control.py" --approval
+              echo "lowered=true" >> "$GITHUB_OUTPUT" ;;
+            *) exit "$code" ;;
+          esac
+  # Waits for a maintainer, who reads the list in the summary of the run. The approval is for
+  # this run: a new commit starts another one and asks again.
+  accept-lowered-protections:
+    needs: protections
+    if: needs.protections.outputs.lowered == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions: {}
+    environment: lowered-protections
+    steps:
+      - run: echo "Accepted by a maintainer."
   gate:
     if: always()
-    needs: [foundation, secrets, security, container, workspace, identity]
+    needs: [foundation, secrets, security, container, workspace, identity, coverage, protections, accept-lowered-protections]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
@@ -212,5 +332,9 @@ jobs:
         run: |
           python3 - <<'CHECK'
           import json,os
-          assert all(v['result']=='success' for v in json.loads(os.environ['RESULTS']).values())
+          jobs=json.loads(os.environ['RESULTS'])
+          if jobs['protections']['outputs'].get('lowered')!='true':
+              # Nothing to accept: this job, and only this one, is skipped.
+              assert jobs.pop('accept-lowered-protections')['result']=='skipped'
+          assert all(v['result']=='success' for v in jobs.values())
           CHECK
