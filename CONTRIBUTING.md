@@ -41,7 +41,7 @@ Changes to the API, permissions or storage also pass the PostgreSQL integration 
 
 ## Code rules
 
-The full rules are in [Code standards](docs/foundations/code-standards.md). The ones most often missed:
+The full rules are in [Code standards](docs/foundations/code-standards.md). Rights, migrations, extensions, and tests and CI each have a one-page sheet in [`docs/rules`](docs/rules): read it before touching the area. The rules most often missed:
 
 - **Rust:** no `unsafe`, no `unwrap` or `expect` outside tests. SQL is parameterized; user input is never interpolated.
 - **Permissions:** checked on the server for every read, search, export and live session. The organization comes from the session, never from the request.
@@ -53,6 +53,7 @@ The full rules are in [Code standards](docs/foundations/code-standards.md). The 
 
 ## Pull requests
 
-- One topic per pull request, with tests for the behavior it changes.
+- One topic per pull request, with tests for the behavior it changes. A fix comes with a test that fails without it; show both results.
+- Say what you did not verify, and what you decided without asking.
 - Describe what changes for the user and how you verified it.
 - Screenshots for visible changes, in light and dark themes.

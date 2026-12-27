@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
-"""Reject migration content drift and forgotten bootstrap mounts."""
-import hashlib, json, re
+"""Reject migration content drift and forgotten bootstrap mounts.
+
+With `--base <commit>`, also reject a change to a migration that commit already has."""
+import hashlib, json, re, subprocess, sys
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 def validate(root=ROOT):
@@ -35,4 +37,16 @@ def validate(root=ROOT):
     expected += 'COMMIT;\n'
     if (root / 'deploy/init-migration-checksums.sql').read_text() != expected: raise ValueError('Bootstrap checksums stale')
     return len(entries)
-if __name__ == '__main__': print(f'{validate()} canonical migrations verified')
+def changed_since(base, root=ROOT):
+    """Merged migrations that this branch changed or removed; the manifest cannot tell, since a branch may rewrite it too."""
+    def git(*args): return subprocess.run(['git', '-C', str(root), *args], check=True, capture_output=True).stdout
+    start = git('merge-base', base, 'HEAD').decode().strip()
+    merged = git('ls-tree', '-r', '-z', '--name-only', start, '--', 'db/migrations', 'services/identity-api/migrations')
+    return [name for name in merged.decode().split('\0') if name.endswith('.sql')
+            and (not (root / name).is_file() or (root / name).read_bytes() != git('show', f'{start}:{name}'))]
+if __name__ == '__main__':
+    print(f'{validate()} canonical migrations verified')
+    if sys.argv[1:2] == ['--base']:
+        changed = changed_since(sys.argv[2])
+        if changed: sys.exit('A merged migration is never edited; add a new one: ' + ', '.join(changed))
+

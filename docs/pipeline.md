@@ -18,6 +18,11 @@ The Rust cache is keyed on OS, architecture, compiler and lockfiles. It speeds u
 
 Merging requires a pull request, an up-to-date branch and `gate`.
 
+## Before the pull request
+
+- The Git hooks in `.githooks` run on each commit and push: publication policy, merged migrations, repository checks, Gitleaks.
+- `scripts/guard.py` stops an AI assistant before an action that is never right here: skipping the hooks, pushing to `main` or a tag, bypassing the required checks, commenting on GitHub on someone's behalf, editing a merged migration, deleting a default database. The rules are in the script, for any assistant; `.claude/settings.json` calls it for Claude Code, in sessions opened in this repository. It catches mistakes and can be worked around: the locks are the CI and the rules of `main`.
+
 ## Delivery
 
 `Release` is started manually on main, with a channel: `candidate` or `stable`. A new validation runs before publishing permissions are granted; the publishing job then waits for the `release` environment, whose required reviewers decide who may publish. BuildKit rebuilds the images on pinned bases with provenance and SBOM and pushes them **by digest only**; Trivy scans each digest, Cosign signs and then verifies the exact workflow identity. The HTTPS stack and ZAP run **on those same digests**. Only then are tags added to those digests, without rebuilding:
