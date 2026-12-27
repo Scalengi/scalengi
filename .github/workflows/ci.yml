@@ -293,9 +293,12 @@ jobs:
           set -o pipefail
           judge="$RUNNER_TEMP/judge"
           mkdir "$judge"
-          for script in check-protections.py control.py; do
-            git show "HEAD^1:scripts/$script" > "$judge/$script" || cp "scripts/$script" "$judge/$script"
-          done
+          if git cat-file -e HEAD^1:scripts/check-protections.py; then
+            git archive HEAD^1 scripts/check-protections.py scripts/control.py | tar -x -C "$judge" --strip-components=1
+          else
+            # Only the pull request that introduces the check has no version on main.
+            cp scripts/check-protections.py scripts/control.py "$judge"
+          fi
           code=0
           python3 "$judge/check-protections.py" --base HEAD^1 --head HEAD | tee -a "$GITHUB_STEP_SUMMARY" || code=$?
           case "$code" in
