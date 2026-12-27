@@ -203,9 +203,54 @@ jobs:
       - if: always() && hashFiles('.tools/postgres.env') != ''
         run: |
           docker compose --env-file .tools/postgres.env -p scalengi-workspace-test -f deploy/compose.database.yml down -v
+  protections:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      lowered: ${{ steps.compare.outputs.lowered }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      # The version on main judges the change, so that a change cannot loosen its own check.
+      - name: Compare with main
+        id: compare
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -o pipefail
+          judge="$RUNNER_TEMP/judge"
+          mkdir "$judge"
+          for script in check-protections.py control.py; do
+            git show "HEAD^1:scripts/$script" > "$judge/$script" || cp "scripts/$script" "$judge/$script"
+          done
+          code=0
+          python3 "$judge/check-protections.py" --base HEAD^1 --head HEAD | tee -a "$GITHUB_STEP_SUMMARY" || code=$?
+          case "$code" in
+            0) echo "lowered=false" >> "$GITHUB_OUTPUT" ;;
+            3)
+              # GitHub creates a missing environment without any protection.
+              gh api "repos/$REPO/environments/lowered-protections" | python3 "$judge/control.py" --approval
+              echo "lowered=true" >> "$GITHUB_OUTPUT" ;;
+            *) exit "$code" ;;
+          esac
+  # Waits for a maintainer, who reads the list in the summary of the run. The approval is for
+  # this run: a new commit starts another one and asks again.
+  accept-lowered-protections:
+    needs: protections
+    if: needs.protections.outputs.lowered == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions: {}
+    environment: lowered-protections
+    steps:
+      - run: echo "Accepted by a maintainer."
   gate:
     if: always()
-    needs: [foundation, secrets, security, container, workspace, identity]
+    needs: [foundation, secrets, security, container, workspace, identity, protections, accept-lowered-protections]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
@@ -215,5 +260,9 @@ jobs:
         run: |
           python3 - <<'CHECK'
           import json,os
-          assert all(v['result']=='success' for v in json.loads(os.environ['RESULTS']).values())
+          jobs=json.loads(os.environ['RESULTS'])
+          if jobs['protections']['outputs'].get('lowered')!='true':
+              # Nothing to accept: this job, and only this one, is skipped.
+              assert jobs.pop('accept-lowered-protections')['result']=='skipped'
+          assert all(v['result']=='success' for v in jobs.values())
           CHECK

@@ -14,13 +14,14 @@ MINIMUM_RELEASE_AGE = 4320
 
 
 def approval_errors(environment):
-    """The `release` environment must wait for a person, whoever starts the release."""
+    """The environment must wait for a person, whoever started the run."""
     errors = []
+    name = environment.get('name', 'release')
     if not any(rule.get('type') == 'required_reviewers' and rule.get('reviewers')
                for rule in environment.get('protection_rules', [])):
-        errors.append("Environnement release : aucune approbation n'est exigée")
+        errors.append(f"Environnement {name} : aucune approbation n'est exigée")
     if environment.get('can_admins_bypass') is not False:
-        errors.append("Environnement release : un administrateur peut passer outre l'approbation")
+        errors.append(f"Environnement {name} : un administrateur peut passer outre l'approbation")
     return errors
 
 
@@ -118,7 +119,7 @@ def validate(root=ROOT, release=False, today=None):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--release', action='store_true')
-    parser.add_argument('--approval', action='store_true', help='reads the release environment on standard input')
+    parser.add_argument('--approval', action='store_true', help='reads a GitHub environment on standard input')
     args = parser.parse_args()
     errors = approval_errors(json.load(sys.stdin)) if args.approval else validate(release=args.release)
     for error in errors:
@@ -126,6 +127,6 @@ if __name__ == '__main__':
     if errors:
         sys.exit(1)
     if args.approval:
-        print('La publication attend un accord.')
+        print('Un accord est exigé.')
         sys.exit(0)
     print('Socle vérifié ; couverture applicative : ' + str(len(json.loads((ROOT / 'config/components.json').read_text())['components'])) + ' composant(s).')

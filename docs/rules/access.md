@@ -23,3 +23,5 @@ Each right is tested **accepted and refused**, in `services/core-api/tests/integ
 4. after a refused write, read the data again with an authorized account: it did not change.
 
 A test with only the administrator proves nothing about rights: they hold them all. `category-rights.test.ts` is a good model.
+
+`role-matrix.test.ts` already tries every operation with every kind of account, with the smallest valid request. A new operation needs its line in `role-matrix.json`: the roles it is open to. It does not replace the cases above, which know what the operation is for.

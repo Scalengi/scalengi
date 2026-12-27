@@ -26,6 +26,14 @@ A version is not used on the day it comes out: most compromised packages are fou
 
 pnpm checks the age when it chooses a version, not when it installs from the lockfile. Cargo has no such setting: only Dependabot waits for it.
 
+### Lowered protections
+
+A pull request can turn the CI green by removing a test, skipping one, accepting a flaw or dropping a step. `scripts/check-protections.py` compares it with main and lists removed tests and assertions, skipped tests, silenced rules, masked failures, steps gone from the workflows and hooks, new exceptions, rights opened to more roles, and younger packages. Try it before pushing: `python3 scripts/check-protections.py`.
+
+When the list is not empty, `gate` waits for a maintainer to approve the `lowered-protections` environment. The list is in the summary of the run. The approval is for that run: a new commit asks again. The check fails if the environment requires no approval or lets administrators skip it.
+
+The script counts, it does not understand: a test emptied of its meaning with the same number of assertions passes. The scripts that judge come from main, but the workflow that calls them comes from the pull request, so a change to `ci.yml` still needs to be read. And an approval proves a person agreed only if nobody else, an AI assistant included, can use that person's GitHub account.
+
 Merging requires a pull request, an up-to-date branch and `gate`.
 
 ## Before the pull request
