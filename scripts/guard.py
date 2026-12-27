@@ -3,7 +3,7 @@
 
 One set of rules, whatever the assistant. An assistant that can call a program
 before each action runs `guard.py hook` with the action as JSON on standard input;
-.claude/settings.json does it for Claude Code. Anyone can also ask by hand:
+the assistant's settings in this repository call it. Anyone can also ask by hand:
 
     python3 scripts/guard.py hook < action.json
     python3 scripts/guard.py command "git push origin main"
@@ -277,11 +277,26 @@ def check_file(path, directory=None, root=ROOT):
     return None
 
 
+def patched_files(text):
+    """The files that a patch changes, creates, moves or deletes, in either usual format."""
+    named = re.findall(r'^\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+?)\s*$', text, re.M)
+    for pair in re.findall(r'^--- ([^\t\n]+).*\n\+\+\+ ([^\t\n]+)', text, re.M):
+        for name in pair:
+            named += [name, re.sub(r'^[ab]/', '', name)]
+    return named
+
+
 def check_action(action, root=ROOT):
-    given = action.get('tool_input') or {}
+    given = action.get('tool_input') or action
     directory = action.get('cwd') or root
-    if isinstance(given.get('command'), str):
-        return check_command(given['command'], directory, root)
+    command = given.get('command')
+    if isinstance(command, list):
+        command = shlex.join(map(str, command))
+    if isinstance(command, str):
+        reason = next(filter(None, (check_file(name, directory, root) for name in patched_files(command))), None)
+        # A patch alone is text to write in files, not commands to run.
+        patch = command.lstrip().startswith('*** Begin Patch')
+        return reason or (None if patch else check_command(command, directory, root))
     path = given.get('file_path') or given.get('notebook_path')
     return check_file(path, directory, root) if path else None
 

@@ -187,8 +187,56 @@ class Files(Repository):
         self.assertEqual(migrations.changed_since('origin/main', self.root), [])
 
 
+class Actions(Repository):
+    """The forms in which assistants describe an action."""
+
+    MERGED = 'db/migrations/001-first.sql'
+
+    def action(self, **action):
+        return guard.check_action({'cwd': str(self.root), **action}, self.root)
+
+    def patch(self, *lines):
+        return '\n'.join(['*** Begin Patch', *lines, '*** End Patch', ''])
+
+    def test_a_patch_is_read_like_an_edit(self):
+        change = ['@@', '-SELECT 1;', '+SELECT 2;']
+        for name, lines in {
+            'update': [f'*** Update File: {self.MERGED}', *change],
+            'second file': ['*** Update File: README.md', *change, f'*** Update File: {self.MERGED}', *change],
+            'delete': [f'*** Delete File: {self.MERGED}'],
+            'overwrite': [f'*** Add File: {self.MERGED}', '+SELECT 2;'],
+            'move away': [f'*** Update File: {self.MERGED}', '*** Move to: db/migrations/002-first.sql'],
+            'move over': ['*** Update File: notes.sql', f'*** Move to: {self.MERGED}'],
+            'absolute': [f'*** Update File: {self.root / self.MERGED}', *change],
+        }.items():
+            patch = self.patch(*lines)
+            with self.subTest(name):
+                self.assertIn('new migration', self.action(tool_name='apply_patch', tool_input={'command': patch}) or '')
+                shell = f"apply_patch <<'PATCH'\n{patch}PATCH"
+                self.assertIn('new migration', self.action(tool_name='Bash', tool_input={'command': shell}) or '')
+
+    def test_a_unified_diff_is_read_like_an_edit(self):
+        for old, new in [(f'a/{self.MERGED}', f'b/{self.MERGED}'), (f'a/{self.MERGED}', '/dev/null'), (self.MERGED, self.MERGED)]:
+            diff = f'--- {old}\n+++ {new}\n@@ -1 +1 @@\n-SELECT 1;\n+SELECT 2;\n'
+            with self.subTest(new):
+                self.assertIn('new migration', self.action(tool_input={'command': f"git apply <<'EOF'\n{diff}EOF"}) or '')
+
+    def test_a_patch_elsewhere_is_allowed_and_its_text_is_not_a_command(self):
+        patch = self.patch('*** Add File: db/migrations/002-second.sql', '+SELECT 2;',
+                           '*** Update File: docs/notes.md', '@@', '+git push origin main',
+                           f'+*** Update File: {self.MERGED}', "+it's")
+        self.assertIsNone(self.action(tool_name='apply_patch', tool_input={'command': patch}))
+
+    def test_a_command_in_words_or_outside_tool_input(self):
+        self.assertIsNotNone(self.action(tool_input={'command': ['bash', '-lc', 'git push origin main']}))
+        self.assertIsNone(self.action(tool_input={'command': ['git', 'commit', '-m', 'about; git push origin main']}))
+        self.assertIsNotNone(self.action(command='git push origin main'))
+        self.assertIsNotNone(self.action(file_path=self.MERGED))
+        self.assertIsNone(self.action())
+
+
 class Hook(unittest.TestCase):
-    """The command written in .claude/settings.json, run the way the assistant runs it."""
+    """The command written in the settings, run the way an assistant runs it."""
 
     def run_hook(self, action, project=SOURCE):
         entry = json.loads((SOURCE / '.claude/settings.json').read_text())['hooks']['PreToolUse'][0]
