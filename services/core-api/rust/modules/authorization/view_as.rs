@@ -70,14 +70,33 @@ async fn functions(tx: &mut Tx, a: &Actor, chosen: Option<ViewedFunction>) -> Re
     }
 }
 /// The transaction and the rights of someone who holds the chosen role and functions, and
-/// nothing granted to the administrator by name.
+/// nothing granted to the administrator by name. A change of the organization committed while
+/// the preview starts, such as the deletion of that role, is newer than its snapshot: it
+/// starts again on a fresh one, which knows whether the choice still exists.
 pub(super) async fn scoped(
     pool: &PgPool,
     user: Uuid,
     org: Uuid,
     choice: ViewAs,
 ) -> Result<(Tx, Actor)> {
+    for _ in 0..3 {
+        match begin(pool, user, org, choice).await {
+            Err(error) if matches!(error.code, "BUSY" | "RESOURCE_IN_USE") => {}
+            started => return started,
+        }
+    }
+    Err(Error::new(503, "BUSY"))
+}
+async fn begin(pool: &PgPool, user: Uuid, org: Uuid, choice: ViewAs) -> Result<(Tx, Actor)> {
     let mut tx = db::begin_viewing(pool, user, org).await?;
+    // The temporary member locks its organization and its role. The organization comes first,
+    // as in every change: the other order deadlocks with the deletion of the role.
+    db::rows(
+        &mut tx,
+        "SELECT id FROM organizations WHERE id=$1 FOR KEY SHARE",
+        &[id(org)],
+    )
+    .await?;
     let real = administrator(member(&mut tx, user, org).await)?;
     let role = access_role(&mut tx, &real, choice.access_role).await?;
     let functions = functions(&mut tx, &real, choice.function)

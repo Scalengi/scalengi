@@ -29,7 +29,7 @@ A refused request answers with an HTTP status and a JSON body `{"error": "CODE",
 | 410    | Live editor session expired                                                                |
 | 413    | Request body too large                                                                     |
 | 429    | Rate limit exceeded                                                                        |
-| 503    | A dependency (database, cache, identity provider) is unavailable                           |
+| 503    | A dependency (database, cache, identity provider) is unavailable, or `BUSY`: try again     |
 
 ## Rate limits
 

@@ -472,6 +472,61 @@ it("is reserved to system administrators, checked on every request", async () =>
   const after = await request(second, "/catalogs", "GET", undefined, header);
   expect(after.json().error).toBe("VIEW_AS_FORBIDDEN");
 });
+it("says that the view is gone when its role or function is deleted meanwhile", async () => {
+  const kinds = [
+    ["access_roles", "role"],
+    ["business_roles", "function"],
+  ] as const;
+  for (const [table, choice] of kinds) {
+    const target = randomUUID();
+    await admin.query(`INSERT INTO ${table}(org_id,id,name) VALUES($1,$2,$3)`, [
+      organization,
+      target,
+      `Removed ${target}`,
+    ]);
+    // The same order as a deletion: the organization, then the role.
+    const deletion = await admin.connect();
+    try {
+      await deletion.query("BEGIN");
+      await deletion.query(
+        "SELECT id FROM organizations WHERE id=$1 FOR UPDATE",
+        [organization],
+      );
+      const viewing = request(
+        fifth,
+        "/catalogs",
+        "GET",
+        undefined,
+        `${choice}=${target}`,
+      );
+      // The preview has started and waits for the deletion.
+      await expect
+        .poll(
+          async () =>
+            (
+              await admin.query(
+                `SELECT count(*)::int AS waiting FROM pg_stat_activity
+                 WHERE datname=current_database() AND wait_event_type='Lock'`,
+              )
+            ).rows[0].waiting,
+        )
+        .toBeGreaterThan(0);
+      await deletion.query(`DELETE FROM ${table} WHERE org_id=$1 AND id=$2`, [
+        organization,
+        target,
+      ]);
+      await deletion.query("COMMIT");
+      const response = await viewing;
+      expect([response.statusCode, response.json().error], choice).toEqual([
+        409,
+        "VIEW_AS_INVALID",
+      ]);
+    } finally {
+      await deletion.query("ROLLBACK");
+      deletion.release();
+    }
+  }
+});
 it("never falls back to the administrator's data on an invalid choice", async () => {
   for (const [header, status] of [
     [`role=${randomUUID()}`, 409],
