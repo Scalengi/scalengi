@@ -1,7 +1,5 @@
 <p align="center">
   <picture>
-    <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/images/hero-dark-still.svg">
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/hero-light-still.svg">
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.svg">
     <img src="docs/images/hero-light.svg" width="100%" alt="Scalengi: model how your organization works, keep it alive. People, tools and knowledge connect and become a process, the process shows where work waits and what comes next, then everything gathers back into the logo.">
   </picture>
