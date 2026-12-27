@@ -3,6 +3,9 @@
 set -eu
 export PATH="$PWD/.tools:$PATH"
 node scripts/check-publication.mjs --staged
+if git rev-parse --verify --quiet origin/main >/dev/null; then
+  python3 scripts/check-migrations.py --base origin/main
+fi
 python3 scripts/repo.py check
 python3 scripts/control.py
 python3 -m unittest discover -s tests/pipeline

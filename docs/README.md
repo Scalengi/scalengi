@@ -3,6 +3,7 @@
 - [Start here](../START_HERE.md)
 - [Architecture](foundations/architecture.md)
 - [Code standards](foundations/code-standards.md)
+- Rules by area: [access](rules/access.md), [migrations](rules/migrations.md), [extensions](rules/extensions.md), [tests and CI](rules/tests-and-ci.md), [review](rules/review.md)
 - [Development and tests](foundations/running-workspace.md)
 - [Interface glossary](foundations/glossary.md)
 - [Pipeline](pipeline.md)
