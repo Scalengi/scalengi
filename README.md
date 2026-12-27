@@ -50,6 +50,8 @@ A process drawn once and filed away is soon wrong. Scalengi keeps it in use: pro
 
 It also fits into what you already run: single sign-on with Microsoft Entra ID or any OpenID Connect provider, a second factor for password accounts, access roles, an audit log, a [REST API](docs/contracts/api-overview.md), a read-only OData feed for Excel or Power BI, and an interface in English, French, Spanish and German.
 
+Process intelligence is coming next.
+
 ## Try it in your browser
 
 [Open Scalengi in GitHub Codespaces](https://codespaces.new/Scalengi/scalengi?quickstart=1). It starts with a demo organization, a fictitious manufacturer, usually in 3 to 5 minutes. Then it opens in a new tab:
