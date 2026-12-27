@@ -21,7 +21,7 @@ Merging requires a pull request, an up-to-date branch and `gate`.
 ## Before the pull request
 
 - The Git hooks in `.githooks` run on each commit and push: publication policy, merged migrations, repository checks, Gitleaks.
-- `scripts/guard.py` stops an AI assistant before an action that is never right here: skipping the hooks, pushing to `main` or a tag, bypassing the required checks, commenting on GitHub on someone's behalf, editing a merged migration, deleting a default database. The rules are in the script, for any assistant; `.claude/settings.json` calls it for Claude Code, in sessions opened in this repository. It catches mistakes and can be worked around: the locks are the CI and the rules of `main`.
+- `scripts/guard.py` stops an AI assistant before an action that is never right here: skipping the hooks, pushing to `main` or a tag, bypassing the required checks, commenting on GitHub or approving a publication on someone's behalf, making a release by hand, editing a merged migration, deleting a default database. The rules are in the script, for any assistant; `.claude/settings.json` calls it for Claude Code, in sessions opened in this repository. It catches mistakes and can be worked around: the locks are the CI and the rules of `main`.
 
 ## Delivery
 

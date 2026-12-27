@@ -36,6 +36,8 @@ HOOKS = ('The Git hooks are never skipped: they run the checks that CI runs agai
          'Fix what the hook reports, or tell the person why it is wrong.')
 MAIN = 'main only changes through a pull request: push a branch and open one.'
 TAGS = 'Tags belong to the release workflow, which publishes after an approval: never push, move or delete one.'
+RELEASE = 'Releases come from the release workflow only: never create one, delete one or change its files by hand.'
+APPROVAL = 'Approving a publication belongs to the person: give them the link of the run.'
 VOICE = ('An assistant never writes on GitHub on the person\'s behalf, except the title and description '
          'of a pull request they asked for. Give them the text; they post it.')
 MERGED = ('is already on main, so installations have applied it and check its fingerprint. '
@@ -101,12 +103,13 @@ def program(words):
 
 
 def values(args, *names):
-    """The values given to an option, as `--name value` or `--name=value`."""
+    """The values given to an option, as `--name value`, `--name=value` or `-nvalue`."""
     found = []
     for i, arg in enumerate(args):
         if arg in names and i + 1 < len(args):
             found.append(args[i + 1])
         found += [arg[len(n) + 1:] for n in names if arg.startswith(n + '=')]
+        found += [arg[2:] for n in names if len(n) == 2 and arg.startswith(n) and arg != n and arg[2] != '=']
     return found
 
 
@@ -198,18 +201,30 @@ def check_gh(args, directory, root):
     if words[:2] == ['pr', 'merge'] and '--admin' in args:
         return 'Nobody bypasses the required checks of main: wait for them, or fix what they report.'
     if words[:1] == ['api']:
+        if 'graphql' in words and any('approveDeployments' in a for a in args):
+            return APPROVAL
         path = next((w for w in words[1:] if '/' in w), '').lower()
-        writes = any(re.match(r'(-f|-F|--field|--raw-field|--input)', a) for a in args) \
-            or any(m.upper() != 'GET' for m in values(args, '-X', '--method'))
-        reads = 'GET' in [m.upper() for m in values(args, '-X', '--method')]
+        methods = [m.upper() for m in values(args, '-X', '--method')]
+        fields = any(re.match(r'(-f|-F|--field|--raw-field|--input)', a) for a in args)
         ours = any(f'repos/{name}/' in path for name in PUBLIC) \
             or 'repos/{owner}/{repo}/' in path and same_repository(directory, root)
-        return VOICE if ours and writes and not reads and re.search(r'/(comments|reviews|replies)\b', path) else None
+        if not ours or 'GET' in methods or not (fields or methods):
+            return None
+        if re.search(r'/(comments|reviews|replies)\b', path):
+            return VOICE
+        if re.search(r'/(pending_deployments|deployment_protection_rule)\b', path):
+            return APPROVAL
+        if re.search(r'/git/(refs|tags)\b', path):
+            return TAGS
+        # The text of a release can still be corrected: PATCH stays open.
+        return RELEASE if re.search(r'/releases\b', path) and methods != ['PATCH'] else None
+    named = values(args, '-R', '--repo')
+    public = named[0].lower().replace('https://github.com/', '') in PUBLIC if named else same_repository(directory, root)
+    if words[:1] == ['release'] and words[1:2] and words[1] in ('create', 'new', 'delete', 'delete-asset', 'upload'):
+        return RELEASE if public else None
     if words[:2] not in (['pr', 'comment'], ['pr', 'review']) \
             and not (words[:1] == ['issue'] and words[1:2] and words[1] not in ('list', 'view', 'status', 'develop')):
         return None
-    named = values(args, '-R', '--repo')
-    public = named[0].lower().replace('https://github.com/', '') in PUBLIC if named else same_repository(directory, root)
     return VOICE if public else None
 
 
