@@ -27,6 +27,8 @@ python3 scripts/test-workspace.py --base-browser
 
 `--base` runs every file of `services/core-api/tests/integration`: a new file needs no registration. `make check` fails when a test file belongs to no series, or when a test is skipped or focused.
 
+`role-matrix.test.ts` tries every operation of `protocol/routes.json` with each access role, a suspended member, a member the resource was not shared with, the administrator of another organization and no session, then checks that nothing changed. A new operation fails there until `role-matrix.json` names the roles it is open to. Read that line in review as you would read the permission itself.
+
 The base recipe checks migration adoption and checksum rejection, access isolation, concurrent updates, diagrams, versions, inventories, feedback and demo data. It runs at most two test files at once to bound simultaneous PostgreSQL pools. Tests inside a file still exercise concurrent users and requests.
 
 To run the complete public browser recipe:
