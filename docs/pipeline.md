@@ -11,7 +11,7 @@ The CI workflow runs with `contents: read`, without production secrets or persis
 - `secrets`: Gitleaks on the history.
 - `security`: Trivy on sources, configuration and secrets; HIGH and CRITICAL block.
 - `identity`: real PostgreSQL identity, sessions, OIDC, restore and several instances.
-- `workspace`: throwaway PostgreSQL, migrations, drift refusal, cross-organization rights, concurrency, browsers and restore. `--base` and `--base-browser` cover the Core with several users and tabs. `--recipes` then runs every feature recipe the other chains do not (rights, circuit, inventories, OData, settings, audit…), one process each, and lists all failures.
+- `workspace`: throwaway PostgreSQL, migrations, drift refusal, cross-organization rights, concurrency, browsers and restore. `--base` runs every integration file; `--base-browser` covers the Core with several users and tabs. `tests/pipeline/test_series.py` refuses a test file that no series runs. `--recipes` then runs every feature recipe the other chains do not (rights, circuit, inventories, OData, settings, audit…), one process each, and lists all failures.
 - `container`: full non-root images, real identity, HTTPS and trusted proxy, secure cookies, CSRF, isolation and revocation; passive ZAP scan, anonymous then authenticated, with proof that the session was recognized. Any unaccepted ZAP alert fails; redacted reports are kept 14 days.
 
 The Rust cache is keyed on OS, architecture, compiler and lockfiles. It speeds up checks; publishing rebuilds images without cache. No `pull_request_target`, hidden failure or fake test.

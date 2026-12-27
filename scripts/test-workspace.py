@@ -92,11 +92,14 @@ BROWSER_CHAIN = ['core-modeling-ux.mjs', 'modeling-appearance.mjs', 'modeling-no
 TELEMETRY_CHECKS = {'variables.mjs', 'telemetry.mjs', 'ingestion.mjs'}
 # --recipes: the feature checks that the integration and browser chains do not already run.
 RECIPES = [name for name in BROWSER if name != 'ux-v1']
-BASE_FILES = ['workspace', 'access-roles', 'modeling', 'collaboration', 'versions', 'responsibilities',
-              'concurrency', 'rate-limits', 'inventory', 'inventory-lists', 'metamodel', 'feedback', 'demo',
-              'notifications', 'audit', 'audit-chain', 'access-escalation', 'access-levels-circuit', 'published-reading',
-              'validator-notifications', 'approval-order', 'accounts-sso', 'inventory-rights', 'inventory-access', 'inventory-relations', 'audit-details', 'rights-and-feeds',
-              'view-as', 'multilingual-content']
+INTEGRATION = Path('services/core-api/tests/integration')
+# Every integration file runs with --base, so a new one is never forgotten. The only
+# exceptions are listed here, each with where it runs instead.
+NOT_IN_BASE = {
+    'core-edition': 'the open core build, --core-edition',
+    'telemetry': 'the Telemetry extension', 'telemetry-history': 'the Telemetry extension',
+    'telemetry-bindings': 'the Telemetry extension', 'ingestion': 'the Telemetry extension',
+}
 CORE_FILES = ['core-edition', 'workspace', 'access-roles', 'modeling', 'collaboration', 'versions',
               'responsibilities', 'concurrency', 'notifications', 'audit']
 EXTENSION_ONLY = ['--gateway', '--archive-only', '--telemetry-history-only', '--ingestion-browser',
@@ -109,6 +112,11 @@ def flag(name):
 
 def node(script):
     return ['node', f'tests/e2e/{script}']
+
+
+def base_files():
+    return [name for name in sorted(path.name.removesuffix('.test.ts') for path in INTEGRATION.glob('*.test.ts'))
+            if name not in NOT_IN_BASE]
 
 
 def integration(files):
@@ -168,7 +176,7 @@ def main_command(env):
     if flag('only'):
         return VITEST + [f"tests/integration/{sys.argv[sys.argv.index('--only') + 1]}.test.ts"]
     if flag('base'):
-        return integration(BASE_FILES)
+        return integration(base_files())
     if flag('base-browser'):
         return node('two-users.mjs')
     if flag('core-edition') or flag('core-browser'):

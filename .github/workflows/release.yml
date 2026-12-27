@@ -63,7 +63,6 @@ jobs:
       - run: python3 scripts/test-identity.py --container
       - run: python3 scripts/prepare-database.py
       - run: docker compose --env-file .tools/postgres.env -p scalengi-workspace-test -f deploy/compose.database.yml up -d --wait --wait-timeout 90
-      - run: python3 scripts/test-workspace.py
       - run: python3 scripts/test-workspace.py --base
       - run: pnpm exec playwright install --with-deps chromium
       - run: python3 scripts/test-workspace.py --base-browser

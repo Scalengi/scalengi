@@ -25,12 +25,13 @@ pnpm exec playwright install chromium
 python3 scripts/test-workspace.py --base-browser
 ```
 
+`--base` runs every file of `services/core-api/tests/integration`: a new file needs no registration. `make check` fails when a test file belongs to no series, or when a test is skipped or focused.
+
 The base recipe checks migration adoption and checksum rejection, access isolation, concurrent updates, diagrams, versions, inventories, feedback and demo data. It runs at most two test files at once to bound simultaneous PostgreSQL pools. Tests inside a file still exercise concurrent users and requests.
 
 To run the complete public browser recipe:
 
 ```sh
-python3 scripts/test-workspace.py
 python3 scripts/test-workspace.py --browser
 python3 scripts/test-workspace.py --recipes
 ```
