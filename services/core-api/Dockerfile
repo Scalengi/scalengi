@@ -6,7 +6,7 @@ COPY --chown=node:node . .
 USER node
 RUN pnpm install --frozen-lockfile && pnpm --filter @scalengi/contracts build && pnpm --filter @scalengi/web build
 
-FROM --platform=$BUILDPLATFORM rust:1.100.1-bookworm@sha256:e8e9a26557403bec5a37ba8b0c3f57ec0992f984ade7dee820071ab418a86b85 AS api
+FROM --platform=$BUILDPLATFORM rust:1.100.1-bookworm@sha256:ee8a3230f0354f37138a93947f3e75893448215e160623e125340aa2da114b1d AS api
 # cargo-auditable records the crate list in the binary, so image scanners and SBOMs see it.
 RUN cargo install cargo-auditable --version 0.7.8 --locked
 ARG TARGETARCH
